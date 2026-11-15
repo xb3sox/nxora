@@ -31,6 +31,7 @@ import { ActionCenterView } from "./views/action-center";
 import { EvidenceView } from "./views/evidence";
 import { AiView } from "./views/ai";
 import { SettingsView } from "./views/settings";
+import { MissionControl } from "@/components/mission-control";
 
 const NAV: Array<{ key: ViewKey; icon: React.ComponentType<{ className?: string }>; label: { en: string; ar: string } }> = [
   { key: "command", icon: LayoutDashboard, label: { en: "Command Center", ar: "مركز القيادة" } },
@@ -94,6 +95,7 @@ export function NexoraApp() {
       </div>
       <GlobalSearch />
       <QuickCaptureDialog />
+      <MissionControl />
       <StickyFooter t={t} />
     </div>
   );

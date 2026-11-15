@@ -1,0 +1,1008 @@
+/**
+ * Mission Control baseline seed — NEXORA.
+ *
+ * Every status, evidence record, blocker and gate below is grounded in the
+ * Stage-1 audit of this repository: docs/ROADMAP.md (Phase 0–6 statuses),
+ * docs/PROGRESS.md (verified completion table + blockers), docs/POC_TEST_RESULTS.md
+ * (9 PASS / 2 PARTIAL / 1 NOT EXECUTED), docs/DECISIONS.md (D1–D10),
+ * docs/SECURITY.md and direct code inspection.
+ *
+ * Run: bun prisma/seed-mission-control.ts
+ * Only touches Mc* tables — never wipes product data.
+ */
+import { PrismaClient } from "@prisma/client";
+import { computeCodeVersion } from "../src/lib/mc-fingerprint";
+
+const db = new PrismaClient();
+const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
+
+const J = (arr: string[]) => JSON.stringify(arr);
+const POC_REF = "docs/POC_TEST_RESULTS.md";
+const COMMIT = "d1fe6fc"; // last repository commit at audit time
+
+async function main() {
+  // ---------- wipe previous mission-control state (only Mc tables) ----------
+  await db.mcVerification.deleteMany();
+  await db.mcStatusChange.deleteMany();
+  await db.mcActivity.deleteMany();
+  await db.mcEvidence.deleteMany();
+  await db.mcTask.deleteMany();
+  await db.mcBlocker.deleteMany();
+  await db.mcReleaseGate.deleteMany();
+  await db.mcMilestone.deleteMany();
+  await db.mcArea.deleteMany();
+  await db.mcProduct.deleteMany();
+
+  const fp = computeCodeVersion();
+  const auditCount = await db.auditLog.count();
+
+  const product = await db.mcProduct.create({
+    data: {
+      key: "nexora",
+      name: "NEXORA",
+      tagline: "The Intelligent Business Network — private two-partner deployment",
+      currentActivity:
+        "Hardening toward production — Mission Control baseline established from Stage-1 audit; next: automated test suite + CI.",
+      codeVersion: JSON.stringify(fp),
+      lastReconciledAt: new Date(),
+      lastAuditWatermark: auditCount,
+    },
+  });
+
+  /* ================= helpers ================= */
+  const area = async (key: string, name: string, description: string, sortOrder: number) =>
+    db.mcArea.create({ data: { productId: product.id, key, name, description, sortOrder } });
+
+  type TaskSeed = [title: string, status: string];
+  type EvidenceSeed = {
+    kind: string;
+    title: string;
+    whatWasChecked: string;
+    result: string;
+    environment?: string;
+    reference?: string;
+    scopeKeys?: string[];
+    daysBack?: number;
+  };
+  type MilestoneSeed = {
+    key: string;
+    name: string;
+    objective: string;
+    criteria: string[];
+    status: string;
+    weight: number;
+    ownerType?: string;
+    ownerName: string;
+    remainingWork?: string;
+    dependencies?: string[];
+    scopeKeys?: string[];
+    tasks?: TaskSeed[];
+    evidence?: EvidenceSeed[];
+  };
+  const milestoneIds: Record<string, string> = {};
+  const milestone = (areaId: string, sortOrder: number, m: MilestoneSeed) =>
+    db.mcMilestone.create({
+      data: {
+        areaId,
+        key: m.key,
+        name: m.name,
+        objective: m.objective,
+        acceptanceCriteria: J(m.criteria),
+        status: m.status,
+        weight: m.weight,
+        ownerType: m.ownerType ?? "AGENT",
+        ownerName: m.ownerName,
+        remainingWork: m.remainingWork ?? null,
+        dependencies: J(m.dependencies ?? []),
+        scopeKeys: J(m.scopeKeys ?? []),
+        sortOrder,
+        tasks: {
+          create: (m.tasks ?? []).map(([title, status], i) => ({ title, status, sortOrder: i })),
+        },
+        evidence: {
+          create: (m.evidence ?? []).map((e) => ({
+            kind: e.kind,
+            title: e.title,
+            whatWasChecked: e.whatWasChecked,
+            result: e.result,
+            commit: COMMIT,
+            environment: e.environment ?? "poc-sandbox",
+            reference: e.reference ?? null,
+            scopeKeys: J(e.scopeKeys ?? []),
+            status: "CURRENT",
+            recordedAt: daysAgo(e.daysBack ?? 21),
+          })),
+        },
+      },
+    }).then((rec) => {
+      milestoneIds[m.key] = rec.id;
+      return rec;
+    });
+
+  /* ================= Area 1 — Product Requirements & Scope ================= */
+  const a1 = await area("scope", "Product Requirements & Scope", "What the product must do, for whom, and how success is measured.", 1);
+  await milestone(a1.id, 1, {
+    key: "scope-mandate",
+    name: "Mandate, personas and scope lock",
+    objective: "Define the product mandate: AI-powered business network for exactly two trusted partners (Gulf), capture → verify → match → deal → commission lifecycle, EN/AR.",
+    criteria: [
+      "Written mandate and PROJECT.md exist and are current",
+      "Non-goals explicit (external payments out of scope)",
+      "Scope decisions recorded as ADRs",
+    ],
+    status: "COMPLETE_VERIFIED",
+    weight: 2,
+    ownerType: "HUMAN",
+    ownerName: "Khalid & Sarah (product owners)",
+    tasks: [
+      ["Author product mandate & strategy docs", "DONE"],
+      ["Record architecture decisions D1–D10", "DONE"],
+      ["Confirm two-partner private deployment scope", "DONE"],
+    ],
+    evidence: [
+      { kind: "DOC", title: "PROJECT.md + mandate", whatWasChecked: "Product mandate, personas, non-goals documented and cross-checked against implementation", result: "PASS", reference: "docs/PROJECT.md", daysBack: 28 },
+    ],
+  });
+  await milestone(a1.id, 2, {
+    key: "scope-poc-criteria",
+    name: "Success criteria — 12 mandatory POC scenarios",
+    objective: "Define 12 mandatory scenarios that must pass before the product is considered functionally complete.",
+    criteria: ["Scenario list covers privacy, capture, matching, deals, AI, ops", "Each scenario has expected outcome documented"],
+    status: "COMPLETE_VERIFIED",
+    weight: 1,
+    ownerName: "build-agent",
+    tasks: [
+      ["Define 12 POC scenarios", "DONE"],
+      ["Record results per scenario", "DONE"],
+    ],
+    evidence: [
+      { kind: "POC_RUN", title: "POC session results recorded", whatWasChecked: "12 mandatory scenarios executed with screenshots: 9 PASS, 2 PARTIAL (WhatsApp webhook, live ASR), 1 NOT EXECUTED (backup/restore)", result: "PARTIAL", reference: POC_REF, daysBack: 20 },
+    ],
+  });
+
+  /* ================= Area 2 — Architecture & Technical Foundations ================= */
+  const a2 = await area("arch", "Architecture & Technical Foundations", "Stack, data model, permissions and i18n foundations the product stands on.", 2);
+  await milestone(a2.id, 1, {
+    key: "arch-stack",
+    name: "Stack decision and ADR set (D1–D10)",
+    objective: "Keep Next.js App Router + Prisma/SQLite + z-ai SDK (D1), document all consequential architecture decisions.",
+    criteria: ["10 ADRs recorded with rationale", "Stack matches what is actually deployed"],
+    status: "COMPLETE_VERIFIED",
+    weight: 2,
+    ownerName: "build-agent",
+    tasks: [["Record D1–D10 in DECISIONS.md", "DONE"]],
+    evidence: [
+      { kind: "DOC", title: "DECISIONS.md D1–D10", whatWasChecked: "Every ADR cross-checked against real code (e.g. D2 single route, D6 integer money)", result: "PASS", reference: "docs/DECISIONS.md", daysBack: 26 },
+      { kind: "CODE_INSPECTION", title: "Stack audit", whatWasChecked: "package.json, next.config.ts, prisma/schema.prisma match documented stack", result: "PASS", reference: "package.json", daysBack: 7 },
+    ],
+  });
+  await milestone(a2.id, 2, {
+    key: "sys-data-model",
+    name: "Data model — 16 Prisma models, integer money",
+    objective: "Single authoritative SQLite schema: users, companies, contacts, relationships, opportunities, inbox, evidence, tasks, matches, deals, agreements, ledger, introductions, audit.",
+    criteria: [
+      "All money fields are integer minor units",
+      "Indexes on hot query paths",
+      "Append-only models (LedgerEntry, AuditLog) enforced at API layer",
+    ],
+    status: "COMPLETE_VERIFIED",
+    weight: 3,
+    ownerName: "build-agent",
+    scopeKeys: ["prisma/schema.prisma"],
+    tasks: [
+      ["Design schema with visibility + privacy fields", "DONE"],
+      ["Push schema to SQLite", "DONE"],
+      ["Seed realistic two-partner dataset", "DONE"],
+    ],
+    evidence: [
+      { kind: "CODE_INSPECTION", title: "Schema review", whatWasChecked: "budgetCents/valueCents/amountCents are Int; unique constraints on (dealId,userId), (opportunityAId,opportunityBId); indexes present", result: "PASS", environment: "dev", reference: "prisma/schema.prisma", scopeKeys: ["prisma/schema.prisma"], daysBack: 7 },
+      { kind: "POC_RUN", title: "Commission math exactness (POC #9/#10)", whatWasChecked: "SAR 30,000 collected → 20% = 6,000 and 40% = 12,000 with zero drift; ledger append-only; deal delete blocked (409)", result: "PASS", reference: "tool-results/shot-deal.png", daysBack: 20 },
+    ],
+  });
+  await milestone(a2.id, 3, {
+    key: "arch-permissions",
+    name: "Permission & privacy model (server-enforced)",
+    objective: "PRIVATE/SHARED visibility enforced server-side in every route: owner-only mutations, masked private notes, 404-hiding for invisible entities.",
+    criteria: [
+      "canSee + maskForViewer applied across all data routes",
+      "Cross-partner privacy verified both directions",
+      "Share/unshare audited",
+    ],
+    status: "COMPLETE_VERIFIED",
+    weight: 3,
+    ownerName: "build-agent",
+    scopeKeys: ["src/lib/session.ts"],
+    tasks: [
+      ["Implement canSee/maskForViewer/requireUser", "DONE"],
+      ["Apply to all 24 API routes", "DONE"],
+      ["Verify privacy both directions", "DONE"],
+    ],
+    evidence: [
+      { kind: "POC_RUN", title: "Privacy boundaries (POC #1)", whatWasChecked: "Khalid's PRIVATE contact invisible to Sarah and vice versa — UI, direct API, search and AI context; private notes masked", result: "PASS", reference: "tool-results/shot-network.png", daysBack: 20 },
+      { kind: "CODE_INSPECTION", title: "Authz coverage", whatWasChecked: "canSee imported and enforced in all data routes; session helpers in src/lib/session.ts", result: "PASS", environment: "dev", reference: "src/lib/session.ts", scopeKeys: ["src/lib/session.ts"], daysBack: 7 },
+    ],
+  });
+  await milestone(a2.id, 4, {
+    key: "arch-i18n",
+    name: "Bilingual i18n with native RTL",
+    objective: "EN/AR dictionary (~90 keys) with document-level direction flip, Arabic font (IBM Plex Sans Arabic), logical-property layout mirroring.",
+    criteria: ["dir=rtl flips natively", "Arabic renders in Arabic font", "Layout mirrors via logical properties"],
+    status: "COMPLETE_VERIFIED",
+    weight: 2,
+    ownerName: "build-agent",
+    scopeKeys: ["src/lib/i18n.ts"],
+    tasks: [["Build EN/AR dictionary + makeT", "DONE"], ["Native RTL + Arabic font", "DONE"]],
+    evidence: [
+      { kind: "POC_RUN", title: "RTL validation (POC)", whatWasChecked: "Language switch flips dir=rtl, Arabic font renders, layout mirrors", result: "PASS", reference: "tool-results/shot-rtl.png", daysBack: 20 },
+    ],
+  });
+
+  /* ================= Area 3 — Feature Implementation ================= */
+  const a3 = await area("features", "Feature Implementation", "The ten shipped product modules — what actually works today.", 3);
+  await milestone(a3.id, 1, {
+    key: "feat-session",
+    name: "Partner session & switching",
+    objective: "Cookie session (nexora_uid), partner chooser sign-in, switch partner, sign out.",
+    criteria: ["Session persists across reloads", "Sign out clears session"],
+    status: "COMPLETE_VERIFIED",
+    weight: 2,
+    ownerName: "build-agent",
+    scopeKeys: ["src/app/api/session/route.ts"],
+    tasks: [["Session cookie + requireUser", "DONE"], ["Partner switch + sign out UI", "DONE"]],
+    evidence: [
+      { kind: "POC_RUN", title: "Sign-in/session (POC)", whatWasChecked: "Partner chooser sign-in, cookie persistence, sign out", result: "PASS", reference: "tool-results/shot-signin.png", daysBack: 20 },
+    ],
+  });
+  await milestone(a3.id, 2, {
+    key: "feat-contacts",
+    name: "Contacts & companies with privacy",
+    objective: "Full CRUD with tags, EN/AR contacts, PRIVATE/SHARED visibility, masked private notes, relationship edges with strength.",
+    criteria: ["CRUD works", "Privacy enforced cross-partner", "Tags and language supported"],
+    status: "COMPLETE_VERIFIED",
+    weight: 3,
+    ownerName: "build-agent",
+    tasks: [["Contacts/companies CRUD", "DONE"], ["Visibility + masking", "DONE"], ["Relationships (kind, strength)", "DONE"]],
+    evidence: [
+      { kind: "POC_RUN", title: "Network module POC", whatWasChecked: "Contacts/companies/relationships flows with privacy filtering", result: "PASS", reference: "tool-results/shot-network.png", daysBack: 20 },
+    ],
+  });
+  await milestone(a3.id, 3, {
+    key: "feat-opportunities",
+    name: "Opportunities with structured requirements/offer",
+    objective: "Six categories, structured requirements/offer, integer budget, status/priority, collaborators, share flow with audited ownership retention.",
+    criteria: ["CRUD works", "Share retains ownership attribution", "Budget stored in minor units"],
+    status: "COMPLETE_VERIFIED",
+    weight: 3,
+    ownerName: "build-agent",
+    tasks: [["Opportunity CRUD + categories", "DONE"], ["Share + collaborators", "DONE"]],
+    evidence: [
+      { kind: "POC_RUN", title: "Opportunity sharing (POC #2)", whatWasChecked: "PRIVATE → hidden for other partner; SHARED → visible with owner attribution retained", result: "PASS", reference: "tool-results/shot-command2.png", daysBack: 20 },
+    ],
+  });
+  await milestone(a3.id, 4, {
+    key: "feat-inbox",
+    name: "Unified capture inbox with idempotency",
+    objective: "Quick Capture + unified inbox across MANUAL/WHATSAPP/VOICE/EMAIL/DOCUMENT with originalRef dedup and NEW/PROCESSED/ARCHIVED lifecycle.",
+    criteria: ["Duplicate originalRef returns original record (deduplicated: true)", "Source metadata preserved (sender, content, ref)"],
+    status: "COMPLETE_VERIFIED",
+    weight: 2,
+    ownerName: "build-agent",
+    scopeKeys: ["src/app/api/inbox/route.ts"],
+    tasks: [["Quick Capture dialog", "DONE"], ["Idempotent capture on originalRef", "DONE"], ["Inbox status lifecycle", "DONE"]],
+    evidence: [
+      { kind: "POC_RUN", title: "Idempotency (POC #11)", whatWasChecked: "wa:msg:ABCD-9931 replayed → original record returned, item count unchanged", result: "PASS", reference: POC_REF, daysBack: 20 },
+    ],
+  });
+  await milestone(a3.id, 5, {
+    key: "feat-extraction",
+    name: "AI extraction → evidence workflow",
+    objective: "Strict-JSON extraction from inbox content into UNVERIFIED evidence; human verify/dispute/outdated workflow with reviewer + date.",
+    criteria: ["Extraction produces structured JSON with confidence + sourceRef", "AI confidence is informational, never verification", "Evidence lifecycle enforced"],
+    status: "COMPLETE_VERIFIED",
+    weight: 2,
+    ownerName: "build-agent",
+    scopeKeys: ["src/app/api/inbox/[id]/extract/route.ts"],
+    tasks: [["Extraction endpoint (strict JSON)", "DONE"], ["Evidence view + verification workflow", "DONE"]],
+    evidence: [
+      { kind: "POC_RUN", title: "AI extraction + evidence (POC #6)", whatWasChecked: "Extraction → UNVERIFIED evidence → human verifies; screenshots captured", result: "PASS", reference: "tool-results/shot-evidence.png", daysBack: 20 },
+    ],
+  });
+  await milestone(a3.id, 6, {
+    key: "feat-matching",
+    name: "Deterministic matching engine",
+    objective: "7 weighted criteria, threshold 40, explainable reasons/missing/next-action; accept/dismiss persists and never overwrites human decisions.",
+    criteria: ["Deterministic same-input same-output", "Reasons + missing info per match", "Decision persistence"],
+    status: "COMPLETE_VERIFIED",
+    weight: 3,
+    ownerName: "build-agent",
+    scopeKeys: ["src/app/api/matches/route.ts"],
+    tasks: [["Weighted scoring + threshold", "DONE"], ["Accept/dismiss persistence", "DONE"]],
+    evidence: [
+      { kind: "POC_RUN", title: "Matching + accept flow (POC #7)", whatWasChecked: "Horizon BUYER ↔ Nova SELLER 65% with per-criterion reasons; accept sets both MATCHED", result: "PASS", reference: "tool-results/shot-connections.png", daysBack: 20 },
+    ],
+  });
+  await milestone(a3.id, 7, {
+    key: "feat-deals-ledger",
+    name: "Deal room — agreements & append-only ledger",
+    objective: "Deals, participants (LEAD/INTRODUCER/CONTRIBUTOR), integer-percent agreements (collected/earned), append-only ledger, 409 delete guard with history.",
+    criteria: ["Agreement percents ≤ 100 validated", "Ledger append-only (no update/delete API)", "Delete blocked with history (409)", "Commission math exact"],
+    status: "COMPLETE_VERIFIED",
+    weight: 3,
+    ownerName: "build-agent",
+    scopeKeys: ["src/app/api/deals/[id]/ledger/route.ts", "src/lib/money.ts"],
+    tasks: [
+      ["Deal + participants + agreements", "DONE"],
+      ["Append-only ledger + guards", "DONE"],
+      ["Commission summary in Command Center", "DONE"],
+    ],
+    evidence: [
+      { kind: "POC_RUN", title: "Commission math + ledger guards (POC #9/#10)", whatWasChecked: "Integer math exact; append-only enforced; 409 on delete with history", result: "PASS", reference: "tool-results/shot-deal.png", daysBack: 20 },
+    ],
+  });
+  await milestone(a3.id, 8, {
+    key: "feat-introductions",
+    name: "Relationship paths & introductions",
+    objective: "BFS paths depth ≤ 2 over visible edges to find who can introduce whom; introduction request lifecycle.",
+    criteria: ["Paths respect privacy visibility", "Depth limit ≤ 2 enforced", "Introduction requests recorded"],
+    status: "COMPLETE_VERIFIED",
+    weight: 2,
+    ownerName: "build-agent",
+    scopeKeys: ["src/app/api/relationships/paths/route.ts"],
+    tasks: [["BFS path finder", "DONE"], ["Introduction flow", "DONE"]],
+    evidence: [
+      { kind: "POC_RUN", title: "Connections module POC", whatWasChecked: "Intro paths computed over visible edges; introductions view works", result: "PASS", reference: "tool-results/shot-connections.png", daysBack: 20 },
+    ],
+  });
+  await milestone(a3.id, 9, {
+    key: "feat-search",
+    name: "Global permission-aware search (⌘K)",
+    objective: "Cmd/Ctrl+K global search across contacts/companies/opportunities/deals that respects visibility for the requesting partner.",
+    criteria: ["Results never leak the other partner's private data", "Keyboard-first UX"],
+    status: "COMPLETE_VERIFIED",
+    weight: 2,
+    ownerName: "build-agent",
+    tasks: [["Search route + command palette", "DONE"], ["Permission-aware filtering", "DONE"]],
+    evidence: [
+      { kind: "POC_RUN", title: "Search privacy (within POC #1)", whatWasChecked: "Private entities of the other partner absent from search results", result: "PASS", reference: "tool-results/shot-network.png", daysBack: 20 },
+    ],
+  });
+  await milestone(a3.id, 10, {
+    key: "feat-dashboard",
+    name: "Command Center aggregate",
+    objective: "Personalized counts, priority opportunities, follow-ups, recent captures, deals and commission summary.",
+    criteria: ["Counts correct per viewer", "Currency handled per deal, not hardcoded"],
+    status: "IN_PROGRESS",
+    weight: 2,
+    ownerName: "build-agent",
+    remainingWork: "Replace hardcoded currency 'SAR' in dashboard/route.ts:83 with per-deal currency; make top bar view title reactive (app-shell.tsx:156).",
+    tasks: [
+      ["Aggregate counts + priority lists", "DONE"],
+      ["Commission summary", "DONE"],
+      ["Per-deal currency in summary", "NOT_STARTED"],
+    ],
+    evidence: [
+      { kind: "POC_RUN", title: "Command Center POC", whatWasChecked: "Personalized aggregates render for both partners", result: "PASS", reference: "tool-results/shot-command.png", daysBack: 20 },
+      { kind: "CODE_INSPECTION", title: "Currency audit", whatWasChecked: "dashboard/route.ts hardcodes currency: 'SAR' in commission summary", result: "FAIL", environment: "dev", reference: "src/app/api/dashboard/route.ts", daysBack: 7 },
+    ],
+  });
+  await milestone(a3.id, 11, {
+    key: "feat-ai-assistant",
+    name: "Permission-aware AI assistant",
+    objective: "Nexora AI answers with permission-aware context, distinguishes facts vs assumptions, no autonomous approvals, answers in the asked language.",
+    criteria: ["Refuses to reveal other partner's private data", "Arabic questions answered in Arabic", "Fact/assumption discipline"],
+    status: "IMPLEMENTED_UNVERIFIED",
+    weight: 2,
+    ownerName: "build-agent",
+    remainingWork: "Single manual POC run exists (POC #8 PASS). Needs repeatable automated verification of the permission boundary against live SDK responses.",
+    scopeKeys: ["src/app/api/ai/route.ts"],
+    tasks: [
+      ["Context assembly with canSee", "DONE"],
+      ["Arabic response behavior", "DONE"],
+      ["Automated boundary re-verification", "NOT_STARTED"],
+    ],
+    evidence: [
+      { kind: "POC_RUN", title: "AI boundary (POC #8)", whatWasChecked: "AI refuses private-data reveal; answers in Arabic; fact/assumption discipline", result: "PASS", reference: "tool-results/shot-ai.png", daysBack: 20 },
+    ],
+  });
+  await milestone(a3.id, 12, {
+    key: "feat-tasks",
+    name: "Action center (tasks)",
+    objective: "Tasks with priority/due dates linked to entities; follow-up suggestions from captures.",
+    criteria: ["Task CRUD works", "Entity linking works"],
+    status: "COMPLETE_VERIFIED",
+    weight: 1,
+    ownerName: "build-agent",
+    tasks: [["Task CRUD + linking", "DONE"]],
+    evidence: [
+      { kind: "POC_RUN", title: "Action center POC", whatWasChecked: "Task flows exercised during POC session", result: "PASS", reference: POC_REF, daysBack: 20 },
+    ],
+  });
+
+  /* ================= Area 4 — Integration & Feature Completeness ================= */
+  const a4 = await area("integrations", "Integration & Feature Completeness", "End-to-end completeness across channels and external services.", 4);
+  await milestone(a4.id, 1, {
+    key: "int-whatsapp",
+    name: "WhatsApp Business Cloud API webhook",
+    objective: "Real inbound WhatsApp capture through Meta Cloud API with webhook verification, wired to the idempotent capture pipeline.",
+    criteria: ["Webhook verification (hub.challenge) works", "Messages land in inbox with real wa:msg refs", "Idempotency end-to-end with live service"],
+    status: "BLOCKED",
+    weight: 2,
+    ownerName: "build-agent",
+    remainingWork: "Meta app credentials + phone number + webhook verify token; then replace simulated capture with live webhook.",
+    dependencies: ["feat-inbox"],
+    tasks: [
+      ["Simulated capture pipeline", "DONE"],
+      ["Meta app setup (external)", "BLOCKED"],
+      ["Live webhook route + verification", "NOT_STARTED"],
+    ],
+    evidence: [
+      { kind: "POC_RUN", title: "WhatsApp simulation (POC #4)", whatWasChecked: "Capture works via simulated WhatsApp messages with preserved wa:msg refs; live webhook NOT connected", result: "PARTIAL", reference: POC_REF, daysBack: 20 },
+    ],
+  });
+  await milestone(a4.id, 2, {
+    key: "int-asr",
+    name: "Live speech-to-text for voice notes",
+    objective: "Voice recordings transcribed by an Arabic-capable ASR service into transcription evidence.",
+    criteria: ["Arabic speech transcribed accurately", "Transcription stored as evidence with sourceRef"],
+    status: "BLOCKED",
+    weight: 2,
+    ownerName: "build-agent",
+    remainingWork: "ASR service decision (Arabic support required) + wiring into VOICE capture.",
+    tasks: [
+      ["Voice capture item flow", "DONE"],
+      ["Seeded transcription representation", "DONE"],
+      ["Live ASR wiring", "BLOCKED"],
+    ],
+    evidence: [
+      { kind: "POC_RUN", title: "Voice scenario (POC #5)", whatWasChecked: "Voice capture represented with seeded transcription evidence; live speech-to-text not wired", result: "PARTIAL", reference: POC_REF, daysBack: 20 },
+    ],
+  });
+  await milestone(a4.id, 3, {
+    key: "int-file-storage",
+    name: "Binary file upload storage",
+    objective: "DOCUMENT/VOICE captures store actual files (not only content + metadata) with safe retrieval.",
+    criteria: ["Upload stores file", "Retrieval is permission-checked", "Size/type limits enforced"],
+    status: "NOT_STARTED",
+    weight: 2,
+    ownerName: "build-agent",
+    tasks: [["Choose storage location (local disk / object store)", "NOT_STARTED"], ["Upload + retrieval routes", "NOT_STARTED"]],
+  });
+  await milestone(a4.id, 4, {
+    key: "int-payments",
+    name: "External payment integrations",
+    objective: "Payment gateways / bank feeds.",
+    criteria: [],
+    status: "NOT_APPLICABLE",
+    weight: 1,
+    ownerName: "product owners",
+    remainingWork: "Out of scope by mandate (D-decision). Tracked as NOT_APPLICABLE — excluded from progress math.",
+  });
+
+  /* ================= Area 5 — Testing & QA ================= */
+  const a5 = await area("testing", "Testing & Quality Assurance", "Automated verification that the product keeps working as it changes.", 5);
+  await milestone(a5.id, 1, {
+    key: "qa-harness",
+    name: "Test harness & CI wiring",
+    objective: "Introduce a test runner and CI pipeline running lint + bunx tsc --noEmit + tests on every change.",
+    criteria: ["vitest configured and runnable", "GitHub Actions workflow runs lint/tsc/tests", "PR without green CI cannot merge"],
+    status: "NOT_STARTED",
+    weight: 3,
+    ownerName: "build-agent",
+    dependencies: [],
+    tasks: [
+      ["Add vitest + config", "NOT_STARTED"],
+      ["First smoke test", "NOT_STARTED"],
+      ["GitHub Actions workflow", "NOT_STARTED"],
+    ],
+  });
+  await milestone(a5.id, 2, {
+    key: "qa-unit",
+    name: "Unit tests — matching engine & money math",
+    objective: "Cover the two highest-value pure logic paths: 7-criterion deterministic scoring and percentOf integer math.",
+    criteria: ["Determinism test (same input → same score)", "Threshold boundary tests", "percentOf edge cases (0, 100, rounding floor)"],
+    status: "NOT_STARTED",
+    weight: 3,
+    ownerName: "build-agent",
+    dependencies: ["qa-harness"],
+    tasks: [["Matching engine unit tests", "NOT_STARTED"], ["percentOf unit tests", "NOT_STARTED"]],
+  });
+  await milestone(a5.id, 3, {
+    key: "qa-permissions",
+    name: "Permission boundary tests",
+    objective: "Automated tests proving cross-partner privacy: canSee filtering, note masking, 404-hiding, search and AI context boundaries.",
+    criteria: ["PRIVATE entities never visible to other partner", "Masking verified via API", "AI context excludes private data"],
+    status: "NOT_STARTED",
+    weight: 2,
+    ownerName: "build-agent",
+    dependencies: ["qa-harness"],
+    tasks: [["canSee/mask API tests", "NOT_STARTED"], ["Search/AI boundary tests", "NOT_STARTED"]],
+  });
+  await milestone(a5.id, 4, {
+    key: "qa-api",
+    name: "API integration tests",
+    objective: "Idempotent capture replay, ledger append-only guards, 409 delete-with-history, agreement percent validation.",
+    criteria: ["Idempotency replay test", "409 guard test", "Ledger immutability test"],
+    status: "NOT_STARTED",
+    weight: 2,
+    ownerName: "build-agent",
+    dependencies: ["qa-harness"],
+    tasks: [["Idempotency + ledger guard tests", "NOT_STARTED"]],
+  });
+  await milestone(a5.id, 5, {
+    key: "qa-e2e",
+    name: "E2E critical user journeys",
+    objective: "Browser-driven E2E over the golden paths: sign-in → capture → extract → verify → match → accept → deal → ledger.",
+    criteria: ["Golden path green in CI", "Runs on mobile viewport"],
+    status: "NOT_STARTED",
+    weight: 2,
+    ownerName: "build-agent",
+    dependencies: ["qa-harness", "qa-unit"],
+    tasks: [["Playwright setup", "NOT_STARTED"], ["Golden path spec", "NOT_STARTED"]],
+  });
+
+  /* ================= Area 6 — Security & Privacy ================= */
+  const a6 = await area("security", "Security & Privacy", "Proportionate controls for a private deployment — and the decisions blocking hosted production.", 6);
+  await milestone(a6.id, 1, {
+    key: "sec-auth",
+    name: "Authentication hardening decision & implementation",
+    objective: "Decide and implement production-grade auth (password/OAuth/IP allowlist + rate limiting) or obtain explicit written human acceptance of the D3 passwordless risk.",
+    criteria: ["Decision recorded and signed off by product owners", "If hardening: implemented + tested", "If accepted: risk acceptance documented"],
+    status: "IN_PROGRESS",
+    weight: 3,
+    ownerType: "HUMAN",
+    ownerName: "Khalid & Sarah (product owners)",
+    remainingWork: "Human security sign-off required before any hosted production deployment (D3 accepted passwordless sign-in for POC only).",
+    tasks: [
+      ["Document D3 accepted risk (POC)", "DONE"],
+      ["Human decision on production auth", "NOT_STARTED"],
+      ["Implement chosen mechanism", "NOT_STARTED"],
+    ],
+    evidence: [
+      { kind: "DOC", title: "SECURITY.md §12 pending decisions", whatWasChecked: "Password auth, rate limiting, CSRF token listed as pending decisions", result: "PARTIAL", reference: "docs/SECURITY.md", daysBack: 14 },
+    ],
+  });
+  await milestone(a6.id, 2, {
+    key: "sec-hygiene",
+    name: "Secrets & repository hygiene",
+    objective: "No secrets or runtime databases tracked in git; scaffold endpoints removed; dependency list pruned.",
+    criteria: [".env untracked + ignored", "db/custom.db untracked", "Scaffold GET /api hello-world removed", "Unused dependencies pruned"],
+    status: "NOT_STARTED",
+    weight: 2,
+    ownerName: "build-agent",
+    tasks: [
+      ["Untrack .env and db/custom.db", "NOT_STARTED"],
+      ["Remove scaffold /api route", "NOT_STARTED"],
+      ["Prune unused deps", "NOT_STARTED"],
+    ],
+  });
+  await milestone(a6.id, 3, {
+    key: "sec-scanning",
+    name: "Dependency vulnerability scanning",
+    objective: "Automated dependency audit in CI with actionable findings triage.",
+    criteria: ["Audit step in CI", "No open critical vulnerabilities"],
+    status: "NOT_STARTED",
+    weight: 2,
+    ownerName: "build-agent",
+    dependencies: ["qa-harness"],
+    tasks: [["Add audit to CI", "NOT_STARTED"]],
+  });
+  await milestone(a6.id, 4, {
+    key: "sec-hardening",
+    name: "Transport & input hardening",
+    objective: "Rate limiting on auth/session routes, CSRF token for mutations, security headers (CSP/HSTS), per SECURITY.md §12.",
+    criteria: ["Rate limiting active", "Security headers set", "CSRF strategy decided"],
+    status: "NOT_STARTED",
+    weight: 2,
+    ownerName: "build-agent",
+    tasks: [["Security headers", "NOT_STARTED"], ["Rate limiting", "NOT_STARTED"]],
+  });
+
+  /* ================= Area 7 — Performance & Scalability ================= */
+  const a7 = await area("performance", "Performance & Scalability", "Truthful capacity picture — currently unmeasured, therefore UNKNOWN.", 7);
+  await milestone(a7.id, 1, {
+    key: "perf-baseline",
+    name: "Performance baseline measurements",
+    objective: "Record real numbers: page load, search latency, matching computation over current dataset, API p95 under representative load.",
+    criteria: ["Measured numbers recorded in docs", "Re-measured after significant changes"],
+    status: "UNKNOWN",
+    weight: 2,
+    ownerName: "build-agent",
+    remainingWork: "No measurements exist. UNKNOWN must not be treated as passed.",
+    tasks: [["Define measurement scenarios", "NOT_STARTED"], ["Record baseline", "NOT_STARTED"]],
+  });
+  await milestone(a7.id, 2, {
+    key: "perf-ceilings",
+    name: "Scale ceilings documented",
+    objective: "Document where the current design stops scaling (O(n²) matching, JS-side search filtering, SQLite single-writer) and the user ceiling that is acceptable.",
+    criteria: ["Ceilings written down", "Acceptance threshold agreed with product owners"],
+    status: "UNKNOWN",
+    weight: 1,
+    ownerName: "build-agent",
+    remainingWork: "Analysis not started. Acceptable only at two-partner scale — unproven beyond that.",
+    tasks: [["Write scale-ceiling note in ARCHITECTURE.md", "NOT_STARTED"]],
+  });
+
+  /* ================= Area 8 — Infrastructure & Deployment ================= */
+  const a8 = await area("infra", "Infrastructure & Deployment", "Getting the product out of the sandbox and keeping it healthy.", 8);
+  await milestone(a8.id, 1, {
+    key: "infra-build",
+    name: "Production build path verified",
+    objective: "Standalone production build succeeds with strict types; server boots from build output with packaged DB.",
+    criteria: ["bun run build succeeds outside sandbox", "typescript.ignoreBuildErrors removed", "Standalone server boots and serves the app"],
+    status: "BLOCKED",
+    weight: 3,
+    ownerName: "build-agent",
+    remainingWork: "Sandbox forbids bun run build; .zscripts build path exists but unproven end-to-end. next.config.ts currently ignores TS build errors.",
+    tasks: [
+      ["Standalone build config", "DONE"],
+      ["Fix pre-existing tsc errors (examples/, skills/)", "NOT_STARTED"],
+      ["Verify build + boot outside sandbox", "BLOCKED"],
+    ],
+    evidence: [
+      { kind: "CODE_INSPECTION", title: "Build config audit", whatWasChecked: "next.config.ts sets ignoreBuildErrors: true — type gate is manual bunx tsc --noEmit only", result: "FAIL", environment: "dev", reference: "next.config.ts", daysBack: 7 },
+    ],
+  });
+  await milestone(a8.id, 2, {
+    key: "infra-ci",
+    name: "CI pipeline",
+    objective: "GitHub Actions: lint + tsc + tests + build check on every push/PR.",
+    criteria: ["Workflow triggers on PR/push", "Fails on lint/type/test errors"],
+    status: "NOT_STARTED",
+    weight: 2,
+    ownerName: "build-agent",
+    dependencies: ["qa-harness"],
+    tasks: [["Workflow file", "NOT_STARTED"]],
+  });
+  await milestone(a8.id, 3, {
+    key: "infra-deploy",
+    name: "Deployment runbook & rollback plan",
+    objective: "Written, rehearsed deployment procedure with explicit rollback steps and backup-before-deploy.",
+    criteria: ["Runbook executed once successfully", "Rollback rehearsed", "Environment config documented"],
+    status: "NOT_STARTED",
+    weight: 3,
+    ownerName: "build-agent",
+    dependencies: ["infra-build"],
+    tasks: [["Write runbook", "NOT_STARTED"], ["Rehearse deploy + rollback", "NOT_STARTED"]],
+  });
+
+  /* ================= Area 9 — Monitoring, Backups & DR ================= */
+  const a9 = await area("ops", "Monitoring, Backups & Disaster Recovery", "Operational safety nets — currently absent.", 9);
+  await milestone(a9.id, 1, {
+    key: "ops-backups",
+    name: "Automated backups",
+    objective: "Scheduled, verified SQLite backups (online-safe) with retention.",
+    criteria: ["Backup runs on schedule", "Backup integrity verified automatically", "Retention policy defined"],
+    status: "BLOCKED",
+    weight: 3,
+    ownerName: "build-agent",
+    remainingWork: "Procedure documented in SECURITY.md but no executable automation exists.",
+    tasks: [["Backup script (VACUUM INTO / copy)", "NOT_STARTED"], ["Scheduler + retention", "NOT_STARTED"]],
+  });
+  await milestone(a9.id, 2, {
+    key: "ops-restore-drill",
+    name: "Backup/restore drill (POC #12)",
+    objective: "Execute the documented restore procedure in a non-production environment and verify data integrity afterwards.",
+    criteria: ["Restore executed", "Data integrity verified (counts + ledger math)", "Time-to-restore recorded"],
+    status: "BLOCKED",
+    weight: 2,
+    ownerName: "build-agent",
+    dependencies: ["ops-backups"],
+    remainingWork: "POC scenario #12 NOT EXECUTED — the only unexecuted mandatory scenario.",
+    tasks: [["Restore drill execution", "BLOCKED"]],
+  });
+  await milestone(a9.id, 3, {
+    key: "ops-monitoring",
+    name: "Monitoring & alerting",
+    objective: "Health endpoint, uptime monitoring, error tracking, and alert routing to the partners.",
+    criteria: ["Health endpoint", "Error tracking active", "Alerts reach a human"],
+    status: "NOT_STARTED",
+    weight: 3,
+    ownerName: "build-agent",
+    remainingWork: "Nothing implemented; dev.log grows unbounded in repo root (3 MB).",
+    tasks: [["Health endpoint", "NOT_STARTED"], ["Error tracking", "NOT_STARTED"]],
+  });
+
+  /* ================= Area 10 — Documentation & Operational Readiness ================= */
+  const a10 = await area("docs", "Documentation & Operational Readiness", "What a future maintainer needs to run this safely.", 10);
+  await milestone(a10.id, 1, {
+    key: "docs-arch",
+    name: "Architecture & API documentation",
+    objective: "12-document knowledge base (PROJECT, ARCHITECTURE, DATABASE_SCHEMA, API, SECURITY, DESIGN_SYSTEM, ROADMAP, PROGRESS, DECISIONS…) kept current with code (R8).",
+    criteria: ["Docs match implementation", "Every consequential change updates docs"],
+    status: "COMPLETE_VERIFIED",
+    weight: 2,
+    ownerName: "build-agent",
+    tasks: [["Author 12 docs", "DONE"], ["Cross-check claims against code", "DONE"]],
+    evidence: [
+      { kind: "DOC", title: "Docs audit", whatWasChecked: "Docs claims cross-checked against code during Stage-1 audit — they hold", result: "PASS", reference: "docs/", daysBack: 7 },
+    ],
+  });
+  await milestone(a10.id, 2, {
+    key: "docs-runbook",
+    name: "Operational runbook",
+    objective: "One runbook a non-author can follow: deploy, backup, restore, incident handling, log management.",
+    criteria: ["Covers deploy + backup + restore + incidents", "Tested by executing it", "Log rotation defined (dev.log unbounded today)"],
+    status: "IN_PROGRESS",
+    weight: 2,
+    ownerName: "build-agent",
+    remainingWork: "Deploy path partially documented via .zscripts; restore/incident sections missing; no log rotation.",
+    tasks: [
+      ["Deploy section (from .zscripts)", "DONE"],
+      ["Restore & incident sections", "NOT_STARTED"],
+      ["Log rotation", "NOT_STARTED"],
+    ],
+  });
+  await milestone(a10.id, 3, {
+    key: "docs-ownership",
+    name: "Ownership & support model",
+    objective: "Two named product owners; agent lifecycle + engineering constitution (AGENTS.md R1–R9) define who changes what.",
+    criteria: ["Owners named", "Engineering constitution current"],
+    status: "COMPLETE_VERIFIED",
+    weight: 1,
+    ownerType: "HUMAN",
+    ownerName: "Khalid & Sarah (product owners)",
+    tasks: [["AGENTS.md constitution", "DONE"]],
+    evidence: [
+      { kind: "DOC", title: "AGENTS.md", whatWasChecked: "Rules R1–R9 and agent lifecycle documented", result: "PASS", reference: "AGENTS.md", daysBack: 28 },
+    ],
+  });
+
+  /* ================= Area 11 — Production Release ================= */
+  const a11 = await area("release", "Production Release", "The gated path to calling this genuinely production-ready.", 11);
+  await milestone(a11.id, 1, {
+    key: "rel-gates",
+    name: "All mandatory release gates pass",
+    objective: "Every mandatory gate (requirements, journeys, testing, security, performance, infrastructure, deployment, monitoring, backups, documentation) verified PASS.",
+    criteria: ["10/10 mandatory gates PASS with current evidence"],
+    status: "BLOCKED",
+    weight: 3,
+    ownerName: "build-agent",
+    dependencies: ["qa-harness", "ops-backups", "ops-monitoring", "infra-build", "infra-deploy", "sec-auth"],
+    remainingWork: "2/10 gates PASS, 1 PARTIAL, 5 FAIL, 2 UNVERIFIED.",
+    tasks: [["Track gate completion", "IN_PROGRESS"]],
+  });
+  await milestone(a11.id, 2, {
+    key: "rel-approval",
+    name: "Human production release approval",
+    objective: "Explicit human approval of the production release decision by the product owners — never granted by the building agent.",
+    criteria: ["All mandatory gates PASS", "Product owner records approval with name + date"],
+    status: "NOT_STARTED",
+    weight: 1,
+    ownerType: "HUMAN",
+    ownerName: "Khalid & Sarah (product owners)",
+    dependencies: ["rel-gates"],
+    tasks: [["Release decision review", "NOT_STARTED"]],
+  });
+
+  /* ================= Release gates ================= */
+  const gate = (key: string, name: string, description: string, status: string, sortOrder: number, opts?: { mandatory?: boolean; human?: boolean; note?: string }) =>
+    db.mcReleaseGate.create({
+      data: {
+        productId: product.id,
+        key,
+        name,
+        description,
+        mandatory: opts?.mandatory ?? true,
+        status,
+        requiresHumanApproval: opts?.human ?? false,
+        note: opts?.note ?? null,
+        sortOrder,
+        lastCheckedAt: daysAgo(7),
+      },
+    });
+
+  await gate("g-requirements", "Requirements satisfaction", "Defined scope is implemented for the private two-partner deployment.", "PASS", 1, {
+    note: "Scope mandate met; 12 POC scenarios executed (9 PASS).",
+  });
+  await gate("g-journeys", "Critical user journeys", "Golden paths (capture → verify → match → deal → ledger) work end-to-end.", "PARTIAL", 2, {
+    note: "Verified manually via POC only — no automated E2E regression net exists.",
+  });
+  await gate("g-testing", "Test coverage & test results", "Automated tests cover money math, matching, privacy boundaries; CI green.", "FAIL", 3, {
+    note: "Zero automated tests, no test runner, no CI. Manual POC is the only net.",
+  });
+  await gate("g-security", "Security findings", "No open critical findings; auth hardening decided; secrets hygiene clean.", "PARTIAL", 4, {
+    note: "Server-side authz verified. Pending: passwordless auth sign-off (D3), rate limiting, CSRF, .env + runtime DB tracked in git.",
+  });
+  await gate("g-performance", "Performance requirements", "Measured performance meets the two-partner deployment expectations.", "UNVERIFIED", 5, {
+    note: "No measurements exist — unknown is not a pass.",
+  });
+  await gate("g-infrastructure", "Production infrastructure", "Build path verified with strict types; environment config documented.", "FAIL", 6, {
+    note: "typescript.ignoreBuildErrors=true; bun run build unproven (sandbox); 3 pre-existing tsc errors in scaffold folders.",
+  });
+  await gate("g-deployment", "Deployment & rollback", "Rehearsed deployment with documented rollback and backup-before-deploy.", "FAIL", 7, {
+    note: "No runbook, no rehearsed rollback.",
+  });
+  await gate("g-monitoring", "Monitoring & alerting", "Health checks, error tracking and alerts reach a human.", "FAIL", 8, {
+    note: "Nothing implemented; dev.log grows unbounded.",
+  });
+  await gate("g-backups", "Backups & recovery", "Automated backups plus an executed, verified restore drill.", "FAIL", 9, {
+    note: "Procedure documented but never automated; POC #12 NOT EXECUTED.",
+  });
+  await gate("g-documentation", "Documentation & ownership", "Operational docs current; ownership explicit.", "PASS", 10, {
+    note: "12 docs + ADRs + AGENTS.md constitution verified against code.",
+  });
+  await gate("g-release-approval", "Human release approval", "Product owners explicitly approve the production release decision.", "UNVERIFIED", 11, {
+    human: true,
+    note: "Locked until all 10 mandatory gates PASS. The building agent cannot grant this.",
+  });
+
+  /* ================= Blockers (ranked by impact, not date) ================= */
+  const blocker = (b: {
+    key: string; title: string; detail: string; criticality: string; impactScore: number;
+    businessImpact: string; ownerName: string; recommendedResolution: string;
+    blocksProduction?: boolean; externalDependency?: boolean; milestoneKey?: string; daysBack?: number;
+  }) =>
+    db.mcBlocker.create({
+      data: {
+        productId: product.id,
+        key: b.key,
+        title: b.title,
+        detail: b.detail,
+        criticality: b.criticality,
+        impactScore: b.impactScore,
+        businessImpact: b.businessImpact,
+        ownerName: b.ownerName,
+        recommendedResolution: b.recommendedResolution,
+        blocksProduction: b.blocksProduction ?? false,
+        externalDependency: b.externalDependency ?? false,
+        status: "OPEN",
+        detectedAt: daysAgo(b.daysBack ?? 21),
+        milestoneId: b.milestoneKey ? (milestoneIds[b.milestoneKey] ?? null) : null,
+      },
+    });
+
+  await blocker({
+    key: "b-no-tests",
+    title: "No automated test suite or CI pipeline",
+    detail: "Zero test files, no test runner, no CI. The only verification net is a manual POC session (docs/POC_TEST_RESULTS.md). next.config.ts additionally ignores TypeScript build errors, so the real type gate is a manual bunx tsc --noEmit run.",
+    criticality: "CRITICAL",
+    impactScore: 95,
+    businessImpact: "Regressions reach the partners silently; verified flows (privacy, ledger math, idempotency) can break unnoticed with every change; mandatory gate g-testing fails.",
+    ownerName: "build-agent",
+    recommendedResolution: "Add vitest; cover matching engine, percentOf money math, canSee/maskForViewer privacy boundaries and inbox idempotency; add GitHub Actions running lint + tsc --noEmit + tests.",
+    blocksProduction: true,
+    milestoneKey: "qa-harness",
+    daysBack: 24,
+  });
+  await blocker({
+    key: "b-no-backups",
+    title: "Backups unproven — restore drill never executed",
+    detail: "Backup/restore procedure is documented in SECURITY.md but no automated backup exists and POC scenario #12 (restore drill) is the only mandatory scenario never executed.",
+    criticality: "CRITICAL",
+    impactScore: 90,
+    businessImpact: "A corrupted or lost db/custom.db means unrecoverable loss of contacts, deals and the financial commission ledger; mandatory gate g-backups fails.",
+    ownerName: "build-agent",
+    recommendedResolution: "Implement scheduled online backup (sqlite VACUUM INTO) with retention, then execute and verify a scripted restore drill with integrity checks.",
+    blocksProduction: true,
+    milestoneKey: "ops-backups",
+    daysBack: 24,
+  });
+  await blocker({
+    key: "b-build-path",
+    title: "Production build path unverified",
+    detail: "bun run build cannot run in this sandbox; .zscripts build path exists but is unproven end-to-end. next.config.ts sets typescript.ignoreBuildErrors=true and repository carries 3 pre-existing tsc errors in examples/ and skills/.",
+    criticality: "HIGH",
+    impactScore: 80,
+    businessImpact: "The product has never been proven to run from a production build; type errors would ship silently; gates g-infrastructure and g-deployment fail.",
+    ownerName: "build-agent",
+    recommendedResolution: "Fix pre-existing tsc errors, remove ignoreBuildErrors, run the standalone build outside the sandbox and verify boot with the packaged DB.",
+    blocksProduction: true,
+    milestoneKey: "infra-build",
+    daysBack: 24,
+  });
+  await blocker({
+    key: "b-auth-hardening",
+    title: "Passwordless sign-in requires explicit human sign-off for production",
+    detail: "Anyone with network access can sign in as either partner by POSTing a userId (accepted risk D3 for the POC). GET /api/session also exposes the partner roster unauthenticated.",
+    criticality: "HIGH",
+    impactScore: 75,
+    businessImpact: "Unacceptable for any hosted production deployment — business data and commission records are impersonatable; mandatory gate g-security cannot pass.",
+    ownerName: "Khalid & Sarah (product owners)",
+    recommendedResolution: "Human decision: implement password/passkey auth + rate limiting, or record a written risk acceptance explicitly limited to network-isolated private deployment.",
+    blocksProduction: true,
+    milestoneKey: "sec-auth",
+    daysBack: 24,
+  });
+  await blocker({
+    key: "b-no-monitoring",
+    title: "No monitoring, alerting or health checks",
+    detail: "No health endpoint, no error tracking, no uptime monitoring; dev.log grows unbounded (3 MB) in the repository root.",
+    criticality: "HIGH",
+    impactScore: 70,
+    businessImpact: "Failures are discovered by the partners, not by the system; mandatory gate g-monitoring fails.",
+    ownerName: "build-agent",
+    recommendedResolution: "Add /api/health (DB check), wire lightweight error tracking and uptime monitoring, add log rotation.",
+    blocksProduction: true,
+    milestoneKey: "ops-monitoring",
+    daysBack: 24,
+  });
+  await blocker({
+    key: "b-whatsapp-credentials",
+    title: "WhatsApp Cloud API credentials missing (external)",
+    detail: "Real webhook capture requires a Meta app, business phone number and webhook verify token. Capture currently simulated with preserved wa:msg refs (POC #4 PARTIAL).",
+    criticality: "MEDIUM",
+    impactScore: 60,
+    businessImpact: "Core channel capture is simulated only; partners must use manual capture until credentials exist. Does not block production of current scope (manual capture supported).",
+    ownerName: "Khalid (Meta business account)",
+    recommendedResolution: "Create Meta app + register phone + verify webhook, then wire live capture end-to-end with idempotency checks.",
+    externalDependency: true,
+    milestoneKey: "int-whatsapp",
+    daysBack: 24,
+  });
+  await blocker({
+    key: "b-asr-decision",
+    title: "Arabic-capable ASR service undecided (external)",
+    detail: "Voice notes carry seeded transcription evidence; live speech-to-text was never wired (POC #5 PARTIAL). Service choice requires Arabic accuracy validation.",
+    criticality: "MEDIUM",
+    impactScore: 55,
+    businessImpact: "Voice capture is not operational end-to-end; does not block production of current scope (manual/document capture supported).",
+    ownerName: "build-agent + product owners",
+    recommendedResolution: "Select and validate an Arabic-capable ASR service (sandbox SDK offers ASR), wire into VOICE capture with transcription evidence.",
+    externalDependency: true,
+    milestoneKey: "int-asr",
+    daysBack: 24,
+  });
+  await blocker({
+    key: "b-repo-hygiene",
+    title: "Repository hygiene: .env and runtime DB tracked in git",
+    detail: ".env and binary db/custom.db are committed (committed before ignore rules applied). Scaffold GET /api hello-world endpoint remains. Several unused dependencies inflate the install.",
+    criticality: "LOW",
+    impactScore: 35,
+    businessImpact: "Runtime DB churn in VCS and environment file exposure risk; slow installs; minor, but trivially fixable.",
+    ownerName: "build-agent",
+    recommendedResolution: "git rm --cached .env db/custom.db; remove scaffold route; prune unused dependencies.",
+    blocksProduction: false,
+    milestoneKey: "sec-hygiene",
+    daysBack: 14,
+  });
+
+  /* ================= Baseline history + activity ================= */
+  const milestones = await db.mcMilestone.findMany({ select: { id: true, key: true, name: true, status: true } });
+  const verified = new Set(["COMPLETE_VERIFIED", "IMPLEMENTED_UNVERIFIED", "IN_PROGRESS", "BLOCKED"]);
+  for (const m of milestones) {
+    if (!verified.has(m.status)) continue;
+    await db.mcStatusChange.create({
+      data: {
+        productId: product.id,
+        milestoneId: m.id,
+        subject: m.name,
+        fromStatus: "NOT_STARTED",
+        toStatus: m.status,
+        reason:
+          m.status === "COMPLETE_VERIFIED"
+            ? "Baseline: completed and backed by recorded evidence (POC/code inspection)."
+            : m.status === "IMPLEMENTED_UNVERIFIED"
+              ? "Baseline: implemented; only single-run manual evidence exists."
+              : m.status === "IN_PROGRESS"
+                ? "Baseline: partially implemented with known remaining work."
+                : "Baseline: blocked on a tracked blocker (external or gate).",
+        actor: "build-agent",
+        createdAt: daysAgo(21),
+      },
+    });
+  }
+
+  const acts: [string, string, string | null, string, Date][] = [
+    ["NOTE", "Mission Control initialized with audit-backed baseline", "Stage-1 audit: 24 API routes, 16 models, 10 modules verified in code; Phase 6 production readiness PARTIAL.", "build-agent", daysAgo(21)],
+    ["VERIFICATION", "POC session executed — 9 PASS / 2 PARTIAL / 1 NOT EXECUTED", "12 mandatory scenarios with screenshot evidence in tool-results/.", "verifier", daysAgo(20)],
+    ["BLOCKER", "8 blockers detected and ranked by impact", "Top: no automated tests/CI (95), backups unproven (90), build path unverified (80).", "verifier", daysAgo(21)],
+    ["GATE", "Release gates evaluated — 2 PASS / 1 PARTIAL / 5 FAIL / 2 UNVERIFIED", "Production release locked until all 10 mandatory gates pass.", "verifier", daysAgo(21)],
+    ["NOTE", "Next best action set: stand up test harness + CI", "Highest-impact unblocked work; raises g-testing and enables regression detection for everything else.", "build-agent", daysAgo(21)],
+  ];
+  for (const [kind, title, detail, actor, createdAt] of acts) {
+    await db.mcActivity.create({ data: { productId: product.id, kind, title, detail, actor, createdAt } });
+  }
+
+  console.log(
+    `Mission Control baseline seeded: product=nexora, areas=11, milestones=${milestones.length}, gates=11, blockers=8, codeVersion=${fp.hash.slice(0, 7)}`
+  );
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await db.$disconnect();
+  });

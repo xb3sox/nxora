@@ -285,3 +285,204 @@ model AuditLog {
 
   @@index([entity, entityId])
 }
+
+// ============================================================
+// Mission Control — persistent product delivery & readiness state.
+// Four separated responsibilities:
+//   A) agents execute work            → the NEXORA app itself
+//   B) verification validates results → McVerification (probe runs)
+//   C) persistent state               → McProduct / McArea / McMilestone /
+//                                        McTask / McEvidence / McBlocker /
+//                                        McReleaseGate / McStatusChange / McActivity
+//   D) Mission Control UI             → /api/mission-control/* + floating widget & panel
+// Conversation memory is never the source of truth; this schema is.
+// ============================================================
+
+model McProduct {
+  id                 String    @id @default(cuid())
+  key                String    @unique // "nexora"
+  name               String
+  tagline            String
+  currentActivity    String?   // one-line "what is happening now"
+  codeVersion        String?   // fingerprint of key sources at last reconciliation
+  lastReconciledAt   DateTime?
+  lastAuditWatermark Int       @default(0) // AuditLog count at last reconciliation
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  areas              McArea[]
+  gates              McReleaseGate[]
+  blockers           McBlocker[]
+  activities         McActivity[]
+  statusChanges      McStatusChange[]
+}
+
+model McArea {
+  id          String   @id @default(cuid())
+  productId   String
+  key         String
+  name        String
+  description String
+  sortOrder   Int
+  product     McProduct @relation(fields: [productId], references: [id])
+  milestones  McMilestone[]
+
+  @@unique([productId, key])
+  @@index([productId])
+}
+
+// status: COMPLETE_VERIFIED | IMPLEMENTED_UNVERIFIED | IN_PROGRESS | BLOCKED | NOT_STARTED | UNKNOWN | NOT_APPLICABLE
+model McMilestone {
+  id                 String   @id @default(cuid())
+  areaId             String
+  key                String   @unique
+  name               String
+  objective          String
+  acceptanceCriteria String   @default("[]") // JSON string[]
+  status             String   @default("NOT_STARTED")
+  weight             Int      @default(1)
+  ownerType          String   @default("AGENT") // AGENT | HUMAN | JOINT
+  ownerName          String
+  remainingWork      String?
+  dependencies       String   @default("[]") // JSON string[] of milestone keys
+  scopeKeys          String   @default("[]") // JSON string[] of source patterns — evidence staleness + regression scope
+  sortOrder          Int
+  updatedAt          DateTime @updatedAt
+  area               McArea   @relation(fields: [areaId], references: [id])
+  tasks              McTask[]
+  evidence           McEvidence[]
+  verifications      McVerification[]
+  statusChanges      McStatusChange[]
+  blockers           McBlocker[]
+
+  @@index([areaId])
+  @@index([status])
+}
+
+model McTask {
+  id          String   @id @default(cuid())
+  milestoneId String
+  title       String
+  status      String   @default("NOT_STARTED") // DONE | IN_PROGRESS | NOT_STARTED | BLOCKED | NOT_APPLICABLE
+  sortOrder   Int
+  milestone   McMilestone @relation(fields: [milestoneId], references: [id])
+
+  @@index([milestoneId])
+}
+
+// Human/agent-produced artifacts that justify a milestone state.
+model McEvidence {
+  id             String   @id @default(cuid())
+  milestoneId    String
+  kind           String   // POC_RUN | CODE_INSPECTION | DOC | SCREENSHOT | TEST_RUN | PROBE
+  title          String
+  whatWasChecked String
+  result         String   // PASS | PARTIAL | FAIL | UNKNOWN
+  commit         String?
+  environment    String   // dev | poc-sandbox | preview | production
+  reference      String?  // file path / doc anchor / screenshot name
+  scopeKeys      String   @default("[]") // JSON — when any of these sources change, evidence goes OUTDATED
+  status         String   @default("CURRENT") // CURRENT | OUTDATED
+  recordedAt     DateTime @default(now())
+  milestone      McMilestone @relation(fields: [milestoneId], references: [id])
+
+  @@index([milestoneId])
+  @@index([status])
+}
+
+// Independent machine-run verification records (never the building agent vouching for itself).
+model McVerification {
+  id             String   @id @default(cuid())
+  milestoneId    String?
+  gateId         String?
+  probeKey       String
+  whatWasChecked String
+  result         String   // PASS | FAIL | SKIP | ERROR
+  detail         String?
+  commit         String?
+  environment    String   @default("dev")
+  reference      String?
+  createdAt      DateTime @default(now())
+  milestone      McMilestone?   @relation(fields: [milestoneId], references: [id])
+  gate           McReleaseGate? @relation(fields: [gateId], references: [id])
+
+  @@index([milestoneId])
+  @@index([gateId])
+  @@index([probeKey])
+}
+
+model McBlocker {
+  id                    String   @id @default(cuid())
+  productId             String
+  milestoneId           String?
+  key                   String   @unique
+  title                 String
+  detail                String
+  criticality           String   // CRITICAL | HIGH | MEDIUM | LOW
+  impactScore           Int      // 0..100 — ranked by actual impact, not creation date
+  businessImpact        String
+  ownerName             String
+  recommendedResolution String
+  blocksProduction      Boolean  @default(false)
+  externalDependency    Boolean  @default(false) // blocked on an external party, not local work
+  status                String   @default("OPEN") // OPEN | IN_PROGRESS | RESOLVED | WAIVED
+  detectedAt            DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  product               McProduct @relation(fields: [productId], references: [id])
+  milestone             McMilestone? @relation(fields: [milestoneId], references: [id])
+
+  @@index([productId, status])
+}
+
+model McReleaseGate {
+  id                    String    @id @default(cuid())
+  productId             String
+  key                   String    @unique
+  name                  String
+  description           String
+  mandatory             Boolean   @default(true)
+  status                String    @default("UNVERIFIED") // PASS | FAIL | PARTIAL | UNVERIFIED | NOT_APPLICABLE
+  requiresHumanApproval Boolean   @default(false)
+  approvedBy            String?
+  approvedAt            DateTime?
+  note                  String?
+  sortOrder             Int
+  lastCheckedAt         DateTime?
+  product               McProduct @relation(fields: [productId], references: [id])
+  verifications         McVerification[]
+
+  @@index([productId])
+}
+
+// Append-only history of every meaningful state transition.
+model McStatusChange {
+  id          String   @id @default(cuid())
+  productId   String
+  milestoneId String?
+  blockerId   String?
+  gateId      String?
+  subject     String
+  fromStatus  String
+  toStatus    String
+  reason      String
+  actor       String   // "verifier" | "build-agent" | "human"
+  createdAt   DateTime @default(now())
+  product     McProduct @relation(fields: [productId], references: [id])
+  milestone   McMilestone? @relation(fields: [milestoneId], references: [id])
+
+  @@index([productId])
+  @@index([milestoneId])
+}
+
+model McActivity {
+  id        String   @id @default(cuid())
+  productId String
+  kind      String   // VERIFICATION | STATUS_CHANGE | RECONCILIATION | BLOCKER | GATE | NOTE | AUDIT_DETECTED
+  title     String
+  detail    String?
+  actor     String
+  createdAt DateTime @default(now())
+  product   McProduct @relation(fields: [productId], references: [id])
+
+  @@index([productId])
+  @@index([createdAt])
+}
