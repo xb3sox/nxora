@@ -1,0 +1,42 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { requireUser, handleError, HttpError } from '@/lib/session'
+import { audit } from '@/lib/audit'
+
+/** GET /api/tasks — assignee-scoped action center. */
+export async function GET(req: NextRequest) {
+  try {
+    const user = await requireUser(req)
+    const status = req.nextUrl.searchParams.get('status')
+    const rows = await db.task.findMany({
+      where: {
+        OR: [{ assigneeId: user.id }, { createdById: user.id }],
+      },
+      orderBy: [{ status: 'asc' }, { dueAt: 'asc' }],
+    })
+    const visible = status && status !== 'ALL' ? rows.filter(t => t.status === status) : rows
+    return NextResponse.json({ tasks: visible })
+  } catch (e) { return handleError(e) }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const user = await requireUser(req)
+    const body = await req.json()
+    if (!body?.title?.trim()) throw new HttpError(400, 'Title is required')
+    const task = await db.task.create({
+      data: {
+        title: body.title.trim(),
+        notes: body.notes?.trim() || null,
+        dueAt: body.dueAt ? new Date(body.dueAt) : null,
+        priority: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'].includes(body.priority) ? body.priority : 'MEDIUM',
+        assigneeId: body.assigneeId || user.id,
+        createdById: user.id,
+        relatedType: body.relatedType || null,
+        relatedId: body.relatedId || null,
+      },
+    })
+    await audit(user.id, 'task.create', 'Task', task.id, { title: task.title })
+    return NextResponse.json({ task }, { status: 201 })
+  } catch (e) { return handleError(e) }
+}

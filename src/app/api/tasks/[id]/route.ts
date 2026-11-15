@@ -1,0 +1,48 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { requireUser, handleError, HttpError } from '@/lib/session'
+import { audit } from '@/lib/audit'
+
+async function visibleTask(id: string, userId: string) {
+  const task = await db.task.findUnique({ where: { id } })
+  if (!task || (task.assigneeId !== userId && task.createdById !== userId)) throw new HttpError(404, 'Not found')
+  return task
+}
+
+export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await requireUser(req)
+    const { id } = await ctx.params
+    const task = await visibleTask(id, user.id)
+    const body = await req.json()
+    const data: Record<string, unknown> = {}
+    if (body.status === 'DONE') {
+      data.status = 'DONE'
+      data.completedAt = new Date()
+    } else if (body.status === 'OPEN') {
+      data.status = 'OPEN'
+      data.completedAt = null
+    }
+    if (body.title?.trim()) data.title = body.title.trim()
+    if ('priority' in body && ['LOW', 'MEDIUM', 'HIGH', 'URGENT'].includes(body.priority)) data.priority = body.priority
+    if ('dueAt' in body) data.dueAt = body.dueAt ? new Date(body.dueAt) : null
+    if (Object.keys(data).length === 0) throw new HttpError(400, 'Nothing to update')
+    // Only the assignee can complete/reopen a task.
+    if ('status' in data && task.assigneeId !== user.id) throw new HttpError(403, 'Only the assignee can change completion')
+    const updated = await db.task.update({ where: { id }, data })
+    await audit(user.id, 'task.update', 'Task', id, { changed: Object.keys(data) })
+    return NextResponse.json({ task: updated })
+  } catch (e) { return handleError(e) }
+}
+
+export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  try {
+    const user = await requireUser(req)
+    const { id } = await ctx.params
+    const task = await visibleTask(id, user.id)
+    if (task.createdById !== user.id && task.assigneeId !== user.id) throw new HttpError(403, 'Forbidden')
+    await db.task.delete({ where: { id } })
+    await audit(user.id, 'task.delete', 'Task', id, {})
+    return NextResponse.json({ ok: true })
+  } catch (e) { return handleError(e) }
+}

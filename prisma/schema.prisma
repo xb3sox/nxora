@@ -1,0 +1,287 @@
+// NEXORA — Data Architecture
+// Single authoritative source of business data (SQLite via Prisma).
+// Money is stored as integer minor units (halalas/cents) to guarantee decimal-safe math.
+// LedgerEntry and AuditLog are append-only (immutability enforced at the API layer).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  name           String
+  title          String   @default("Partner")
+  hue            Int      @default(220) // avatar hue
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  companies      Company[]     @relation("CompanyOwner")
+  contacts       Contact[]     @relation("ContactOwner")
+  opportunities  Opportunity[] @relation("OpportunityOwner")
+  inboxItems     InboxItem[]   @relation("InboxOwner")
+  deals          Deal[]        @relation("DealOwner")
+  tasks          Task[]        @relation("TaskAssignee")
+  dealParticipants    DealParticipant[]      @relation("DealParticipantUser")
+  commissionAgreements CommissionAgreement[] @relation("CommissionUser")
+  ledgerEntries        LedgerEntry[]         @relation("LedgerActor")
+  opportunityCollaborators OpportunityCollaborator[] @relation("OppCollaboratorUser")
+  auditLogs   AuditLog[] @relation("AuditUser")
+}
+
+model Company {
+  id         String   @id @default(cuid())
+  name       String
+  industry   String?
+  location   String?
+  website    String?
+  ownerId    String
+  visibility String   @default("SHARED") // PRIVATE | SHARED
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  contacts   Contact[]
+  owner      User     @relation("CompanyOwner", fields: [ownerId], references: [id])
+}
+
+model Contact {
+  id        String   @id @default(cuid())
+  name      String
+  title     String? // professional role
+  email     String?
+  phone     String?
+  city      String?
+  tags      String   @default("[]") // JSON array
+  notes     String? // private notes (owner only)
+  companyId String?
+  language  String   @default("EN") // EN | AR
+  ownerId   String
+  // PRIVATE = only owner. SHARED = both partners can view.
+  visibility String   @default("PRIVATE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  company   Company? @relation(fields: [companyId], references: [id])
+  owner     User     @relation("ContactOwner", fields: [ownerId], references: [id])
+  introTarget Introduction[] @relation("IntroTarget")
+  introVia    Introduction[] @relation("IntroVia")
+  opportunities   Opportunity[] @relation("OpportunityContact")
+  inboxItems      InboxItem[]   @relation("InboxContact")
+
+  @@index([ownerId])
+  @@index([companyId])
+}
+
+model Relationship {
+  id            String   @id @default(cuid())
+  fromContactId String
+  toContactId   String
+  kind          String   @default("colleague") // colleague | client | supplier | investor | friend | partner | other
+  strength      Int      @default(3) // 1..5
+  ownerUserId   String
+  note          String?
+  createdAt     DateTime @default(now())
+
+  @@index([fromContactId])
+  @@index([toContactId])
+}
+
+model Opportunity {
+  id          String   @id @default(cuid())
+  title       String
+  category    String   @default("OTHER") // BUYER | SELLER | INVESTOR | PARTNERSHIP | INTERMEDIARY | OTHER
+  description String?
+  requirements String? // structured: what we need
+  offer       String? // structured: what we provide
+  budgetCents Int? // decimal-safe
+  currency    String   @default("SAR")
+  location    String?
+  timeline    String?
+  status      String   @default("OPEN") // OPEN | MATCHED | NEGOTIATION | WON | LOST | ARCHIVED
+  priority    String   @default("MEDIUM") // LOW | MEDIUM | HIGH | URGENT
+  source      String?
+  ownerId     String
+  visibility  String   @default("PRIVATE") // PRIVATE | SHARED
+  contactId   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  owner       User     @relation("OpportunityOwner", fields: [ownerId], references: [id])
+  contact     Contact? @relation("OpportunityContact", fields: [contactId], references: [id])
+  collaborators OpportunityCollaborator[]
+  dealsAsOpportunity Deal[] @relation("DealOpportunity")
+
+  @@index([ownerId])
+  @@index([status])
+}
+
+model OpportunityCollaborator {
+  id            String   @id @default(cuid())
+  opportunityId String
+  userId        String
+  role          String   @default("COLLABORATOR") // COLLABORATOR | OBSERVER
+  createdAt     DateTime @default(now())
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id])
+  user          User        @relation("OppCollaboratorUser", fields: [userId], references: [id])
+
+  @@unique([opportunityId, userId])
+}
+
+model InboxItem {
+  id          String   @id @default(cuid())
+  channel     String   @default("MANUAL") // MANUAL | WHATSAPP | VOICE | EMAIL | DOCUMENT
+  senderName  String
+  senderInfo  String? // phone / email / account
+  subject     String?
+  content     String // original content preserved
+  originalRef String? // webhook id / message id / file name — used for dedup + idempotency
+  status      String   @default("NEW") // NEW | PROCESSED | ARCHIVED
+  contactId   String?
+  ownerId     String
+  receivedAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+  owner       User     @relation("InboxOwner", fields: [ownerId], references: [id])
+  contact     Contact? @relation("InboxContact", fields: [contactId], references: [id])
+
+  @@index([ownerId])
+  @@index([status])
+}
+
+model Evidence {
+  id          String   @id @default(cuid())
+  subjectType String // CONTACT | COMPANY | OPPORTUNITY | DEAL | INBOX
+  subjectId   String
+  kind        String   @default("note") // note | document | message | transcription | web
+  content     String
+  sourceRef   String? // pointer back to original message / doc / recording
+  origin      String   @default("USER_PROVIDED") // AI_EXTRACTED | USER_PROVIDED
+  // AI confidence is NOT verification.
+  status      String   @default("UNVERIFIED") // UNVERIFIED | VERIFIED | DISPUTED | OUTDATED
+  confidence  Int? // AI confidence 0..100, informational only
+  reviewerId  String?
+  verifiedAt  DateTime?
+  createdBy   String
+  createdAt   DateTime @default(now())
+
+  @@index([subjectType, subjectId])
+  @@index([status])
+}
+
+model Task {
+  id           String    @id @default(cuid())
+  title        String
+  notes        String?
+  dueAt        DateTime?
+  status       String    @default("OPEN") // OPEN | DONE
+  priority     String    @default("MEDIUM")
+  assigneeId   String
+  createdById  String
+  relatedType  String? // OPPORTUNITY | CONTACT | DEAL | INBOX
+  relatedId    String?
+  createdAt    DateTime  @default(now())
+  completedAt  DateTime?
+  assignee     User      @relation("TaskAssignee", fields: [assigneeId], references: [id])
+
+  @@index([assigneeId, status])
+}
+
+model Match {
+  id             String   @id @default(cuid())
+  opportunityAId String
+  opportunityBId String
+  score          Int // 0..100 deterministic score
+  reasons        String   @default("[]") // JSON: why it matches
+  missing        String   @default("[]") // JSON: missing information
+  status         String   @default("SUGGESTED") // SUGGESTED | ACCEPTED | DISMISSED
+  computedAt     DateTime @default(now())
+
+  @@unique([opportunityAId, opportunityBId])
+}
+
+model Deal {
+  id             String    @id @default(cuid())
+  title          String
+  opportunityId  String?
+  ownerId        String
+  counterparty   String?
+  valueCents     Int       @default(0)
+  currency       String    @default("SAR")
+  status         String    @default("ACTIVE") // ACTIVE | WON | SETTLED | LOST
+  createdAt      DateTime  @default(now())
+  closedAt       DateTime?
+  owner          User      @relation("DealOwner", fields: [ownerId], references: [id])
+  opportunity    Opportunity? @relation("DealOpportunity", fields: [opportunityId], references: [id])
+  participants   DealParticipant[]
+  agreements     CommissionAgreement[]
+  ledger         LedgerEntry[]
+}
+
+model DealParticipant {
+  id           String   @id @default(cuid())
+  dealId       String
+  userId       String
+  role         String   @default("CONTRIBUTOR") // LEAD | INTRODUCER | CONTRIBUTOR
+  sharePercent Int      @default(0) // integer percent
+  createdAt    DateTime @default(now())
+  deal         Deal @relation(fields: [dealId], references: [id])
+  user         User @relation("DealParticipantUser", fields: [userId], references: [id])
+
+  @@unique([dealId, userId])
+}
+
+model CommissionAgreement {
+  id        String   @id @default(cuid())
+  dealId    String
+  userId    String
+  percent   Int // integer percent, 0..100
+  basis     String   @default("collected") // collected | earned
+  status    String   @default("ACTIVE") // DRAFT | ACTIVE | SETTLED
+  createdAt DateTime @default(now())
+  deal      Deal @relation(fields: [dealId], references: [id])
+  user      User @relation("CommissionUser", fields: [userId], references: [id])
+
+  @@unique([dealId, userId])
+}
+
+// Append-only auditable financial ledger. Never updated, never deleted via API.
+model LedgerEntry {
+  id          String   @id @default(cuid())
+  dealId      String
+  type        String // EXPECTED | EARNED | PAYMENT | ADJUSTMENT | NOTE
+  amountCents Int
+  currency    String
+  note        String?
+  actorId     String
+  createdAt   DateTime @default(now())
+  deal        Deal @relation(fields: [dealId], references: [id])
+  actor       User @relation("LedgerActor", fields: [actorId], references: [id])
+
+  @@index([dealId])
+}
+
+model Introduction {
+  id              String   @id @default(cuid())
+  fromUserId      String
+  targetContactId String // the person we want to reach
+  viaContactId    String // the person who can introduce us
+  opportunityId   String?
+  message         String?
+  status          String   @default("REQUESTED") // REQUESTED | MADE | ACCEPTED | DECLINED
+  createdAt       DateTime @default(now())
+  target          Contact  @relation("IntroTarget", fields: [targetContactId], references: [id])
+  via             Contact  @relation("IntroVia", fields: [viaContactId], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String // e.g. contact.create, opportunity.share, ledger.append
+  entity    String
+  entityId  String?
+  meta      String   @default("{}") // JSON
+  createdAt DateTime @default(now())
+  user      User     @relation("AuditUser", fields: [userId], references: [id])
+
+  @@index([entity, entityId])
+}

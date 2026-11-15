@@ -1,0 +1,174 @@
+"use client";
+
+/** Typed fetch wrapper. Cookie-based session; JSON in/out; consistent errors. */
+export async function api<T = unknown>(
+  path: string,
+  init?: RequestInit & { json?: unknown }
+): Promise<T> {
+  const { json, ...rest } = init ?? {}
+  const res = await fetch(path, {
+    ...rest,
+    headers: {
+      ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(rest.headers ?? {}),
+    },
+    body: json !== undefined ? JSON.stringify(json) : rest.body,
+    credentials: "include",
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error((data as { error?: string }).error || `Request failed (${res.status})`)
+  }
+  return data as T
+}
+
+export interface Person {
+  id: string
+  name: string
+  title?: string | null
+  email?: string | null
+  phone?: string | null
+  city?: string | null
+  tags: string
+  notes?: string | null
+  companyId?: string | null
+  company?: { id: string; name: string } | null
+  language: string
+  ownerId: string
+  owner?: { id: string; name: string; hue: number }
+  visibility: "PRIVATE" | "SHARED"
+  updatedAt: string
+  createdAt: string
+}
+
+export interface CompanyRow {
+  id: string
+  name: string
+  industry?: string | null
+  location?: string | null
+  website?: string | null
+  ownerId: string
+  owner?: { id: string; name: string; hue: number }
+  visibility: string
+  contacts: Array<{ id: string; name: string; title?: string | null; visibility: string; ownerId: string }>
+}
+
+export interface Opportunity {
+  id: string
+  title: string
+  category: string
+  description?: string | null
+  requirements?: string | null
+  offer?: string | null
+  budgetCents?: number | null
+  currency: string
+  location?: string | null
+  timeline?: string | null
+  status: string
+  priority: string
+  source?: string | null
+  ownerId: string
+  owner?: { id: string; name: string; hue: number }
+  visibility: "PRIVATE" | "SHARED"
+  contactId?: string | null
+  contact?: { id: string; name: string } | null
+  collaborators?: Array<{ userId: string; role: string }>
+  updatedAt: string
+  createdAt: string
+}
+
+export interface InboxRow {
+  id: string
+  channel: "MANUAL" | "WHATSAPP" | "VOICE" | "EMAIL" | "DOCUMENT"
+  senderName: string
+  senderInfo?: string | null
+  subject?: string | null
+  content: string
+  originalRef?: string | null
+  status: "NEW" | "PROCESSED" | "ARCHIVED"
+  contactId?: string | null
+  contact?: { id: string; name: string } | null
+  ownerId: string
+  receivedAt: string
+}
+
+export interface EvidenceRow {
+  id: string
+  subjectType: string
+  subjectId: string
+  kind: string
+  content: string
+  sourceRef?: string | null
+  origin: "AI_EXTRACTED" | "USER_PROVIDED"
+  status: "UNVERIFIED" | "VERIFIED" | "DISPUTED" | "OUTDATED"
+  confidence?: number | null
+  reviewerId?: string | null
+  verifiedAt?: string | null
+  createdBy: string
+  createdAt: string
+}
+
+export interface TaskRow {
+  id: string
+  title: string
+  notes?: string | null
+  dueAt?: string | null
+  status: "OPEN" | "DONE"
+  priority: string
+  assigneeId: string
+  createdById: string
+  relatedType?: string | null
+  relatedId?: string | null
+  createdAt: string
+  completedAt?: string | null
+}
+
+export interface MatchRow {
+  a: Opportunity
+  b: Opportunity
+  score: number
+  reasons: Array<{ name: string; weight: number; matched: boolean; detail: string }>
+  missing: string[]
+  action: string
+}
+
+export interface LedgerRow {
+  id: string
+  dealId: string
+  type: "EXPECTED" | "EARNED" | "PAYMENT" | "ADJUSTMENT" | "NOTE" | "AGREEMENT"
+  amountCents: number
+  currency: string
+  note?: string | null
+  actorId: string
+  actor?: { id: string; name: string }
+  createdAt: string
+}
+
+export interface DealRow {
+  id: string
+  title: string
+  opportunityId?: string | null
+  opportunity?: { id: string; title: string } | null
+  ownerId: string
+  owner?: { id: string; name: string; hue: number }
+  counterparty?: string | null
+  valueCents: number
+  currency: string
+  status: "ACTIVE" | "WON" | "SETTLED" | "LOST"
+  createdAt: string
+  closedAt?: string | null
+  participants: Array<{ id: string; userId: string; role: string; sharePercent: number; user: { id: string; name: string; hue: number } }>
+  agreements: Array<{ id: string; userId: string; percent: number; basis: string; status: string; user: { id: string; name: string; hue: number } }>
+  ledger: LedgerRow[]
+}
+
+export interface IntroRow {
+  id: string
+  fromUserId: string
+  targetContactId: string
+  target?: { id: string; name: string; title?: string | null; company?: { name: string } | null }
+  viaContactId: string
+  via?: { id: string; name: string; title?: string | null; company?: { name: string } | null }
+  status: string
+  createdAt: string
+}

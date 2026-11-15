@@ -1,0 +1,88 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { requireUser, canSee, orgPartnerIds, handleError } from '@/lib/session'
+
+/** GET /api/dashboard — Command Center aggregate, personalized by ownership. */
+export async function GET(req: NextRequest) {
+  try {
+    const user = await requireUser(req)
+    const partners = await orgPartnerIds()
+    const now = new Date()
+
+    const [opportunities, tasks, inbox, deals, matches] = await Promise.all([
+      db.opportunity.findMany({
+        where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
+        include: { owner: { select: { id: true, name: true, hue: true } }, contact: { select: { id: true, name: true } } },
+        orderBy: { updatedAt: 'desc' },
+      }),
+      db.task.findMany({
+        where: { assigneeId: user.id, status: 'OPEN' },
+        orderBy: { dueAt: 'asc' },
+        take: 8,
+      }),
+      db.inboxItem.findMany({
+        where: { ownerId: user.id, status: 'NEW' },
+        orderBy: { receivedAt: 'desc' },
+        take: 5,
+        include: { contact: { select: { id: true, name: true } } },
+      }),
+      db.deal.findMany({
+        where: { OR: [{ ownerId: user.id }, { participants: { some: { userId: user.id } } }] },
+        include: {
+          participants: { include: { user: { select: { id: true, name: true, hue: true } } } },
+          agreements: true,
+          owner: { select: { id: true, name: true, hue: true } },
+        },
+      }),
+      db.match.findMany({ where: { status: 'SUGGESTED' }, orderBy: { score: 'desc' }, take: 3 }),
+    ])
+
+    const visibleOpps = opportunities.filter(o => canSee(o, user.id, partners))
+    const priorityOpps = visibleOpps
+      .filter(o => ['OPEN', 'NEGOTIATION', 'MATCHED'].includes(o.status))
+      .sort((a, b) => {
+        const rank = { URGENT: 0, HIGH: 1, MEDIUM: 2, LOW: 3 }
+        return (rank[a.priority as keyof typeof rank] ?? 9) - (rank[b.priority as keyof typeof rank] ?? 9)
+      })
+      .slice(0, 5)
+
+    const overdue = tasks.filter(t => t.dueAt && t.dueAt < now)
+    const dueSoon = tasks.filter(t => t.dueAt && t.dueAt >= now && t.dueAt.getTime() - now.getTime() < 3 * 24 * 3600 * 1000)
+
+    const activeDeals = deals.filter(d => ['ACTIVE', 'WON'].includes(d.status))
+    const dealIds = new Set(deals.map(d => d.id))
+    const ledger = await db.ledgerEntry.findMany({ where: { dealId: { in: [...dealIds] } } })
+    const myCommissions = deals
+      .map(d => {
+        const agreements = d.agreements ?? []
+        const mine = agreements.filter(a => a.userId === user.id)
+        const earned = ledger.filter(l => l.dealId === d.id && l.type === 'EARNED').reduce((s, l) => s + l.amountCents, 0)
+        const collected = ledger.filter(l => l.dealId === d.id && l.type === 'PAYMENT').reduce((s, l) => s + l.amountCents, 0)
+        const myEarned = mine.reduce((s, a) => s + Math.floor((a.basis === 'earned' ? earned : collected) * a.percent / 100), 0)
+        return { dealId: d.id, title: d.title, currency: d.currency, myEarnedCents: myEarned, status: d.status }
+      })
+      .filter(x => x.myEarnedCents > 0)
+
+    const counts = {
+      openOpportunities: visibleOpps.filter(o => o.status === 'OPEN').length,
+      pendingFollowUps: overdue.length + dueSoon.length,
+      newInbox: inbox.length,
+      activeDeals: activeDeals.length,
+      suggestedMatches: matches.length,
+    }
+
+    return NextResponse.json({
+      counts,
+      priorityOpportunities: priorityOpps,
+      tasks: { overdue, dueSoon, upcoming: tasks.slice(0, 5) },
+      recentCaptures: inbox,
+      activeDeals,
+      commissionSummary: {
+        items: myCommissions,
+        totalCents: myCommissions.reduce((s, x) => s + x.myEarnedCents, 0),
+        currency: 'SAR',
+      },
+      suggestedMatches: matches,
+    })
+  } catch (e) { return handleError(e) }
+}

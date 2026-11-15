@@ -1,0 +1,62 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { requireUser, handleError, HttpError } from '@/lib/session'
+import { audit } from '@/lib/audit'
+
+/**
+ * GET /api/inbox — unified inbox.
+ * Captures are owner-scoped: a partner's inbox never exposes another partner's
+ * captures, regardless of how the item was received.
+ */
+export async function GET(req: NextRequest) {
+  try {
+    const user = await requireUser(req)
+    const status = req.nextUrl.searchParams.get('status')
+    const rows = await db.inboxItem.findMany({
+      where: { ownerId: user.id },
+      include: { contact: { select: { id: true, name: true } } },
+      orderBy: { receivedAt: 'desc' },
+    })
+    const visible = status && status !== 'ALL' ? rows.filter(r => r.status === status) : rows
+    return NextResponse.json({ items: visible })
+  } catch (e) { return handleError(e) }
+}
+
+/**
+ * POST /api/inbox — capture. Idempotent on originalRef per owner:
+ * duplicate webhooks/retries never duplicate records.
+ */
+export async function POST(req: NextRequest) {
+  try {
+    const user = await requireUser(req)
+    const body = await req.json()
+    if (!body?.content?.trim()) throw new HttpError(400, 'Content is required')
+    const channel = ['MANUAL', 'WHATSAPP', 'VOICE', 'EMAIL', 'DOCUMENT'].includes(body.channel) ? body.channel : 'MANUAL'
+
+    if (body.originalRef) {
+      const dupe = await db.inboxItem.findFirst({
+        where: { ownerId: user.id, originalRef: body.originalRef },
+      })
+      if (dupe) {
+        // Idempotent replay — return the original record, create nothing.
+        return NextResponse.json({ item: dupe, deduplicated: true }, { status: 200 })
+      }
+    }
+
+    const item = await db.inboxItem.create({
+      data: {
+        channel,
+        senderName: body.senderName?.trim() || 'Unknown sender',
+        senderInfo: body.senderInfo?.trim() || null,
+        subject: body.subject?.trim() || null,
+        content: body.content.trim(),
+        originalRef: body.originalRef?.trim() || null,
+        contactId: body.contactId || null,
+        ownerId: user.id,
+        receivedAt: body.receivedAt ? new Date(body.receivedAt) : new Date(),
+      },
+    })
+    await audit(user.id, 'inbox.capture', 'InboxItem', item.id, { channel })
+    return NextResponse.json({ item }, { status: 201 })
+  } catch (e) { return handleError(e) }
+}
