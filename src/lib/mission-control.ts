@@ -541,6 +541,25 @@ export async function runVerification(
       }
     }
 
+    // Gate-scoped verification rows — the recompute below reads verifications
+    // by gateId, so every probe-bound gate needs its own row per run.
+    for (const gk of probe.gateKeys) {
+      const gate = await db.mcReleaseGate.findUnique({ where: { key: gk } });
+      if (!gate) continue;
+      await db.mcVerification.create({
+        data: {
+          gateId: gate.id,
+          probeKey: probe.key,
+          whatWasChecked: probe.label,
+          result: res.result,
+          detail: res.detail ?? null,
+          commit: fp.hash.slice(0, 7),
+          environment: "dev",
+          reference: res.reference ?? null,
+        },
+      });
+    }
+
     // Gate status recompute for probe-bound gates.
     for (const gk of probe.gateKeys) {
       const gate = await db.mcReleaseGate.findUnique({ where: { key: gk } });

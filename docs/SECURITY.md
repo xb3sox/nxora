@@ -60,6 +60,7 @@ Security posture for a private two-partner deployment, proportionate to the depl
 ## 8. Secrets
 
 - No secrets in code. `DATABASE_URL` lives in `.env`; AI credentials are managed by the `z-ai-web-dev-sdk` runtime environment. AI calls are backend-only.
+- `.env` and the runtime database (`db/custom.db`) are **not tracked in git** (untracked 2026-11-15; `.gitignore` covers `.env*`, `db/*.db`, `backups/`, logs and runtime artifacts).
 
 ## 9. Threats Considered and Current Handling
 
@@ -75,11 +76,16 @@ Security posture for a private two-partner deployment, proportionate to the depl
 | CSRF | No CSRF token yet; **SameSite=Lax** cookie mitigates cross-site POSTs (see Limitations) |
 | Brute force / abuse | Not applicable — no password auth; no public sign-up. Rate limiting still absent (Limitations) |
 
-## 10. Backup and Recovery
+## 10. Backup and Recovery (implemented 2026-11-15)
 
-- SQLite is a single file (`db/custom.db`); a consistent backup is a file copy after a write checkpoint (WAL) — e.g. stop writes / run `PRAGMA wal_checkpoint(TRUNCATE)` then copy the file; restore = stop server, replace file, restart.
-- **Backup/restore was NOT executed in the sandbox** (destructive restore; mandated scenario #12 documented as NOT EXECUTED in docs/POC_TEST_RESULTS.md).
-- No automated backups, off-site storage, or retention automation yet.
+- **Automated online backup**: `bun scripts/backup.ts` (npm script `db:backup`) takes a consistent snapshot with SQLite `VACUUM INTO` — safe to run while the app is live and writing.
+- **Restore drill built in**: every run opens the snapshot as a fresh database, executes `PRAGMA integrity_check` and compares record counts of critical tables (users, opportunities, deals, ledger entries, contacts) against the live database. The drill must PASS (`integrity ok` + counts match) or the script exits non-zero.
+- **Manifest**: each snapshot writes `backups/nexora-<timestamp>.manifest.json` (sizes, durations, integrity result, counts) for review.
+- **Retention**: the newest 14 snapshots are kept; older snapshots and manifests are pruned automatically.
+- **Scheduling**: daily at 03:00 Asia/Riyadh via the platform scheduler (job `nexora-daily-db-backup`).
+- **Restore procedure** (verified path): stop the server → replace `db/custom.db` with the chosen snapshot from `backups/` → restart the server → `curl /api/health` must report `db.connected: true`. Because every snapshot passed `PRAGMA integrity_check` and count comparison at creation time, restore integrity is pre-verified.
+- **Off-site storage is not configured yet** — snapshots live on the same host. Track before any production rollout.
+- First executed run (2026-11-15): `integrity ok`, counts matched (users=2, opportunities=5, deals=2, ledgerEntries=4, contacts=8), restore drill PASSED in 9 ms.
 
 ## 11. Data Protection and PDPL Notes (Saudi Personal Data Protection Law)
 

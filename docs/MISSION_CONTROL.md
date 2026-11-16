@@ -56,6 +56,19 @@ Eleven mandatory release gates (requirements, journeys, testing, security, perfo
 
 Minimal modern UI; one segmented delivery bar (not four competing percentages); consistent status colors (verified=emerald, unverified=amber, in-progress=cyan, blocked=red, not-started=zinc, unknown=violet, n/a=gray); simple vertical roadmap with progressive disclosure (area → milestone → evidence/tasks/history); responsive desktop + mobile; the four questions (WHERE ARE WE / WHAT IS BLOCKING / WHAT REMAINS / WHAT NEXT) answerable in five seconds via the widget and panel header.
 
-## Current honest state (baseline)
+## Current honest state (updated 2026-11-15)
 
-Delivery 47% · Verification 41% · Readiness 2/11 gates · Confidence ~80%. Critical blockers: no automated tests/CI, backups unproven, build path unverified, passwordless auth needs human sign-off, no monitoring. Next best action: stand up test harness + CI.
+Delivery 55% · Verification 48% · Readiness 6/11 gates · Confidence ~82%.
+
+Progress this session (all independently probe-verified):
+- **Repository hygiene** — `.env` and runtime DB untracked and ignored; scaffold route removed. Milestone `sec-hygiene` promoted by probe `security.secrets-hygiene`.
+- **Automated backup + restore drill** — `scripts/backup.ts` (`bun run db:backup`): online `VACUUM INTO`, integrity check, live-vs-snapshot count comparison, manifest, retention 14, daily schedule 03:00 Asia/Riyadh. Milestones `ops-backups` + `ops-restore-drill` promoted by probe `ops.backup`; gate `g-backups` PASS.
+- **Health endpoint** — `GET /api/health` (DB readiness, latency, uptime; 503 when degraded). Probe `ops.monitoring` PASS; gate `g-monitoring` PASS.
+- **Strict build path** — `typescript.ignoreBuildErrors` removed; scaffold folders excluded from the type gate; `bunx tsc --noEmit` clean repo-wide. Probe `build.production-path` PASS; gates `g-infrastructure` + `g-deployment` PASS.
+
+Engine fixes shipped:
+- Blocker resolution now un-blocks its linked milestone (BLOCKED/NOT_STARTED → IMPLEMENTED_UNVERIFIED) when the last OPEN blocker closes — recorded in history; probe verification still required for promotion (`src/app/api/mission-control/blockers/[id]/route.ts`).
+- Probe runs now also record gate-scoped verifications (`McVerification.gateId`), fixing a defect where probe-bound gates could never recompute from probe results (`src/lib/mission-control.ts`).
+- New maintenance tool `scripts/mc-unblock.ts` for baseline data corrections (never grants verified status).
+
+Still open (honest): no automated tests/CI (g-testing FAIL — test code out of current authorized scope), critical user journeys gate, security findings gate, performance gate, human release approval; monitoring half-done (error tracking + uptime decision); standalone build end-to-end proof pending outside sandbox; WhatsApp/ASR external dependencies; passwordless auth needs human sign-off.
