@@ -1,127 +1,126 @@
 "use client";
 
-import { Cloud, FileText, MessageSquare, Mic, Send, Webhook } from "lucide-react";
+import {
+  Cloud,
+  FileText,
+  Mail,
+  MessageCircle,
+  Mic,
+  Send,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { cn } from "cn";
 
+import { copy, INTEGRATIONS, type Bi, type IntegrationItem } from "./copy";
+import { useLang } from "./lang";
 import { Reveal } from "./reveal";
 import { SectionHeading } from "./section-heading";
 
-type IntegrationStatus = "Beta" | "Native" | "Planned";
+const CHANNEL_ICONS: Record<IntegrationItem["icon"], LucideIcon> = {
+  whatsapp: MessageCircle,
+  telegram: Send,
+  voice: Mic,
+  docs: FileText,
+  email: Mail,
+  cloud: Cloud,
+};
 
-const INTEGRATIONS: ReadonlyArray<{
-  icon: typeof MessageSquare;
-  name: string;
-  line: string;
-  status: IntegrationStatus;
-}> = [
-  {
-    icon: MessageSquare,
-    name: "WhatsApp bridge",
-    line: "QR link via the WhatsApp Web protocol bridge — unofficial protocol, honestly labeled.",
-    status: "Beta",
+/** Honest channel statuses — chip + dot styling per state (copy stays in copy.ts). */
+const STATUS_STYLES: Record<
+  IntegrationItem["status"],
+  { label: Bi; chip: string; dot: string }
+> = {
+  ready: {
+    label: copy.statusReady,
+    chip: "border-teal/35 bg-teal/10 text-foreground",
+    dot: "bg-teal",
   },
-  {
-    icon: Send,
-    name: "Telegram",
-    line: "Bot token capture through the official Telegram Bot API.",
-    status: "Native",
+  beta: {
+    label: copy.statusBeta,
+    chip: "border-border bg-muted text-muted-foreground",
+    dot: "bg-muted-foreground",
   },
-  {
-    icon: Mic,
-    name: "Voice notes",
-    line: "Automatic transcription into preserved text, Arabic and English.",
-    status: "Native",
+  soon: {
+    label: copy.statusSoon,
+    chip: "border-border bg-muted text-muted-foreground",
+    dot: "bg-muted-foreground/40",
   },
-  {
-    icon: FileText,
-    name: "Documents",
-    line: "PDF and DOCX text extraction, up to 15 MB per document.",
-    status: "Native",
-  },
-  {
-    icon: Webhook,
-    name: "API & webhooks",
-    line: "Token-authed capture endpoint, idempotent on the source reference.",
-    status: "Native",
-  },
-  {
-    icon: Cloud,
-    name: "WhatsApp Cloud API",
-    line: "The official Meta path for production capture — on our roadmap, blocked on credentials.",
-    status: "Planned",
-  },
-];
+};
 
-function StatusChip({ status }: { status: IntegrationStatus }) {
+function StatusChip({ status }: { status: IntegrationItem["status"] }) {
+  const { lang, isAr } = useLang();
+  const meta = STATUS_STYLES[status];
   return (
-    <Badge
-      variant="outline"
+    <span
       className={cn(
-        "h-6 gap-1.5 rounded-full border-border bg-background px-2.5 font-mono text-[10px] tracking-[0.1em] text-muted-foreground uppercase",
-        status === "Native" && "border-teal/35 bg-teal/10 text-foreground",
-        status === "Beta" && "bg-muted"
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[10px] font-medium",
+        isAr && "font-arabic",
+        meta.chip
       )}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "size-1.5 rounded-full",
-          status === "Native" ? "bg-teal" : "bg-muted-foreground/60"
-        )}
-      />
-      {status}
-    </Badge>
+      <span aria-hidden="true" className={cn("size-1.5 rounded-full", meta.dot)} />
+      {meta.label[lang]}
+    </span>
   );
 }
 
 /**
- * INTEGRATIONS (#integrations) — the honest channel map. WhatsApp Cloud API is
- * shown as Planned (it is not connected; blocked on Meta credentials —
- * UX-RESEARCH.md F7). No logos, no "officially integrated" overclaims.
+ * CHANNELS (#channels) — the honest channel map. WhatsApp linking is Beta,
+ * the official enterprise path is Coming Soon; statuses are stated exactly
+ * as they are, with no overclaims. All strings bilingual via ./copy.
  */
 export function Integrations() {
+  const { lang, isAr } = useLang();
+
   return (
     <section
-      id="integrations"
+      id="channels"
       aria-labelledby="integrations-title"
       className="relative scroll-mt-24"
     >
       <div className="mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 md:px-8 md:py-28">
+        <h2 id="integrations-title" className="sr-only">
+          {copy.navChannels[lang]}
+        </h2>
         <SectionHeading
-          eyebrow="Integrations"
-          title="Where the conversations already live."
-          description="Capture meets your network where it actually talks. Channel status is stated exactly as it is — Beta, Native, or Planned."
+          eyebrow={copy.channelsEyebrow[lang]}
+          title={copy.channelsTitle[lang]}
+          description={copy.channelsDesc[lang]}
           className="pb-12"
         />
-        <h2 id="integrations-title" className="sr-only">
-          Integrations
-        </h2>
 
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {INTEGRATIONS.map((item, index) => (
-            <li key={item.name}>
-              <Reveal delay={(index % 3) * 0.07}>
+          {INTEGRATIONS.map((item, index) => {
+            const Icon = CHANNEL_ICONS[item.icon];
+            return (
+              <Reveal key={item.name.en} as="li" delay={(index % 3) * 0.07}>
                 <div className="flex h-full flex-col gap-4 rounded-2xl border border-border bg-card p-5 transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-lg">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="flex size-10 items-center justify-center rounded-xl border border-border/70 bg-background text-foreground [&_svg]:size-4.5">
-                      <item.icon aria-hidden="true" />
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-background text-foreground [&_svg]:size-4.5">
+                      <Icon aria-hidden="true" />
                     </span>
                     <StatusChip status={item.status} />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <h3 className="text-sm font-semibold text-foreground">
-                      {item.name}
+                    <h3
+                      className={cn("text-sm font-semibold text-foreground", isAr && "font-arabic")}
+                    >
+                      {item.name[lang]}
                     </h3>
-                    <p className="text-[13px] leading-relaxed text-muted-foreground">
-                      {item.line}
+                    <p
+                      className={cn(
+                        "text-[13px] leading-relaxed text-muted-foreground",
+                        isAr && "font-arabic"
+                      )}
+                    >
+                      {item.line[lang]}
                     </p>
                   </div>
                 </div>
               </Reveal>
-            </li>
-          ))}
+            );
+          })}
         </ul>
       </div>
     </section>

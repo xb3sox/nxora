@@ -2,7 +2,6 @@
 
 import { MotionConfig } from "framer-motion";
 
-import { CapabilityStats } from "./capability-stats";
 import { Faq } from "./faq";
 import { FeaturesBento } from "./features-bento";
 import { FinalCta } from "./final-cta";
@@ -15,16 +14,20 @@ import { Operators } from "./operators";
 import { Pricing } from "./pricing";
 import { PrinciplesStrip } from "./principles-strip";
 import { Showcase } from "./showcase";
+import { DayFlow } from "./day-flow";
+import { LangSync } from "./lang";
 
 /**
  * The public marketing site. Fully standalone: it imports no app code
  * (no session, no store, no Nexora components). MotionConfig
  * reducedMotion="user" makes framer-motion honor the OS reduced-motion
- * preference globally — transforms stop, opacity still settles instantly.
+ * preference globally. LangSync keeps <html lang/dir> in step with the
+ * visitor's language choice (English LTR / Arabic RTL).
  */
 export function MarketingSite() {
   return (
     <MotionConfig reducedMotion="user">
+      <LangSync />
       <div className="relative flex min-h-screen flex-col overflow-x-clip bg-background text-foreground">
         <Nav />
         <main id="main" className="flex-1">
@@ -35,7 +38,7 @@ export function MarketingSite() {
           <Showcase />
           <Integrations />
           <Operators />
-          <CapabilityStats />
+          <DayFlow />
           <Pricing />
           <Faq />
           <FinalCta />

@@ -248,3 +248,22 @@ Tone: `docs/BRAND_STRATEGY.md` voice rules apply verbatim — confident and prec
 
 ### Source index (read for this research)
 `src/app/layout.tsx` · `src/app/page.tsx` · `src/components/nexora/app-shell.tsx` · `src/components/nexora/views/{command-center,opportunities,network,connections,deal-room,action-center,evidence,ai,settings,inbox}.tsx` · `prisma/schema.prisma` · `prisma/seed.ts` · `src/lib/extract.ts` · `src/lib/i18n.ts` · `src/app/api/{integrations/webhook,inbox/voice,inbox/document,matches}/route.ts` · `src/app/globals.css` · `components.json` · `package.json` · `public/robots.txt` · `docs/{PROJECT,BRAND_STRATEGY,ROADMAP}.md`
+
+---
+
+## 11. Marketing site v2 — bilingual EN/AR overhaul (this revision)
+
+**Directive (founder):** "add arabic version", "remove technical details — make it simple and clear", "less talk more visuals", "no AI slop". The v1 site (§6–§10 above) was EN-only with engineering-flavored copy ("token-secured webhook", "append-only ledger", "UNVERIFIED by default", mono-uppercase micro strips). v2 replaces every user-facing string with plain bilingual language.
+
+**Copy source of truth:** `src/components/marketing/copy.ts` — one bilingual dictionary ({en, ar} per string) consumed by every section via `useLang()`. No section may invent strings. Arabic is native-authored (not machine-translated), Western digits retained for numerals (matches product + Saudi business convention).
+
+**Persona-driven copy priorities (real principals, §4):** the Connector's reality (WhatsApp groups, voice notes, images) leads the visual story: hero = Arabic WhatsApp voice note → structured opportunity; dealmaker card promises "no forms, no data entry"; voice notes get their own channel tile + how-it-works step. The Operator's reality (traceability, no black boxes) owns the "builder" card and the "you confirm first" motif.
+
+**Claim mapping after this revision (supersedes §9 where they conflict):**
+- "Images become details" — NOW TRUTHFUL: `/api/inbox/image` implements vision description + verbatim text transcription (F9 superseded by implemented code).
+- "Arabic or English — turned into text automatically" — backed by `/api/inbox/voice` (ASR wired; §10 Q3 still asks the founder to confirm production behavior).
+- "Scan a QR code and it's connected" — backed by the connector service (Baileys QR + pairing code).
+- No traction, logos, testimonials, or invented metrics anywhere — hero/bento/day-flow sample data keeps the "Sample" tag; the stats band was REPLACED by "A day with NEXORA" (sample day, honestly labeled) because capability counts (5 channels / 7 criteria / 10 gates) read as engineering talk, contradicting the directive.
+- JSON-LD updated to plain-language featureList; FAQPage mirrors the new bilingual FAQ (English strings, canonical for structured data).
+
+**Known artifact:** full-page screenshots (and print) show below-fold sections blank because `Reveal` SSRs `opacity:0` and animates on first intersection — standard whileInView behavior; real scrolling (and Googlebot JS rendering) reveals all content. Verified section-by-section in the browser QA matrix.

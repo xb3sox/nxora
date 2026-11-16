@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, TerminalSquare, UsersRound } from "lucide-react";
+import { Check, ShieldCheck, TerminalSquare, UsersRound } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 import {
   Card,
@@ -9,92 +10,114 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { cn } from "cn";
 
+import { copy, OPERATOR_CARDS, type OperatorCard } from "./copy";
+import { microClass, useLang } from "./lang";
+import { VoiceWaveform } from "./mockups";
 import { Reveal } from "./reveal";
 import { SectionHeading } from "./section-heading";
 
-const OPERATORS = [
-  {
-    icon: TerminalSquare,
-    role: "The Operator",
-    tagline: "Technical, evidence-driven, allergic to black boxes.",
-    points: [
-      "API-first capture — a per-partner webhook token, curl-ready in Settings.",
-      "⌘K command palette over people, opportunities, deals and tasks.",
-      "Evidence trails for every AI claim: origin, confidence, source, reviewer.",
-      "An append-only commission ledger and a full audit log.",
-    ],
-  },
-  {
-    icon: UsersRound,
-    role: "The Connector",
-    tagline: "Relationship-driven, WhatsApp-native, allergic to data entry.",
-    points: [
-      "Lives where the network lives — WhatsApp groups and voice notes.",
-      "Voice notes transcribed automatically, Arabic and English.",
-      "Group forwards captured with deduplication — forwards never double-enter.",
-      "Images and screenshots understood — the vision model extracts context, text and numbers, attached to the capture as evidence.",
-      "Watched chats become structured intelligence — introductions within two hops.",
-    ],
-  },
-] as const;
+const OPERATOR_ICONS: Record<OperatorCard["icon"], LucideIcon> = {
+  dealmaker: UsersRound,
+  builder: TerminalSquare,
+};
 
 /**
- * BUILT FOR TWO KINDS OF OPERATORS — role archetypes only. The two real
- * principals are not named on the public site (UX-RESEARCH.md §9.5); the
- * copy is drawn strictly from founder statements + implemented features.
+ * WHO IT'S FOR — the two people NEXORA is built around: the dealmaker whose
+ * network lives on WhatsApp, and the builder who checks everything. Small
+ * product-flavored strips at the foot of each card keep the cards visual
+ * without inventing data. All strings bilingual via ./copy.
  */
 export function Operators() {
+  const { lang, isAr } = useLang();
+
   return (
     <section aria-labelledby="operators-title" className="relative">
       <div className="mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 md:px-8 md:py-28">
+        <h2 id="operators-title" className="sr-only">
+          {copy.navProduct[lang]}
+        </h2>
         <SectionHeading
-          eyebrow="Built for"
-          title="Two kinds of operators, one system."
-          description="NEXORA was designed by a working partnership — the person who builds the machine and the person who owns the relationships."
+          eyebrow={copy.operatorsEyebrow[lang]}
+          title={copy.operatorsTitle[lang]}
+          description={copy.operatorsDesc[lang]}
           className="pb-12"
         />
-        <h2 id="operators-title" className="sr-only">
-          Built for two kinds of operators
-        </h2>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
-          {OPERATORS.map((operator, index) => (
-            <Reveal key={operator.role} delay={index * 0.08}>
-              <Card className="h-full rounded-3xl border-border/80 shadow-md transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-lg">
-                <CardHeader>
-                  <div className="flex items-center gap-3">
-                    <span className="flex size-10 items-center justify-center rounded-xl border border-border/70 bg-background text-foreground [&_svg]:size-4.5">
-                      <operator.icon aria-hidden="true" />
-                    </span>
-                    <div className="flex flex-col">
-                      <CardTitle className="text-lg font-semibold tracking-tight">
-                        {operator.role}
-                      </CardTitle>
-                      <CardDescription className="text-[13px]">
-                        {operator.tagline}
-                      </CardDescription>
+          {OPERATOR_CARDS.map((operator, index) => {
+            const Icon = OPERATOR_ICONS[operator.icon];
+            return (
+              <Reveal key={operator.title.en} delay={index * 0.08}>
+                <Card className="h-full rounded-3xl border-border/80 shadow-md transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-lg">
+                  <CardHeader>
+                    <div className="flex items-center gap-3">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-background text-foreground [&_svg]:size-4.5">
+                        <Icon aria-hidden="true" />
+                      </span>
+                      <div className="flex flex-col gap-0.5">
+                        <CardTitle
+                          className={cn(
+                            "text-lg font-semibold",
+                            !isAr && "tracking-tight",
+                            isAr && "font-arabic"
+                          )}
+                        >
+                          {operator.title[lang]}
+                        </CardTitle>
+                        <CardDescription
+                          className={cn("text-[13px]", isAr && "font-arabic")}
+                        >
+                          {operator.tagline[lang]}
+                        </CardDescription>
+                      </div>
                     </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <ul className="flex flex-col gap-2.5">
-                    {operator.points.map((point) => (
-                      <li key={point} className="flex items-start gap-2.5">
-                        <Check
-                          aria-hidden="true"
-                          className="mt-0.5 size-4 shrink-0 text-teal"
-                        />
-                        <span className="text-sm leading-relaxed text-muted-foreground">
-                          {point}
+                  </CardHeader>
+                  <CardContent className="flex flex-col">
+                    <ul className="flex flex-col gap-2.5">
+                      {operator.points.map((point) => (
+                        <li key={point.en} className="flex items-start gap-2.5">
+                          <Check
+                            aria-hidden="true"
+                            className="mt-0.5 size-4 shrink-0 text-teal"
+                          />
+                          <span
+                            className={cn(
+                              "text-sm leading-relaxed text-muted-foreground",
+                              isAr && "font-arabic"
+                            )}
+                          >
+                            {point[lang]}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    {operator.icon === "dealmaker" ? (
+                      <div className="mt-3 flex items-center gap-3 rounded-xl border border-border/70 bg-background p-3">
+                        <VoiceWaveform className="flex-1" />
+                        <span
+                          className={cn(microClass(isAr), "shrink-0 text-muted-foreground")}
+                        >
+                          {copy.chipVoice[lang]}
                         </span>
-                      </li>
-                    ))}
-                  </ul>
-                </CardContent>
-              </Card>
-            </Reveal>
-          ))}
+                      </div>
+                    ) : (
+                      <div className="mt-3 flex items-center gap-3 rounded-xl border border-border/70 bg-background p-3">
+                        <ShieldCheck
+                          aria-hidden="true"
+                          className="size-4 shrink-0 text-teal"
+                        />
+                        <span className={cn(microClass(isAr), "text-muted-foreground")}>
+                          {copy.youConfirmed[lang]}
+                        </span>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </Reveal>
+            );
+          })}
         </div>
       </div>
     </section>

@@ -3,21 +3,27 @@ import type { Metadata } from "next";
 import { MarketingSite } from "@/components/marketing/marketing-site";
 import { FAQ_ITEMS } from "@/components/marketing/faq-data";
 
+/**
+ * Runs before React hydrates: returning Arabic visitors get the RTL frame
+ * (<html lang/dir>) set before first paint, so layout direction and Arabic
+ * typography are correct immediately — the text content itself switches at
+ * hydration (hydration-safe via useSyncExternalStore).
+ */
+const langBoot = `try{var l=localStorage.getItem("nexora-lang");if(l==="ar"||(!l&&(navigator.language||"").toLowerCase().indexOf("ar")===0)){document.documentElement.lang="ar";document.documentElement.dir="rtl";}}catch(e){}`;
+
 export const metadata: Metadata = {
-  title: "NEXORA — The Intelligent Business Network",
+  title: "NEXORA — Turn conversations into opportunities",
   description:
-    "NEXORA captures WhatsApp groups, voice notes and documents from your trusted partner network, structures them into opportunities with AI, and moves matched deals into a verified deal room — with zero manual entry. Private deployment. Evidence-backed. Arabic-first.",
+    "NEXORA listens to the WhatsApp groups, voice notes and documents you choose, and turns them into clear opportunities you can act on. Private, Arabic-first, built in Riyadh.",
   keywords: [
     "NEXORA",
     "business network",
-    "deal flow",
-    "opportunity matching",
-    "WhatsApp capture",
-    "voice note transcription",
-    "evidence-backed AI",
-    "commission ledger",
-    "private deployment",
-    "Arabic RTL",
+    "opportunities",
+    "WhatsApp",
+    "voice notes",
+    "deal matching",
+    "Arabic-first",
+    "RTL",
     "Riyadh",
   ],
   applicationName: "NEXORA",
@@ -26,15 +32,15 @@ export const metadata: Metadata = {
     siteName: "NEXORA",
     locale: "en_US",
     alternateLocale: ["ar_SA"],
-    title: "NEXORA — The Intelligent Business Network",
+    title: "NEXORA — Turn conversations into opportunities",
     description:
-      "Capture conversations from your trusted partner network, structure them into opportunities with AI, and settle matched deals in a verified deal room — with zero manual entry.",
+      "NEXORA listens to the WhatsApp groups, voice notes and documents you choose, and turns them into clear opportunities you can act on.",
   },
   twitter: {
     card: "summary",
-    title: "NEXORA — The Intelligent Business Network",
+    title: "NEXORA — Turn conversations into opportunities",
     description:
-      "Conversations become structured, evidence-backed opportunities — zero manual entry, private by deployment.",
+      "Your next deal is already in your chats. NEXORA turns WhatsApp conversations, voice notes and documents into clear opportunities.",
   },
   robots: {
     index: true,
@@ -46,7 +52,8 @@ export const metadata: Metadata = {
  * Structured data. Integrity rules applied:
  * - SoftwareApplication carries NO offers (no pricing exists to publish)
  *   and NO aggregateRating (no reviews exist to fabricate).
- * - FAQPage mirrors the visible accordion exactly, from ./components/marketing/faq-data.
+ * - FAQPage mirrors the visible accordion exactly, via ./components/marketing/faq-data
+ *   (English strings — the canonical language for structured data).
  */
 const jsonLd = {
   "@context": "https://schema.org",
@@ -57,15 +64,14 @@ const jsonLd = {
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web",
       description:
-        "NEXORA captures WhatsApp groups, voice notes and documents from a trusted partner network, structures them into opportunities with AI, and moves matched deals into a verified deal room — with zero manual entry.",
+        "NEXORA listens to the WhatsApp groups, voice notes and documents you choose, and turns them into clear opportunities you can act on.",
       featureList: [
-        "Universal capture: WhatsApp bridge, Telegram, voice notes, PDF/DOCX documents, token-authed API webhook",
-        "AI extraction with UNVERIFIED-by-default evidence and source references",
-        "Deterministic 7-criterion matching engine with explainable reasons",
-        "Introductions within two relationship hops",
-        "Deal Room with an append-only commission ledger",
-        "Mission Control with independent verification and release gates",
-        "Bilingual English/Arabic with native right-to-left layout",
+        "Connects to WhatsApp and Telegram — only the chats you choose are read",
+        "Turns voice notes into organized opportunities (Arabic and English)",
+        "Reads PDF and Word documents automatically",
+        "Suggests matches with clear, human-readable reasons",
+        "Private deal room with a clean commission record",
+        "Full Arabic and English experience, right-to-left natively",
       ],
       inLanguage: ["en", "ar"],
       isAccessibleForFree: false,
@@ -74,10 +80,10 @@ const jsonLd = {
       "@type": "FAQPage",
       mainEntity: FAQ_ITEMS.map((item) => ({
         "@type": "Question",
-        name: item.question,
+        name: item.question.en,
         acceptedAnswer: {
           "@type": "Answer",
-          text: item.answer,
+          text: item.answer.en,
         },
       })),
     },
@@ -87,6 +93,10 @@ const jsonLd = {
 export default function Page() {
   return (
     <>
+      <script
+        id="nexora-lang-boot"
+        dangerouslySetInnerHTML={{ __html: langBoot }}
+      />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

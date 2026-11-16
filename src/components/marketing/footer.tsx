@@ -5,117 +5,94 @@ import Link from "next/link";
 import { Separator } from "@/components/ui/separator";
 
 import { Logo } from "./logo";
+import { copy, type Bi } from "./copy";
+import { useLang } from "./lang";
 
-const PRODUCT_LINKS = [
-  { label: "Product", href: "#product" },
-  { label: "How it works", href: "#how-it-works" },
-  { label: "Integrations", href: "#integrations" },
-  { label: "Pricing", href: "#pricing" },
-  { label: "FAQ", href: "#faq" },
-] as const;
+const PRODUCT_LINKS: readonly { label: Bi; href: string }[] = [
+  { label: copy.navProduct, href: "#product" },
+  { label: copy.navHow, href: "#how-it-works" },
+  { label: copy.navChannels, href: "#channels" },
+  { label: copy.navPricing, href: "#pricing" },
+  { label: copy.navFaq, href: "#faq" },
+];
 
-const APP_LINKS = [
-  { label: "Launch the app", href: "/app" },
-  { label: "Request access", href: "/app" },
-] as const;
-
-const PRINCIPLES = [
-  { label: "Privacy-first", href: "#product" },
-  { label: "Evidence-backed", href: "#product" },
-  { label: "Arabic-first RTL", href: "#product" },
-  { label: "Zero manual entry", href: "#product" },
-] as const;
+const APP_LINKS: readonly { label: Bi; href: string }[] = [
+  { label: copy.navCta, href: "/app" },
+  { label: copy.footerRequestAccess, href: "/app" },
+];
 
 /**
  * FOOTER — mt-auto inside the min-h-screen flex-col page wrapper keeps it
  * pinned to the bottom on short viewports and pushed naturally on long ones.
  * Only real destinations are linked: on-page anchors and /app.
+ * The "English · العربية" signature is a hardcoded, language-neutral mark.
  */
 export function Footer() {
+  const { lang } = useLang();
   const year = new Date().getFullYear();
 
   return (
     <footer className="mt-auto border-t border-border bg-muted/30">
       <div className="mx-auto w-full max-w-6xl px-4 pt-14 pb-8 sm:px-6 md:px-8">
-        <div className="grid grid-cols-2 gap-10 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+        <div className="grid grid-cols-2 gap-10 md:grid-cols-[1.5fr_1fr_1fr]">
           <div className="col-span-2 flex flex-col gap-3 md:col-span-1">
             <Logo />
             <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
-              Connections. Intelligence. Opportunity.
+              {copy.footerTagline[lang]}
             </p>
             <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
-              The app ships bilingual — English and العربية, with native RTL
-              and IBM Plex Sans Arabic.
+              {copy.footerBilingual[lang]}
             </p>
           </div>
 
-          <nav aria-label="Product">
-            <h3 className="font-mono text-[11px] font-medium tracking-[0.18em] text-foreground uppercase">
-              Product
+          <nav aria-label={copy.footerProduct[lang]}>
+            <h3 className="text-sm font-semibold text-foreground">
+              {copy.footerProduct[lang]}
             </h3>
             <ul className="mt-4 flex flex-col gap-1">
               {PRODUCT_LINKS.map((link) => (
-                <li key={link.label}>
+                <li key={link.href}>
                   <a
                     href={link.href}
                     className="flex min-h-9 items-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
-                    {link.label}
+                    {link.label[lang]}
                   </a>
                 </li>
               ))}
             </ul>
           </nav>
 
-          <nav aria-label="App">
-            <h3 className="font-mono text-[11px] font-medium tracking-[0.18em] text-foreground uppercase">
-              App
+          <nav aria-label={copy.footerApp[lang]}>
+            <h3 className="text-sm font-semibold text-foreground">
+              {copy.footerApp[lang]}
             </h3>
             <ul className="mt-4 flex flex-col gap-1">
               {APP_LINKS.map((link) => (
-                <li key={link.label}>
+                <li key={link.label.en}>
                   <Link
                     href={link.href}
                     className="flex min-h-9 items-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
-                    {link.label}
+                    {link.label[lang]}
                   </Link>
                 </li>
               ))}
             </ul>
-            <p className="mt-3 max-w-[24ch] text-xs leading-relaxed text-muted-foreground">
-              Access is a passwordless partner gate, limited to the
-              deployment&rsquo;s principals.
+            <p className="mt-3 max-w-[26ch] text-xs leading-relaxed text-muted-foreground">
+              {copy.footerAccessNote[lang]}
             </p>
-          </nav>
-
-          <nav aria-label="Principles">
-            <h3 className="font-mono text-[11px] font-medium tracking-[0.18em] text-foreground uppercase">
-              Principles
-            </h3>
-            <ul className="mt-4 flex flex-col gap-1">
-              {PRINCIPLES.map((link) => (
-                <li key={link.label}>
-                  <a
-                    href={link.href}
-                    className="flex min-h-9 items-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-                  >
-                    {link.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
           </nav>
         </div>
 
         <Separator className="mt-12" />
 
         <div className="flex flex-col items-start justify-between gap-3 pt-6 sm:flex-row sm:items-center">
-          <p className="font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">
-            Private deployment · Riyadh · © {year} NEXORA
+          <p className="text-[11px] text-muted-foreground">
+            © {year} {copy.footerLegal[lang]}
           </p>
-          <p className="font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">
-            EN · العربية
+          <p className="text-[11px] text-muted-foreground">
+            English · العربية
           </p>
         </div>
       </div>

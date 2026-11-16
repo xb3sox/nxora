@@ -176,6 +176,20 @@
   .animate-nx-ride-y {
     animation: nx-ride-y 2.8s linear infinite;
   }
+  .animate-nx-wave {
+    animation: nx-wave 1.15s ease-in-out infinite;
+    transform-origin: center;
+  }
+}
+
+@keyframes nx-wave {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
 }
 
 @keyframes nx-drift {

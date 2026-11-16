@@ -91,3 +91,28 @@ Created: `src/app/app/page.tsx`, `src/app/app/app-client.tsx`, `src/components/m
 3. AR review of the public Arabic strings (currently dictionary-sourced only); the site itself is EN-only — a working EN/AR toggle is a natural next step.
 4. Confirm ASR in production (research A6) — the voice-transcription claim follows current code.
 5. Legacy `#386BFF` splash inside `/app` still pending palette migration.
+
+---
+
+## 13. Bilingual EN/AR architecture (marketing site v2)
+
+**Decision:** client-side language store instead of route-based i18n. `src/components/marketing/lang.tsx` — module-level store + `useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)`: server always renders EN; after hydration React re-renders in the stored/detected language with zero hydration-mismatch warnings (getServerSnapshot keeps the first client render identical to SSR). Persistence: `localStorage["nexora-lang"]`. First paint for returning Arabic visitors: a pre-paint inline script in `src/app/page.tsx` sets `<html lang=ar dir=rtl>` before React hydrates (frame correct immediately; text swaps at hydration). `LangSync` keeps `<html lang/dir>` in step on every later change. `/app` is untouched (it owns its own i18n stack).
+
+**RTL discipline (enforced across all 16 marketing files):**
+- Logical utilities only: `ms-/me-/ps-/pe-/start-/end-/text-start/text-end`; zero physical `left/right/text-left` in layout (audit: only symmetric decorative centering `left-1/2` remains, exempt).
+- Directional icons flip via `rtl:-scale-x-100` (ArrowRight in CTAs); diagonal icons (ArrowUpRight) and semantic icons (Check, ShieldCheck) never flip.
+- Arabic typography rule: NEVER `uppercase`/`tracking-*`/`font-mono` on Arabic (letter-spacing breaks Arabic ligatures; Arabic has no case). `microClass(isAr)` helper switches mono-microcopy to clean Arabic semibold. `tracking-tight` dropped from headings when `isAr`. Fonts: `html[dir=rtl] body` → IBM Plex Sans Arabic (already wired in globals.css from the preset commit).
+- Radix Sheet side flips by dir (`side={isAr ? "left" : "right"}`); Accordion triggers forced `text-start`.
+- The sample WhatsApp voice note stays `dir="rtl" lang="ar"` even on the EN page — it demonstrates Arabic-first truthfully.
+
+**Copy deck:** `copy.ts` exports the bilingual dictionary + typed arrays (TRUST_CHIPS, CHANNEL_CHIPS, LEDGER_ROWS, STEPS, INTEGRATIONS, OPERATOR_CARDS, DAY_EVENTS, TIERS, FAQ). Sections are layout-only; subagents were partitioned by file and required to resolve every string from the deck (zero invented copy — verified in their reports).
+
+**Section changes vs v1:** hero visual rebuilt as a vertical story (WhatsApp voice note card → pulsing connector → opportunity card with match), floating "You confirm first" chip; stats band (`capability-stats.tsx`, deleted) replaced by `day-flow.tsx` ("A day with NEXORA", ledger-of-the-morning); integrations anchor renamed `#integrations` → `#channels`; jargon removed everywhere (no "append-only", "UNVERIFIED", "gates", "protocol bridge" in user-facing copy); statuses honest: Ready / Beta / Coming soon (WhatsApp bridge stays Beta — the unofficial-protocol disclosure now lives in FAQ Q2).
+
+**Theme + language toggles:** nav adds next-themes Sun/Moon (mounted-guard via `useSyncExternalStore` empty-store pattern to satisfy `react-hooks/set-state-in-effect` — no setState-in-effect) and an EN/ع segmented switch. Hydration-bug found & fixed in QA: theme toggle's `aria-label` used `resolvedTheme` unguarded → SSR/client mismatch; now gated by `mounted`.
+
+**AI ecosystem decision (founder directive "Vercel or Mastra"):** Vercel AI SDK adopted — `ai` v7 + `@ai-sdk/openai-compatible`, with `src/lib/ai/provider.ts` bridging the mandated z-ai backend into an OpenAI-compatible model handle (`zaiModel()`, non-streaming, error-safe). Mastra declined: it is an orchestration layer that would add a framework around one small, deterministic pipeline; the AI SDK covers the model interface, and connector triage (`src/lib/ai/triage.ts`) runs through it. Revisit Mastra only if durable multi-step agent workflows become a requirement.
+
+**QA evidence (agent-browser, this session):** EN/AR × light/dark × 1440px & 390px; RTL mirror verified on nav/drawer(chips/cards/arrows); Arabic FAQ interaction; drawer opens from left in RTL; reload persists AR; `/app` handoff intact (partner gate); zero console errors after the hydration fix. Artifacts: /tmp/qa-*.png.
+
+**Files:** new `lang.tsx`, `copy.ts`, `day-flow.tsx`; rewritten all marketing sections + `page.tsx` (metadata, JSON-LD, lang-boot script); `mockups.tsx` (bilingual primitives + animated waveform + AiChip/ConfirmedChip); `section-heading.tsx` (bilingual eyebrow/heading styles); `nav.tsx` (toggles + sheet side); deleted `capability-stats.tsx`; `globals.css` (+`nx-wave` keyframe, reduced-motion-clamped).

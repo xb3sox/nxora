@@ -1,56 +1,76 @@
 "use client";
 
-import { Languages, Lock, ShieldCheck, Zap } from "lucide-react";
+import { Languages, Lock, SlidersHorizontal, Zap } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
+import { cn } from "cn";
+
+import { copy } from "./copy";
+import type { Bi } from "./copy";
+import { useLang } from "./lang";
 import { Reveal } from "./reveal";
 
-const PRINCIPLES = [
+const PRINCIPLES: ReadonlyArray<{ icon: LucideIcon; title: Bi; line: Bi }> = [
   {
     icon: Lock,
-    title: "Privacy-first",
-    line: "Your database, your deployment, enforced server-side.",
+    title: copy.principlePrivacyTitle,
+    line: copy.principlePrivacyLine,
   },
   {
-    icon: ShieldCheck,
-    title: "Evidence-backed",
-    line: "AI output starts UNVERIFIED — a human confirms every fact.",
+    icon: SlidersHorizontal,
+    title: copy.principleControlTitle,
+    line: copy.principleControlLine,
   },
   {
     icon: Languages,
-    title: "Arabic-first RTL",
-    line: "One bilingual dictionary, true right-to-left layout.",
+    title: copy.principleLangTitle,
+    line: copy.principleLangLine,
   },
   {
     icon: Zap,
-    title: "Zero manual entry",
-    line: "Capture once from any channel; structure happens automatically.",
+    title: copy.principleEasyTitle,
+    line: copy.principleEasyLine,
   },
-] as const;
+];
 
-/** Four working principles in one quiet strip. No icons-only theatrics. */
+/**
+ * Four working principles in one quiet strip — no heading, no theatrics.
+ * Fully bilingual: titles/lines come from ./copy, Arabic drops the English
+ * tracking-tight, and the Reveal itself is the <li> so cards stretch evenly.
+ */
 export function PrinciplesStrip() {
+  const { lang, isAr } = useLang();
+
   return (
-    <section aria-label="Principles" className="relative">
+    <section aria-label="NEXORA" className="relative">
       <div className="mx-auto w-full max-w-6xl px-4 pb-4 sm:px-6 md:px-8">
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {PRINCIPLES.map((principle, index) => (
-            <li key={principle.title}>
-              <Reveal delay={index * 0.07}>
-                <div className="flex h-full items-start gap-3 rounded-2xl border border-border bg-card/60 p-4 backdrop-blur">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-background text-foreground [&_svg]:size-4">
-                    <principle.icon aria-hidden="true" />
+            <Reveal key={principle.title.en} as="li" delay={index * 0.07}>
+              <div className="flex h-full items-start gap-3 rounded-2xl border border-border bg-card/60 p-4 backdrop-blur">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-background text-foreground [&_svg]:size-4">
+                  <principle.icon aria-hidden="true" />
+                </span>
+                <span className="flex min-w-0 flex-col gap-1">
+                  <span
+                    className={cn(
+                      "text-sm font-medium text-foreground",
+                      !isAr && "tracking-tight"
+                    )}
+                  >
+                    {principle.title[lang]}
                   </span>
-                  <span className="flex flex-col gap-1">
-                    <span className="text-sm font-medium text-foreground">
-                      {principle.title}
-                    </span>
-                    <span className="text-xs leading-relaxed text-muted-foreground">
-                      {principle.line}
-                    </span>
+                  <span
+                    className={cn(
+                      "text-xs leading-relaxed text-muted-foreground",
+                      isAr && "font-arabic"
+                    )}
+                  >
+                    {principle.line[lang]}
                   </span>
-                </div>
-              </Reveal>
-            </li>
+                </span>
+              </div>
+            </Reveal>
           ))}
         </ul>
       </div>
