@@ -1,0 +1,72 @@
+import { HttpError } from '@/lib/session'
+
+/**
+ * Typed client for the connector mini-service (WhatsApp/Telegram bridge).
+ * Runs server-side only. All calls carry the shared internal token; the
+ * service URL + token come from env with dev defaults so the app boots even
+ * before .env is populated.
+ */
+
+export const CONNECTOR_URL = process.env.CONNECTOR_SERVICE_URL ?? 'http://localhost:3031'
+export const INTERNAL_TOKEN = process.env.NEXT_INTERNAL_SERVICE_TOKEN ?? 'nexora-dev-internal-token'
+
+function headers(extra?: Record<string, string>): Record<string, string> {
+  return { 'x-internal-token': INTERNAL_TOKEN, ...(extra ?? {}) }
+}
+
+/** Internal-token check for routes that receive calls FROM the service. */
+export function assertInternalToken(req: Request): void {
+  const token = req.headers.get('x-internal-token')
+  if (!token || token !== INTERNAL_TOKEN) {
+    throw new HttpError(401, 'Invalid internal service token')
+  }
+}
+
+async function request(path: string, init?: RequestInit, timeoutMs = 8000): Promise<Response> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(`${CONNECTOR_URL}${path}`, {
+      ...init,
+      headers: headers(
+        init?.body ? { 'Content-Type': 'application/json', ...(init?.headers as Record<string, string>) } : init?.headers as Record<string, string>
+      ),
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** JSON call. Throws HttpError(503) when the service is unreachable. */
+export async function connectorJson<T>(path: string, init?: RequestInit, timeoutMs?: number): Promise<T> {
+  let res: Response
+  try {
+    res = await request(path, init, timeoutMs)
+  } catch {
+    throw new HttpError(503, 'Connector service is offline')
+  }
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string }
+  if (!res.ok) throw new HttpError(res.status, data?.error ?? `Connector request failed (${res.status})`)
+  return data
+}
+
+/** Fire-and-forget call — never throws to the caller. */
+export function connectorNotify(path: string, init?: RequestInit): void {
+  void request(path, init)
+    .then((res) => {
+      if (!res.ok) console.error('[nexora:connector]', path, res.status)
+    })
+    .catch((e) => console.error('[nexora:connector]', path, e instanceof Error ? e.message : e))
+}
+
+/** Quick liveness probe used by UI-facing endpoints. */
+export async function connectorHealthy(timeoutMs = 1500): Promise<boolean> {
+  try {
+    const res = await request('/health', undefined, timeoutMs)
+    return res.ok
+  } catch {
+    return false
+  }
+}

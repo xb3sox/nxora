@@ -85,7 +85,7 @@ export interface Opportunity {
 
 export interface InboxRow {
   id: string
-  channel: "MANUAL" | "WHATSAPP" | "VOICE" | "EMAIL" | "DOCUMENT"
+  channel: "MANUAL" | "WHATSAPP" | "TELEGRAM" | "VOICE" | "EMAIL" | "DOCUMENT"
   senderName: string
   senderInfo?: string | null
   subject?: string | null

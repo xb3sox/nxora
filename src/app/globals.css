@@ -165,6 +165,51 @@
   .nexora-scroll::-webkit-scrollbar-track {
     background: transparent;
   }
+  /* Marketing-site ambient motion — all clamped under prefers-reduced-motion
+     by the global rule below (animation-duration: 0.01ms). */
+  .animate-nx-drift {
+    animation: nx-drift 16s ease-in-out infinite;
+  }
+  .animate-nx-ride-x {
+    animation: nx-ride-x 7s linear infinite;
+  }
+  .animate-nx-ride-y {
+    animation: nx-ride-y 2.8s linear infinite;
+  }
+}
+
+@keyframes nx-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(10px, -14px, 0);
+  }
+}
+
+@keyframes nx-ride-x {
+  from {
+    left: 0%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+@keyframes nx-ride-y {
+  from {
+    top: 0%;
+  }
+  to {
+    top: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

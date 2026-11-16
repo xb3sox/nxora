@@ -257,6 +257,124 @@ const dict = {
   fileTooLarge: { en: "File too large (max 15 MB)", ar: "الملف كبير جدًا (الحد 15 م.ب)" },
   unsupportedFile: { en: "Unsupported file type", ar: "نوع ملف غير مدعوم" },
   refresh: { en: "Refresh", ar: "تحديث" },
+
+  // Task 3-b additions — connector channels (WhatsApp / Telegram linking)
+  channelsSection: { en: "Channels", ar: "القنوات" },
+  channelsSub: {
+    en: "Link your WhatsApp and Telegram so conversations reach NEXORA on their own — no copying and pasting.",
+    ar: "اربط حسابيك في واتساب وتيليجرام لتصل المحادثات إلى نيكسورا من تلقاء نفسها — دون نسخ ولصق.",
+  },
+  statChannels: { en: "Channels", ar: "القنوات" },
+  statWatched: { en: "Watched chats", ar: "المحادثات المرصودة" },
+  statIngested24h: { en: "Ingested · 24h", ar: "استُقبل خلال 24 ساعة" },
+  statPipeline: { en: "Pipeline", ar: "خط المعالجة" },
+  connectedShort: { en: "connected", ar: "متصلة" },
+  pipelineIdle: { en: "Idle — nothing waiting", ar: "خامل — لا شيء في الانتظار" },
+  telegram: { en: "Telegram", ar: "تيليجرام" },
+
+  statusDisconnected: { en: "Disconnected", ar: "غير متصلة" },
+  statusLinking: { en: "Linking…", ar: "جارٍ الربط…" },
+  statusConnected: { en: "Connected", ar: "متصلة" },
+  statusError: { en: "Error", ar: "خطأ" },
+  lastSync: { en: "Last sync", ar: "آخر مزامنة" },
+  never: { en: "Never", ar: "أبدًا" },
+  linkedAs: { en: "Linked as", ar: "مرتبط بـ" },
+
+  chWhatsappDesc: {
+    en: "Your own WhatsApp as a linked device. Groups and chats you choose flow straight into the inbox — voice notes transcribed, images described.",
+    ar: "حساب واتساب الخاص بك كجهاز مرتبط. المجموعات والمحادثات التي تختارها تصل إلى صندوق الوارد مباشرة — الملاحظات الصوتية تُنسخ والصور تُوصف تلقائيًا.",
+  },
+  chTelegramDesc: {
+    en: "A dedicated bot from @BotFather. Add it to any group or chat, mark that chat as watched, and its messages arrive here.",
+    ar: "بوت مخصص من @BotFather. أضفه إلى أي مجموعة أو محادثة، وعلّمها كمرصودة، فتصل رسائلها إلى هنا.",
+  },
+  connect: { en: "Connect", ar: "ربط" },
+  continueLabel: { en: "Continue", ar: "متابعة" },
+  reconnect: { en: "Reconnect", ar: "إعادة الربط" },
+  disconnect: { en: "Disconnect", ar: "إلغاء الربط" },
+  disconnectConfirmTitle: { en: "Disconnect this channel?", ar: "إلغاء ربط هذه القناة؟" },
+  disconnectConfirmBody: {
+    en: "Watched chats stop flowing into NEXORA immediately. Your linked session stays on file, so reconnecting later needs no new QR scan.",
+    ar: "تتوقف المحادثات المرصودة فورًا عن الوصول إلى نيكسورا. تبقى بيانات الربط محفوظة، فلن تحتاج إلى مسح رمز جديد عند الربط لاحقًا.",
+  },
+
+  waLinkTitle: { en: "Link WhatsApp", ar: "ربط واتساب" },
+  waQrTab: { en: "Scan QR code", ar: "امسح رمز QR" },
+  waPhoneTab: { en: "Link with phone number", ar: "الربط برقم الهاتف" },
+  waQrHint: {
+    en: "On your phone, open WhatsApp, then Settings, then Linked devices — point the camera at this code.",
+    ar: "على هاتفك، افتح واتساب، ثم الإعدادات، ثم الأجهزة المرتبطة — وجّه الكاميرا نحو هذا الرمز.",
+  },
+  waQrWaiting: { en: "Generating the code…", ar: "جارٍ توليد الرمز…" },
+  qrExpired: { en: "Code expired — a fresh one is coming", ar: "انتهت صلاحية الرمز — يتم توليد رمز جديد" },
+  qrExpiresIn: { en: "Expires in", ar: "تنتهي الصلاحية خلال" },
+  secondsShort: { en: "s", ar: "ث" },
+  qrRefresh: { en: "Refresh code", ar: "تحديث الرمز" },
+  waPhoneLabel: { en: "Phone number with country code", ar: "رقم الهاتف مع رمز الدولة" },
+  waPhonePlaceholder: { en: "+966 5X XXX XXXX", ar: "+966 5X XXX XXXX" },
+  getPairingCode: { en: "Get pairing code", ar: "أرسل رمز الاقتران" },
+  pairingCodeLabel: { en: "Type this code on your phone", ar: "أدخل هذا الرمز على هاتفك" },
+  waStep1: { en: "Open WhatsApp on your phone.", ar: "افتح واتساب على هاتفك." },
+  waStep2: { en: "Go to Settings, then Linked devices.", ar: "انتقل إلى الإعدادات، ثم الأجهزة المرتبطة." },
+  waStep3: {
+    en: "Tap Link with phone number instead and enter the code shown here.",
+    ar: "اختر «الربط برقم الهاتف بدلًا من ذلك» وأدخل الرمز المعروض هنا.",
+  },
+  waLinkedTitle: { en: "WhatsApp linked", ar: "تم ربط واتساب" },
+  waLinkedBody: {
+    en: "NEXORA now reads WhatsApp through your account as a linked device. Sync the watched list below and choose the chats that matter.",
+    ar: "يقرأ نيكسورا واتساب الآن عبر حسابك كجهاز مرتبط. زامن قائمة المحادثات أدناه واختر ما يهمك منها.",
+  },
+  done: { en: "Done", ar: "تم" },
+
+  tgLinkTitle: { en: "Link Telegram bot", ar: "ربط بوت تيليجرام" },
+  tgStep1: { en: "Open @BotFather in Telegram.", ar: "افتح @BotFather في تيليجرام." },
+  tgStep2: { en: "Send /newbot and follow its prompts.", ar: "أرسل الأمر /newbot واتبع تعليماته." },
+  tgStep3: {
+    en: "Copy the HTTP API token it sends you and paste it below.",
+    ar: "انسخ رمز الـ HTTP API الذي يرسله لك والصقه هنا.",
+  },
+  tgTokenLabel: { en: "BotFather token", ar: "رمز BotFather" },
+  tgTokenPlaceholder: { en: "123456789:AAEx…", ar: "123456789:AAEx…" },
+  linkBot: { en: "Link bot", ar: "ربط البوت" },
+  tgLinkedTitle: { en: "Bot linked", ar: "تم ربط البوت" },
+  tgLinkedBody: {
+    en: "Add the bot to any group or send it a direct message, then sync below so the chat shows up here.",
+    ar: "أضف البوت إلى أي مجموعة أو أرسل له رسالة خاصة، ثم زامن القائمة أدناه لتظهر المحادثة هنا.",
+  },
+
+  watchedTitle: { en: "Watched sources", ar: "المصادر المرصودة" },
+  watchedSub: {
+    en: "Only what you switch on here is read — every other chat stays untouched.",
+    ar: "يُقرأ فقط ما تفعّله هنا — وكل محادثة أخرى تبقى دون أي قراءة.",
+  },
+  syncChats: { en: "Sync chats", ar: "مزامنة المحادثات" },
+  syncing: { en: "Syncing…", ar: "جارٍ المزامنة…" },
+  filterChats: { en: "Filter chats…", ar: "تصفية المحادثات…" },
+  typeGroup: { en: "Group", ar: "مجموعة" },
+  typeDm: { en: "Direct", ar: "مباشرة" },
+  modeAll: { en: "All messages", ar: "كل الرسائل" },
+  modeMentions: { en: "Mentions only", ar: "الإشارات فقط" },
+  modeSummary: { en: "Summary only", ar: "الملخص فقط" },
+  lastMessage: { en: "Last message", ar: "آخر رسالة" },
+  watchedEmptyWa: {
+    en: "No chats on record yet. WhatsApp groups arrive on their own after linking — or send any message in a chat, then press Sync.",
+    ar: "لا توجد محادثات بعد. تصل مجموعات واتساب تلقائيًا بعد الربط — أو أرسل أي رسالة في المحادثة ثم اضغط مزامنة.",
+  },
+  watchedEmptyTg: {
+    en: "The bot cannot see any chat yet. Add it to a group or send it any message, then press Sync so the chat appears here.",
+    ar: "لا يرى البوت أي محادثة بعد. أضفه إلى مجموعة أو أرسل له أي رسالة، ثم اضغط مزامنة لتظهر المحادثة هنا.",
+  },
+  watchedEmptyFiltered: { en: "No chat matches this filter.", ar: "لا توجد محادثة مطابقة للتصفية." },
+  sourcesLoadFailed: { en: "Could not load the chat list.", ar: "تعذر تحميل قائمة المحادثات." },
+
+  serviceOfflineTitle: { en: "Connector service is offline", ar: "خدمة الربط متوقفة عن العمل" },
+  serviceOfflineMsg: {
+    en: "Linking and live message flow are paused. Nothing was lost — check the service and retry.",
+    ar: "توقفت عملية الربط وتدفق الرسائل المباشر. لم يُفقد شيء — تحقق من الخدمة ثم أعد المحاولة.",
+  },
+  linkedToast: { en: "Channel linked", ar: "تم ربط القناة" },
+  disconnectedToast: { en: "Channel disconnected", ar: "تم إلغاء ربط القناة" },
 } as const;
 
 export type DictKey = keyof typeof dict;

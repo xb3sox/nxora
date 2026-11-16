@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { processInBackground } from '@/lib/extract'
+import { queueTriage } from '@/lib/ai/triage'
 
 /**
  * POST /api/integrations/webhook?token=nxt_…  (or Authorization: Bearer nxt_…)
@@ -15,7 +16,7 @@ import { processInBackground } from '@/lib/extract'
  *
  * Body (JSON):
  *   content      string   required — the message/document text
- *   channel      string   optional — WHATSAPP | EMAIL | DOCUMENT | VOICE | MANUAL (default MANUAL)
+ *   channel      string   optional — WHATSAPP | TELEGRAM | EMAIL | DOCUMENT | VOICE | MANUAL (default MANUAL)
  *   senderName   string   optional
  *   senderInfo   string   optional — phone / email / account
  *   subject      string   optional
@@ -26,7 +27,7 @@ import { processInBackground } from '@/lib/extract'
  * Never duplicates: replays with the same originalRef return the original item.
  */
 
-const CHANNELS = ['MANUAL', 'WHATSAPP', 'VOICE', 'EMAIL', 'DOCUMENT'] as const
+const CHANNELS = ['MANUAL', 'WHATSAPP', 'TELEGRAM', 'VOICE', 'EMAIL', 'DOCUMENT'] as const
 
 async function userFromToken(req: NextRequest) {
   const urlToken = req.nextUrl.searchParams.get('token')
@@ -70,6 +71,7 @@ export async function POST(req: NextRequest) {
     })
     await audit(user.id, 'inbox.capture', 'InboxItem', item.id, { channel, via: 'webhook' })
     processInBackground(item.id, user.id)
+    queueTriage(item.id, user.id)
     return NextResponse.json({ item, processing: true }, { status: 201 })
   } catch (e) { return handleError(e) }
 }

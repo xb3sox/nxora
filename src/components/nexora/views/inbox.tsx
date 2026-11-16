@@ -14,6 +14,7 @@ import { Archive, CheckCheck, MessageSquare, Mic, FileText, Mail, PenLine, Bot, 
 const CHANNEL_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   MANUAL: PenLine,
   WHATSAPP: MessageSquare,
+  TELEGRAM: Bot,
   VOICE: Mic,
   DOCUMENT: FileText,
   EMAIL: Mail,

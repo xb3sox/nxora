@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+// NOTE: the WhatsApp/Telegram connector mini-service runs separately on :3031
+// (mini-services/connector-service); Next talks to it via CONNECTOR_SERVICE_URL.
 const nextConfig: NextConfig = {
   output: "standalone",
   // Type errors fail the build — the manual `bunx tsc --noEmit` gate is

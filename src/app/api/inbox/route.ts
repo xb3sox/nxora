@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { processInBackground } from '@/lib/extract'
+import { queueTriage } from '@/lib/ai/triage'
 
 /**
  * GET /api/inbox — unified inbox.
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
     const user = await requireUser(req)
     const body = await req.json()
     if (!body?.content?.trim()) throw new HttpError(400, 'Content is required')
-    const channel = ['MANUAL', 'WHATSAPP', 'VOICE', 'EMAIL', 'DOCUMENT'].includes(body.channel) ? body.channel : 'MANUAL'
+    const channel = ['MANUAL', 'WHATSAPP', 'TELEGRAM', 'VOICE', 'EMAIL', 'DOCUMENT'].includes(body.channel) ? body.channel : 'MANUAL'
 
     if (body.originalRef) {
       const dupe = await db.inboxItem.findFirst({
@@ -64,6 +65,7 @@ export async function POST(req: NextRequest) {
     // Automatic processing — the response returns immediately; the AI
     // extraction + evidence record land a few seconds later.
     processInBackground(item.id, user.id)
+    queueTriage(item.id, user.id)
     return NextResponse.json({ item, processing: true }, { status: 201 })
   } catch (e) { return handleError(e) }
 }

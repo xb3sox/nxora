@@ -1,0 +1,88 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { handleError } from '@/lib/session'
+import { assertInternalToken } from '@/lib/connector-client'
+
+/**
+ * POST /api/connections/events — service-to-NEXORA callbacks (internal token
+ * only). The connector mini-service reports connection status transitions,
+ * discovered sources and per-source message activity here; NEXORA owns the
+ * database, the service stays stateless.
+ *
+ * Body:
+ *   { type: 'status',  connectionId, status, phone?, accountName?, lastError? }
+ *   { type: 'sources', connectionId, sources: [{ externalId, name, type, lastMessageAt? }] }
+ *   { type: 'source-message', connectionId, externalId, lastMessageAt? }
+ *
+ * Contract: an unknown connectionId (row deleted while the service still held
+ * it in memory) answers 410 Gone — NOT 404 — so the service can treat it as a
+ * definitive "drop this runtime" signal instead of a transient miss.
+ */
+type SourcePayload = { externalId?: string; name?: string; type?: string; lastMessageAt?: string }
+
+export async function POST(req: NextRequest) {
+  try {
+    assertInternalToken(req)
+    const body = await req.json().catch(() => null)
+    const connectionId: string | undefined = body?.connectionId
+    if (!connectionId) return NextResponse.json({ ok: false, error: 'connectionId required' }, { status: 400 })
+    const connection = await db.integrationConnection.findUnique({ where: { id: connectionId } })
+    if (!connection) {
+      return NextResponse.json(
+        { ok: false, error: 'This connection no longer exists in NEXORA — drop the runtime and stop reporting events for it.' },
+        { status: 410 }
+      )
+    }
+
+    if (body.type === 'status') {
+      const status = String(body.status ?? '')
+      const allowed = ['DISCONNECTED', 'LINKING', 'CONNECTED', 'ERROR']
+      if (!allowed.includes(status)) {
+        return NextResponse.json({ ok: false, error: 'invalid status' }, { status: 400 })
+      }
+      await db.integrationConnection.update({
+        where: { id: connection.id },
+        data: {
+          status,
+          ...(body.phone !== undefined ? { phone: body.phone ?? null } : {}),
+          ...(body.accountName !== undefined ? { accountName: body.accountName ?? null } : {}),
+          ...(body.lastError !== undefined ? { lastError: body.lastError ?? null } : {}),
+          ...(status === 'CONNECTED' ? { connectedAt: connection.connectedAt ?? new Date() } : {}),
+        },
+      })
+      return NextResponse.json({ ok: true })
+    }
+
+    if (body.type === 'sources') {
+      const list = Array.isArray(body.sources) ? (body.sources as SourcePayload[]) : []
+      for (const s of list) {
+        if (!s.externalId || !s.name) continue
+        const type = s.type === 'DM' ? 'DM' : 'GROUP'
+        await db.watchedSource.upsert({
+          where: { connectionId_externalId: { connectionId: connection.id, externalId: s.externalId } },
+          // enabled/mode are user decisions — preserve them on re-discovery.
+          update: { name: s.name, type, ...(s.lastMessageAt ? { lastMessageAt: new Date(s.lastMessageAt) } : {}) },
+          create: {
+            connectionId: connection.id,
+            externalId: s.externalId,
+            name: s.name,
+            type,
+            ...(s.lastMessageAt ? { lastMessageAt: new Date(s.lastMessageAt) } : {}),
+          },
+        })
+      }
+      return NextResponse.json({ ok: true, count: list.length })
+    }
+
+    if (body.type === 'source-message') {
+      if (!body.externalId) return NextResponse.json({ ok: false, error: 'externalId required' }, { status: 400 })
+      await db.watchedSource.updateMany({
+        where: { connectionId: connection.id, externalId: String(body.externalId) },
+        data: { lastMessageAt: body.lastMessageAt ? new Date(body.lastMessageAt) : new Date() },
+      })
+      return NextResponse.json({ ok: true })
+    }
+
+    return NextResponse.json({ ok: false, error: 'unknown event type' }, { status: 400 })
+  } catch (e) { return handleError(e) }
+}

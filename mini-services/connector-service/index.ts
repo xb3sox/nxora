@@ -1,0 +1,1025 @@
+/**
+ * NEXORA connector service — WhatsApp (Baileys) + Telegram (grammY) bridge.
+ *
+ * Independent Bun process on port 3031. It owns the live protocol sockets;
+ * NEXORA (Next.js on :3000) owns the database. Every request from NEXORA
+ * carries the shared internal token; every event the service reports goes
+ * back through NEXORA's internal API. The service stays stateless except
+ * for WhatsApp session files on disk and short-lived in-memory caches.
+ *
+ * Message flow (zero manual data entry):
+ *   chat message -> watched-source check -> normalize -> POST to NEXORA
+ *     text/caption  -> /api/integrations/webhook   (token-authed, idempotent)
+ *     voice note    -> /api/inbox/voice            (ASR pipeline, cookie session)
+ *     image         -> /api/inbox/image            (vision pipeline, cookie session)
+ *
+ * Live UI updates: socket.io emits qr / status / connected / error /
+ * source-message into a room named by connectionId.
+ */
+
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { Server as SocketIOServer } from 'socket.io'
+import QRCode from 'qrcode'
+import {
+  makeWASocket,
+  useMultiFileAuthState,
+  fetchLatestBaileysVersion,
+  downloadContentFromMessage,
+  DisconnectReason,
+  type WASocket,
+  type WAMessage,
+  type BaileysEventMap,
+} from 'baileys'
+import { Bot, type Context } from 'grammy'
+
+const PORT = 3031 // hard-coded per deployment contract; never 3000
+const INTERNAL_TOKEN = process.env.NEXT_INTERNAL_SERVICE_TOKEN ?? 'nexora-dev-internal-token'
+const NEXORA_URL = process.env.NEXORA_BASE_URL ?? 'http://localhost:3000'
+const SESSIONS_DIR = join(import.meta.dir, 'sessions')
+const WATCHED_REFRESH_MS = 60_000
+const SUMMARY_FLUSH_MS = 5 * 60_000
+const SUMMARY_FLUSH_COUNT = 20
+const MAX_MEDIA_BYTES = 20 * 1024 * 1024
+
+type Provider = 'WHATSAPP' | 'TELEGRAM_BOT'
+type LinkStatus = 'DISCONNECTED' | 'LINKING' | 'CONNECTED' | 'ERROR'
+type SourceMode = 'ALL' | 'MENTIONS' | 'SUMMARY'
+
+interface WatchedSource {
+  externalId: string
+  name: string
+  type: 'GROUP' | 'DM'
+  mode: SourceMode
+  enabled: boolean
+}
+
+interface SummaryEntry {
+  sender: string
+  text: string
+  at: Date
+}
+
+interface Runtime {
+  connectionId: string
+  provider: Provider
+  status: LinkStatus
+  wa?: WASocket
+  tg?: Bot
+  telegramToken?: string
+  qrDataUrl: string | null
+  qrExpiresAt: string | null
+  pairingCode: string | null
+  phone: string | null
+  accountName: string | null
+  lastError: string | null
+  ownerId: string | null
+  ownerName: string | null
+  webhookToken: string | null
+  sessionCookie: string | null
+  watched: Map<string, WatchedSource>
+  tgChats: Map<string, { externalId: string; name: string; type: 'GROUP' | 'DM' }>
+  // DMs seen on the WhatsApp socket since connect (groups are enumerated via API).
+  waChats: Map<string, { name: string | null; lastMessageAt: string | null }>
+  summaries: Map<string, SummaryEntry[]>
+  reconnectAttempts: number
+  stopping: boolean
+}
+
+const runtimes = new Map<string, Runtime>()
+
+/* ============================ helpers ============================ */
+
+function log(connId: string, ...parts: unknown[]): void {
+  console.log(`[conn ${connId}]`, ...parts)
+}
+
+function authOk(req: IncomingMessage): boolean {
+  return req.headers['x-internal-token'] === INTERNAL_TOKEN
+}
+
+function runtimeFor(connectionId: string): Runtime {
+  let rt = runtimes.get(connectionId)
+  if (!rt) {
+    rt = {
+      connectionId,
+      provider: 'WHATSAPP',
+      status: 'DISCONNECTED',
+      qrDataUrl: null,
+      qrExpiresAt: null,
+      pairingCode: null,
+      phone: null,
+      accountName: null,
+      lastError: null,
+      ownerId: null,
+      ownerName: null,
+      webhookToken: null,
+      sessionCookie: null,
+      watched: new Map(),
+      tgChats: new Map(),
+      waChats: new Map(),
+      summaries: new Map(),
+      reconnectAttempts: 0,
+      stopping: false,
+    }
+    runtimes.set(connectionId, rt)
+  }
+  return rt
+}
+
+async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = []
+  for await (const chunk of req) chunks.push(chunk as Buffer)
+  if (chunks.length === 0) return {}
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>
+  } catch {
+    return {}
+  }
+}
+
+function json(res: ServerResponse, status: number, payload: unknown): void {
+  res.writeHead(status, { 'Content-Type': 'application/json' })
+  res.end(JSON.stringify(payload))
+}
+
+async function nexoraFetch(path: string, init?: RequestInit, timeoutMs = 15_000): Promise<Response> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(`${NEXORA_URL}${path}`, {
+      ...init,
+      signal: controller.signal,
+      headers: { 'x-internal-token': INTERNAL_TOKEN, ...(init?.headers ?? {}) },
+    })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Push a connection-status transition to NEXORA + broadcast to the UI room. */
+function pushStatus(rt: Runtime, extra?: { message?: string }): void {
+  void postEvent(rt, {
+    type: 'status',
+    status: rt.status,
+    phone: rt.phone,
+    accountName: rt.accountName,
+    lastError: rt.lastError,
+  })
+
+  io.to(rt.connectionId).emit('status', {
+    connectionId: rt.connectionId,
+    provider: rt.provider,
+    status: rt.status,
+    phone: rt.phone,
+    accountName: rt.accountName,
+    lastError: rt.lastError,
+    ...extra,
+  })
+}
+
+/**
+ * NEXORA contract: 404/410 for a connectionId means the connection row no
+ * longer exists (deleted while this service still held it in memory). Retrying
+ * would only produce noise — stop every socket, forget the runtime and warn
+ * locally. Anything else (500s, network errors) is transient and keeps the
+ * runtime alive.
+ */
+function isGone(status: number): boolean {
+  return status === 404 || status === 410
+}
+
+function dropRuntime(rt: Runtime, reason: string): void {
+  if (runtimes.get(rt.connectionId) !== rt) return
+  log(rt.connectionId, `WARNING: dropping runtime — ${reason}`)
+  rt.stopping = true
+  rt.status = 'DISCONNECTED'
+  try { void rt.wa?.end(undefined) } catch { /* already closed */ }
+  try { void rt.tg?.stop() } catch { /* already stopped */ }
+  rt.wa = undefined
+  rt.tg = undefined
+  runtimes.delete(rt.connectionId)
+}
+
+/**
+ * POST one event to NEXORA's internal callback API. Returns false when the
+ * runtime was dropped because NEXORA no longer knows this connection
+ * (410 Gone contract); true in every other case (including transient
+ * failures, which are logged but never fatal).
+ */
+async function postEvent(rt: Runtime, payload: Record<string, unknown>): Promise<boolean> {
+  try {
+    const res = await nexoraFetch('/api/connections/events', {
+      method: 'POST',
+      body: JSON.stringify({ connectionId: rt.connectionId, ...payload }),
+    })
+    if (isGone(res.status)) {
+      dropRuntime(rt, `NEXORA answered ${res.status} for a '${String(payload.type ?? 'event')}' event — connection row is gone; stopping all retries for it`)
+      return false
+    }
+    if (!res.ok) log(rt.connectionId, `event '${String(payload.type ?? '')}' not accepted: HTTP ${res.status}`)
+    return res.ok
+  } catch (e) {
+    log(rt.connectionId, 'event post failed:', e instanceof Error ? e.message : e)
+    return true
+  }
+}
+
+/** Pull the watched-source list + owner identity from NEXORA. */
+async function refreshWatched(rt: Runtime): Promise<void> {
+  try {
+    const res = await nexoraFetch(`/api/connections/watched?connectionId=${rt.connectionId}`)
+    if (isGone(res.status)) {
+      dropRuntime(rt, `watched refresh answered ${res.status} — connection row is gone`)
+      return
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const data = (await res.json()) as {
+      owner: { id: string; name: string }
+      webhookToken: string
+      sources: WatchedSource[]
+    }
+    rt.ownerId = data.owner.id
+    rt.ownerName = data.owner.name
+    rt.webhookToken = data.webhookToken
+    rt.watched = new Map(data.sources.map((s) => [s.externalId, s]))
+    log(rt.connectionId, `watched sources: ${rt.watched.size} enabled`)
+  } catch (e) {
+    log(rt.connectionId, 'watched refresh failed:', e instanceof Error ? e.message : e)
+  }
+}
+
+/**
+ * Sign in to NEXORA as the connection owner and keep the session cookie for
+ * cookie-authed ingestion routes (voice + image). Private two-partner
+ * deployment: the service acts as the partner's ingestion agent.
+ */
+async function ensureSessionCookie(rt: Runtime): Promise<string | null> {
+  if (rt.sessionCookie) return rt.sessionCookie
+  if (!rt.ownerId) return null
+  try {
+    const res = await fetch(`${NEXORA_URL}/api/session`, {
+      method: 'POST',
+      body: JSON.stringify({ userId: rt.ownerId }),
+      headers: { 'Content-Type': 'application/json' },
+    })
+    const cookies = typeof res.headers.getSetCookie === 'function'
+      ? res.headers.getSetCookie()
+      : [res.headers.get('set-cookie') ?? ''].filter(Boolean)
+    const cookie = cookies.find((c) => c.startsWith('nexora_uid='))
+    if (!cookie) return null
+    rt.sessionCookie = cookie.split(';')[0]
+    return rt.sessionCookie
+  } catch (e) {
+    log(rt.connectionId, 'session sign-in failed:', e instanceof Error ? e.message : e)
+    return null
+  }
+}
+
+/* ============================ ingestion bridge ============================ */
+
+function refFor(provider: 'WHATSAPP' | 'TELEGRAM', chatId: string, msgId: string | null | undefined): string {
+  return `${provider}:${chatId}:${msgId ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}`
+}
+
+/** Buffer one message for SUMMARY mode; flush digests to a single capture. */
+function bufferSummary(rt: Runtime, source: WatchedSource, sender: string, text: string): void {
+  const list = rt.summaries.get(source.externalId) ?? []
+  list.push({ sender, text, at: new Date() })
+  rt.summaries.set(source.externalId, list)
+  if (list.length >= SUMMARY_FLUSH_COUNT) void flushSummary(rt, source)
+}
+
+async function flushSummary(rt: Runtime, source: WatchedSource): Promise<void> {
+  const list = rt.summaries.get(source.externalId)
+  if (!list || list.length === 0) return
+  rt.summaries.set(source.externalId, [])
+  const lines = list.map((m) => `- (${m.at.toISOString().slice(11, 16)}) ${m.sender}: ${m.text}`)
+  const content =
+    `[Group summary — ${source.name} — ${list.length} messages]\n` + lines.join('\n')
+  await forwardText(rt, source, content, `${rt.provider}:summary:${source.externalId}:${Date.now()}`, source.name)
+}
+
+/** Forward text/captions through the universal webhook (idempotent). */
+async function forwardText(
+  rt: Runtime,
+  source: WatchedSource,
+  content: string,
+  originalRef: string,
+  groupName: string | null,
+  senderInfo?: string,
+  receivedAt?: Date
+): Promise<void> {
+  if (!rt.webhookToken) return
+  try {
+    const res = await fetch(`${NEXORA_URL}/api/integrations/webhook?token=${rt.webhookToken}`, {
+      method: 'POST',
+      body: JSON.stringify({
+        content,
+        channel: rt.provider === 'WHATSAPP' ? 'WHATSAPP' : 'TELEGRAM',
+        senderName: senderInfo ?? source.name,
+        senderInfo,
+        subject: source.type === 'GROUP' ? groupName ?? source.name : null,
+        originalRef,
+        receivedAt: receivedAt ? receivedAt.toISOString() : undefined,
+      }),
+      headers: { 'Content-Type': 'application/json' },
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    markActivity(rt, source)
+  } catch (e) {
+    log(rt.connectionId, 'webhook forward failed:', e instanceof Error ? e.message : e)
+  }
+}
+
+/** Voice-note bridge into the existing ASR pipeline. */
+async function forwardVoice(
+  rt: Runtime,
+  source: WatchedSource,
+  audioBase64: string,
+  originalRef: string,
+  senderName: string
+): Promise<void> {
+  const cookie = await ensureSessionCookie(rt)
+  if (!cookie) {
+    log(rt.connectionId, 'voice forward skipped: no session cookie')
+    return
+  }
+  try {
+    const res = await fetch(`${NEXORA_URL}/api/inbox/voice`, {
+      method: 'POST',
+      body: JSON.stringify({ audioBase64, senderName, originalRef }),
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    markActivity(rt, source)
+    io.to(rt.connectionId).emit('source-message', {
+      connectionId: rt.connectionId,
+      externalId: source.externalId,
+      name: source.name,
+      kind: 'voice',
+    })
+  } catch (e) {
+    log(rt.connectionId, 'voice forward failed:', e instanceof Error ? e.message : e)
+  }
+}
+
+/** Image bridge into the vision pipeline. */
+async function forwardImage(
+  rt: Runtime,
+  source: WatchedSource,
+  imageBase64: string,
+  mimeType: string,
+  caption: string | null,
+  originalRef: string,
+  senderName: string
+): Promise<void> {
+  const cookie = await ensureSessionCookie(rt)
+  if (!cookie) {
+    log(rt.connectionId, 'image forward skipped: no session cookie')
+    return
+  }
+  try {
+    const res = await fetch(`${NEXORA_URL}/api/inbox/image`, {
+      method: 'POST',
+      body: JSON.stringify({
+        imageBase64,
+        mimeType,
+        caption,
+        senderName,
+        originalRef,
+      }),
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    markActivity(rt, source)
+    io.to(rt.connectionId).emit('source-message', {
+      connectionId: rt.connectionId,
+      externalId: source.externalId,
+      name: source.name,
+      kind: 'image',
+    })
+  } catch (e) {
+    log(rt.connectionId, 'image forward failed:', e instanceof Error ? e.message : e)
+  }
+}
+
+/** Record lastMessageAt for the source in NEXORA (lean fire-and-forget). */
+function markActivity(rt: Runtime, source: WatchedSource): void {
+  void postEvent(rt, {
+    type: 'source-message',
+    externalId: source.externalId,
+    lastMessageAt: new Date().toISOString(),
+  })
+}
+
+/** Resolve a chat against the watched list and decide whether to forward. */
+function gateMessage(
+  rt: Runtime,
+  chatId: string,
+  mentionedMe: boolean
+): { source: WatchedSource; mode: SourceMode } | null {
+  const source = rt.watched.get(chatId)
+  if (!source || !source.enabled) return null
+  if (source.mode === 'MENTIONS' && !mentionedMe) return null
+  return { source, mode: source.mode }
+}
+
+/* ============================ WhatsApp ============================ */
+
+async function downloadMedia(part: unknown, kind: 'image' | 'audio' | 'document'): Promise<string | null> {
+  try {
+    // Runtime returns a readable stream; the d.ts types it as Promise<Transform>,
+    // which is async-iterable — assert the iterable shape honestly.
+    const stream = (await downloadContentFromMessage(part as never, kind)) as unknown as AsyncIterable<Buffer>
+    const chunks: Buffer[] = []
+    let total = 0
+    for await (const chunk of stream) {
+      total += chunk.length
+      if (total > MAX_MEDIA_BYTES) return null
+      chunks.push(chunk)
+    }
+    return Buffer.concat(chunks).toString('base64')
+  } catch {
+    return null
+  }
+}
+
+function mentionsMe(msg: WAMessage, ownJid: string | null): boolean {
+  if (!ownJid) return false
+  const mine = ownJid.split(':')[0]
+  const ctx = msg.message?.extendedTextMessage?.contextInfo
+  const mentioned = ctx?.mentionedJid ?? []
+  return mentioned.some((j) => typeof j === 'string' && j.startsWith(`${mine}@`))
+}
+
+function textOf(msg: WAMessage): string | null {
+  const m = msg.message
+  if (!m) return null
+  if (m.conversation) return m.conversation
+  if (m.extendedTextMessage?.text) return m.extendedTextMessage.text
+  if (m.imageMessage?.caption) return m.imageMessage.caption
+  if (m.documentMessage?.caption) return m.documentMessage.caption
+  return null
+}
+
+function startWhatsApp(rt: Runtime): void {
+  rt.stopping = false
+  rt.status = 'LINKING'
+  rt.qrDataUrl = null
+  rt.qrExpiresAt = null
+  rt.pairingCode = null
+  pushStatus(rt)
+
+  void (async () => {
+    const { state, saveCreds } = await useMultiFileAuthState(join(SESSIONS_DIR, rt.connectionId))
+    const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }))
+
+    const sock: WASocket = makeWASocket({
+      auth: state,
+      version,
+      printQRInTerminal: false,
+      syncFullHistory: false,
+      markOnlineOnConnect: false,
+    })
+    rt.wa = sock
+
+    sock.ev.on('creds.update', () => void saveCreds())
+
+    const onConnectionUpdate: (update: BaileysEventMap['connection.update']) => void = (update) => {
+      if (update.qr) {
+        void QRCode.toDataURL(update.qr, { margin: 1, width: 320 })
+          .then((dataUrl) => {
+            rt.status = 'LINKING'
+            rt.qrDataUrl = dataUrl
+            rt.qrExpiresAt = new Date(Date.now() + 55_000).toISOString()
+            io.to(rt.connectionId).emit('qr', {
+              connectionId: rt.connectionId,
+              qrDataUrl: dataUrl,
+              expiresAt: rt.qrExpiresAt,
+            })
+            log(rt.connectionId, 'QR generated (55s window)')
+          })
+          .catch((e) => log(rt.connectionId, 'qr render failed:', e instanceof Error ? e.message : e))
+        return
+      }
+
+      if (update.connection === 'open') {
+        rt.status = 'CONNECTED'
+        rt.qrDataUrl = null
+        rt.qrExpiresAt = null
+        rt.pairingCode = null
+        rt.lastError = null
+        rt.reconnectAttempts = 0
+        const uid = typeof sock.user?.id === 'string' ? sock.user.id : null
+        rt.phone = uid ? uid.split(':')[0] : rt.phone
+        rt.accountName = sock.user?.name ?? rt.accountName
+        pushStatus(rt)
+        io.to(rt.connectionId).emit('connected', {
+          connectionId: rt.connectionId,
+          phone: rt.phone,
+          accountName: rt.accountName,
+        })
+        void refreshWatched(rt)
+        log(rt.connectionId, 'WhatsApp connected')
+        return
+      }
+
+      if (update.connection === 'close') {
+        const code = (update.lastDisconnect?.error as { output?: { statusCode?: number } })?.output?.statusCode
+        rt.wa = undefined
+        if (code === DisconnectReason.loggedOut) {
+          rt.status = 'ERROR'
+          rt.lastError = 'Session logged out from the phone. Delete the session and link again.'
+          pushStatus(rt)
+          log(rt.connectionId, 'logged out — relink required')
+        } else if (rt.stopping) {
+          rt.status = 'DISCONNECTED'
+          pushStatus(rt)
+        } else {
+          // Auto-reconnect with capped backoff unless the user disconnected.
+          rt.reconnectAttempts += 1
+          const delay = Math.min(10_000, 1000 * rt.reconnectAttempts)
+          if (rt.reconnectAttempts <= 12) {
+            log(rt.connectionId, `reconnect attempt ${rt.reconnectAttempts} in ${delay}ms (code ${code})`)
+            setTimeout(() => {
+              if (!rt.stopping && runtimes.get(rt.connectionId) === rt) startWhatsApp(rt)
+            }, delay)
+          } else {
+            rt.status = 'ERROR'
+            rt.lastError = `Connection lost (code ${code}). Reconnect abandoned after 12 attempts.`
+            pushStatus(rt)
+          }
+        }
+      }
+    }
+
+    const onMessagesUpsert: (upsert: BaileysEventMap['messages.upsert']) => void = (upsert) => {
+      if (upsert.type !== 'notify') return
+      for (const msg of upsert.messages) void handleWhatsAppMessage(rt, msg)
+    }
+
+    sock.ev.on('connection.update', onConnectionUpdate)
+    sock.ev.on('messages.upsert', onMessagesUpsert)
+  })().catch((e) => {
+    rt.status = 'ERROR'
+    rt.lastError = e instanceof Error ? e.message : String(e)
+    pushStatus(rt)
+    log(rt.connectionId, 'start failed:', rt.lastError)
+  })
+}
+
+async function handleWhatsAppMessage(rt: Runtime, msg: WAMessage): Promise<void> {
+  try {
+    const chatId = msg.key.remoteJid
+    if (!chatId || chatId === 'status@broadcast' || chatId.endsWith('@broadcast')) return
+    if (msg.key.fromMe) return
+    if (!msg.message) return
+    const source = rt.watched.get(chatId)
+    if (!source || !source.enabled) return
+
+    const ownJid = rt.wa?.user?.id ?? null
+    const mentioned = mentionsMe(msg, ownJid)
+    if (source.mode === 'MENTIONS' && !mentioned) return
+
+    const senderName =
+      msg.pushName ?? (msg.key.participant ? msg.key.participant.split('@')[0] : source.name)
+    const receivedAt = msg.messageTimestamp
+      ? new Date(Number(msg.messageTimestamp) * 1000)
+      : new Date()
+    const ref = refFor('WHATSAPP', chatId, msg.key.id)
+
+    // Remember the chat for source discovery (groups come from groupFetchAllParticipating).
+    if (chatId.endsWith('@s.whatsapp.net')) {
+      rt.waChats.set(chatId, {
+        name: msg.pushName ?? null,
+        lastMessageAt: receivedAt.toISOString(),
+      })
+    }
+
+    const image = msg.message.imageMessage
+    if (image) {
+      const b64 = await downloadMedia(image, 'image')
+      if (b64) {
+        await forwardImage(rt, source, b64, image.mimetype ?? 'image/jpeg', image.caption ?? null, ref, senderName)
+        return
+      }
+    }
+
+    const audio = msg.message.audioMessage
+    if (audio && (audio.ptt || audio.mimetype?.startsWith('audio/'))) {
+      const b64 = await downloadMedia(audio, 'audio')
+      if (b64) {
+        await forwardVoice(rt, source, b64, ref, senderName)
+        return
+      }
+    }
+
+    const text = textOf(msg)
+    if (text) {
+      if (source.mode === 'SUMMARY') {
+        bufferSummary(rt, source, senderName, text)
+        return
+      }
+      const doc = msg.message.documentMessage
+      const content = doc
+        ? `[document: ${doc.fileName ?? 'file'}] ${text}`
+        : text
+      await forwardText(rt, source, content, ref, source.name, senderName, receivedAt)
+      io.to(rt.connectionId).emit('source-message', {
+        connectionId: rt.connectionId,
+        externalId: source.externalId,
+        name: source.name,
+        kind: doc ? 'document' : 'text',
+      })
+    }
+  } catch (e) {
+    log(rt.connectionId, 'message handling failed:', e instanceof Error ? e.message : e)
+  }
+}
+
+async function syncWhatsAppSources(rt: Runtime): Promise<Array<{ externalId: string; name: string; type: string }>> {
+  const sock = rt.wa
+  if (!sock || rt.status !== 'CONNECTED') throw new Error('WhatsApp is not connected')
+
+  const out: Array<{ externalId: string; name: string; type: string; lastMessageAt?: string }> = []
+  try {
+    const groups = await sock.groupFetchAllParticipating()
+    for (const [id, group] of Object.entries(groups)) {
+      out.push({ externalId: id, name: group.subject || id, type: 'GROUP' })
+    }
+  } catch (e) {
+    log(rt.connectionId, 'group fetch failed:', e instanceof Error ? e.message : e)
+  }
+
+  // Direct chats: what the socket has seen since connect (Baileys 6.x does
+  // not expose a full chat store here — honest, incremental discovery).
+  for (const [id, chat] of rt.waChats.entries()) {
+    out.push({
+      externalId: id,
+      name: chat.name ?? id.split('@')[0],
+      type: 'DM',
+      ...(chat.lastMessageAt ? { lastMessageAt: chat.lastMessageAt } : {}),
+    })
+  }
+
+  if (out.length > 0) {
+    const accepted = await postEvent(rt, { type: 'sources', sources: out })
+    if (!accepted) return []
+  }
+  return out
+}
+
+/* ============================ Telegram ============================ */
+
+function telegramMentionsBot(ctx: Context, botUsername: string | undefined): boolean {
+  const msg = ctx.message
+  if (!msg || !botUsername) return false
+  const text = msg.text ?? msg.caption ?? ''
+  if (text.includes(`@${botUsername}`)) return true
+  if (msg.reply_to_message?.from?.id === ctx.me.id) return true
+  return false
+}
+
+async function telegramFileBase64(token: string, fileId: string): Promise<string | null> {
+  try {
+    const file = await fetch(`https://api.telegram.org/file/bot${token}/${fileId}`)
+    if (!file.ok) return null
+    const buf = Buffer.from(await file.arrayBuffer())
+    if (buf.length > MAX_MEDIA_BYTES) return null
+    return buf.toString('base64')
+  } catch {
+    return null
+  }
+}
+
+function startTelegram(rt: Runtime): void {
+  rt.stopping = false
+  rt.status = 'LINKING'
+  pushStatus(rt)
+
+  void (async () => {
+    const token = rt.telegramToken as string
+    const bot = new Bot(token)
+    const me = await bot.api.getMe() // validation — throws on bad token
+    rt.accountName = me.username ? `@${me.username}` : (me.first_name ?? null)
+    rt.status = 'CONNECTED'
+    rt.lastError = null
+    pushStatus(rt)
+    io.to(rt.connectionId).emit('connected', {
+      connectionId: rt.connectionId,
+      accountName: rt.accountName,
+    })
+    void refreshWatched(rt)
+    log(rt.connectionId, `Telegram bot connected as ${rt.accountName}`)
+
+    bot.on('message', (ctx) => void handleTelegramMessage(rt, bot, ctx))
+
+    bot.catch((err) => log(rt.connectionId, 'telegram error:', err.error instanceof Error ? err.error.message : err.error))
+
+    void bot.start({ drop_pending_updates: true })
+    rt.tg = bot
+  })().catch((e) => {
+    rt.status = 'ERROR'
+    rt.lastError = e instanceof Error ? e.message : 'Telegram link failed'
+    pushStatus(rt)
+    log(rt.connectionId, 'telegram start failed:', rt.lastError)
+  })
+}
+
+async function handleTelegramMessage(rt: Runtime, bot: Bot, ctx: Context): Promise<void> {
+  try {
+    const msg = ctx.message
+    if (!msg || !msg.chat) return
+    const chatId = String(msg.chat.id)
+    const isGroup = msg.chat.type === 'group' || msg.chat.type === 'supergroup'
+    const chatTitle = 'title' in msg.chat && msg.chat.title ? msg.chat.title : null
+    const chatUser = 'username' in msg.chat && msg.chat.username ? `@${msg.chat.username}` : null
+    const chatName = isGroup
+      ? (chatTitle ?? chatId)
+      : (chatUser ?? ('first_name' in msg.chat && msg.chat.first_name ? msg.chat.first_name : chatId))
+
+    rt.tgChats.set(chatId, { externalId: chatId, name: chatName, type: isGroup ? 'GROUP' : 'DM' })
+
+    const source = rt.watched.get(chatId)
+    if (!source || !source.enabled) return
+
+    const mentioned = telegramMentionsBot(ctx, rt.accountName ? rt.accountName.replace('@', '') : undefined)
+    if (source.mode === 'MENTIONS' && !mentioned) return
+
+    const senderName = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ') || chatName
+    const receivedAt = msg.date ? new Date(msg.date * 1000) : new Date()
+    const ref = refFor('TELEGRAM', chatId, String(msg.message_id))
+
+    const voice = msg.voice ?? msg.audio ?? null
+    if (voice) {
+      const file = await bot.api.getFile(voice.file_id)
+      if (file.file_path) {
+        const b64 = await telegramFileBase64(rt.telegramToken as string, file.file_path)
+        if (b64) {
+          await forwardVoice(rt, source, b64, ref, senderName)
+          return
+        }
+      }
+    }
+
+    const photo = msg.photo?.length ? msg.photo[msg.photo.length - 1] : null
+    if (photo) {
+      const file = await bot.api.getFile(photo.file_id)
+      if (file.file_path) {
+        const b64 = await telegramFileBase64(rt.telegramToken as string, file.file_path)
+        if (b64) {
+          await forwardImage(rt, source, b64, 'image/jpeg', msg.caption ?? null, ref, senderName)
+          return
+        }
+      }
+    }
+
+    const text = msg.text ?? msg.caption ?? null
+    if (text) {
+      if (source.mode === 'SUMMARY') {
+        bufferSummary(rt, source, senderName, text)
+        return
+      }
+      await forwardText(rt, source, text, ref, isGroup ? chatName : null, senderName, receivedAt)
+      io.to(rt.connectionId).emit('source-message', {
+        connectionId: rt.connectionId,
+        externalId: source.externalId,
+        name: source.name,
+        kind: 'text',
+      })
+    }
+  } catch (e) {
+    log(rt.connectionId, 'telegram message handling failed:', e instanceof Error ? e.message : e)
+  }
+}
+
+/* ============================ HTTP + socket.io ============================ */
+
+const httpServer = createServer(async (req, res) => {
+  const url = new URL(req.url ?? '/', `http://localhost:${PORT}`)
+  const path = url.pathname
+
+  try {
+    if (path === '/health') {
+      return json(res, 200, { ok: true, service: 'nexora-connector-service', uptimeSec: Math.round(process.uptime()) })
+    }
+
+    if (!authOk(req)) return json(res, 401, { error: 'Invalid internal service token' })
+
+    // GET /status — aggregate service status for monitoring / verification
+    // (internal token required). One row per live runtime.
+    if (req.method === 'GET' && path === '/status') {
+      const now = Date.now()
+      const list = [...runtimes.values()].map((rt) => ({
+        connectionId: rt.connectionId,
+        provider: rt.provider,
+        status: rt.status,
+        phone: rt.phone,
+        accountName: rt.accountName,
+        lastError: rt.lastError,
+        watchedSources: rt.watched.size,
+        qrLive: Boolean(rt.qrDataUrl && rt.qrExpiresAt && new Date(rt.qrExpiresAt).getTime() > now),
+      }))
+      return json(res, 200, {
+        ok: true,
+        service: 'nexora-connector-service',
+        uptimeSec: Math.round(process.uptime()),
+        nexoraUrl: NEXORA_URL,
+        runtimeCount: list.length,
+        runtimes: list,
+      })
+    }
+
+    // POST /connect/whatsapp {connectionId}
+    if (req.method === 'POST' && path === '/connect/whatsapp') {
+      const body = await readJsonBody(req)
+      const connectionId = String(body.connectionId ?? '')
+      if (!connectionId) return json(res, 400, { error: 'connectionId is required' })
+      const rt = runtimeFor(connectionId)
+      rt.provider = 'WHATSAPP'
+      startWhatsApp(rt)
+      void refreshWatched(rt)
+      return json(res, 202, { ok: true, connectionId, status: 'LINKING' })
+    }
+
+    // POST /connect/whatsapp/pair {connectionId, phone}
+    if (req.method === 'POST' && path === '/connect/whatsapp/pair') {
+      const body = await readJsonBody(req)
+      const connectionId = String(body.connectionId ?? '')
+      const phone = String(body.phone ?? '').replace(/\D/g, '')
+      const rt = runtimes.get(connectionId)
+      if (!rt || rt.provider !== 'WHATSAPP' || !rt.wa) {
+        return json(res, 409, { error: 'WhatsApp link flow is not active for this connection' })
+      }
+      if (!phone) return json(res, 400, { error: 'phone is required' })
+      const code = await rt.wa.requestPairingCode(phone)
+      rt.pairingCode = code
+      rt.phone = phone
+      io.to(rt.connectionId).emit('status', {
+        connectionId,
+        status: rt.status,
+        pairingCode: code,
+      })
+      return json(res, 200, { pairingCode: code })
+    }
+
+    // POST /connect/telegram {connectionId, token}
+    if (req.method === 'POST' && path === '/connect/telegram') {
+      const body = await readJsonBody(req)
+      const connectionId = String(body.connectionId ?? '')
+      const token = String(body.token ?? '')
+      if (!connectionId || !token) return json(res, 400, { error: 'connectionId and token are required' })
+      const rt = runtimeFor(connectionId)
+      rt.provider = 'TELEGRAM_BOT'
+      rt.telegramToken = token
+      startTelegram(rt)
+      void refreshWatched(rt)
+      return json(res, 202, { ok: true, connectionId, status: rt.status })
+    }
+
+    // GET /status/:connectionId
+    if (req.method === 'GET' && path.startsWith('/status/')) {
+      const connectionId = decodeURIComponent(path.slice('/status/'.length))
+      const rt = runtimes.get(connectionId)
+      if (!rt) {
+        return json(res, 200, { status: 'DISCONNECTED', provider: null, qrDataUrl: null, qrExpiresAt: null, pairingCode: null })
+      }
+      const qrValid = rt.qrExpiresAt ? new Date(rt.qrExpiresAt) > new Date() : false
+      return json(res, 200, {
+        status: rt.status,
+        provider: rt.provider,
+        qrDataUrl: qrValid ? rt.qrDataUrl : null,
+        qrExpiresAt: qrValid ? rt.qrExpiresAt : null,
+        pairingCode: rt.pairingCode,
+        phone: rt.phone,
+        accountName: rt.accountName,
+        lastError: rt.lastError,
+      })
+    }
+
+    // POST /disconnect/:connectionId — stop sockets, keep session files.
+    if (req.method === 'POST' && path.startsWith('/disconnect/')) {
+      const connectionId = decodeURIComponent(path.slice('/disconnect/'.length))
+      const rt = runtimes.get(connectionId)
+      if (!rt) return json(res, 200, { ok: true, status: 'DISCONNECTED' })
+      rt.stopping = true
+      rt.status = 'DISCONNECTED'
+      rt.qrDataUrl = null
+      rt.qrExpiresAt = null
+      rt.pairingCode = null
+      rt.sessionCookie = null
+      try { void rt.wa?.end(undefined) } catch { /* already closed */ }
+      try { void rt.tg?.stop() } catch { /* already stopped */ }
+      rt.wa = undefined
+      rt.tg = undefined
+      pushStatus(rt)
+      log(connectionId, 'disconnected (session files kept)')
+      return json(res, 200, { ok: true, status: rt.status })
+    }
+
+    // DELETE /session/:connectionId — wipe WhatsApp session files.
+    if (req.method === 'DELETE' && path.startsWith('/session/')) {
+      const connectionId = decodeURIComponent(path.slice('/session/'.length))
+      const rt = runtimes.get(connectionId)
+      if (rt) {
+        rt.stopping = true
+        try { void rt.wa?.end(undefined) } catch { /* already closed */ }
+        rt.wa = undefined
+        rt.status = 'DISCONNECTED'
+        rt.lastError = null
+      }
+      try {
+        rmSync(join(SESSIONS_DIR, connectionId), { recursive: true, force: true })
+      } catch (e) {
+        log(connectionId, 'session wipe failed:', e instanceof Error ? e.message : e)
+        return json(res, 500, { error: 'Failed to wipe session files' })
+      }
+      log(connectionId, 'session files wiped')
+      return json(res, 200, { ok: true, wiped: true })
+    }
+
+    // POST /sources/sync/:connectionId — discover + push sources.
+    if (req.method === 'POST' && path.startsWith('/sources/sync/')) {
+      const connectionId = decodeURIComponent(path.slice('/sources/sync/'.length))
+      const rt = runtimes.get(connectionId)
+      if (!rt) return json(res, 404, { error: 'No active runtime for this connection' })
+      let sources: Array<{ externalId: string; name: string; type: string }> = []
+      if (rt.provider === 'WHATSAPP') {
+        sources = await syncWhatsAppSources(rt)
+      } else {
+        sources = [...rt.tgChats.values()].map((c) => ({ externalId: c.externalId, name: c.name, type: c.type }))
+        if (sources.length > 0) await postEvent(rt, { type: 'sources', sources })
+      }
+      return json(res, 200, { ok: true, count: sources.length, sources })
+    }
+
+    // POST /internal/refresh-sources {connectionId} — NEXORA nudges a re-pull.
+    if (req.method === 'POST' && path === '/internal/refresh-sources') {
+      const body = await readJsonBody(req)
+      const connectionId = String(body.connectionId ?? '')
+      const rt = runtimes.get(connectionId)
+      if (!rt) return json(res, 200, { ok: true, refreshed: false })
+      void refreshWatched(rt)
+      return json(res, 200, { ok: true, refreshed: true })
+    }
+
+    return json(res, 404, { error: `No route: ${req.method} ${path}` })
+  } catch (e) {
+    console.error('[connector]', e)
+    return json(res, 500, { error: e instanceof Error ? e.message : 'Internal service error' })
+  }
+})
+
+// socket.io shares the HTTP server. The client connects with the default
+// socket.io path (io("/?XTransformPort=3031")), so requests land on
+// "/socket.io/..." and the REST routes below stay reachable on the same port.
+const io = new SocketIOServer(httpServer, {
+  cors: { origin: '*', methods: ['GET', 'POST'] },
+  pingTimeout: 60_000,
+  pingInterval: 25_000,
+})
+
+io.on('connection', (socket) => {
+  socket.on('subscribe', (connectionId: unknown) => {
+    if (typeof connectionId === 'string' && connectionId.length > 0) {
+      void socket.join(connectionId)
+      const rt = runtimes.get(connectionId)
+      if (rt) {
+        socket.emit('status', {
+          connectionId,
+          provider: rt.provider,
+          status: rt.status,
+          phone: rt.phone,
+          accountName: rt.accountName,
+          lastError: rt.lastError,
+        })
+      }
+    }
+  })
+})
+
+/* ============================ timers + boot ============================ */
+
+// Keep the watched list warm for connected runtimes.
+setInterval(() => {
+  for (const rt of runtimes.values()) {
+    if (rt.status === 'CONNECTED') void refreshWatched(rt)
+  }
+}, WATCHED_REFRESH_MS)
+
+// Flush summary-mode digests periodically (buffer is in-memory only).
+setInterval(() => {
+  for (const rt of runtimes.values()) {
+    for (const source of rt.watched.values()) {
+      if (source.mode === 'SUMMARY' && (rt.summaries.get(source.externalId)?.length ?? 0) > 0) {
+        void flushSummary(rt, source)
+      }
+    }
+  }
+}, SUMMARY_FLUSH_MS)
+
+httpServer.listen(PORT, () => {
+  console.log(`nexora-connector-service listening on :${PORT} (nexora at ${NEXORA_URL})`)
+})

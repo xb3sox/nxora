@@ -34,6 +34,7 @@ model User {
   ledgerEntries        LedgerEntry[]         @relation("LedgerActor")
   opportunityCollaborators OpportunityCollaborator[] @relation("OppCollaboratorUser")
   auditLogs   AuditLog[] @relation("AuditUser")
+  connections IntegrationConnection[] @relation("ConnectionOwner")
 }
 
 model Company {
@@ -133,13 +134,16 @@ model OpportunityCollaborator {
 
 model InboxItem {
   id          String   @id @default(cuid())
-  channel     String   @default("MANUAL") // MANUAL | WHATSAPP | VOICE | EMAIL | DOCUMENT
+  channel     String   @default("MANUAL") // MANUAL | WHATSAPP | TELEGRAM | VOICE | EMAIL | DOCUMENT
   senderName  String
   senderInfo  String? // phone / email / account
   subject     String?
   content     String // original content preserved
   originalRef String? // webhook id / message id / file name — used for dedup + idempotency
   status      String   @default("NEW") // NEW | PROCESSED | ARCHIVED
+  // Agent triage attached by the AI layer (never a human verdict).
+  // JSON: { kind, urgency, summary, entities[], suggestedActions[] }
+  triage      String?
   contactId   String?
   ownerId     String
   receivedAt  DateTime @default(now())
@@ -149,6 +153,48 @@ model InboxItem {
 
   @@index([ownerId])
   @@index([status])
+}
+
+// Connector layer — links a partner's WhatsApp / Telegram account to NEXORA
+// so chats, voice notes and images flow into the pipeline without manual entry.
+// Provider: WHATSAPP | TELEGRAM_BOT
+// Status:   DISCONNECTED | LINKING | CONNECTED | ERROR
+model IntegrationConnection {
+  id          String    @id @default(cuid())
+  ownerId     String
+  provider    String // WHATSAPP | TELEGRAM_BOT
+  status      String    @default("DISCONNECTED")
+  phone       String? // linked phone number (WhatsApp) or bot username (Telegram)
+  accountName String?
+  lastError   String?
+  connectedAt DateTime?
+  lastSyncAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  owner       User      @relation("ConnectionOwner", fields: [ownerId], references: [id])
+  sources     WatchedSource[]
+
+  @@index([ownerId])
+}
+
+// A WhatsApp group / DM or Telegram chat whose messages are bridged into the inbox.
+// externalId: WhatsApp chat JID or Telegram chat id — unique per connection.
+// mode: ALL (every message) | MENTIONS (only messages mentioning us) | SUMMARY (periodic digest)
+model WatchedSource {
+  id            String    @id @default(cuid())
+  connectionId  String
+  externalId    String
+  name          String
+  type          String // GROUP | DM
+  mode          String    @default("ALL")
+  enabled       Boolean   @default(true)
+  lastMessageAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  connection    IntegrationConnection @relation(fields: [connectionId], references: [id])
+
+  @@unique([connectionId, externalId])
+  @@index([connectionId])
 }
 
 model Evidence {
