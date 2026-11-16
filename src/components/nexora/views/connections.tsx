@@ -8,7 +8,7 @@ import { ScoreRing, LoadingRows, ErrorState, EmptyState, SectionTitle } from "..
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Check, X, CheckCircle2, CircleDashed, ShieldQuestion } from "lucide-react";
+import { Check, X, CheckCircle2, CircleDashed, Share2, ShieldQuestion, RefreshCcw } from "lucide-react";
 
 export function ConnectionsView() {
   const { lang } = useNexora();
@@ -56,11 +56,11 @@ export function ConnectionsView() {
       <SectionTitle
         title={t("connections")}
         sub={`${t("matchingEngine")}${engine ? ` · ${engine}` : ""}`}
-        action={<Button variant="outline" size="sm" className="h-8 text-[12px]" onClick={load}>{t("retry")}</Button>}
+        action={<Button variant="outline" size="sm" className="h-8 gap-1.5 text-[12px]" onClick={load}><RefreshCcw className="h-3.5 w-3.5" /> {t("refresh")}</Button>}
       />
 
-      <div className="mt-3 flex items-start gap-2 rounded-md border border-[#f0a13c]/30 bg-[#f0a13c]/[0.07] px-3 py-2.5">
-        <ShieldQuestion className="h-4 w-4 text-[#9a6212] dark:text-[#f0b45f] shrink-0 mt-0.5" />
+      <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#f0a13c]/30 bg-[#f0a13c]/[0.07] px-3 py-2.5">
+        <ShieldQuestion className="h-4 w-4 text-[#9a6212] dark:text-[#f0b45f] shrink-0 mt-0.5" aria-hidden />
         <p className="text-[12px] text-[#9a6212] dark:text-[#f0b45f]">{t("confidenceNote")}</p>
       </div>
 
@@ -69,66 +69,67 @@ export function ConnectionsView() {
         {loading && <LoadingRows rows={3} />}
         {!loading && !error && (matches ?? []).length === 0 && (
           <EmptyState
+            icon={Share2}
             title={t("emptyTitle")}
-            sub="The engine compares structured requirements, offers, budgets, locations and timelines across open opportunities. Add more structured data to improve matches."
+            sub={t("connectionsEmpty")}
           />
         )}
         {!loading && !error && matches?.map((m, idx) => (
-          <div key={idx} className="rounded-lg border border-border bg-card p-4">
+          <div key={idx} className="rounded-xl border border-border bg-card p-4">
             <div className="flex items-start gap-4">
               <ScoreRing score={m.score} />
               <div className="flex-1 min-w-0">
-                <p className="text-[13.5px] font-medium leading-snug">
+                <p className="text-[13.5px] font-medium leading-snug break-words">
                   {m.a.title}
-                  <span className="mx-2 text-primary">↔</span>
+                  <span className="mx-2 text-primary whitespace-nowrap" aria-hidden>↔</span>
                   {m.b.title}
                 </p>
-                <p className="text-[11.5px] text-muted-foreground mt-1">
-                  {m.a.category} ({m.a.owner?.name}) ↔ {m.b.category} ({m.b.owner?.name})
+                <p className="text-[11.5px] text-muted-foreground mt-1 break-words">
+                  {t(m.a.category.toLowerCase() as never)} ({m.a.owner?.name}) ↔ {t(m.b.category.toLowerCase() as never)} ({m.b.owner?.name})
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row gap-1.5 shrink-0">
                 <Button size="sm" className="h-8 text-[12px] gap-1" onClick={() => decide(m, "ACCEPTED")}>
-                  <Check className="h-3.5 w-3.5" /> {t("acceptMatch")}
+                  <Check className="h-3.5 w-3.5" aria-hidden /> {t("acceptMatch")}
                 </Button>
                 <Button variant="ghost" size="sm" className="h-8 text-[12px] gap-1" onClick={() => decide(m, "DISMISSED")}>
-                  <X className="h-3.5 w-3.5" /> {t("dismiss")}
+                  <X className="h-3.5 w-3.5" aria-hidden /> {t("dismiss")}
                 </Button>
               </div>
             </div>
 
             <div className="mt-3.5 grid md:grid-cols-2 gap-4">
-              <div>
+              <div className="min-w-0">
                 <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground font-medium mb-2">{t("whyMatch")}</p>
                 <div className="space-y-1.5">
                   {m.reasons.map((r, i) => (
                     <div key={i} className="flex items-start gap-2 text-[12.5px]">
                       {r.matched ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-[#36B7A0] shrink-0 mt-0.5" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#36B7A0] shrink-0 mt-0.5" aria-hidden />
                       ) : (
-                        <CircleDashed className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0 mt-0.5" />
+                        <CircleDashed className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0 mt-0.5" aria-hidden />
                       )}
-                      <span className={r.matched ? "text-foreground/90" : "text-muted-foreground"}>
+                      <span className={`min-w-0 break-words ${r.matched ? "text-foreground/90" : "text-muted-foreground"}`}>
                         <span className="font-medium">{r.name}:</span> {r.detail}
                       </span>
                     </div>
                   ))}
                 </div>
               </div>
-              <div className="space-y-3">
+              <div className="min-w-0 space-y-3">
                 {m.missing.length > 0 && (
                   <div>
                     <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground font-medium mb-2">{t("missingInfo")}</p>
-                    <div className="space-y-1.5">
+                    <div className="flex flex-wrap gap-1">
                       {m.missing.map((mi, i) => (
-                        <Badge key={i} variant="outline" className="text-[11px] font-normal border-dashed me-1">{mi}</Badge>
+                        <Badge key={i} variant="outline" className="text-[11px] font-normal border-dashed">{mi}</Badge>
                       ))}
                     </div>
                   </div>
                 )}
-                <div className="rounded-md bg-primary/[0.06] border border-primary/20 px-3 py-2.5">
+                <div className="rounded-lg bg-primary/[0.06] border border-primary/20 px-3 py-2.5">
                   <p className="text-[11.5px] uppercase tracking-wide text-primary font-medium mb-1">{t("nextAction")}</p>
-                  <p className="text-[12.5px]">{m.action}</p>
+                  <p className="text-[12.5px] break-words">{m.action}</p>
                 </div>
               </div>
             </div>

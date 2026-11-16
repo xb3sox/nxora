@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { processInBackground } from '@/lib/extract'
 
 /**
  * GET /api/inbox — unified inbox.
@@ -18,13 +19,16 @@ export async function GET(req: NextRequest) {
       orderBy: { receivedAt: 'desc' },
     })
     const visible = status && status !== 'ALL' ? rows.filter(r => r.status === status) : rows
-    return NextResponse.json({ items: visible })
+    const pending = rows.filter(r => r.status === 'NEW' || r.status === 'PROCESSING').length
+    return NextResponse.json({ items: visible, pending })
   } catch (e) { return handleError(e) }
 }
 
 /**
  * POST /api/inbox — capture. Idempotent on originalRef per owner:
  * duplicate webhooks/retries never duplicate records.
+ * Every accepted capture enters the automatic pipeline immediately:
+ * CAPTURE → EXTRACT → EVIDENCE (zero manual steps).
  */
 export async function POST(req: NextRequest) {
   try {
@@ -57,6 +61,9 @@ export async function POST(req: NextRequest) {
       },
     })
     await audit(user.id, 'inbox.capture', 'InboxItem', item.id, { channel })
-    return NextResponse.json({ item }, { status: 201 })
+    // Automatic processing — the response returns immediately; the AI
+    // extraction + evidence record land a few seconds later.
+    processInBackground(item.id, user.id)
+    return NextResponse.json({ item, processing: true }, { status: 201 })
   } catch (e) { return handleError(e) }
 }

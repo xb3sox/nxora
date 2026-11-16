@@ -4,7 +4,7 @@ import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT } from "@/lib/i18n";
 import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person } from "@/lib/api-client";
-import { StatusBadge, PriorityBadge, VisibilityBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, KV, UserAvatar } from "../shared";
+import { StatusBadge, PriorityBadge, VisibilityBadge, OriginBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, KV, UserAvatar, InlineSpinner } from "../shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Target, Bot, ShieldCheck } from "lucide-react";
+import { Plus, Search, Target, ShieldCheck } from "lucide-react";
 
 const CATEGORIES = ["BUYER", "SELLER", "INVESTOR", "PARTNERSHIP", "INTERMEDIARY", "OTHER"] as const;
 const STATUSES = ["OPEN", "MATCHED", "NEGOTIATION", "WON", "LOST", "ARCHIVED"] as const;
@@ -91,30 +91,30 @@ export function OpportunitiesView() {
     <div className="p-4 md:p-6 max-w-[900px]">
       <SectionTitle
         title={t("opportunities")}
-        sub="Buyers, sellers, investors, partnerships — structured, not free-text."
+        sub={t("opportunitiesSub")}
         action={
           <Button size="sm" className="h-8 gap-1.5 text-[12.5px]" onClick={() => setDialogOpen(true)}>
-            <Plus className="h-3.5 w-3.5" /> {t("newOpportunity")}
+            <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOpportunity")}
           </Button>
         }
       />
 
       <div className="mt-4 flex flex-wrap gap-2 items-center">
         <div className="relative flex-1 min-w-[180px]">
-          <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="h-9 ps-8 text-[13px]" />
+          <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} aria-label={t("search")} className="h-9 ps-8 text-[13px]" />
         </div>
         <Select value={statusF} onValueChange={setStatusF}>
-          <SelectTrigger className="h-9 w-[130px] text-[12.5px]"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="h-9 w-[130px] text-[12.5px]" aria-label={t("status")}><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="ALL">All statuses</SelectItem>
+            <SelectItem value="ALL">{t("allStatuses")}</SelectItem>
             {STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={catF} onValueChange={setCatF}>
-          <SelectTrigger className="h-9 w-[140px] text-[12.5px]"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="h-9 w-[140px] text-[12.5px]" aria-label={t("category")}><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="ALL">All categories</SelectItem>
+            <SelectItem value="ALL">{t("allCategories")}</SelectItem>
             {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{t(c.toLowerCase() as never)}</SelectItem>)}
           </SelectContent>
         </Select>
@@ -124,32 +124,42 @@ export function OpportunitiesView() {
         {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} />}
         {loading && <LoadingRows rows={4} />}
         {!loading && !error && visible.length === 0 && (
-          <EmptyState title={t("emptyTitle")} sub="Capture an opportunity from the Inbox, or create one now."
-            action={<Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" /> {t("newOpportunity")}</Button>} />
+          <EmptyState
+            icon={Target}
+            title={t("emptyTitle")}
+            sub={t("emptyOpportunities")}
+            action={<Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOpportunity")}</Button>}
+          />
         )}
-        <div className="rounded-lg border border-border bg-card divide-y divide-border overflow-hidden">
-          {visible.map((o) => (
-            <button key={o.id} onClick={() => openDetail(o)} className="w-full text-start px-3.5 py-3 hover:bg-muted/50 transition-colors">
-              <div className="flex items-center gap-2">
-                <Target className="h-4 w-4 text-primary shrink-0" />
-                <p className="text-[13.5px] font-medium flex-1 min-w-0 truncate">{o.title}</p>
-                {o.budgetCents != null && (
-                  <span className="text-[12.5px] font-medium font-tnum hidden sm:block"><Money cents={o.budgetCents} currency={o.currency} /></span>
-                )}
-              </div>
-              <div className="flex items-center gap-2 mt-1.5 ps-8 flex-wrap">
-                <Badge variant="outline" className="text-[10.5px] text-muted-foreground">{t(o.category.toLowerCase() as never)}</Badge>
-                {o.location && <span className="text-[11.5px] text-muted-foreground">{o.location}</span>}
-                {o.contact && <span className="text-[11.5px] text-muted-foreground">· {o.contact.name}</span>}
-                <span className="ms-auto flex items-center gap-1.5">
-                  <VisibilityBadge visibility={o.visibility} label={t(o.visibility === "PRIVATE" ? "private" : "shared")} />
-                  <PriorityBadge priority={o.priority} />
-                  <StatusBadge status={o.status} />
-                </span>
-              </div>
-            </button>
-          ))}
-        </div>
+        {!loading && !error && visible.length > 0 && (
+          <div className="rounded-xl border border-border bg-card divide-y divide-border overflow-hidden max-h-[560px] overflow-y-auto nexora-scroll">
+            {visible.map((o) => (
+              <button
+                key={o.id}
+                onClick={() => openDetail(o)}
+                className="w-full text-start px-3.5 py-3 hover:bg-muted/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
+              >
+                <div className="flex items-center gap-2">
+                  <Target className="h-4 w-4 text-primary shrink-0" aria-hidden />
+                  <p className="text-[13.5px] font-medium flex-1 min-w-0 truncate">{o.title}</p>
+                  {o.budgetCents != null && (
+                    <span className="text-[12.5px] font-medium font-tnum hidden sm:block"><Money cents={o.budgetCents} currency={o.currency} /></span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 mt-1.5 ps-6 flex-wrap">
+                  <Badge variant="outline" className="text-[10.5px] text-muted-foreground">{t(o.category.toLowerCase() as never)}</Badge>
+                  {o.location && <span className="text-[11.5px] text-muted-foreground">{o.location}</span>}
+                  {o.contact && <span className="text-[11.5px] text-muted-foreground">· {o.contact.name}</span>}
+                  <span className="ms-auto flex items-center gap-1.5">
+                    <VisibilityBadge visibility={o.visibility} label={t(o.visibility === "PRIVATE" ? "private" : "shared")} />
+                    <PriorityBadge priority={o.priority} />
+                    <StatusBadge status={o.status} />
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Detail sheet */}
@@ -160,7 +170,7 @@ export function OpportunitiesView() {
               <SheetHeader className="p-0 space-y-1.5">
                 <SheetTitle className="text-[15.5px] leading-snug">{selected.title}</SheetTitle>
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <Badge variant="outline" className="text-[10.5px]">{selected.category}</Badge>
+                  <Badge variant="outline" className="text-[10.5px] text-muted-foreground">{t(selected.category.toLowerCase() as never)}</Badge>
                   <PriorityBadge priority={selected.priority} />
                   <StatusBadge status={selected.status} />
                 </div>
@@ -200,16 +210,22 @@ export function OpportunitiesView() {
                 </div>
               )}
 
+              {!detail && (
+                <p className="flex items-center gap-2 text-[12.5px] text-muted-foreground" role="status">
+                  <InlineSpinner className="h-3.5 w-3.5" /> {t("loading")}
+                </p>
+              )}
+
               {detail && detail.evidence.length > 0 && (
                 <div>
                   <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground font-medium mb-2">{t("evidenceNotes")}</p>
                   <div className="space-y-2">
                     {detail.evidence.map((ev) => (
-                      <div key={ev.id} className="rounded-md border border-border p-2.5">
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <Badge variant="outline" className="text-[10px]">{ev.origin === "AI_EXTRACTED" ? t("aiExtracted") : t("userProvided")}</Badge>
+                      <div key={ev.id} className="rounded-lg border border-border p-2.5">
+                        <div className="flex items-center gap-1.5 mb-1 flex-wrap">
+                          <OriginBadge origin={ev.origin} label={ev.origin === "AI_EXTRACTED" ? t("aiExtracted") : t("userProvided")} />
                           <StatusBadge status={ev.status} />
-                          {ev.confidence != null && <span className="text-[10.5px] text-muted-foreground font-tnum">conf {ev.confidence}%</span>}
+                          {ev.confidence != null && <span className="text-[10.5px] text-muted-foreground font-tnum">{t("confidenceShort")} {ev.confidence}%</span>}
                         </div>
                         <p className="text-[12.5px] text-foreground/90 line-clamp-3">{ev.content.slice(0, 200)}</p>
                       </div>
@@ -223,9 +239,9 @@ export function OpportunitiesView() {
                   <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground font-medium mb-2">{t("followUps")}</p>
                   <div className="space-y-1.5">
                     {detail.tasks.map((tk) => (
-                      <div key={tk.id} className="flex items-center gap-2 text-[12.5px] rounded-md border border-border px-2.5 py-2">
-                        <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground" />
-                        <span className="flex-1 truncate">{tk.title}</span>
+                      <div key={tk.id} className="flex items-center gap-2 text-[12.5px] rounded-lg border border-border px-2.5 py-2">
+                        <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground shrink-0" aria-hidden />
+                        <span className="flex-1 min-w-0 truncate">{tk.title}</span>
                         <StatusBadge status={tk.status} />
                       </div>
                     ))}
@@ -264,7 +280,7 @@ function NewOpportunityDialog({ open, onOpenChange, onCreated }: { open: boolean
 
   const submit = async () => {
     if (!form.title.trim()) {
-      toast({ title: t("errorTitle"), description: "Title is required", variant: "destructive" });
+      toast({ title: t("errorTitle"), description: t("titleRequired"), variant: "destructive" });
       return;
     }
     setSaving(true);
@@ -289,12 +305,12 @@ function NewOpportunityDialog({ open, onOpenChange, onCreated }: { open: boolean
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto nexora-scroll">
         <DialogHeader>
           <DialogTitle className="text-[15px]">{t("newOpportunity")}</DialogTitle>
-          <DialogDescription className="text-[12.5px]">Minimal capture — enrich later.</DialogDescription>
+          <DialogDescription className="text-[12.5px]">{t("captureNote")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3.5">
           <div className="space-y-1.5">
             <Label className="text-[12px]">{t("name")} *</Label>
-            <Input value={form.title} onChange={(e) => set("title")(e.target.value)} className="h-9 text-[13px]" placeholder="What is the opportunity?" />
+            <Input value={form.title} onChange={(e) => set("title")(e.target.value)} className="h-9 text-[13px]" placeholder={t("oppTitlePlaceholder")} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
@@ -319,11 +335,11 @@ function NewOpportunityDialog({ open, onOpenChange, onCreated }: { open: boolean
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-[12px]">{t("requirements")}</Label>
-              <Textarea value={form.requirements} onChange={(e) => set("requirements")(e.target.value)} rows={2} className="text-[13px]" placeholder="Structured: what is needed" />
+              <Textarea value={form.requirements} onChange={(e) => set("requirements")(e.target.value)} rows={2} className="text-[13px]" placeholder={t("requirementsPlaceholder")} />
             </div>
             <div className="space-y-1.5">
               <Label className="text-[12px]">{t("offer")}</Label>
-              <Textarea value={form.offer} onChange={(e) => set("offer")(e.target.value)} rows={2} className="text-[13px]" placeholder="Structured: what is provided" />
+              <Textarea value={form.offer} onChange={(e) => set("offer")(e.target.value)} rows={2} className="text-[13px]" placeholder={t("offerPlaceholder")} />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-3">
@@ -332,7 +348,7 @@ function NewOpportunityDialog({ open, onOpenChange, onCreated }: { open: boolean
               <Input type="number" min="0" value={form.budget} onChange={(e) => set("budget")(e.target.value)} className="h-9 text-[13px] font-tnum" />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12px]">Currency</Label>
+              <Label className="text-[12px]">{t("currency")}</Label>
               <Select value={form.currency} onValueChange={set("currency")}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                 <SelectContent>{["SAR", "USD", "EUR", "AED", "KWD", "GBP"].map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
@@ -360,7 +376,7 @@ function NewOpportunityDialog({ open, onOpenChange, onCreated }: { open: boolean
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[12px]">Related person</Label>
+            <Label className="text-[12px]">{t("relatedPerson")}</Label>
             <Select value={form.contactId || "none"} onValueChange={(v) => set("contactId")(v === "none" ? "" : v)}>
               <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
               <SelectContent>

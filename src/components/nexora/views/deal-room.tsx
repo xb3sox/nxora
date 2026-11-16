@@ -4,7 +4,7 @@ import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT } from "@/lib/i18n";
 import { api, type DealRow, type LedgerRow } from "@/lib/api-client";
-import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, UserAvatar, KV } from "../shared";
+import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, UserAvatar } from "../shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -68,7 +68,7 @@ export function DealRoomView() {
         sub={t("immutableNote")}
         action={
           <Button size="sm" className="h-8 gap-1.5 text-[12.5px]" onClick={() => setDialogOpen(true)}>
-            <Plus className="h-3.5 w-3.5" /> {t("newDeal")}
+            <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newDeal")}
           </Button>
         }
       />
@@ -77,29 +77,39 @@ export function DealRoomView() {
         {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} />}
         {loading && <LoadingRows rows={3} />}
         {!loading && !error && (deals ?? []).length === 0 && (
-          <EmptyState title={t("emptyTitle")} sub="Deals track commissions with an immutable, auditable ledger."
-            action={<Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" /> {t("newDeal")}</Button>} />
+          <EmptyState
+            icon={Handshake}
+            title={t("emptyTitle")}
+            sub={t("dealsEmpty")}
+            action={<Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" aria-hidden /> {t("newDeal")}</Button>}
+          />
         )}
-        <div className="rounded-lg border border-border bg-card divide-y divide-border overflow-hidden">
-          {(deals ?? []).map((d) => (
-            <button key={d.id} onClick={() => openDeal(d)} className="w-full text-start px-3.5 py-3 hover:bg-muted/50 transition-colors">
-              <div className="flex items-center gap-2.5">
-                <Handshake className="h-4 w-4 text-primary shrink-0" />
-                <p className="text-[13.5px] font-medium flex-1 min-w-0 truncate">{d.title}</p>
-                <span className="text-[12.5px] font-medium font-tnum"><Money cents={d.valueCents} currency={d.currency} /></span>
-              </div>
-              <div className="flex items-center gap-2 mt-1.5 ps-7 flex-wrap">
-                {d.counterparty && <span className="text-[11.5px] text-muted-foreground">{t("counterparty")}: {d.counterparty}</span>}
-                <span className="ms-auto flex items-center gap-1">
-                  {d.participants.map((p) => (
-                    <UserAvatar key={p.userId} name={p.user.name} hue={p.user.hue} size={20} />
-                  ))}
-                  <StatusBadge status={d.status} />
-                </span>
-              </div>
-            </button>
-          ))}
-        </div>
+        {!loading && !error && (deals ?? []).length > 0 && (
+          <div className="rounded-xl border border-border bg-card divide-y divide-border overflow-hidden max-h-[560px] overflow-y-auto nexora-scroll">
+            {(deals ?? []).map((d) => (
+              <button
+                key={d.id}
+                onClick={() => openDeal(d)}
+                className="w-full text-start px-3.5 py-3 hover:bg-muted/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
+              >
+                <div className="flex items-center gap-2">
+                  <Handshake className="h-4 w-4 text-primary shrink-0" aria-hidden />
+                  <p className="text-[13.5px] font-medium flex-1 min-w-0 truncate">{d.title}</p>
+                  <span className="text-[12.5px] font-medium font-tnum"><Money cents={d.valueCents} currency={d.currency} /></span>
+                </div>
+                <div className="flex items-center gap-2 mt-1.5 ps-6 flex-wrap">
+                  {d.counterparty && <span className="text-[11.5px] text-muted-foreground truncate">{t("counterparty")}: {d.counterparty}</span>}
+                  <span className="ms-auto flex items-center gap-1">
+                    {d.participants.map((p) => (
+                      <UserAvatar key={p.userId} name={p.user.name} hue={p.user.hue} size={20} />
+                    ))}
+                    <StatusBadge status={d.status} />
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Deal detail */}
@@ -108,7 +118,7 @@ export function DealRoomView() {
           {selected && (
             <div className="p-5 space-y-5">
               <SheetHeader className="p-0 space-y-1">
-                <SheetTitle className="text-[15.5px]">{selected.title}</SheetTitle>
+                <SheetTitle className="text-[15.5px] leading-snug">{selected.title}</SheetTitle>
                 <SheetDescription className="text-[12px]">
                   {selected.counterparty ?? "—"} · <Money cents={selected.valueCents} currency={selected.currency} />
                 </SheetDescription>
@@ -121,7 +131,7 @@ export function DealRoomView() {
 
               {/* Commission summary */}
               {commission && (
-                <div className="rounded-lg border border-border overflow-hidden">
+                <div className="rounded-xl border border-border overflow-hidden">
                   <div className="grid grid-cols-3 divide-x divide-border rtl:divide-x-reverse border-b border-border">
                     <div className="p-3">
                       <p className="text-[11px] text-muted-foreground font-medium">{t("collected")}</p>
@@ -141,7 +151,7 @@ export function DealRoomView() {
                       {commission.perUser.map((pu) => (
                         <div key={pu.userId} className="flex items-center gap-2 text-[12.5px]">
                           <UserAvatar name={pu.user.name} hue={pu.user.hue} size={20} />
-                          <span className="flex-1">{pu.user.name} <span className="text-muted-foreground">· {pu.percent}%</span></span>
+                          <span className="flex-1 min-w-0 truncate">{pu.user.name} <span className="text-muted-foreground font-tnum">· {pu.percent}%</span></span>
                           <span className="font-tnum font-medium"><Money cents={pu.entitledCents} currency={selected.currency} /></span>
                         </div>
                       ))}
@@ -152,7 +162,7 @@ export function DealRoomView() {
 
               <div className="flex gap-2 flex-wrap">
                 <Button size="sm" className="h-8 text-[12px] gap-1.5" onClick={() => setEntryOpen(true)}>
-                  <Plus className="h-3.5 w-3.5" /> {t("appendEntry")}
+                  <Plus className="h-3.5 w-3.5" aria-hidden /> {t("appendEntry")}
                 </Button>
                 {selected.ownerId === user?.id && (
                   <Button variant="outline" size="sm" className="h-8 text-[12px]" onClick={() => setSplitOpen(true)}>
@@ -164,14 +174,14 @@ export function DealRoomView() {
               {/* Ledger */}
               <div>
                 <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground font-medium mb-2 flex items-center gap-1.5">
-                  <Lock className="h-3 w-3" /> {t("ledger")}
+                  <Lock className="h-3 w-3" aria-hidden /> {t("ledger")}
                 </p>
-                <div className="rounded-lg border border-border divide-y divide-border overflow-hidden">
+                <div className="rounded-xl border border-border divide-y divide-border overflow-hidden">
                   {(selected.ledger ?? []).map((e) => (
                     <div key={e.id} className="flex items-start gap-2.5 px-3 py-2.5">
                       <Badge variant="outline" className="text-[10px] shrink-0 mt-0.5">{e.type}</Badge>
                       <div className="flex-1 min-w-0">
-                        <p className="text-[12.5px]">{e.note ?? e.type}</p>
+                        <p className="text-[12.5px] break-words">{e.note ?? e.type}</p>
                         <p className="text-[10.5px] text-muted-foreground font-tnum mt-0.5">
                           {new Date(e.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { dateStyle: "medium", timeStyle: "short" })}
                           {e.actor && ` · ${e.actor.name}`}
@@ -185,7 +195,7 @@ export function DealRoomView() {
                     </div>
                   ))}
                   {(selected.ledger ?? []).length === 0 && (
-                    <p className="text-[12.5px] text-muted-foreground text-center py-4">No entries yet.</p>
+                    <p className="text-[12.5px] text-muted-foreground text-center py-4">{t("noEntries")}</p>
                   )}
                 </div>
               </div>
@@ -246,7 +256,7 @@ function NewDealDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpe
               <Input type="number" min="0" value={form.value} onChange={(e) => setForm((f) => ({ ...f, value: e.target.value }))} className="h-9 text-[13px] font-tnum" />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12px]">Currency</Label>
+              <Label className="text-[12px]">{t("currency")}</Label>
               <Select value={form.currency} onValueChange={(v) => setForm((f) => ({ ...f, currency: v }))}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                 <SelectContent>{["SAR", "USD", "EUR", "AED"].map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
@@ -276,7 +286,7 @@ function LedgerEntryDialog({ open, onOpenChange, dealId, currency, onDone }: { o
     setSaving(true);
     try {
       await api(`/api/deals/${dealId}/ledger`, { method: "POST", json: { type, amount: amount || undefined, note: note || undefined, currency } });
-      toast({ title: t("appendEntry"), description: `${type} recorded — immutable` });
+      toast({ title: t("appendEntry"), description: `${type} ${t("entryRecorded")}` });
       onOpenChange(false);
       setAmount("");
       setNote("");
@@ -298,20 +308,20 @@ function LedgerEntryDialog({ open, onOpenChange, dealId, currency, onDone }: { o
         <div className="space-y-3.5">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-[12px]">Type</Label>
+              <Label className="text-[12px]">{t("entryType")}</Label>
               <Select value={type} onValueChange={setType}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                 <SelectContent>{ENTRY_TYPES.map((ty) => <SelectItem key={ty} value={ty}>{ty}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12px]">Amount ({currency})</Label>
+              <Label className="text-[12px]">{t("amount")} ({currency})</Label>
               <Input type="number" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} className="h-9 text-[13px] font-tnum" disabled={type === "NOTE"} />
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[12px]">Note</Label>
-            <Input value={note} onChange={(e) => setNote(e.target.value)} className="h-9 text-[13px]" placeholder="Second client payment received" />
+            <Label className="text-[12px]">{t("note")}</Label>
+            <Input value={note} onChange={(e) => setNote(e.target.value)} className="h-9 text-[13px]" placeholder={t("ledgerNotePlaceholder")} />
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
@@ -337,7 +347,7 @@ function SplitDialog({ open, onOpenChange, deal, onDone }: { open: boolean; onOp
     setSaving(true);
     try {
       await api(`/api/deals/${deal.id}/ledger`, { method: "PUT", json: { splits } });
-      toast({ title: t("commissionAgreements"), description: `Split saved (${total}%)` });
+      toast({ title: t("commissionAgreements"), description: `${t("splitSaved")} (${total}%)` });
       onOpenChange(false);
       onDone();
     } catch (e) {
@@ -352,7 +362,7 @@ function SplitDialog({ open, onOpenChange, deal, onDone }: { open: boolean; onOp
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-[15px]">{t("commissionAgreements")}</DialogTitle>
-          <DialogDescription className="text-[12.5px]">Percentages of collected commissions. Total must not exceed 100%.</DialogDescription>
+          <DialogDescription className="text-[12.5px]">{t("splitNote")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           {splits.map((s, i) => {
@@ -360,7 +370,7 @@ function SplitDialog({ open, onOpenChange, deal, onDone }: { open: boolean; onOp
             return (
               <div key={s.userId} className="flex items-center gap-3">
                 {p && <UserAvatar name={p.user.name} hue={p.user.hue} size={26} />}
-                <span className="text-[13px] flex-1">{p?.user.name}</span>
+                <span className="text-[13px] flex-1 min-w-0 truncate">{p?.user.name}</span>
                 <Input
                   type="number"
                   min="0"
@@ -373,7 +383,9 @@ function SplitDialog({ open, onOpenChange, deal, onDone }: { open: boolean; onOp
               </div>
             );
           })}
-          <p className={`text-[12px] font-tnum ${total > 100 ? "text-destructive" : "text-muted-foreground"}`}>Total: {total}%</p>
+          <p className={`text-[12px] ${total > 100 ? "text-destructive" : "text-muted-foreground"}`}>
+            {t("total")}: <span className="font-tnum font-medium">{total}%</span>
+          </p>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
             <Button size="sm" onClick={submit} disabled={saving || total > 100}>{saving ? t("loading") : t("save")}</Button>

@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   // Type errors fail the build — the manual `bunx tsc --noEmit` gate is
   // mirrored here so type errors can never reach production silently.
   reactStrictMode: false,
+  // Document parsers must be required natively at runtime — bundling them
+  // breaks pdfjs worker resolution inside the Next server bundle.
+  serverExternalPackages: ["pdf-parse", "mammoth"],
 };
 
 export default nextConfig;

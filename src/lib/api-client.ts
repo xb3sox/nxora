@@ -91,7 +91,7 @@ export interface InboxRow {
   subject?: string | null
   content: string
   originalRef?: string | null
-  status: "NEW" | "PROCESSED" | "ARCHIVED"
+  status: "NEW" | "PROCESSING" | "PROCESSED" | "ARCHIVED"
   contactId?: string | null
   contact?: { id: string; name: string } | null
   ownerId: string

@@ -53,6 +53,7 @@ const statusStyles: Record<string, string> = {
   ARCHIVED: "bg-muted text-muted-foreground border-border",
   ACTIVE: "bg-primary/10 text-primary border-primary/20",
   NEW: "bg-primary/10 text-primary border-primary/20",
+  PROCESSING: "bg-primary/10 text-primary border-primary/20",
   PROCESSED: "bg-[#36B7A0]/10 text-[#1d7a6b] border-[#36B7A0]/25 dark:text-[#5fd0bd]",
   DONE: "bg-[#36B7A0]/10 text-[#1d7a6b] border-[#36B7A0]/25 dark:text-[#5fd0bd]",
   SUGGESTED: "bg-[#f0a13c]/10 text-[#9a6212] border-[#f0a13c]/25 dark:text-[#f0b45f]",
