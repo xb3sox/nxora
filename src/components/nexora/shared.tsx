@@ -327,7 +327,7 @@ export function Segmented<T extends string>({
   return (
     <div
       role="tablist"
-      className={cn("inline-flex items-center gap-0.5 rounded-lg border border-border bg-muted/60 p-0.5", className)}
+      className={cn("inline-flex items-center gap-0.5 rounded-lg border border-border bg-muted/60 p-0.5 max-w-full overflow-x-auto nexora-scroll", className)}
     >
       {options.map((opt) => {
         const Icon = opt.icon;

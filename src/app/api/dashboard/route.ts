@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
         take: 8,
       }),
       db.inboxItem.findMany({
-        where: { ownerId: user.id, status: 'NEW' },
+        where: { ownerId: user.id },
         orderBy: { receivedAt: 'desc' },
         take: 5,
         include: { contact: { select: { id: true, name: true } } },
@@ -74,6 +74,10 @@ export async function GET(req: NextRequest) {
 
     const overdue = tasks.filter(t => t.dueAt && t.dueAt < now)
     const dueSoon = tasks.filter(t => t.dueAt && t.dueAt >= now && t.dueAt.getTime() - now.getTime() < 3 * 24 * 3600 * 1000)
+    // "Upcoming" excludes anything already shown in overdue/dueSoon so the
+    // follow-up list never renders the same task twice.
+    const shown = new Set([...overdue, ...dueSoon].map(t => t.id))
+    const upcoming = tasks.filter(t => !shown.has(t.id))
 
     const activeDeals = deals.filter(d => ['ACTIVE', 'WON'].includes(d.status))
     const dealIds = new Set(deals.map(d => d.id))
@@ -92,7 +96,10 @@ export async function GET(req: NextRequest) {
     const counts = {
       openOpportunities: visibleOpps.filter(o => o.status === 'OPEN').length,
       pendingFollowUps: overdue.length + dueSoon.length,
-      newInbox: inbox.length,
+      // "New captures" counts unprocessed items; recentCaptures itself shows the
+      // latest captures regardless of processing state (auto-processing would
+      // otherwise empty the section immediately).
+      newInbox: inbox.filter(i => i.status === 'NEW').length,
       activeDeals: activeDeals.length,
       suggestedMatches: matches.length,
     }
@@ -100,7 +107,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       counts,
       priorityOpportunities: priorityOpps,
-      tasks: { overdue, dueSoon, upcoming: tasks.slice(0, 5) },
+      tasks: { overdue, dueSoon, upcoming: upcoming.slice(0, 5) },
       recentCaptures: inbox,
       activeDeals,
       commissionSummary: {

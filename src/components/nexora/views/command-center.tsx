@@ -97,7 +97,7 @@ export function CommandCenterView() {
 
       <div className="grid lg:grid-cols-3 gap-5">
         {/* Priority opportunities */}
-        <section className="lg:col-span-2 rounded-lg border border-border bg-card p-4" aria-label={t("priorityOpportunities")}>
+        <section className="lg:col-span-2 min-w-0 rounded-lg border border-border bg-card p-4" aria-label={t("priorityOpportunities")}>
           <SectionTitle
             title={t("priorityOpportunities")}
             action={<Button variant="ghost" size="sm" className="text-[12px] h-7 gap-1" onClick={() => setView("opportunities")}>{t("opportunities")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" /></Button>}
@@ -132,7 +132,7 @@ export function CommandCenterView() {
         </section>
 
         {/* Follow-ups */}
-        <section className="rounded-lg border border-border bg-card p-4" aria-label={t("followUps")}>
+        <section className="min-w-0 rounded-lg border border-border bg-card p-4" aria-label={t("followUps")}>
           <SectionTitle
             title={t("followUps")}
             action={<Button variant="ghost" size="sm" className="text-[12px] h-7 gap-1" onClick={() => setView("actions")}><ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" /></Button>}
@@ -149,7 +149,7 @@ export function CommandCenterView() {
         </section>
 
         {/* Suggested matches — the explainable matching engine, on the home screen */}
-        <section id="cc-matches" className="lg:col-span-3 rounded-lg border border-border bg-card p-4 scroll-mt-20" aria-label={t("suggestedMatches")}>
+        <section id="cc-matches" className="lg:col-span-3 min-w-0 rounded-lg border border-border bg-card p-4 scroll-mt-20" aria-label={t("suggestedMatches")}>
           <SectionTitle
             title={t("suggestedMatches")}
             sub={t("confidenceNote")}
@@ -166,7 +166,7 @@ export function CommandCenterView() {
         </section>
 
         {/* Recent captures */}
-        <section className="lg:col-span-2 rounded-lg border border-border bg-card p-4" aria-label={t("recentCaptures")}>
+        <section className="lg:col-span-2 min-w-0 rounded-lg border border-border bg-card p-4" aria-label={t("recentCaptures")}>
           <SectionTitle
             title={t("recentCaptures")}
             action={<Button variant="ghost" size="sm" className="text-[12px] h-7 gap-1" onClick={() => setView("inbox")}><ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" /></Button>}

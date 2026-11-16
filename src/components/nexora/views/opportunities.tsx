@@ -345,7 +345,7 @@ function NewOpportunityDialog({ open, onOpenChange, onCreated }: { open: boolean
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1.5">
               <Label className="text-[12px]">{t("budget")}</Label>
-              <Input type="number" min="0" value={form.budget} onChange={(e) => set("budget")(e.target.value)} className="h-9 text-[13px] font-tnum" />
+              <Input type="number" min="0" value={form.budget} onChange={(e) => set("budget")(e.target.value)} className="h-9 text-[13px] font-tnum" aria-label={t("budget")} placeholder="0" />
             </div>
             <div className="space-y-1.5">
               <Label className="text-[12px]">{t("currency")}</Label>
@@ -356,7 +356,7 @@ function NewOpportunityDialog({ open, onOpenChange, onCreated }: { open: boolean
             </div>
             <div className="space-y-1.5">
               <Label className="text-[12px]">{t("location")}</Label>
-              <Input value={form.location} onChange={(e) => set("location")(e.target.value)} className="h-9 text-[13px]" />
+              <Input value={form.location} onChange={(e) => set("location")(e.target.value)} className="h-9 text-[13px]" aria-label={t("location")} placeholder="Riyadh" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">

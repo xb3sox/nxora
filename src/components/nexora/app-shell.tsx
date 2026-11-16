@@ -256,12 +256,12 @@ function TopBar({ title }: { title: string }) {
 
   return (
     <header className="h-14 shrink-0 flex items-center gap-2 border-b border-border bg-card px-4 md:px-6 sticky top-0 z-20">
-      <h1 className="text-[14.5px] font-semibold tracking-tight truncate">{title}</h1>
+      <h1 className="text-[14.5px] font-semibold tracking-tight truncate min-w-0">{title}</h1>
       <div className="flex-1" />
 
       <button
         onClick={() => setCmdk(true)}
-        className="hidden sm:flex items-center gap-2 h-8 rounded-md border border-border bg-background px-2.5 text-[12.5px] text-muted-foreground hover:border-primary/40 transition-colors min-w-[180px] md:min-w-[240px]"
+        className="hidden sm:flex items-center gap-2 h-8 rounded-md border border-border bg-background px-2.5 text-[12.5px] text-muted-foreground hover:border-primary/40 transition-colors min-w-0 sm:flex-1 sm:max-w-[240px]"
         aria-label={t("search")}
       >
         <Search className="h-3.5 w-3.5" />
@@ -274,7 +274,7 @@ function TopBar({ title }: { title: string }) {
 
       <Button size="sm" onClick={() => setCapture(true)} className="h-8 gap-1.5 text-[12.5px]" aria-label={t("quickCapture")}>
         <Zap className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">{t("quickCapture")}</span>
+        <span className="hidden lg:inline">{t("quickCapture")}</span>
       </Button>
 
       <DropdownMenu open={notifOpen} onOpenChange={setNotifOpen}>

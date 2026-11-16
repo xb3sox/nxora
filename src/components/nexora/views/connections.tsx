@@ -1052,7 +1052,7 @@ export function ConnectionsView() {
                   <QrCode className="h-3.5 w-3.5" aria-hidden /> {t("continueLabel")}
                 </Button>
               )}
-              {wa && (
+              {(wa?.status === "CONNECTED" || wa?.status === "LINKING" || wa?.status === "ERROR") && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -1124,7 +1124,7 @@ export function ConnectionsView() {
                   <Send className="h-3.5 w-3.5" aria-hidden /> {tg?.status === "ERROR" ? t("reconnect") : t("connect")}
                 </Button>
               )}
-              {tg && (
+              {(tg?.status === "CONNECTED" || tg?.status === "LINKING" || tg?.status === "ERROR") && (
                 <Button
                   size="sm"
                   variant="ghost"

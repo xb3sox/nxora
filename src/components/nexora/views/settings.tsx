@@ -99,7 +99,7 @@ function IntegrationsSection() {
         {channels.map((ch) => {
           const Icon = ch.icon;
           return (
-            <div key={ch.name} className="flex items-start gap-2.5 rounded-lg border border-border bg-background/40 p-3">
+            <div key={ch.name} className="min-w-0 flex items-start gap-2.5 rounded-lg border border-border bg-background/40 p-3">
               <div className="rounded-md bg-muted p-1.5 shrink-0">
                 <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
               </div>
