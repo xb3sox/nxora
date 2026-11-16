@@ -114,7 +114,7 @@ const SOCKET_OPTS: Partial<ManagerOptions & SocketOptions> = {
 
 function fmtTime(value: string | null | undefined, lang: Lang): string {
   if (!value) return "—";
-  return new Date(value).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", {
+  return new Date(value).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory",
     dateStyle: "medium",
     timeStyle: "short",
   });
@@ -931,7 +931,7 @@ export function ConnectionsView() {
   const offlineBanner = !online && !loading;
 
   return (
-    <div className="p-4 md:p-6 max-w-[1000px]">
+    <div className="p-4 md:p-6 max-w-[900px]">
       <SectionTitle
         title={t("connections")}
         sub={t("channelsSub")}

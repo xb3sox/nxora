@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError } from '@/lib/session'
+import { nextAction, type Criterion } from '@/lib/matching'
 
 /** GET /api/dashboard — Command Center aggregate, personalized by ownership. */
 export async function GET(req: NextRequest) {
@@ -36,6 +37,31 @@ export async function GET(req: NextRequest) {
       }),
       db.match.findMany({ where: { status: 'SUGGESTED' }, orderBy: { score: 'desc' }, take: 3 }),
     ])
+
+    // Hydrate raw match rows into the explainable shape the UI expects
+    // (embedded a/b opportunities, parsed reasons/missing, next action).
+    // Opportunities the viewer cannot see are dropped — matches never leak
+    // private records across the permission boundary.
+    const matchOppIds = [...new Set(matches.flatMap(m => [m.opportunityAId, m.opportunityBId]))]
+    const matchOpps = matchOppIds.length
+      ? (await db.opportunity.findMany({
+          where: { id: { in: matchOppIds } },
+          include: { owner: { select: { id: true, name: true, hue: true } }, contact: { select: { id: true, name: true } } },
+        })).filter(o => canSee(o, user.id, partners))
+      : []
+    const oppById = new Map(matchOpps.map(o => [o.id, o]))
+    const suggestedMatches = matches
+      .map(m => {
+        const a = oppById.get(m.opportunityAId)
+        const b = oppById.get(m.opportunityBId)
+        if (!a || !b) return null
+        let reasons: Criterion[] = []
+        let missing: string[] = []
+        try { reasons = JSON.parse(m.reasons as string) ?? [] } catch { /* malformed rows degrade gracefully */ }
+        try { missing = JSON.parse(m.missing as string) ?? [] } catch { /* malformed rows degrade gracefully */ }
+        return { a, b, score: m.score, reasons, missing, action: nextAction(m.score, missing) }
+      })
+      .filter((m): m is NonNullable<typeof m> => m !== null)
 
     const visibleOpps = opportunities.filter(o => canSee(o, user.id, partners))
     const priorityOpps = visibleOpps
@@ -82,7 +108,7 @@ export async function GET(req: NextRequest) {
         totalCents: myCommissions.reduce((s, x) => s + x.myEarnedCents, 0),
         currency: 'SAR',
       },
-      suggestedMatches: matches,
+      suggestedMatches,
     })
   } catch (e) { return handleError(e) }
 }

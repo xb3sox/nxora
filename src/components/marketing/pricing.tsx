@@ -107,7 +107,15 @@ export function Pricing() {
                     variant={tier.featured ? "default" : "outline"}
                     className="h-11 w-full rounded-lg text-sm font-medium"
                   >
-                    <Link href="/app">
+                    {/* Private network: featured tier opens the app, the org
+                        tier routes to the partners' real contact inbox. */}
+                    <Link
+                      href={
+                        tier.featured
+                          ? "/app"
+                          : "mailto:basem@nexora.sa?cc=ibrahem@nexora.sa&subject=NEXORA%20access%20request"
+                      }
+                    >
                       {tier.cta[lang]}
                       <ArrowRight
                         aria-hidden="true"

@@ -10,6 +10,24 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { ShieldCheck, Bot, User, Check, X, Clock, CircleDashed, CircleX, Layers } from "lucide-react";
 
+/** Bilingual labels for the evidence subject-type enum (schema: CONTACT | COMPANY | OPPORTUNITY | DEAL | INBOX). */
+const SUBJECT_TYPE_LABELS: Record<string, { en: string; ar: string }> = {
+  CONTACT: { en: "Contact", ar: "جهة اتصال" },
+  COMPANY: { en: "Company", ar: "شركة" },
+  OPPORTUNITY: { en: "Opportunity", ar: "فرصة" },
+  DEAL: { en: "Deal", ar: "صفقة" },
+  INBOX: { en: "Inbox", ar: "صندوق الوارد" },
+};
+
+/** Bilingual labels for the evidence-kind enum (schema: note | document | message | transcription | web). */
+const KIND_LABELS: Record<string, { en: string; ar: string }> = {
+  note: { en: "Note", ar: "ملاحظة" },
+  document: { en: "Document", ar: "مستند" },
+  message: { en: "Message", ar: "رسالة" },
+  transcription: { en: "Transcription", ar: "تفريغ صوتي" },
+  web: { en: "Web", ar: "ويب" },
+};
+
 export function EvidenceView() {
   const { lang } = useNexora();
   const t = makeT(lang);
@@ -40,7 +58,7 @@ export function EvidenceView() {
     try {
       await api(`/api/evidence/${ev.id}`, { method: "PATCH", json: { status } });
       setRows((prev) => prev?.map((r) => (r.id === ev.id ? { ...r, status, reviewerId: "me", verifiedAt: new Date().toISOString() } : r)) ?? null);
-      toast({ title: status === "VERIFIED" ? t("markVerified") : status === "DISPUTED" ? t("markDisputed") : t("outdated"), description: ev.sourceRef ?? ev.kind });
+      toast({ title: status === "VERIFIED" ? t("markVerified") : status === "DISPUTED" ? t("markDisputed") : t("outdated"), description: ev.sourceRef ?? (KIND_LABELS[ev.kind]?.[lang] ?? ev.kind) });
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     }
@@ -87,15 +105,15 @@ export function EvidenceView() {
                   <div className="flex items-center gap-2 flex-wrap">
                     <OriginBadge origin={ev.origin} label={ev.origin === "AI_EXTRACTED" ? t("aiExtracted") : t("userProvided")} />
                     <StatusBadge status={ev.status} />
-                    <Badge variant="outline" className="text-[10.5px] text-muted-foreground">{ev.subjectType}</Badge>
-                    {ev.kind !== "note" && <Badge variant="outline" className="text-[10.5px] text-muted-foreground">{ev.kind}</Badge>}
+                    <Badge variant="outline" className="text-[10.5px] text-muted-foreground">{SUBJECT_TYPE_LABELS[ev.subjectType]?.[lang] ?? ev.subjectType}</Badge>
+                    {ev.kind !== "note" && <Badge variant="outline" className="text-[10.5px] text-muted-foreground">{KIND_LABELS[ev.kind]?.[lang] ?? ev.kind}</Badge>}
                     {ev.confidence != null && (
                       <span className="text-[11px] text-muted-foreground font-tnum flex items-center gap-1">
                         <Bot className="h-3 w-3" aria-hidden /> {t("confidenceShort")} {ev.confidence}%
                       </span>
                     )}
                     <span className="ms-auto text-[11px] text-muted-foreground font-tnum">
-                      {new Date(ev.createdAt).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", { month: "short", day: "numeric" })}
+                      {new Date(ev.createdAt).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", month: "short", day: "numeric" })}
                     </span>
                   </div>
                   <p className="text-[13px] mt-2 leading-relaxed text-foreground/90 line-clamp-4 break-words">{pretty}</p>
@@ -118,7 +136,7 @@ export function EvidenceView() {
                     )}
                     {ev.status !== "UNVERIFIED" && (
                       <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-                        <User className="h-3 w-3" aria-hidden /> {t("reviewed")} {ev.verifiedAt ? new Date(ev.verifiedAt).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US") : "—"}
+                        <User className="h-3 w-3" aria-hidden /> {t("reviewed")} {ev.verifiedAt ? new Date(ev.verifiedAt).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory" }) : "—"}
                       </p>
                     )}
                   </div>

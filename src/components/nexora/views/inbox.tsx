@@ -4,7 +4,7 @@ import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT } from "@/lib/i18n";
 import { api, type InboxRow, type EvidenceRow } from "@/lib/api-client";
-import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, OriginBadge, InlineSpinner } from "../shared";
+import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, OriginBadge, InlineSpinner, statusLabels } from "../shared";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +18,22 @@ const CHANNEL_ICON: Record<string, React.ComponentType<{ className?: string }>> 
   VOICE: Mic,
   DOCUMENT: FileText,
   EMAIL: Mail,
+};
+
+/** Bilingual labels for the channel enum (schema: MANUAL | WHATSAPP | TELEGRAM | VOICE | EMAIL | DOCUMENT). */
+const CHANNEL_LABELS: Record<string, { en: string; ar: string }> = {
+  MANUAL: { en: "Manual", ar: "يدوي" },
+  WHATSAPP: { en: "WhatsApp", ar: "واتساب" },
+  TELEGRAM: { en: "Telegram", ar: "تيليجرام" },
+  VOICE: { en: "Voice note", ar: "رسالة صوتية" },
+  DOCUMENT: { en: "Document", ar: "مستند" },
+  EMAIL: { en: "Email", ar: "بريد" },
+};
+
+/** Filter pills: the shared status enum labels plus an ALL entry. */
+const INBOX_FILTER_LABELS: Record<string, { en: string; ar: string }> = {
+  ALL: { en: "All", ar: "الكل" },
+  ...statusLabels,
 };
 
 const DOC_ACCEPT = ".pdf,.docx,.txt,.md,.csv,.json,.rtf,.log,.vcf,.yml,.yaml,.xml,.html";
@@ -163,7 +179,7 @@ export function InboxView() {
       const audioBase64 = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
-        reader.onerror = () => reject(new Error("Could not read file"));
+        reader.onerror = () => reject(new Error(t("fileReadFailed")));
         reader.readAsDataURL(file);
       });
       const d = await api<{ deduplicated?: boolean }>("/api/inbox/voice", {
@@ -199,7 +215,7 @@ export function InboxView() {
               filter === f ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-secondary/70"
             }`}
           >
-            {f} <span className="font-tnum opacity-70">({counts[f]})</span>
+            {INBOX_FILTER_LABELS[f]?.[lang] ?? f} <span className="font-tnum opacity-70">({counts[f]})</span>
           </button>
         ))}
         <div className="flex-1" />
@@ -277,7 +293,7 @@ export function InboxView() {
                         <Badge variant="outline" className="text-[10.5px] hidden sm:inline-flex">{item.contact.name}</Badge>
                       )}
                       <span className="text-[11px] text-muted-foreground font-tnum ms-auto shrink-0">
-                        {new Date(item.receivedAt).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", { month: "short", day: "numeric" })}
+                        {new Date(item.receivedAt).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", month: "short", day: "numeric" })}
                       </span>
                     </div>
                     <p className="text-[12.5px] text-muted-foreground line-clamp-2 mt-0.5">{item.content}</p>
@@ -290,7 +306,7 @@ export function InboxView() {
                     ) : (
                       <StatusBadge status={item.status} />
                     )}
-                    <span className="text-[10px] uppercase tracking-wide text-muted-foreground/70 font-medium">{item.channel}</span>
+                    <span className="text-[10px] uppercase tracking-wide text-muted-foreground/70 font-medium">{CHANNEL_LABELS[item.channel]?.[lang] ?? item.channel}</span>
                   </div>
                 </button>
               );
@@ -316,16 +332,16 @@ export function InboxView() {
                   )}
                 </SheetTitle>
                 <SheetDescription className="text-[12px]">
-                  {selected.channel} · {selected.senderInfo ?? "—"} ·{" "}
-                  {new Date(selected.receivedAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { dateStyle: "medium", timeStyle: "short" })}
+                  {CHANNEL_LABELS[selected.channel]?.[lang] ?? selected.channel} · {selected.senderInfo ?? "—"} ·{" "}
+                  {new Date(selected.receivedAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "medium", timeStyle: "short" })}
                 </SheetDescription>
               </SheetHeader>
 
               <div className="mt-4 rounded-lg border border-border bg-muted/40 p-3.5">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-medium mb-1.5">Original content (preserved)</p>
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-medium mb-1.5">{t("originalContentPreserved")}</p>
                 <p className="text-[13.5px] leading-relaxed whitespace-pre-wrap">{selected.content}</p>
                 {selected.originalRef && (
-                  <p className="text-[11px] text-muted-foreground mt-2.5 font-mono">ref: {selected.originalRef}</p>
+                  <p className="text-[11px] text-muted-foreground mt-2.5 font-mono">{t("refShort")}: {selected.originalRef}</p>
                 )}
               </div>
 

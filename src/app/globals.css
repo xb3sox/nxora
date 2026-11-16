@@ -42,6 +42,16 @@
   --color-teal: var(--teal);
   --color-teal-foreground: var(--teal-foreground);
   --color-navy: var(--navy);
+  /* Brand tint family — Electric Blue, Soft Teal, Amber, Violet (AI) */
+  --color-blue: var(--blue);
+  --color-teal-strong: var(--tint-teal-text);
+  --color-teal-soft: var(--teal-soft);
+  --color-amber: var(--amber);
+  --color-amber-strong: var(--tint-amber-text);
+  --color-amber-soft: var(--amber-soft);
+  --color-violet: var(--violet);
+  --color-violet-strong: var(--tint-violet-text);
+  --color-violet-soft: var(--violet-soft);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -70,6 +80,16 @@
   --teal: #36b7a0;
   --teal-foreground: #ffffff;
   --navy: #101b2d;
+  /* Brand palette tokens — single source of truth (docs/DESIGN_SYSTEM.md) */
+  --blue: #386bff;
+  --teal-soft: #5fd0bd;
+  --tint-teal-text: #1d7a6b;
+  --amber: #f0a13c;
+  --amber-soft: #f0b45f;
+  --tint-amber-text: #9a6212;
+  --violet: #8b5cf6;
+  --violet-soft: #b79df5;
+  --tint-violet-text: #6d3fc4;
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.923 0.003 48.717);
   --input: oklch(0.923 0.003 48.717);
@@ -110,6 +130,13 @@
   --teal: #45c7b1;
   --teal-foreground: #0c1422;
   --navy: #0a111e;
+  /* Dark-mode tint text brightens; base hues stay brand-stable */
+  --teal-soft: #5fd0bd;
+  --tint-teal-text: #5fd0bd;
+  --amber-soft: #f0b45f;
+  --tint-amber-text: #f0b45f;
+  --violet-soft: #b79df5;
+  --tint-violet-text: #b79df5;
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);

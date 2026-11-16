@@ -262,7 +262,12 @@ async function ensureSessionCookie(rt: Runtime): Promise<string | null> {
     const res = await fetch(`${NEXORA_URL}/api/session`, {
       method: 'POST',
       body: JSON.stringify({ userId: rt.ownerId }),
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        // Trusted ingestion agent: the internal token replaces the partner
+        // access code for this service-only sign-in path.
+        'x-internal-token': INTERNAL_TOKEN,
+      },
     })
     const cookies = typeof res.headers.getSetCookie === 'function'
       ? res.headers.getSetCookie()

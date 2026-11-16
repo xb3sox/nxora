@@ -4,7 +4,7 @@ import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT } from "@/lib/i18n";
 import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person } from "@/lib/api-client";
-import { StatusBadge, PriorityBadge, VisibilityBadge, OriginBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, KV, UserAvatar, InlineSpinner } from "../shared";
+import { StatusBadge, PriorityBadge, VisibilityBadge, OriginBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, KV, UserAvatar, InlineSpinner, statusLabels, priorityLabels } from "../shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -71,7 +71,7 @@ export function OpportunitiesView() {
       await api(`/api/opportunities/${o.id}/share`, { method: "POST", json: { visibility: shared ? "SHARED" : "PRIVATE" } });
       setOpps((prev) => prev?.map((x) => (x.id === o.id ? { ...x, visibility: shared ? "SHARED" : "PRIVATE" } : x)) ?? null);
       setSelected((s) => (s?.id === o.id ? { ...s, visibility: shared ? "SHARED" : "PRIVATE" } : s));
-      toast({ title: shared ? t("shared") : t("private"), description: shared ? `${o.title} → partner` : o.title });
+      toast({ title: shared ? t("shared") : t("private"), description: shared ? `${o.title} → ${t("partnerShort")}` : o.title });
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     }
@@ -108,7 +108,7 @@ export function OpportunitiesView() {
           <SelectTrigger className="h-9 w-[130px] text-[12.5px]" aria-label={t("status")}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">{t("allStatuses")}</SelectItem>
-            {STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+            {STATUSES.map((s) => <SelectItem key={s} value={s}>{statusLabels[s]?.[lang] ?? s}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={catF} onValueChange={setCatF}>
@@ -324,7 +324,7 @@ function NewOpportunityDialog({ open, onOpenChange, onCreated }: { open: boolean
               <Label className="text-[12px]">{t("priority")}</Label>
               <Select value={form.priority} onValueChange={set("priority")}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
-                <SelectContent>{PRIORITIES.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+                <SelectContent>{PRIORITIES.map((p) => <SelectItem key={p} value={p}>{priorityLabels[p]?.[lang] ?? p}</SelectItem>)}</SelectContent>
               </Select>
             </div>
           </div>
@@ -362,7 +362,7 @@ function NewOpportunityDialog({ open, onOpenChange, onCreated }: { open: boolean
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-[12px]">{t("timeline")}</Label>
-              <Input value={form.timeline} onChange={(e) => set("timeline")(e.target.value)} className="h-9 text-[13px]" placeholder="Q3 2025" />
+              <Input value={form.timeline} onChange={(e) => set("timeline")(e.target.value)} className="h-9 text-[13px]" placeholder={t("timelinePlaceholder")} />
             </div>
             <div className="space-y-1.5">
               <Label className="text-[12px]">{t("visibility")}</Label>

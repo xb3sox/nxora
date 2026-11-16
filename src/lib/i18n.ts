@@ -45,6 +45,8 @@ const dict = {
 
   // Command Center
   goodMorning: { en: "Welcome back", ar: "مرحبًا بعودتك" },
+  goodAfternoon: { en: "Good afternoon", ar: "مساء الخير" },
+  goodEvening: { en: "Good evening", ar: "مساء الخير" },
   ccSubtitle: { en: "Here is what deserves your attention.", ar: "إليك ما يستحق اهتمامك." },
   openOpportunities: { en: "Open opportunities", ar: "فرص مفتوحة" },
   pendingFollowUps: { en: "Pending follow-ups", ar: "متابعات معلقة" },
@@ -58,6 +60,19 @@ const dict = {
   myEarnedCommissions: { en: "My earned commissions", ar: "عمولاتي المكتسبة" },
   openDealRoom: { en: "Open Deal Room", ar: "فتح غرفة الصفقات" },
   aiInsight: { en: "AI insight", ar: "رؤية ذكية" },
+  noOpenOpportunities: { en: "No open opportunities right now.", ar: "لا توجد فرص مفتوحة حاليًا." },
+  noPendingFollowUps: { en: "No pending follow-ups.", ar: "لا توجد متابعات معلقة." },
+  inboxZeroHint: { en: "Inbox zero. New captures appear here.", ar: "الصندوق فارغ. الالتقاطات الجديدة تظهر هنا." },
+  noCommissionEntries: { en: "No commission entries yet.", ar: "لا توجد قيود عمولات بعد." },
+  potentialMatches: { en: "potential matches found", ar: "مطابقة محتملة" },
+  overdueFollowUps: { en: "overdue follow-ups", ar: "متابعة متأخرة" },
+  followUpsOnSchedule: { en: "Follow-ups are on schedule.", ar: "المتابعات على المسار الصحيح." },
+  clearOverdueHint: { en: "Clear overdue items in the Action Center.", ar: "أنجز المتأخرات من مركز الإجراءات." },
+  aiPrivacyNote: { en: "Nexora AI only sees what you can see — and every answer points to its sources.", ar: "يرى نيكسورا الذكي ما تراه أنت فقط — وكل إجابة تشير إلى مصادرها." },
+  seeSources: { en: "Ask Nexora AI", ar: "اسأل نيكسورا الذكي" },
+  matchedCriteria: { en: "Matched criteria", ar: "معايير متطابقة" },
+  ofCriteria: { en: "of", ar: "من" },
+  viewAllMatchesHint: { en: "Accepting a match links the two opportunities as MATCHED.", ar: "قبول المطابقة يربط الفرصتين كـ«مطابَقة»." },
 
   // Network
   people: { en: "People", ar: "الأشخاص" },
@@ -375,6 +390,82 @@ const dict = {
   },
   linkedToast: { en: "Channel linked", ar: "تم ربط القناة" },
   disconnectedToast: { en: "Channel disconnected", ar: "تم إلغاء ربط القناة" },
+
+  // Task T-i18n additions — app shell & global search
+  notifications: { en: "Notifications", ar: "الإشعارات" },
+  allClear: { en: "All clear", ar: "لا توجد إشعارات" },
+  profile: { en: "Profile", ar: "الملف الشخصي" },
+  lightMode: { en: "Light mode", ar: "الوضع الفاتح" },
+  darkMode: { en: "Dark mode", ar: "الوضع الداكن" },
+  searchDialogDescription: {
+    en: "Search people, opportunities, deals, tasks and inbox items",
+    ar: "ابحث في الأشخاص والفرص والصفقات والمهام وعناصر صندوق الوارد",
+  },
+  noResults: { en: "No results.", ar: "لا توجد نتائج." },
+  quickActions: { en: "Quick actions", ar: "إجراءات سريعة" },
+  tasks: { en: "Tasks", ar: "المهام" },
+  deals: { en: "Deals", ar: "الصفقات" },
+  referenceOptional: { en: "Reference (optional)", ar: "مرجع (اختياري)" },
+  footerDeployment: { en: "Built for two partners · v1.0", ar: "مبني لشريكين · الإصدار 1.0" },
+
+  // Task T-i18n additions — Network
+  networkSub: {
+    en: "Who knows this person, who can introduce us, and how strong is the connection?",
+    ar: "من يعرف هذا الشخص، ومن يستطيع تعريفنا به، وما مدى قوة العلاقة؟",
+  },
+  networkEmptySub: {
+    en: "Add the people behind your relationships. Private contacts stay private.",
+    ar: "أضف الأشخاص الذين تقوم عليهم علاقاتك. جهات الاتصال الخاصة تبقى خاصة.",
+  },
+  introRequests: { en: "Introduction requests", ar: "طلبات التعريف" },
+  viaLabel: { en: "via", ar: "عبر" },
+  viaConnection: { en: "via connection", ar: "عبر وسيط" },
+  moreContacts: { en: "more", ar: "آخرون" },
+  companiesEmptySub: { en: "Companies appear when you add contacts to them.", ar: "تظهر الشركات عند إضافة جهات اتصال إليها." },
+  noRelationships: { en: "No recorded relationships yet.", ar: "لا توجد علاقات مسجلة بعد." },
+  directConnection: { en: "Direct connection", ar: "اتصال مباشر" },
+  twoHops: { en: "2 hops", ar: "عبر وسيطين" },
+  strengthLabel: { en: "strength", ar: "قوة العلاقة" },
+  nameRequired: { en: "Name is required", ar: "الاسم مطلوب" },
+  nameOnlyHint: { en: "Only a name is mandatory — enrich later.", ar: "الاسم فقط هو الإلزامي — أكمل بقية التفاصيل لاحقًا." },
+
+  // Task T-i18n additions — Inbox & Opportunities
+  originalContentPreserved: { en: "Original content (preserved)", ar: "المحتوى الأصلي (محفوظ)" },
+  refShort: { en: "Ref", ar: "مرجع" },
+  timelinePlaceholder: { en: "e.g. Q4", ar: "مثال: الربع الرابع" },
+  partnerShort: { en: "partner", ar: "الشريك" },
+  fileReadFailed: { en: "Could not read the file", ar: "تعذّر قراءة الملف" },
+
+  // Task T-i18n additions — Settings
+  theme: { en: "Theme", ar: "السمة" },
+  themeDarkHint: { en: "Midnight Navy surfaces in dark mode", ar: "أسطح بالكحلي الليلي في الوضع الداكن" },
+  languageDirectionNote: { en: "English LTR · العربية RTL", ar: "English LTR · العربية RTL" },
+  policyPrivateRecords: {
+    en: "PRIVATE records are visible only to their owner — enforced at the API, search, AI and export layers.",
+    ar: "السجلات الخاصة لا يراها إلا مالكها — ويُفرض ذلك على مستوى الواجهة البرمجية والبحث والذكاء الاصطناعي والتصدير.",
+  },
+  policyLedgerAppendOnly: {
+    en: "Ledger entries are append-only; financial history is never overwritten.",
+    ar: "قيود السجل تُضاف فقط دون تعديل أو حذف؛ ولا يُكتب فوق التاريخ المالي أبدًا.",
+  },
+  policyAiUnverified: {
+    en: "AI-extracted information is stored as UNVERIFIED evidence until a human confirms it.",
+    ar: "المعلومات المستخرجة بالذكاء الاصطناعي تُحفظ كأدلة غير موثّقة إلى أن يؤكدها الإنسان.",
+  },
+  policyAuditTrail: {
+    en: "All consequential actions (sharing, verification, ledger writes) are recorded in the audit trail.",
+    ar: "كل الإجراءات الجوهرية (المشاركة والتوثيق والكتابة في السجل) تُسجَّل في سجل التدقيق.",
+  },
+  auditSub: { en: "Last 50 consequential actions", ar: "آخر 50 إجراءً جوهريًا" },
+  noAuditEntries: { en: "No audit entries yet.", ar: "لا توجد قيود تدقيق بعد." },
+  auditFetchFailed: { en: "Could not load the audit trail. Try refreshing.", ar: "تعذّر تحميل سجل التدقيق. جرّب التحديث." },
+  clipboardUnavailable: { en: "Clipboard unavailable", ar: "الحافظة غير متاحة" },
+  setupRequired: { en: "Link a channel first to get a token", ar: "اربط قناة أولاً للحصول على رمز" },
+  tokenFetchFailed: { en: "Could not load the token. Try again.", ar: "تعذّر تحميل الرمز. حاول مجددًا." },
+  automationNote: {
+    en: "n8n / Make / Zapier: use an HTTP Request node — method POST, the URL above, JSON body { content, channel, senderName, originalRef }. Duplicates are ignored automatically.",
+    ar: "n8n / Make / Zapier: استخدم عقدة HTTP Request بالأسلوب POST والرابط أعلاه ومحتوى JSON: { content, channel, senderName, originalRef }. تُتجاهل النسخ المكررة تلقائيًا.",
+  },
 } as const;
 
 export type DictKey = keyof typeof dict;

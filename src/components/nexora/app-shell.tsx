@@ -107,7 +107,7 @@ export function NexoraApp() {
       <GlobalSearch />
       <QuickCaptureDialog />
       <MissionControl />
-      <StickyFooter t={t} />
+      <StickyFooter />
       </div>
     </TooltipProvider>
   );
@@ -278,7 +278,7 @@ function TopBar({ title }: { title: string }) {
 
       <DropdownMenu open={notifOpen} onOpenChange={setNotifOpen}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="relative h-8 w-8" aria-label="Notifications">
+          <Button variant="ghost" size="icon" className="relative h-8 w-8" aria-label={t("notifications")}>
             <Bell className="h-4 w-4" />
             {notifications.length > 0 && (
               <span className="absolute -top-0.5 -end-0.5 h-4 min-w-4 rounded-full bg-primary px-1 text-[9.5px] font-semibold text-primary-foreground flex items-center justify-center font-tnum">
@@ -288,10 +288,10 @@ function TopBar({ title }: { title: string }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-80">
-          <DropdownMenuLabel className="text-[12px]">Notifications</DropdownMenuLabel>
+          <DropdownMenuLabel className="text-[12px]">{t("notifications")}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {notifications.length === 0 && (
-            <p className="px-3 py-6 text-center text-[12.5px] text-muted-foreground">All clear</p>
+            <p className="px-3 py-6 text-center text-[12.5px] text-muted-foreground">{t("allClear")}</p>
           )}
           {notifications.slice(0, 8).map((n, i) => (
             <DropdownMenuItem key={i} className="flex-col items-start gap-0.5 py-2.5">
@@ -324,25 +324,25 @@ function TopBar({ title }: { title: string }) {
             size="icon"
             className="h-8 w-8"
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            aria-label={theme === "dark" ? "Light mode" : "Dark mode"}
+            aria-label={theme === "dark" ? t("lightMode") : t("darkMode")}
           >
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
         </TooltipTrigger>
-        <TooltipContent side="bottom">{theme === "dark" ? "Light mode" : "Dark mode"}</TooltipContent>
+        <TooltipContent side="bottom">{theme === "dark" ? t("lightMode") : t("darkMode")}</TooltipContent>
       </Tooltip>
 
       {user && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Profile">
+            <button className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={t("profile")}>
               <UserAvatar name={user.name} hue={user.hue} size={30} />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel>
               <p className="text-[13px] font-medium">{user.name}</p>
-              <p className="text-[11.5px] text-muted-foreground font-normal">{user.email}</p>
+              <p className="text-[11.5px] text-muted-foreground font-normal">{user.email ?? ""}</p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             {partners.filter((p) => p.id !== user.id).map((p) => (
@@ -376,21 +376,47 @@ function SignInGate() {
   const { setSession, partners, lang } = useNexora();
   const { toast } = useToast();
   const [signingIn, setSigningIn] = React.useState<string | null>(null);
+  const [code, setCode] = React.useState("");
+  const [codeError, setCodeError] = React.useState(false);
+  const [defaultCodeHint, setDefaultCodeHint] = React.useState(false);
+  const codeRef = React.useRef<HTMLInputElement>(null);
   const ar = lang === "ar";
+
+  // The anonymous roster omits emails; the API also tells us whether a custom
+  // access code is configured (only then do we show the default-code hint).
+  React.useEffect(() => {
+    api<{ accessCodeConfigured: boolean }>("/api/session")
+      .then((d) => setDefaultCodeHint(d.accessCodeConfigured === false))
+      .catch(() => {});
+  }, []);
 
   const signIn = async (p: { id: string; name: string }) => {
     if (signingIn) return;
     setSigningIn(p.id);
+    setCodeError(false);
     try {
-      const d = await api<{ user: never }>("/api/session", { method: "POST", json: { userId: p.id } });
-      setSession(d.user, partners);
+      await api("/api/session", {
+        method: "POST",
+        json: { userId: p.id, code: code.trim() },
+      });
+      // Refresh the roster as an authenticated session (reveals partner
+      // emails for the profile menu) and land on the home screen.
+      const d = await api<{ user: never; partners: never[] }>("/api/session");
+      setSession(d.user, d.partners);
+      setSigningIn(null);
     } catch (e) {
+      setSigningIn(null);
+      const msg = e instanceof Error ? e.message : String(e);
+      if (msg.toLowerCase().includes("access code")) {
+        setCodeError(true);
+        requestAnimationFrame(() => codeRef.current?.focus());
+        return;
+      }
       toast({
         title: ar ? "تعذّر تسجيل الدخول" : "Sign-in failed",
-        description: e instanceof Error ? e.message : String(e),
+        description: msg,
         variant: "destructive",
       });
-      setSigningIn(null);
     }
   };
 
@@ -435,11 +461,52 @@ function SignInGate() {
               );
             })}
             {partners.length === 0 && (
-              <p className="text-[12.5px] text-white/60 py-3 text-center">No partner profiles found. Seed the database first.</p>
+              <p className="text-[12.5px] text-white/60 py-3 text-center leading-relaxed">
+                {ar
+                  ? "الشبكة غير مهيأة بعد — لا توجد ملفات شركاء للدخول. أعد المحاولة لاحقًا."
+                  : "The network isn't set up yet — no partner profiles to sign in with. Please try again later."}
+              </p>
             )}
           </div>
+          {partners.length > 0 && (
+            <div className="mt-4">
+              <label htmlFor="access-code" className="text-[11.5px] text-white/55 font-medium">
+                {ar ? "رمز الدخول" : "Access code"}
+              </label>
+              <input
+                id="access-code"
+                ref={codeRef}
+                type="password"
+                value={code}
+                onChange={(e) => { setCode(e.target.value); setCodeError(false); }}
+                onKeyDown={(e) => { if (e.key === "Enter" && partners[0]) signIn(partners[0]); }}
+                dir="ltr"
+                autoComplete="current-password"
+                placeholder={ar ? "••••••••" : "Enter your access code"}
+                aria-invalid={codeError}
+                aria-describedby={defaultCodeHint ? "access-code-hint" : undefined}
+                className={`mt-1.5 w-full rounded-lg border bg-white/[0.04] px-3 py-2.5 text-[13px] text-white placeholder:text-white/30 outline-none transition-colors focus:bg-white/[0.07] ${
+                  codeError
+                    ? "border-red-400/60 focus:border-red-400/80"
+                    : "border-white/10 focus:border-white/30"
+                }`}
+              />
+              {codeError && (
+                <p role="alert" className="mt-1.5 text-[11.5px] text-red-300">
+                  {ar ? "رمز غير صحيح — حاول مرة أخرى." : "Incorrect code — try again."}
+                </p>
+              )}
+              {defaultCodeHint && !codeError && (
+                <p id="access-code-hint" className="mt-1.5 text-[11px] text-white/40 leading-relaxed">
+                  {ar
+                    ? "الرمز الافتراضي: nexora — يمكن تغييره من إعدادات النشر."
+                    : "Default code: nexora — change it in your deployment settings."}
+                </p>
+              )}
+            </div>
+          )}
         </div>
-        <p className="text-center text-[10.5px] text-white/35 mt-6 tracking-wide">The Intelligent Business Network — private deployment</p>
+        <p className="text-center text-[10.5px] text-white/35 mt-6 tracking-wide">{ar ? "شبكة الأعمال الذكية — للشركاء فقط" : "The Intelligent Business Network — partners only"}</p>
       </div>
     </div>
   );
@@ -504,17 +571,17 @@ function GlobalSearch() {
   return (
     <Dialog open={cmdkOpen} onOpenChange={setCmdk}>
       <DialogHeader className="sr-only">
-        <DialogTitle>Search</DialogTitle>
-        <DialogDescription>Search people, opportunities, deals, tasks and inbox items</DialogDescription>
+        <DialogTitle>{t("search")}</DialogTitle>
+        <DialogDescription>{t("searchDialogDescription")}</DialogDescription>
       </DialogHeader>
       <DialogContent className="overflow-hidden p-0 top-[22%] translate-y-0 sm:max-w-xl" showCloseButton={false}>
         <CommandRoot shouldFilter={false} className="[&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-item]]:px-2">
           <CommandInput placeholder={t("searchPlaceholder")} value={q} onValueChange={setQ} />
           <CommandList className="nexora-scroll max-h-[380px]">
             {searching && <p className="px-4 py-3 text-[12.5px] text-muted-foreground">{t("loading")}</p>}
-            <CommandEmpty>{q.trim() && !searching ? "No results." : ""}</CommandEmpty>
+            <CommandEmpty>{q.trim() && !searching ? t("noResults") : ""}</CommandEmpty>
         {!q.trim() && (
-          <CommandGroup heading="Quick actions">
+          <CommandGroup heading={t("quickActions")}>
             <CommandItem onSelect={() => { setCapture(true); setCmdk(false); }}>
               <Zap className="h-4 w-4" /> {t("quickCapture")}
             </CommandItem>
@@ -530,7 +597,7 @@ function GlobalSearch() {
           </CommandGroup>
         )}
         {results && results.contacts.length > 0 && (
-          <CommandGroup heading="People">
+          <CommandGroup heading={t("people")}>
             {results.contacts.map((c) => (
               <CommandItem key={c.id} onSelect={() => go("network")} value={`c-${c.id}`}>
                 <Users className="h-4 w-4 text-muted-foreground" />
@@ -541,7 +608,7 @@ function GlobalSearch() {
           </CommandGroup>
         )}
         {results && results.opportunities.length > 0 && (
-          <CommandGroup heading="Opportunities">
+          <CommandGroup heading={t("opportunities")}>
             {results.opportunities.map((o) => (
               <CommandItem key={o.id} onSelect={() => go("opportunities")} value={`o-${o.id}`}>
                 <Target className="h-4 w-4 text-muted-foreground" />
@@ -552,7 +619,7 @@ function GlobalSearch() {
           </CommandGroup>
         )}
         {results && results.deals.length > 0 && (
-          <CommandGroup heading="Deals">
+          <CommandGroup heading={t("deals")}>
             {results.deals.map((d) => (
               <CommandItem key={d.id} onSelect={() => go("deals")} value={`d-${d.id}`}>
                 <Handshake className="h-4 w-4 text-muted-foreground" />
@@ -563,7 +630,7 @@ function GlobalSearch() {
           </CommandGroup>
         )}
         {results && results.tasks.length > 0 && (
-          <CommandGroup heading="Tasks">
+          <CommandGroup heading={t("tasks")}>
             {results.tasks.map((tk) => (
               <CommandItem key={tk.id} onSelect={() => go("actions")} value={`t-${tk.id}`}>
                 <CheckSquare className="h-4 w-4 text-muted-foreground" />
@@ -574,7 +641,7 @@ function GlobalSearch() {
           </CommandGroup>
         )}
         {results && results.inbox.length > 0 && (
-          <CommandGroup heading="Inbox">
+          <CommandGroup heading={t("inbox")}>
             {results.inbox.map((m) => (
               <CommandItem key={m.id} onSelect={() => go("inbox")} value={`i-${m.id}`}>
                 <Inbox className="h-4 w-4 text-muted-foreground" />
@@ -663,7 +730,7 @@ function QuickCaptureDialog() {
             <Textarea value={content} onChange={(e) => setContent(e.target.value)} rows={5} className="text-[13.5px]" />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[12px]">Reference (dedup / idempotency)</Label>
+            <Label className="text-[12px]">{t("referenceOptional")}</Label>
             <Input value={originalRef} onChange={(e) => setOriginalRef(e.target.value)} placeholder="wa:msg:… / doc:…" className="h-9 text-[12.5px] font-mono" />
           </div>
           <div className="flex justify-end gap-2 pt-1">
@@ -679,16 +746,16 @@ function QuickCaptureDialog() {
 }
 
 /* ================= Sticky footer ================= */
-function StickyFooter({ t }: { t: (k: never) => string }) {
+function StickyFooter() {
   const { lang } = useNexora();
-  void t;
+  const t = makeT(lang);
   return (
     <footer className="mt-auto border-t border-border bg-card">
       <div className="flex items-center justify-between gap-4 px-4 md:px-6 h-10 pb-[env(safe-area-inset-bottom)]">
         <p className="text-[11px] text-muted-foreground tracking-wide">
           NEXORA — {lang === "ar" ? "الاتصال الذي يصنع الفرص" : "Connections. Intelligence. Opportunity."}
         </p>
-        <p className="text-[11px] text-muted-foreground/70 font-tnum">Private two-partner deployment · v1.0</p>
+        <p className="text-[11px] text-muted-foreground/70 font-tnum">{t("footerDeployment")}</p>
       </div>
     </footer>
   );

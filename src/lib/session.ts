@@ -1,17 +1,104 @@
 import { NextRequest } from 'next/server'
+import { createHmac, timingSafeEqual } from 'crypto'
 import { db } from '@/lib/db'
 
 /**
  * NEXORA session model.
- * The deployment serves two business partners. Sign-in resolves the current
- * partner from a signed-ish session cookie (httpOnly). All permission checks
- * are enforced server-side here — never in the UI alone.
+ * The deployment serves two business partners. Sign-in requires the partner
+ * access code (NEXORA_ACCESS_CODE) and issues an HMAC-signed session cookie
+ * (httpOnly). All permission checks are enforced server-side here — never in
+ * the UI alone.
  */
 
 export const SESSION_COOKIE = 'nexora_uid'
 
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000 // 30 days
+const SESSION_VERSION = 'v1'
+
+function sessionSecret(): string {
+  const secret = process.env.NEXORA_SESSION_SECRET
+  if (secret) return secret
+  // Private deployment fallback so the app works out of the box. Set
+  // NEXORA_SESSION_SECRET in production to invalidate any cookie minted
+  // before the secret was configured.
+  return 'nexora-session-fallback-secret'
+}
+
+/** Mint `v1.<userId>.<expiresAtMs>.<sig>` — tamper-proof, self-expiring. */
+export function signSessionCookie(userId: string): string {
+  const exp = Date.now() + SESSION_TTL_MS
+  const sig = createHmac('sha256', sessionSecret())
+    .update(`${SESSION_VERSION}.${userId}.${exp}`)
+    .digest('base64url')
+  return `${SESSION_VERSION}.${userId}.${exp}.${sig}`
+}
+
+/** Verify signature + expiry; returns the userId or null. */
+export function verifySessionCookie(value: string | undefined): string | null {
+  if (!value) return null
+  const parts = value.split('.')
+  if (parts.length !== 4 || parts[0] !== SESSION_VERSION) return null
+  const [, userId, expStr, sig] = parts
+  const exp = Number(expStr)
+  if (!Number.isFinite(exp) || exp < Date.now()) return null
+  const expected = createHmac('sha256', sessionSecret())
+    .update(`${SESSION_VERSION}.${userId}.${exp}`)
+    .digest('base64url')
+  const a = Buffer.from(sig)
+  const b = Buffer.from(expected)
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null
+  return userId
+}
+
+/** Constant-time access-code check against NEXORA_ACCESS_CODE. */
+export function accessCodeConfigured(): boolean {
+  return Boolean(process.env.NEXORA_ACCESS_CODE)
+}
+
+export const DEFAULT_ACCESS_CODE = 'nexora'
+
+export function verifyAccessCode(code: unknown): boolean {
+  if (typeof code !== 'string' || !code) return false
+  const expected = process.env.NEXORA_ACCESS_CODE ?? DEFAULT_ACCESS_CODE
+  const a = Buffer.from(code.trim())
+  const b = Buffer.from(expected)
+  if (a.length !== b.length) return false
+  return timingSafeEqual(a, b)
+}
+
+/** Trusted internal services (connector ingestion agent) bypass the code. */
+export function hasInternalToken(req: NextRequest): boolean {
+  const provided = req.headers.get('x-internal-token') ?? ''
+  const expected = process.env.NEXT_INTERNAL_SERVICE_TOKEN ?? 'nexora-dev-internal-token'
+  if (!provided) return false
+  const a = Buffer.from(provided)
+  const b = Buffer.from(expected)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+/* ---- sign-in rate limiting (per IP, in-memory; resets on restart) ---- */
+const attempts = new Map<string, number[]>()
+const WINDOW_MS = 5 * 60 * 1000
+const MAX_ATTEMPTS = 10
+
+export function rateLimitSignIn(ip: string): boolean {
+  const now = Date.now()
+  const recent = (attempts.get(ip) ?? []).filter(t => now - t < WINDOW_MS)
+  if (recent.length >= MAX_ATTEMPTS) {
+    attempts.set(ip, recent)
+    return false
+  }
+  recent.push(now)
+  attempts.set(ip, recent)
+  return true
+}
+
+export function clientIp(req: NextRequest): string {
+  return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local'
+}
+
 export async function getSessionUser(req: NextRequest) {
-  const uid = req.cookies.get(SESSION_COOKIE)?.value
+  const uid = verifySessionCookie(req.cookies.get(SESSION_COOKIE)?.value)
   if (!uid) return null
   const user = await db.user.findUnique({ where: { id: uid } })
   return user

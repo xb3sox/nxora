@@ -116,3 +116,55 @@ Created: `src/app/app/page.tsx`, `src/app/app/app-client.tsx`, `src/components/m
 **QA evidence (agent-browser, this session):** EN/AR × light/dark × 1440px & 390px; RTL mirror verified on nav/drawer(chips/cards/arrows); Arabic FAQ interaction; drawer opens from left in RTL; reload persists AR; `/app` handoff intact (partner gate); zero console errors after the hydration fix. Artifacts: /tmp/qa-*.png.
 
 **Files:** new `lang.tsx`, `copy.ts`, `day-flow.tsx`; rewritten all marketing sections + `page.tsx` (metadata, JSON-LD, lang-boot script); `mockups.tsx` (bilingual primitives + animated waveform + AiChip/ConfirmedChip); `section-heading.tsx` (bilingual eyebrow/heading styles); `nav.tsx` (toggles + sheet side); deleted `capability-stats.tsx`; `globals.css` (+`nx-wave` keyframe, reduced-motion-clamped).
+
+---
+
+## 14. Production-hardening cycle (this session)
+
+**Trigger:** founder directive — complete product transformation, auth/database fix, deploy fix, no AI slop, less talk more visuals, Arabic everywhere, technical jargon removed from user-facing copy.
+
+**D1. Authentication hardened (C1).** Cookie value is now `v1.<userId>.<expiresAtMs>.<HMAC-SHA256(base64url)>` verified timing-safely in `getSessionUser`; sign-in requires `NEXORA_ACCESS_CODE` (constant-time compare; default `nexora` surfaced in the gate ONLY when no env code is configured) or the internal service token or an existing valid session (profile switching stays friction-free). Anonymous `GET /api/session` returns the roster without emails and includes `accessCodeConfigured`. Rate limit: 10 sign-in attempts / 5 min / IP. Connector service signs in via `x-internal-token` (mini-services/connector-service/index.ts). All flows live-verified (401 wrong code → 200 correct → emails revealed only authenticated → anon API 401 → service token 200 → 429 on flood).
+
+**D2. Deploy root cause (C2).** `next build` was failing on: (a) `ui/resizable.tsx` using react-resizable-panels v2 names against v3.0.6 — rewritten to `PanelGroup`/`PanelResizeHandle` API; (b) `mini-services/**` inside tsconfig scope (Bun's `import.meta.dir`) — excluded; they are independent Bun projects. Typecheck gate now clean; this was the "Sorry, there was a problem deploying the code" root cause class (type errors fail the build per next.config comment).
+
+**D3. Database initialization reliability (C3).** `db:seed` script (seed.ts + seed-mission-control.ts) added to package.json; both seeds re-run; the gate's empty state rewritten in plain bilingual language. Seeds upsert the two real principals by email — sessions/ownership stay stable across reseeds (existing behavior preserved).
+
+**D4. Matches revived on the home screen (C4).** New "Suggested matches" Command Center section consumes the dashboard payload that already shipped match objects: ScoreRing, A↔B, matched-criteria count, expandable per-criterion "Why it matches", missing info, next action, Accept/Dismiss → `POST /api/matches` (Accept marks both opportunities MATCHED), then `nexora:refresh`. The stat tile scrolls to the panel instead of dead-ending in Connections. Design note: reasons live behind a `<details>` disclosure so the panel stays scannable — explainability without noise.
+
+**D5. Token layer (H2).** Added to globals.css `:root`/`.dark`/`@theme`: `--blue` #386bff (the brand Electric Blue, finally a token), `--amber` #f0a13c, `--violet` #8b5cf6, and **auto-swapping tint text tokens** (`--tint-teal-text` #1d7a6b light / #5fd0bd dark; same pattern amber, violet) exposed as `text-teal-strong`, `text-amber-strong`, `text-violet-strong` — this removes every `dark:text-[hex]` variant from badge/component code. ScoreRing now uses `var(--teal)` / `var(--blue)` / `var(--muted-foreground)`. Rule recorded: **no raw hex in component code; new colors enter via globals.css tokens.**
+
+**D6. Self-translating badges.** `StatusBadge`/`PriorityBadge` read `lang` from the store and render human labels (statusLabels/priorityLabels maps, exported for reuse with `useEnumLabels()`); unknown enums degrade to the raw value rather than crashing. Rationale: every badge consumer across six views gets correct Arabic with zero call-site churn.
+
+**D7. Container width rule.** Two tiers only: Command Center `max-w-[1200px]` (dashboard density), every other view `max-w-[900px]`. The AI view's 860px centering anomaly and settings/connections 800/1000 outliers are gone. Filter-idiom rule recorded: pills = facets with counts (inbox), Segmented = binary/ternary status, Select = high-cardinality fields — three idioms with jobs, not accidents.
+
+**D8. Marketing CTAs grounded (H3).** "Request access" (footer + org pricing tier) → `mailto:basem@nexora.sa?cc=ibrahem@nexora.sa&subject=NEXORA access request` — the partners' real addresses from the product's own records; no fabricated form, no fake email. Featured tier keeps `/app`.
+
+**D9. i18n completion (H1, T-i18n subagent).** +44 dictionary keys; ten files swept; every workflow enum (status/priority/channel/ledger type/relationship kind/intro status/evidence subject+kind) renders bilingual human labels; settings misuse fixed (`setupRequired`, `tokenFetchFailed`, explicit audit error state); GlobalSearch/TopBar/QuickCapture/StickyFooter fully localized. **Evidence-backed jargon removal:** "Reference (dedup / idempotency)" → "Reference (optional)"; "Seed the database first" → plain-language gate; "Private two-partner deployment" → "Built for two partners".
+
+**D10. Bilingual AR/EN correctness details.** Command Center greeting is time-aware in Arabic; Arabic dates use `ar-SA-u-ca-gregorian` (Gregorian, matching Gulf business usage); gate footer localized ("شبكة الأعمال الذكية — للشركاء فقط").
+
+**Verification evidence (this cycle):** `tsc --noEmit` clean · `eslint` clean · six auth flows live-verified via curl · dashboard matches live-verified (2 suggestions, top score 100) · seeds verified (2/14/29/14/44) · auth gate + matches panel + bilingual badges browser-verified (§15).
+
+**Open (honest):** production deploy must be re-triggered on the platform (sandbox cannot run the platform's publish); row-level delete menus (M3); cursor pagination (M4); AGENTS.md R5 update (M8); schema comment fix (M9).
+
+## 15. Browser QA evidence (this cycle — agent-browser, real Chromium)
+
+| Check | Result |
+|---|---|
+| Marketing `/` desktop 1440px EN | Story hero (voice note → opportunity → match), Sample honesty tag, zero console errors |
+| Marketing mobile 390px EN | Responsive stack, CTAs ≥44px, trust chips wrap cleanly |
+| Sign-in gate EN | Partner buttons + access-code field; wrong code → inline red "Incorrect code — try again."; hint shown only when default code active |
+| Sign-in flow | nexora → Command Center lands, session persists across reloads |
+| Command Center EN light | 5 stat tiles, priority opps with self-translating badges (Urgent/High/Private/Shared), follow-ups, **Suggested matches panel**: score ring 100, A↔B, "7 of 7 matched criteria", expandable Why-it-matches |
+| Match Accept interaction | Clicked Accept → suggested count 2→1; `/api/opportunities` shows MATCHED status; `nexora:refresh` re-poll verified |
+| Arabic RTL desktop | Full mirror (sidebar right), "مساء الخير" time-aware greeting, Arabic badges (عاجلة/عالية/مشترك/خاص), Arabic filter pills with counts, Gregorian Arabic dates (١٧ نوفمبر), matches panel fully Arabic |
+| Dark mode | `.dark` verified on html; navy surfaces, tint text auto-brightens; persists across / and /app |
+| Views swept (AR + dark) | Inbox (bilingual filters/channels/statuses), Network (tabs, visibility badges, Arabic names), Connections (health tiles, WhatsApp/Telegram cards, honest idle state) |
+| Mobile app 390px AR + dark | Pills nav, RTL, tiles stack, no overflow |
+| Runtime errors | Zero after fixes; two real bugs caught and fixed during QA (see below) |
+
+**Bugs caught by browser QA and fixed:**
+1. Dashboard returned raw match rows (no embedded a/b) → Command Center crash `reading 'id'`. Fix: `src/lib/matching.ts` extracted (scoreOpposites/nextAction shared); dashboard hydrates rows with permission-filtered opportunities, JSON-parses reasons/missing, computes action. Live-verified payload shape.
+2. `ar-SA-u-ca-gregorian` tag rejected by Chrome Intl → Arabic view crash. Fix: `calendar: "gregory"` option form across all 7 views (also normalizes every view to Gregorian, closing audit item M7 everywhere).
+
+**Docs hygiene closed:** schema comment now lists PROCESSING; AGENTS.md R5 updated to the two-route reality (marketing `/`, app `/app`).

@@ -4,9 +4,19 @@ import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT } from "@/lib/i18n";
 import { api, type Opportunity, type TaskRow, type InboxRow, type DealRow, type MatchRow } from "@/lib/api-client";
-import { StatusBadge, PriorityBadge, StatTile, LoadingRows, ErrorState, SectionTitle, UserAvatar, Money, VisibilityBadge } from "../shared";
+import { StatusBadge, PriorityBadge, StatTile, LoadingRows, ErrorState, SectionTitle, ScoreRing, Money, VisibilityBadge } from "../shared";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, CalendarClock, Inbox, MessagesSquare, Sparkles, Target, TrendingUp, Handshake, MessageSquareText } from "lucide-react";
+import { ArrowRight, CalendarClock, Inbox, Loader2, MessagesSquare, Sparkles, Target, TrendingUp, Handshake, MessageSquareText, CheckCircle2, XCircle, AlertCircle } from "lucide-react";
+
+/** Bilingual labels for the channel enum (kept in sync with the Inbox view). */
+const CHANNEL_LABELS: Record<string, { en: string; ar: string }> = {
+  MANUAL: { en: "Manual", ar: "يدوي" },
+  WHATSAPP: { en: "WhatsApp", ar: "واتساب" },
+  TELEGRAM: { en: "Telegram", ar: "تيليجرام" },
+  VOICE: { en: "Voice note", ar: "رسالة صوتية" },
+  DOCUMENT: { en: "Document", ar: "مستند" },
+  EMAIL: { en: "Email", ar: "بريد" },
+};
 
 interface Dash {
   counts: { openOpportunities: number; pendingFollowUps: number; newInbox: number; activeDeals: number; suggestedMatches: number };
@@ -45,7 +55,13 @@ export function CommandCenterView() {
   }, [load]);
 
   const hour = new Date().getHours();
-  const greeting = lang === "ar" ? "مرحبًا بعودتك" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const greeting = lang === "ar"
+    ? (hour < 12 ? t("goodMorning") : hour < 18 ? t("goodAfternoon") : t("goodEvening"))
+    : hour < 12 ? t("goodMorning") : hour < 18 ? t("goodAfternoon") : t("goodEvening");
+
+  const scrollToMatches = () => {
+    document.getElementById("cc-matches")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   if (error) return <div className="p-6"><ErrorState message={error} onRetry={load} retryLabel={t("retry")} /></div>;
 
@@ -75,7 +91,7 @@ export function CommandCenterView() {
           <StatTile label={t("pendingFollowUps")} value={data.counts.pendingFollowUps} onClick={() => setView("actions")} icon={CalendarClock} />
           <StatTile label={t("newInbox")} value={data.counts.newInbox} onClick={() => setView("inbox")} icon={Inbox} />
           <StatTile label={t("activeDeals")} value={data.counts.activeDeals} onClick={() => setView("deals")} icon={Handshake} />
-          <StatTile label={t("suggestedMatches")} value={data.counts.suggestedMatches} onClick={() => setView("connections")} icon={Sparkles} />
+          <StatTile label={t("suggestedMatches")} value={data.counts.suggestedMatches} onClick={scrollToMatches} icon={Sparkles} />
         </div>
       )}
 
@@ -89,7 +105,7 @@ export function CommandCenterView() {
           <div className="mt-3 space-y-2">
             {loading && <LoadingRows rows={3} />}
             {data?.priorityOpportunities.length === 0 && (
-              <p className="text-[12.5px] text-muted-foreground py-4 text-center">No open opportunities right now.</p>
+              <p className="text-[12.5px] text-muted-foreground py-4 text-center">{t("noOpenOpportunities")}</p>
             )}
             {data?.priorityOpportunities.map((o) => (
               <button
@@ -100,7 +116,7 @@ export function CommandCenterView() {
                 <div className="flex-1 min-w-0">
                   <p className="text-[13.5px] font-medium truncate">{o.title}</p>
                   <p className="text-[12px] text-muted-foreground mt-0.5 flex items-center gap-1.5">
-                    {o.category} {o.location ? `· ${o.location}` : ""}
+                    {t(o.category.toLowerCase() as never)} {o.location ? `· ${o.location}` : ""}
                   </p>
                 </div>
                 {o.budgetCents != null && (
@@ -124,11 +140,28 @@ export function CommandCenterView() {
           <div className="mt-3 space-y-2">
             {loading && <LoadingRows rows={3} />}
             {data && data.tasks.overdue.length === 0 && data.tasks.dueSoon.length === 0 && data.tasks.upcoming.length === 0 && (
-              <p className="text-[12.5px] text-muted-foreground py-4 text-center">No pending follow-ups.</p>
+              <p className="text-[12.5px] text-muted-foreground py-4 text-center">{t("noPendingFollowUps")}</p>
             )}
             {data?.tasks.overdue.map((tk) => <FollowUpRow key={tk.id} task={tk} tone="overdue" />)}
             {data?.tasks.dueSoon.map((tk) => <FollowUpRow key={tk.id} task={tk} tone="soon" />)}
             {data?.tasks.upcoming.slice(0, 3).map((tk) => <FollowUpRow key={tk.id} task={tk} tone="later" />)}
+          </div>
+        </section>
+
+        {/* Suggested matches — the explainable matching engine, on the home screen */}
+        <section id="cc-matches" className="lg:col-span-3 rounded-lg border border-border bg-card p-4 scroll-mt-20" aria-label={t("suggestedMatches")}>
+          <SectionTitle
+            title={t("suggestedMatches")}
+            sub={t("confidenceNote")}
+          />
+          <div className="mt-3 space-y-2.5">
+            {loading && <LoadingRows rows={2} />}
+            {data && data.suggestedMatches.length === 0 && (
+              <p className="text-[12.5px] text-muted-foreground py-5 text-center leading-relaxed">{t("connectionsEmpty")}</p>
+            )}
+            {data?.suggestedMatches.slice(0, 4).map((m) => (
+              <MatchCard key={`${m.a.id}-${m.b.id}`} match={m} onDecided={load} />
+            ))}
           </div>
         </section>
 
@@ -141,7 +174,7 @@ export function CommandCenterView() {
           <div className="mt-3 space-y-2">
             {loading && <LoadingRows rows={3} />}
             {data?.recentCaptures.length === 0 && (
-              <p className="text-[12.5px] text-muted-foreground py-4 text-center">Inbox zero. New captures appear here.</p>
+              <p className="text-[12.5px] text-muted-foreground py-4 text-center">{t("inboxZeroHint")}</p>
             )}
             {data?.recentCaptures.map((c) => (
               <div key={c.id} className="flex items-start gap-3 rounded-md border border-border px-3 py-2.5">
@@ -151,7 +184,7 @@ export function CommandCenterView() {
                 <div className="min-w-0 flex-1">
                   <p className="text-[13px] font-medium">
                     {c.senderName}
-                    <span className="ms-2 text-[11px] text-muted-foreground font-normal">{c.channel}</span>
+                    <span className="ms-2 text-[11px] text-muted-foreground font-normal">{CHANNEL_LABELS[c.channel]?.[lang] ?? c.channel}</span>
                   </p>
                   <p className="text-[12px] text-muted-foreground line-clamp-2 mt-0.5">{c.content}</p>
                 </div>
@@ -178,7 +211,7 @@ export function CommandCenterView() {
               </div>
             ))}
             {data && data.commissionSummary.items.length === 0 && (
-              <p className="text-[12.5px] text-muted-foreground text-center py-3">No commission entries yet.</p>
+              <p className="text-[12.5px] text-muted-foreground text-center py-3">{t("noCommissionEntries")}</p>
             )}
           </div>
           <Button variant="outline" size="sm" className="w-full mt-3 h-8 text-[12px]" onClick={() => setView("deals")}>
@@ -203,21 +236,19 @@ export function CommandCenterView() {
               <div>
                 <p className="text-[13px] font-medium">
                   {data?.counts.suggestedMatches
-                    ? `${data.counts.suggestedMatches} potential match${data.counts.suggestedMatches > 1 ? "es" : ""} detected`
-                    : "Run the matching engine from Connections"}
+                    ? `${data.counts.suggestedMatches} ${t("potentialMatches")}`
+                    : t("suggestedMatches")}
                 </p>
-                <p className="text-[12px] text-muted-foreground mt-0.5">
-                  Deterministic rules on structured data — every match explains itself.
-                </p>
+                <p className="text-[12px] text-muted-foreground mt-0.5">{t("aiPrivacyNote")}</p>
               </div>
             </div>
             <div className="flex gap-3 rounded-md border border-border p-3">
               <CalendarClock className="h-4 w-4 text-[#36B7A0] mt-0.5 shrink-0" />
               <div>
                 <p className="text-[13px] font-medium">
-                  {data?.tasks.overdue.length ? `${data.tasks.overdue.length} overdue follow-up${data.tasks.overdue.length > 1 ? "s" : ""}` : "Follow-ups are on schedule"}
+                  {data?.tasks.overdue.length ? `${data.tasks.overdue.length} ${t("overdueFollowUps")}` : t("followUpsOnSchedule")}
                 </p>
-                <p className="text-[12px] text-muted-foreground mt-0.5">Clear overdue items in the Action Center.</p>
+                <p className="text-[12px] text-muted-foreground mt-0.5">{t("clearOverdueHint")}</p>
               </div>
             </div>
           </div>
@@ -227,11 +258,97 @@ export function CommandCenterView() {
   );
 }
 
+/* ================= Suggested match card ================= */
+function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => void }) {
+  const { lang } = useNexora();
+  const t = makeT(lang);
+  const [busy, setBusy] = React.useState<"accept" | "dismiss" | null>(null);
+
+  const matched = match.reasons.filter((r) => r.matched);
+  const decide = async (status: "ACCEPTED" | "DISMISSED", kind: "accept" | "dismiss") => {
+    setBusy(kind);
+    try {
+      await api("/api/matches", {
+        method: "POST",
+        json: { opportunityAId: match.a.id, opportunityBId: match.b.id, status },
+      });
+      window.dispatchEvent(new Event("nexora:refresh"));
+      onDecided();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="rounded-lg border border-border bg-background/40 p-3.5">
+      <div className="flex items-center gap-3.5">
+        <ScoreRing score={match.score} size={48} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[13.5px] font-medium truncate">
+            {match.a.title}
+            <span className="mx-1.5 text-muted-foreground font-normal">↔</span>
+            {match.b.title}
+          </p>
+          <p className="text-[11.5px] text-muted-foreground mt-0.5">
+            {matched.length} {t("ofCriteria")} {match.reasons.length} {t("matchedCriteria").toLowerCase()}
+            {match.missing.length > 0 && (
+              <span className="ms-2 inline-flex items-center gap-1">
+                <AlertCircle className="h-3 w-3" /> {t("missingInfo")}: {match.missing.length}
+              </span>
+            )}
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7.5 gap-1 text-[12px] border-teal/40 text-teal hover:bg-teal/10 hover:text-teal"
+            disabled={busy !== null}
+            onClick={() => decide("ACCEPTED", "accept")}
+          >
+            {busy === "accept" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+            {t("acceptMatch")}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7.5 gap-1 text-[12px] text-muted-foreground hover:text-foreground"
+            disabled={busy !== null}
+            onClick={() => decide("DISMISSED", "dismiss")}
+          >
+            {busy === "dismiss" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />}
+            {t("dismiss")}
+          </Button>
+        </div>
+      </div>
+      <details className="mt-2.5 group">
+        <summary className="text-[11.5px] font-medium text-muted-foreground cursor-pointer select-none hover:text-foreground transition-colors list-none flex items-center gap-1.5">
+          <span className="transition-transform group-open:rotate-90 inline-block rtl:rotate-180 rtl:group-open:-rotate-90">›</span>
+          {t("whyMatch")}
+        </summary>
+        <div className="mt-2 grid sm:grid-cols-2 gap-x-4 gap-y-1.5 ps-4">
+          {match.reasons.map((r) => (
+            <p key={r.name} className={`text-[11.5px] flex items-start gap-1.5 ${r.matched ? "text-foreground" : "text-muted-foreground"}`}>
+              {r.matched ? <CheckCircle2 className="h-3 w-3 mt-0.5 text-teal shrink-0" /> : <XCircle className="h-3 w-3 mt-0.5 shrink-0 opacity-50" />}
+              <span><span className="font-medium">{r.name}</span> — {r.detail}</span>
+            </p>
+          ))}
+        </div>
+        {match.action && (
+          <p className="mt-2.5 ps-4 text-[11.5px] text-muted-foreground">
+            <span className="font-medium text-foreground">{t("nextAction")}:</span> {match.action}
+          </p>
+        )}
+      </details>
+    </div>
+  );
+}
+
 function FollowUpRow({ task, tone }: { task: TaskRow; tone: "overdue" | "soon" | "later" }) {
   const { lang } = useNexora();
   const t = makeT(lang);
   const due = task.dueAt ? new Date(task.dueAt) : null;
-  const label = due ? due.toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", { month: "short", day: "numeric" }) : "—";
+  const label = due ? due.toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", month: "short", day: "numeric" }) : "—";
   const toneCls =
     tone === "overdue" ? "text-destructive" : tone === "soon" ? "text-[#9a6212] dark:text-[#f0b45f]" : "text-muted-foreground";
   return (

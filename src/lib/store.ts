@@ -18,7 +18,7 @@ export type ViewKey =
 
 export interface SessionUser {
   id: string;
-  email: string;
+  email: string | null;
   name: string;
   title: string;
   hue: number;

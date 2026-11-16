@@ -1,19 +1,49 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { SESSION_COOKIE } from '@/lib/session'
+import {
+  SESSION_COOKIE, signSessionCookie, verifyAccessCode, verifySessionCookie,
+  hasInternalToken, getSessionUser, rateLimitSignIn, clientIp, accessCodeConfigured,
+} from '@/lib/session'
 import { audit } from '@/lib/audit'
 
-/** GET /api/session — current user + partner roster. */
+/**
+ * GET /api/session — current user + partner roster.
+ * Anonymous callers get the roster WITHOUT emails (ids are harmless — they
+ * cannot be used without the access code). Emails are only revealed to an
+ * authenticated session (the settings screen needs them).
+ */
 export async function GET(req: NextRequest) {
-  const uid = req.cookies.get(SESSION_COOKIE)?.value
+  const uid = verifySessionCookie(req.cookies.get(SESSION_COOKIE)?.value)
   const partners = await db.user.findMany({ orderBy: { createdAt: 'asc' } })
   const me = uid ? partners.find(p => p.id === uid) ?? null : null
-  return NextResponse.json({ user: me, partners })
+  const body = {
+    user: me,
+    partners: partners.map(p => (me ? p : { ...p, email: null })),
+    accessCodeConfigured: accessCodeConfigured(),
+  }
+  return NextResponse.json(body)
 }
 
-/** POST /api/session — sign in as a partner (id from body). */
+/**
+ * POST /api/session — sign in as a partner.
+ * Requires the shared partner access code, OR the internal service token
+ * (the connector ingestion agent signs in as the connection owner), OR an
+ * existing valid session (switching profiles inside the app).
+ * Rate limited per IP to blunt code guessing.
+ */
 export async function POST(req: NextRequest) {
-  const { userId } = await req.json()
+  const ip = clientIp(req)
+  if (!rateLimitSignIn(ip)) {
+    return NextResponse.json({ error: 'Too many attempts. Try again in a few minutes.' }, { status: 429 })
+  }
+
+  const { userId, code } = await req.json().catch(() => ({ userId: undefined, code: undefined }))
+  const serviceAuth = hasInternalToken(req)
+  const current = await getSessionUser(req)
+  if (!serviceAuth && !current && !verifyAccessCode(code)) {
+    return NextResponse.json({ error: 'Incorrect access code' }, { status: 401 })
+  }
+
   const user = await db.user.findUnique({ where: { id: userId } })
   if (!user) return NextResponse.json({ error: 'Unknown user' }, { status: 404 })
   const res = NextResponse.json({ user })
@@ -22,21 +52,22 @@ export async function POST(req: NextRequest) {
   // (including embedded preview iframes, which are cross-site third-party
   // contexts), SameSite=Lax cookies are stored but never sent back, causing
   // "Authentication required" on every API call. Use SameSite=None; Secure for
-  // HTTPS deployments and Lax for local plain-HTTP development.
+  // HTTPS deployments and Lax for local plain-HTTP development. The value is
+  // HMAC-signed and self-expiring (see lib/session.ts).
   const forwardedProto = req.headers.get('x-forwarded-proto') ?? ''
   const isHttps =
     forwardedProto === 'https' ||
     req.headers.get('x-forwarded-ssl') === 'on' ||
     (req.nextUrl.protocol === 'https:' && req.nextUrl.host === req.headers.get('host'))
 
-  res.cookies.set(SESSION_COOKIE, user.id, {
+  res.cookies.set(SESSION_COOKIE, signSessionCookie(user.id), {
     httpOnly: true,
     sameSite: isHttps ? 'none' : 'lax',
     secure: isHttps,
     path: '/',
     maxAge: 60 * 60 * 24 * 30,
   })
-  await audit(user.id, 'session.signin', 'User', user.id)
+  if (!serviceAuth) await audit(user.id, 'session.signin', 'User', user.id)
   return res
 }
 

@@ -17,6 +17,16 @@ import { Lock, Plus, Handshake } from "lucide-react";
 
 const ENTRY_TYPES = ["EXPECTED", "EARNED", "PAYMENT", "ADJUSTMENT", "NOTE"] as const;
 
+/** Bilingual labels for the ledger entry-type enum (EXPECTED | EARNED | PAYMENT | ADJUSTMENT | NOTE | AGREEMENT). */
+const LEDGER_LABELS: Record<string, { en: string; ar: string }> = {
+  EXPECTED: { en: "Expected", ar: "متوقعة" },
+  EARNED: { en: "Earned", ar: "مكتسبة" },
+  PAYMENT: { en: "Payment", ar: "دفعة" },
+  ADJUSTMENT: { en: "Adjustment", ar: "تسوية" },
+  NOTE: { en: "Note", ar: "ملاحظة" },
+  AGREEMENT: { en: "Agreement", ar: "اتفاق" },
+};
+
 export function DealRoomView() {
   const { lang, user } = useNexora();
   const t = makeT(lang);
@@ -179,11 +189,11 @@ export function DealRoomView() {
                 <div className="rounded-xl border border-border divide-y divide-border overflow-hidden">
                   {(selected.ledger ?? []).map((e) => (
                     <div key={e.id} className="flex items-start gap-2.5 px-3 py-2.5">
-                      <Badge variant="outline" className="text-[10px] shrink-0 mt-0.5">{e.type}</Badge>
+                      <Badge variant="outline" className="text-[10px] shrink-0 mt-0.5">{LEDGER_LABELS[e.type]?.[lang] ?? e.type}</Badge>
                       <div className="flex-1 min-w-0">
-                        <p className="text-[12.5px] break-words">{e.note ?? e.type}</p>
+                        <p className="text-[12.5px] break-words">{e.note ?? LEDGER_LABELS[e.type]?.[lang] ?? e.type}</p>
                         <p className="text-[10.5px] text-muted-foreground font-tnum mt-0.5">
-                          {new Date(e.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { dateStyle: "medium", timeStyle: "short" })}
+                          {new Date(e.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "medium", timeStyle: "short" })}
                           {e.actor && ` · ${e.actor.name}`}
                         </p>
                       </div>
@@ -286,7 +296,7 @@ function LedgerEntryDialog({ open, onOpenChange, dealId, currency, onDone }: { o
     setSaving(true);
     try {
       await api(`/api/deals/${dealId}/ledger`, { method: "POST", json: { type, amount: amount || undefined, note: note || undefined, currency } });
-      toast({ title: t("appendEntry"), description: `${type} ${t("entryRecorded")}` });
+      toast({ title: t("appendEntry"), description: `${LEDGER_LABELS[type]?.[lang] ?? type} ${t("entryRecorded")}` });
       onOpenChange(false);
       setAmount("");
       setNote("");
@@ -311,7 +321,7 @@ function LedgerEntryDialog({ open, onOpenChange, dealId, currency, onDone }: { o
               <Label className="text-[12px]">{t("entryType")}</Label>
               <Select value={type} onValueChange={setType}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
-                <SelectContent>{ENTRY_TYPES.map((ty) => <SelectItem key={ty} value={ty}>{ty}</SelectItem>)}</SelectContent>
+                <SelectContent>{ENTRY_TYPES.map((ty) => <SelectItem key={ty} value={ty}>{LEDGER_LABELS[ty]?.[lang] ?? ty}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">

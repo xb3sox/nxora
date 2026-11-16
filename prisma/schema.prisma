@@ -140,7 +140,7 @@ model InboxItem {
   subject     String?
   content     String // original content preserved
   originalRef String? // webhook id / message id / file name — used for dedup + idempotency
-  status      String   @default("NEW") // NEW | PROCESSED | ARCHIVED
+  status      String   @default("NEW") // NEW | PROCESSING | PROCESSED | ARCHIVED
   // Agent triage attached by the AI layer (never a human verdict).
   // JSON: { kind, urgency, summary, entities[], suggestedActions[] }
   triage      String?

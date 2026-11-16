@@ -16,15 +16,19 @@ const PRODUCT_LINKS: readonly { label: Bi; href: string }[] = [
   { label: copy.navFaq, href: "#faq" },
 ];
 
+const REQUEST_ACCESS_HREF =
+  "mailto:basem@nexora.sa?cc=ibrahem@nexora.sa&subject=NEXORA%20access%20request";
+
 const APP_LINKS: readonly { label: Bi; href: string }[] = [
   { label: copy.navCta, href: "/app" },
-  { label: copy.footerRequestAccess, href: "/app" },
+  { label: copy.footerRequestAccess, href: REQUEST_ACCESS_HREF },
 ];
 
 /**
  * FOOTER — mt-auto inside the min-h-screen flex-col page wrapper keeps it
  * pinned to the bottom on short viewports and pushed naturally on long ones.
- * Only real destinations are linked: on-page anchors and /app.
+ * Only real destinations are linked: on-page anchors, /app, and the partners'
+ * contact inbox for access requests.
  * The "English · العربية" signature is a hardcoded, language-neutral mark.
  */
 export function Footer() {

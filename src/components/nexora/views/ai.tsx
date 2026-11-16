@@ -54,7 +54,7 @@ export function AiView() {
   ];
 
   return (
-    <div className="flex flex-col h-[calc(100vh-7.5rem)] max-w-[860px] w-full mx-auto p-4 md:p-6">
+    <div className="flex flex-col h-[calc(100vh-7.5rem)] max-w-[900px] w-full mx-auto p-4 md:p-6">
       <SectionTitle title={t("nexoraAI")} sub={t("aiDisclaimer")} />
 
       <div className="flex-1 min-h-0 overflow-y-auto nexora-scroll mt-4 rounded-xl border border-border bg-card p-4 space-y-4" ref={scrollRef}>

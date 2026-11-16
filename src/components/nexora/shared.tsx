@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/money";
+import { useNexora } from "@/lib/store";
 import { AlertTriangle, Inbox as InboxIcon, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -45,46 +46,88 @@ export function UserAvatar({ name, hue = 220, size = 28 }: { name: string; hue?:
 /* ---------- Status / priority / category badges ---------- */
 const statusStyles: Record<string, string> = {
   OPEN: "bg-primary/10 text-primary border-primary/20",
-  MATCHED: "bg-[#36B7A0]/10 text-[#1d7a6b] border-[#36B7A0]/25 dark:text-[#5fd0bd]",
-  NEGOTIATION: "bg-[#f0a13c]/10 text-[#9a6212] border-[#f0a13c]/25 dark:text-[#f0b45f]",
-  WON: "bg-[#36B7A0]/12 text-[#1d7a6b] border-[#36B7A0]/30 dark:text-[#5fd0bd]",
+  MATCHED: "bg-teal/10 text-teal-strong border-teal/25",
+  NEGOTIATION: "bg-amber/10 text-amber-strong border-amber/25",
+  WON: "bg-teal/10 text-teal-strong border-teal/30",
   LOST: "bg-destructive/10 text-destructive border-destructive/20",
-  SETTLED: "bg-[#36B7A0]/12 text-[#1d7a6b] border-[#36B7A0]/30 dark:text-[#5fd0bd]",
+  SETTLED: "bg-teal/10 text-teal-strong border-teal/30",
   ARCHIVED: "bg-muted text-muted-foreground border-border",
   ACTIVE: "bg-primary/10 text-primary border-primary/20",
   NEW: "bg-primary/10 text-primary border-primary/20",
   PROCESSING: "bg-primary/10 text-primary border-primary/20",
-  PROCESSED: "bg-[#36B7A0]/10 text-[#1d7a6b] border-[#36B7A0]/25 dark:text-[#5fd0bd]",
-  DONE: "bg-[#36B7A0]/10 text-[#1d7a6b] border-[#36B7A0]/25 dark:text-[#5fd0bd]",
-  SUGGESTED: "bg-[#f0a13c]/10 text-[#9a6212] border-[#f0a13c]/25 dark:text-[#f0b45f]",
+  PROCESSED: "bg-teal/10 text-teal-strong border-teal/25",
+  DONE: "bg-teal/10 text-teal-strong border-teal/25",
+  SUGGESTED: "bg-amber/10 text-amber-strong border-amber/25",
   UNVERIFIED: "bg-muted text-muted-foreground border-border",
-  VERIFIED: "bg-[#36B7A0]/10 text-[#1d7a6b] border-[#36B7A0]/25 dark:text-[#5fd0bd]",
+  VERIFIED: "bg-teal/10 text-teal-strong border-teal/25",
   DISPUTED: "bg-destructive/10 text-destructive border-destructive/20",
   OUTDATED: "bg-muted text-muted-foreground border-border",
 };
 
 const priorityStyles: Record<string, string> = {
   URGENT: "bg-destructive/10 text-destructive border-destructive/25",
-  HIGH: "bg-[#f0a13c]/12 text-[#9a6212] border-[#f0a13c]/30 dark:text-[#f0b45f]",
+  HIGH: "bg-amber/12 text-amber-strong border-amber/30",
   MEDIUM: "bg-primary/8 text-primary border-primary/20",
   LOW: "bg-muted text-muted-foreground border-border",
 };
 
+/** Human, bilingual labels for workflow enums — never raw database text. */
+const statusLabels: Record<string, { en: string; ar: string }> = {
+  OPEN: { en: "Open", ar: "مفتوحة" },
+  MATCHED: { en: "Matched", ar: "مُطابَقة" },
+  NEGOTIATION: { en: "Negotiating", ar: "قيد التفاوض" },
+  WON: { en: "Won", ar: "ناجحة" },
+  LOST: { en: "Lost", ar: "خاسرة" },
+  SETTLED: { en: "Settled", ar: "مُسوّاة" },
+  ARCHIVED: { en: "Archived", ar: "مؤرشفة" },
+  ACTIVE: { en: "Active", ar: "نشطة" },
+  NEW: { en: "New", ar: "جديدة" },
+  PROCESSING: { en: "Processing", ar: "قيد المعالجة" },
+  PROCESSED: { en: "Processed", ar: "معالجة" },
+  DONE: { en: "Done", ar: "منجزة" },
+  SUGGESTED: { en: "Suggested", ar: "مقترحة" },
+  UNVERIFIED: { en: "Unverified", ar: "غير موثّقة" },
+  VERIFIED: { en: "Verified", ar: "موثّقة" },
+  DISPUTED: { en: "Disputed", ar: "متنازع عليها" },
+  OUTDATED: { en: "Outdated", ar: "متجاوزة" },
+  ACCEPTED: { en: "Accepted", ar: "مقبولة" },
+  DISMISSED: { en: "Dismissed", ar: "متجاهلة" },
+};
+
+const priorityLabels: Record<string, { en: string; ar: string }> = {
+  URGENT: { en: "Urgent", ar: "عاجلة" },
+  HIGH: { en: "High", ar: "عالية" },
+  MEDIUM: { en: "Medium", ar: "متوسطة" },
+  LOW: { en: "Low", ar: "منخفضة" },
+};
+
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
+  const { lang } = useNexora();
+  const label = statusLabels[status]?.[lang] ?? status;
   return (
     <Badge variant="outline" className={cn("text-[11px] font-medium", statusStyles[status] ?? "", className)}>
-      {status}
+      {label}
     </Badge>
   );
 }
 
 export function PriorityBadge({ priority, className }: { priority: string; className?: string }) {
+  const { lang } = useNexora();
+  const label = priorityLabels[priority]?.[lang] ?? priority;
   return (
     <Badge variant="outline" className={cn("text-[11px] font-medium", priorityStyles[priority] ?? "", className)}>
-      {priority}
+      {label}
     </Badge>
   );
 }
+
+/** Bilingual label for any workflow enum — for filters, titles and lists. */
+export function useEnumLabels() {
+  const { lang } = useNexora();
+  return (map: Record<string, { en: string; ar: string }>, value: string) => map[value]?.[lang] ?? value;
+}
+
+export { statusLabels, priorityLabels };
 
 export function VisibilityBadge({ visibility, label }: { visibility: "PRIVATE" | "SHARED" | string; label: string }) {
   const isPrivate = visibility === "PRIVATE";
@@ -104,7 +147,7 @@ export function VisibilityBadge({ visibility, label }: { visibility: "PRIVATE" |
 export function OriginBadge({ origin, label }: { origin: string; label: string }) {
   const ai = origin === "AI_EXTRACTED";
   return (
-    <Badge variant="outline" className={cn("text-[11px]", ai ? "bg-[#8b5cf6]/10 text-[#6d3fc4] border-[#8b5cf6]/25 dark:text-[#b79df5]" : "bg-muted text-muted-foreground border-border")}>
+    <Badge variant="outline" className={cn("text-[11px]", ai ? "bg-violet/10 text-violet-strong border-violet/25" : "bg-muted text-muted-foreground border-border")}>
       {label}
     </Badge>
   );
@@ -115,7 +158,7 @@ export function ScoreRing({ score, size = 52 }: { score: number; size?: number }
   const stroke = 5;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const color = score >= 70 ? "#36B7A0" : score >= 45 ? "#386BFF" : "#94A3B8";
+  const color = score >= 70 ? "var(--teal)" : score >= 45 ? "var(--blue)" : "var(--muted-foreground)";
   return (
     <svg width={size} height={size} className="shrink-0 -rotate-90">
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--border)" strokeWidth={stroke} />

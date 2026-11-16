@@ -25,6 +25,25 @@ interface PathResult {
   note?: string;
 }
 
+/** Bilingual labels for the relationship-kind enum (schema: colleague | client | …). */
+const RELATIONSHIP_KINDS: Record<string, { en: string; ar: string }> = {
+  colleague: { en: "Colleague", ar: "زميل عمل" },
+  client: { en: "Client", ar: "عميل" },
+  supplier: { en: "Supplier", ar: "مورّد" },
+  investor: { en: "Investor", ar: "مستثمر" },
+  friend: { en: "Friend", ar: "صديق" },
+  partner: { en: "Partner", ar: "شريك" },
+  other: { en: "Other", ar: "أخرى" },
+};
+
+/** Bilingual labels for the introduction-status enum (schema: REQUESTED | MADE | ACCEPTED | DECLINED). */
+const INTRO_STATUS_LABELS: Record<string, { en: string; ar: string }> = {
+  REQUESTED: { en: "Requested", ar: "مطلوب" },
+  MADE: { en: "Made", ar: "تمّ" },
+  ACCEPTED: { en: "Accepted", ar: "مقبول" },
+  DECLINED: { en: "Declined", ar: "مرفوض" },
+};
+
 interface ContactDetail {
   relationships: Array<{ id: string; kind: string; strength: number; note?: string | null; from: { id: string; name: string } | null; to: { id: string; name: string } | null }>;
   paths: PathResult[];
@@ -109,7 +128,7 @@ export function NetworkView() {
         method: "POST",
         json: { targetContactId: p.id, viaContactId: viaId, message: introMessage || undefined },
       });
-      toast({ title: t("requestIntro"), description: `${p.name} — via connection` });
+      toast({ title: t("requestIntro"), description: `${p.name} — ${t("viaConnection")}` });
       setIntroMessage("");
       const it = await api<{ introductions: IntroRow[] }>("/api/introductions");
       setIntros(it.introductions);
@@ -130,7 +149,7 @@ export function NetworkView() {
     <div className="p-4 md:p-6 max-w-[900px]">
       <SectionTitle
         title={t("network")}
-        sub="Who knows this person, who can introduce us, and how strong is the connection?"
+        sub={t("networkSub")}
         action={
           <Button size="sm" className="h-8 gap-1.5 text-[12.5px]" onClick={() => setDialogOpen(true)}>
             <Plus className="h-3.5 w-3.5" /> {t("addContact")}
@@ -162,7 +181,7 @@ export function NetworkView() {
         <>
           {visibleContacts.length === 0 ? (
             <div className="mt-4">
-              <EmptyState icon={UsersIcon} title={t("emptyTitle")} sub="Add the people behind your relationships. Private contacts stay private."
+              <EmptyState icon={UsersIcon} title={t("emptyTitle")} sub={t("networkEmptySub")}
                 action={<Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" /> {t("addContact")}</Button>} />
             </div>
           ) : (
@@ -190,15 +209,15 @@ export function NetworkView() {
 
           {intros.length > 0 && (
             <div className="mt-5">
-              <h3 className="text-[12px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">Introduction requests</h3>
+              <h3 className="text-[12px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">{t("introRequests")}</h3>
               <div className="rounded-lg border border-border bg-card divide-y divide-border overflow-hidden">
                 {intros.map((it) => (
                   <div key={it.id} className="flex items-center gap-3 px-3.5 py-2.5">
                     <ArrowRight className="h-3.5 w-3.5 text-primary" />
                     <p className="text-[12.5px] flex-1 min-w-0 truncate">
-                      <span className="font-medium">{it.target?.name}</span> via <span className="font-medium">{it.via?.name}</span>
+                      <span className="font-medium">{it.target?.name}</span> {t("viaLabel")} <span className="font-medium">{it.via?.name}</span>
                     </p>
-                    <Badge variant="outline" className="text-[10.5px]">{it.status}</Badge>
+                    <Badge variant="outline" className="text-[10.5px]">{INTRO_STATUS_LABELS[it.status]?.[lang] ?? it.status}</Badge>
                   </div>
                 ))}
               </div>
@@ -223,7 +242,7 @@ export function NetworkView() {
                   {co.contacts.slice(0, 3).map((c) => (
                     <p key={c.id} className="text-[12px] text-muted-foreground truncate">· {c.name}</p>
                   ))}
-                  {co.contacts.length > 3 && <p className="text-[11px] text-muted-foreground">+{co.contacts.length - 3} more</p>}
+                  {co.contacts.length > 3 && <p className="text-[11px] text-muted-foreground font-tnum">+{co.contacts.length - 3} {t("moreContacts")}</p>}
                 </div>
               )}
               <div className="mt-2.5 flex items-center gap-1.5">
@@ -232,7 +251,7 @@ export function NetworkView() {
               </div>
             </div>
           ))}
-          {(companies ?? []).length === 0 && <EmptyState icon={Building2} title={t("emptyTitle")} sub="Companies appear when you add contacts to them." />}
+          {(companies ?? []).length === 0 && <EmptyState icon={Building2} title={t("emptyTitle")} sub={t("companiesEmptySub")} />}
         </div>
       )}
 
@@ -300,9 +319,9 @@ export function NetworkView() {
                           <UserAvatar name={other.name} size={22} />
                           <div className="flex-1 min-w-0">
                             <p className="text-[12.5px] font-medium truncate">{other.name}</p>
-                            <p className="text-[11px] text-muted-foreground">{r.kind}</p>
+                            <p className="text-[11px] text-muted-foreground">{RELATIONSHIP_KINDS[r.kind]?.[lang] ?? r.kind}</p>
                           </div>
-                          <div className="flex gap-0.5" aria-label={`strength ${r.strength}/5`}>
+                          <div className="flex gap-0.5" aria-label={`${t("strengthLabel")} ${r.strength}/5`}>
                             {Array.from({ length: 5 }).map((_, i) => (
                               <span key={i} className={`h-1.5 w-1.5 rounded-full ${i < r.strength ? "bg-primary" : "bg-border"}`} />
                             ))}
@@ -312,7 +331,7 @@ export function NetworkView() {
                     })}
                   </div>
                 ) : (
-                  <p className="text-[12.5px] text-muted-foreground">No recorded relationships yet.</p>
+                  <p className="text-[12.5px] text-muted-foreground">{t("noRelationships")}</p>
                 )}
               </div>
 
@@ -330,7 +349,7 @@ export function NetworkView() {
                             {p.via2 && <span className="text-muted-foreground"> → {p.via2.name}</span>}
                           </p>
                           <p className="text-[11px] text-muted-foreground truncate">
-                            {p.hops === 1 ? "Direct connection" : "2 hops"}{p.note ? ` · ${p.note}` : ""}
+                            {p.hops === 1 ? t("directConnection") : t("twoHops")}{p.note ? ` · ${p.note}` : ""}
                           </p>
                         </div>
                         <Button
@@ -373,7 +392,7 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
 
   const submit = async () => {
     if (!form.name.trim()) {
-      toast({ title: t("errorTitle"), description: "Name is required", variant: "destructive" });
+      toast({ title: t("errorTitle"), description: t("nameRequired"), variant: "destructive" });
       return;
     }
     setSaving(true);
@@ -398,7 +417,7 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
       <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto nexora-scroll">
         <DialogHeader>
           <DialogTitle className="text-[15px]">{t("addContact")}</DialogTitle>
-          <DialogDescription className="text-[12.5px]">Only a name is mandatory — enrich later.</DialogDescription>
+          <DialogDescription className="text-[12.5px]">{t("nameOnlyHint")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3.5">
           <div className="space-y-1.5">

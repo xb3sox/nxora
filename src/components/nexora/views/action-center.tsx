@@ -4,7 +4,7 @@ import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT } from "@/lib/i18n";
 import { api, type TaskRow } from "@/lib/api-client";
-import { PriorityBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Segmented } from "../shared";
+import { PriorityBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Segmented, priorityLabels } from "../shared";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -152,10 +152,9 @@ export function ActionCenterView() {
                 <Select value={priority} onValueChange={setPriority}>
                   <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="LOW">LOW</SelectItem>
-                    <SelectItem value="MEDIUM">MEDIUM</SelectItem>
-                    <SelectItem value="HIGH">HIGH</SelectItem>
-                    <SelectItem value="URGENT">URGENT</SelectItem>
+                    {(["LOW", "MEDIUM", "HIGH", "URGENT"] as const).map((p) => (
+                      <SelectItem key={p} value={p}>{priorityLabels[p]?.[lang] ?? p}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -188,7 +187,7 @@ function TaskGroup({ title, tasks, onToggle, tone, muted }: {
       </h3>
       <div className="rounded-xl border border-border bg-card divide-y divide-border overflow-hidden">
         {tasks.map((tk) => {
-          const due = tk.dueAt ? new Date(tk.dueAt).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", { month: "short", day: "numeric" }) : null;
+          const due = tk.dueAt ? new Date(tk.dueAt).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", month: "short", day: "numeric" }) : null;
           return (
             <div key={tk.id} className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-muted/50 transition-colors">
               <Checkbox

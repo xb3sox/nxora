@@ -31,6 +31,7 @@ function IntegrationsSection() {
   const t = makeT(lang);
   const { toast } = useToast();
   const [token, setToken] = React.useState<string | null>(null);
+  const [tokenError, setTokenError] = React.useState(false);
   const [revealed, setRevealed] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [rotating, setRotating] = React.useState(false);
@@ -38,7 +39,10 @@ function IntegrationsSection() {
   React.useEffect(() => {
     api<{ token: string }>("/api/integrations/token")
       .then((d) => setToken(d.token))
-      .catch(() => setToken(null))
+      .catch(() => {
+        setToken(null);
+        setTokenError(true);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -50,7 +54,7 @@ function IntegrationsSection() {
       await navigator.clipboard.writeText(text);
       toast({ title: t("copied"), description: label });
     } catch {
-      toast({ title: t("errorTitle"), description: "Clipboard unavailable", variant: "destructive" });
+      toast({ title: t("errorTitle"), description: t("clipboardUnavailable"), variant: "destructive" });
     }
   };
 
@@ -79,7 +83,7 @@ function IntegrationsSection() {
 
   const channels: Array<{ icon: React.ComponentType<{ className?: string }>; name: string; desc: string; active: boolean; hint?: string }> = [
     { icon: PenLine, name: t("chManual"), desc: t("chManualDesc"), active: true },
-    { icon: Webhook, name: t("chWebhook"), desc: t("chWebhookDesc"), active: !!token, hint: token ? undefined : t("uploadFailed") },
+    { icon: Webhook, name: t("chWebhook"), desc: t("chWebhookDesc"), active: !!token, hint: token ? undefined : t("setupRequired") },
     { icon: Mic, name: t("chVoice"), desc: t("chVoiceDesc"), active: true },
     { icon: FileText, name: t("chDocument"), desc: t("chDocumentDesc"), active: true },
     { icon: MessageSquare, name: t("chWhatsappDirect"), desc: t("chWhatsappDirectDesc"), active: false },
@@ -179,12 +183,12 @@ function IntegrationsSection() {
               </div>
               <pre className="rounded-md bg-muted/70 border border-border p-3 text-[11px] font-mono leading-relaxed overflow-x-auto nexora-scroll" dir="ltr">{recipe}</pre>
               <p className="text-[11px] text-muted-foreground mt-2 leading-relaxed">
-                n8n / Make / Zapier: use an HTTP Request node — method POST, the URL above, JSON body {"{ content, channel, senderName, originalRef }"}. Duplicates are ignored automatically.
+                {t("automationNote")}
               </p>
             </div>
           </>
         ) : (
-          <p className="mt-3 text-[12.5px] text-muted-foreground">{t("uploadFailed")}</p>
+          <p className="mt-3 text-[12.5px] text-muted-foreground">{tokenError ? t("tokenFetchFailed") : t("setupRequired")}</p>
         )}
       </div>
     </section>
@@ -197,17 +201,21 @@ export function SettingsView() {
   const { theme, setTheme } = useTheme();
   const { toast } = useToast();
   const [entries, setEntries] = React.useState<AuditEntry[] | null>(null);
+  const [auditError, setAuditError] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
     api<{ entries: AuditEntry[] }>("/api/audit")
       .then((d) => setEntries(d.entries))
-      .catch(() => setEntries([]))
+      .catch(() => {
+        setEntries([]);
+        setAuditError(true);
+      })
       .finally(() => setLoading(false));
   }, []);
 
   return (
-    <div className="p-4 md:p-6 max-w-[800px] space-y-6">
+    <div className="p-4 md:p-6 max-w-[900px] space-y-6">
       {/* Profile & session */}
       <section className="rounded-xl border border-border bg-card p-4">
         <SectionTitle title={t("session")} />
@@ -248,8 +256,8 @@ export function SettingsView() {
           <div className="flex items-center gap-3">
             <Moon className="h-4 w-4 text-muted-foreground" />
             <div className="flex-1">
-              <p className="text-[13px] font-medium">Theme</p>
-              <p className="text-[11.5px] text-muted-foreground">Midnight Navy surfaces in dark mode</p>
+              <p className="text-[13px] font-medium">{t("theme")}</p>
+              <p className="text-[11.5px] text-muted-foreground">{t("themeDarkHint")}</p>
             </div>
             <Select value={theme} onValueChange={(v) => setTheme(v)}>
               <SelectTrigger className="h-8 w-[100px] text-[12px]"><SelectValue /></SelectTrigger>
@@ -263,7 +271,7 @@ export function SettingsView() {
             <Languages className="h-4 w-4 text-muted-foreground" />
             <div className="flex-1">
               <p className="text-[13px] font-medium">{t("language")}</p>
-              <p className="text-[11.5px] text-muted-foreground">English LTR · العربية RTL</p>
+              <p className="text-[11.5px] text-muted-foreground">{t("languageDirectionNote")}</p>
             </div>
             <Select value={lang} onValueChange={(v) => setLang(v as "en" | "ar")}>
               <SelectTrigger className="h-8 w-[100px] text-[12px]"><SelectValue /></SelectTrigger>
@@ -287,20 +295,23 @@ export function SettingsView() {
           <p className="text-[12.5px] text-muted-foreground leading-relaxed">{t("retentionNote")}</p>
         </div>
         <ul className="mt-3 space-y-1.5 text-[12.5px] text-muted-foreground list-disc ps-5">
-          <li>PRIVATE records are visible only to their owner — enforced at the API, search, AI and export layers.</li>
-          <li>Ledger entries are append-only; financial history is never overwritten.</li>
-          <li>AI-extracted information is stored as UNVERIFIED evidence until a human confirms it.</li>
-          <li>All consequential actions (sharing, verification, ledger writes) are recorded in the audit trail.</li>
+          <li>{t("policyPrivateRecords")}</li>
+          <li>{t("policyLedgerAppendOnly")}</li>
+          <li>{t("policyAiUnverified")}</li>
+          <li>{t("policyAuditTrail")}</li>
         </ul>
       </section>
 
       {/* Audit trail */}
       <section className="rounded-xl border border-border bg-card p-4">
-        <SectionTitle title={t("auditTrail")} sub="Last 50 consequential actions" />
+        <SectionTitle title={t("auditTrail")} sub={t("auditSub")} />
         <div className="mt-4 max-h-72 overflow-y-auto nexora-scroll rounded-md border border-border divide-y divide-border">
           {loading && <div className="p-3"><LoadingRows rows={4} /></div>}
-          {entries?.length === 0 && !loading && (
-            <p className="text-[12.5px] text-muted-foreground text-center py-6">No audit entries yet.</p>
+          {entries?.length === 0 && !loading && !auditError && (
+            <p className="text-[12.5px] text-muted-foreground text-center py-6">{t("noAuditEntries")}</p>
+          )}
+          {auditError && !loading && (
+            <p role="alert" className="text-[12.5px] text-destructive text-center py-6">{t("auditFetchFailed")}</p>
           )}
           {entries?.slice(0, 50).map((e) => (
             <div key={e.id} className="flex items-center gap-2.5 px-3 py-2">
@@ -310,7 +321,7 @@ export function SettingsView() {
               <span className="text-[12.5px] text-muted-foreground font-mono">{e.action}</span>
               <span className="text-[11px] text-muted-foreground/70 truncate flex-1">{e.entity}</span>
               <span className="text-[11px] text-muted-foreground font-tnum shrink-0">
-                {new Date(e.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { dateStyle: "short", timeStyle: "short" })}
+                {new Date(e.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "short", timeStyle: "short" })}
               </span>
             </div>
           ))}
