@@ -6,7 +6,7 @@ import { makeT } from "@/lib/i18n";
 import { api, type Opportunity, type TaskRow, type InboxRow, type DealRow, type MatchRow } from "@/lib/api-client";
 import { StatusBadge, PriorityBadge, StatTile, LoadingRows, ErrorState, SectionTitle, UserAvatar, Money, VisibilityBadge } from "../shared";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, CalendarClock, MessageSquareText, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowRight, CalendarClock, Inbox, MessagesSquare, Sparkles, Target, TrendingUp, Handshake, MessageSquareText } from "lucide-react";
 
 interface Dash {
   counts: { openOpportunities: number; pendingFollowUps: number; newInbox: number; activeDeals: number; suggestedMatches: number };
@@ -61,14 +61,21 @@ export function CommandCenterView() {
 
       {/* Stat tiles */}
       {loading ? (
-        <LoadingRows rows={2} />
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="rounded-xl border border-border bg-card p-4">
+              <div className="h-3.5 w-20 rounded bg-muted animate-pulse" />
+              <div className="h-8 w-14 rounded bg-muted animate-pulse mt-2.5" />
+            </div>
+          ))}
+        </div>
       ) : data && (
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          <StatTile label={t("openOpportunities")} value={data.counts.openOpportunities} onClick={() => setView("opportunities")} />
-          <StatTile label={t("pendingFollowUps")} value={data.counts.pendingFollowUps} onClick={() => setView("actions")} />
-          <StatTile label={t("newInbox")} value={data.counts.newInbox} onClick={() => setView("inbox")} />
-          <StatTile label={t("activeDeals")} value={data.counts.activeDeals} onClick={() => setView("deals")} />
-          <StatTile label={t("suggestedMatches")} value={data.counts.suggestedMatches} onClick={() => setView("connections")} />
+          <StatTile label={t("openOpportunities")} value={data.counts.openOpportunities} onClick={() => setView("opportunities")} icon={Target} />
+          <StatTile label={t("pendingFollowUps")} value={data.counts.pendingFollowUps} onClick={() => setView("actions")} icon={CalendarClock} />
+          <StatTile label={t("newInbox")} value={data.counts.newInbox} onClick={() => setView("inbox")} icon={Inbox} />
+          <StatTile label={t("activeDeals")} value={data.counts.activeDeals} onClick={() => setView("deals")} icon={Handshake} />
+          <StatTile label={t("suggestedMatches")} value={data.counts.suggestedMatches} onClick={() => setView("connections")} icon={Sparkles} />
         </div>
       )}
 

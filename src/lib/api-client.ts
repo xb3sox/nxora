@@ -17,6 +17,12 @@ export async function api<T = unknown>(
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
+    // A 401 anywhere means the session cookie is missing/expired. Broadcast so
+    // the shell can return to the sign-in gate instead of showing a half-loaded
+    // authenticated UI with failing data everywhere.
+    if (res.status === 401 && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("nexora:unauthorized"))
+    }
     throw new Error((data as { error?: string }).error || `Request failed (${res.status})`)
   }
   return data as T

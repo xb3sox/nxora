@@ -4,7 +4,7 @@ import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT } from "@/lib/i18n";
 import { api, type Person, type CompanyRow, type IntroRow } from "@/lib/api-client";
-import { VisibilityBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, UserAvatar, KV } from "../shared";
+import { VisibilityBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, UserAvatar, KV, Segmented } from "../shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Plus, Search, Network as NetworkIcon, UserPlus, ArrowRight } from "lucide-react";
+import { Building2, Plus, Search, Network as NetworkIcon, UserPlus, ArrowRight, Users as UsersIcon } from "lucide-react";
 
 interface PathResult {
   via: { id: string; name: string; title?: string | null; company?: { name: string } | null };
@@ -139,14 +139,14 @@ export function NetworkView() {
       />
 
       <div className="mt-4 flex items-center gap-2 flex-wrap">
-        <div className="flex rounded-md border border-border overflow-hidden">
-          <button onClick={() => setTab("people")} className={`px-3 h-8 text-[12.5px] font-medium ${tab === "people" ? "bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}>
-            {t("people")}
-          </button>
-          <button onClick={() => setTab("companies")} className={`px-3 h-8 text-[12.5px] font-medium ${tab === "companies" ? "bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}>
-            {t("companies")}
-          </button>
-        </div>
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "people", label: t("people"), icon: UsersIcon },
+            { value: "companies", label: t("companies"), icon: Building2 },
+          ]}
+        />
         {tab === "people" && (
           <div className="relative flex-1 min-w-[160px]">
             <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
@@ -162,7 +162,7 @@ export function NetworkView() {
         <>
           {visibleContacts.length === 0 ? (
             <div className="mt-4">
-              <EmptyState title={t("emptyTitle")} sub="Add the people behind your relationships. Private contacts stay private."
+              <EmptyState icon={UsersIcon} title={t("emptyTitle")} sub="Add the people behind your relationships. Private contacts stay private."
                 action={<Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" /> {t("addContact")}</Button>} />
             </div>
           ) : (
@@ -232,7 +232,7 @@ export function NetworkView() {
               </div>
             </div>
           ))}
-          {(companies ?? []).length === 0 && <EmptyState title={t("emptyTitle")} sub="Companies appear when you add contacts to them." />}
+          {(companies ?? []).length === 0 && <EmptyState icon={Building2} title={t("emptyTitle")} sub="Companies appear when you add contacts to them." />}
         </div>
       )}
 

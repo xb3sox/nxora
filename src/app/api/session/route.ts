@@ -17,9 +17,22 @@ export async function POST(req: NextRequest) {
   const user = await db.user.findUnique({ where: { id: userId } })
   if (!user) return NextResponse.json({ error: 'Unknown user' }, { status: 404 })
   const res = NextResponse.json({ user })
+
+  // Cookie must survive every access context. When the app is served over HTTPS
+  // (including embedded preview iframes, which are cross-site third-party
+  // contexts), SameSite=Lax cookies are stored but never sent back, causing
+  // "Authentication required" on every API call. Use SameSite=None; Secure for
+  // HTTPS deployments and Lax for local plain-HTTP development.
+  const forwardedProto = req.headers.get('x-forwarded-proto') ?? ''
+  const isHttps =
+    forwardedProto === 'https' ||
+    req.headers.get('x-forwarded-ssl') === 'on' ||
+    (req.nextUrl.protocol === 'https:' && req.nextUrl.host === req.headers.get('host'))
+
   res.cookies.set(SESSION_COOKIE, user.id, {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: isHttps ? 'none' : 'lax',
+    secure: isHttps,
     path: '/',
     maxAge: 60 * 60 * 24 * 30,
   })

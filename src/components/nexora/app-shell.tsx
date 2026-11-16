@@ -17,6 +17,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, Command as CommandRoot } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Loader2 } from "lucide-react";
 import {
   LayoutDashboard, Inbox, Target, Users, Share2, Handshake, CheckSquare, ShieldCheck, Sparkles, Settings,
   Search, Plus, Bell, Languages, Moon, Sun, LogOut, Zap,
@@ -47,7 +49,7 @@ const NAV: Array<{ key: ViewKey; icon: React.ComponentType<{ className?: string 
 ];
 
 export function NexoraApp() {
-  const { user, sessionLoading, lang, view, setView, setSession } = useNexora();
+  const { user, sessionLoading, lang, view, setView, setSession, partners } = useNexora();
   const t = makeT(lang);
 
   React.useEffect(() => {
@@ -55,6 +57,14 @@ export function NexoraApp() {
       .then((d) => setSession(d.user as never, d.partners as never))
       .catch(() => setSession(null, []));
   }, [setSession]);
+
+  // Any API 401 (expired cookie, signed out in another tab) returns the user to
+  // the sign-in gate instead of a broken authenticated shell.
+  React.useEffect(() => {
+    const onUnauthorized = () => setSession(null, partners);
+    window.addEventListener("nexora:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("nexora:unauthorized", onUnauthorized);
+  }, [setSession, partners]);
 
   // Sync language → document direction (native RTL, not superficial).
   React.useEffect(() => {
@@ -77,7 +87,8 @@ export function NexoraApp() {
   if (!user) return <SignInGate />;
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <TooltipProvider delayDuration={300}>
+      <div className="min-h-screen flex flex-col bg-background">
       <div className="flex flex-1">
         <Sidebar />
         <MainColumn key={view + lang}>
@@ -97,7 +108,8 @@ export function NexoraApp() {
       <QuickCaptureDialog />
       <MissionControl />
       <StickyFooter t={t} />
-    </div>
+      </div>
+    </TooltipProvider>
   );
 }
 
@@ -290,26 +302,35 @@ function TopBar({ title }: { title: string }) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Button
-        variant="ghost"
-        size="icon"
-        className="h-8 w-8"
-        onClick={() => setLang(lang === "en" ? "ar" : "en")}
-        aria-label={t("language")}
-        title={langMeta[lang].label}
-      >
-        <Languages className="h-4 w-4" />
-      </Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={() => setLang(lang === "en" ? "ar" : "en")}
+            aria-label={t("language")}
+          >
+            <Languages className="h-4 w-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">{lang === "en" ? "العربية" : "English"}</TooltipContent>
+      </Tooltip>
 
-      <Button
-        variant="ghost"
-        size="icon"
-        className="h-8 w-8"
-        onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-        aria-label="Theme"
-      >
-        {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-      </Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            aria-label={theme === "dark" ? "Light mode" : "Dark mode"}
+          >
+            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">{theme === "dark" ? "Light mode" : "Dark mode"}</TooltipContent>
+      </Tooltip>
 
       {user && (
         <DropdownMenu>
@@ -352,37 +373,67 @@ function TopBar({ title }: { title: string }) {
 
 /* ================= Sign-in gate ================= */
 function SignInGate() {
-  const { setSession, partners } = useNexora();
+  const { setSession, partners, lang } = useNexora();
+  const { toast } = useToast();
+  const [signingIn, setSigningIn] = React.useState<string | null>(null);
+  const ar = lang === "ar";
+
+  const signIn = async (p: { id: string; name: string }) => {
+    if (signingIn) return;
+    setSigningIn(p.id);
+    try {
+      const d = await api<{ user: never }>("/api/session", { method: "POST", json: { userId: p.id } });
+      setSession(d.user, partners);
+    } catch (e) {
+      toast({
+        title: ar ? "تعذّر تسجيل الدخول" : "Sign-in failed",
+        description: e instanceof Error ? e.message : String(e),
+        variant: "destructive",
+      });
+      setSigningIn(null);
+    }
+  };
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#101B2D] dark:bg-background px-4">
-      <div className="w-full max-w-sm">
+    <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-[#101B2D] dark:bg-background px-4">
+      {/* Ambient gradient mesh */}
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <div className="absolute -top-32 -end-24 h-96 w-96 rounded-full bg-primary/25 blur-3xl" />
+        <div className="absolute -bottom-40 -start-24 h-[28rem] w-[28rem] rounded-full bg-teal/20 blur-3xl" />
+        <div className="absolute top-1/3 start-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-[#8b5cf6]/15 blur-3xl" />
+      </div>
+      <div className="w-full max-w-sm relative">
         <div className="flex flex-col items-center gap-3 mb-8">
-          <NexoraMark className="h-14 w-14" />
+          <div className="rounded-2xl border border-white/10 bg-white/[0.06] backdrop-blur p-3 shadow-2xl shadow-primary/10">
+            <NexoraMark className="h-11 w-11" />
+          </div>
           <div className="text-center">
             <p className="text-[20px] font-semibold tracking-[0.28em] text-white">NEXORA</p>
             <p className="text-[12px] text-white/60 mt-1.5 tracking-wide">Connections. Intelligence. Opportunity.</p>
             <p className="text-[12px] text-white/45 mt-0.5" dir="rtl">الاتصال الذي يصنع الفرص</p>
           </div>
         </div>
-        <div className="rounded-xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur">
-          <p className="text-[12.5px] text-white/70 mb-3 font-medium">Sign in as a partner</p>
+        <div className="rounded-xl border border-white/10 bg-white/[0.05] p-5 backdrop-blur-md shadow-2xl shadow-black/20">
+          <p className="text-[12.5px] text-white/70 mb-3 font-medium">{ar ? "تسجيل الدخول كشريك" : "Sign in as a partner"}</p>
           <div className="space-y-2">
-            {partners.map((p) => (
-              <button
-                key={p.id}
-                onClick={async () => {
-                  const d = await api<{ user: never }>("/api/session", { method: "POST", json: { userId: p.id } });
-                  setSession(d.user, partners);
-                }}
-                className="w-full flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-3.5 py-3 text-start hover:bg-white/[0.08] hover:border-white/20 transition-colors"
-              >
-                <UserAvatar name={p.name} hue={p.hue} size={34} />
-                <div>
-                  <p className="text-[13.5px] font-medium text-white">{p.name}</p>
-                  <p className="text-[11.5px] text-white/55">{p.title}</p>
-                </div>
-              </button>
-            ))}
+            {partners.map((p) => {
+              const busy = signingIn === p.id;
+              return (
+                <button
+                  key={p.id}
+                  onClick={() => signIn(p)}
+                  disabled={!!signingIn}
+                  className="w-full flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] px-3.5 py-3 text-start hover:bg-white/[0.09] hover:border-white/25 disabled:opacity-60 disabled:hover:bg-white/[0.04] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                >
+                  <UserAvatar name={p.name} hue={p.hue} size={34} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13.5px] font-medium text-white truncate">{p.name}</p>
+                    <p className="text-[11.5px] text-white/55 truncate">{p.title}</p>
+                  </div>
+                  {busy && <Loader2 className="h-4 w-4 text-white/80 animate-spin" />}
+                </button>
+              );
+            })}
             {partners.length === 0 && (
               <p className="text-[12.5px] text-white/60 py-3 text-center">No partner profiles found. Seed the database first.</p>
             )}

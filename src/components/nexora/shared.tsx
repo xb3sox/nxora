@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/money";
-import { AlertCircle, Inbox as InboxIcon } from "lucide-react";
+import { AlertTriangle, Inbox as InboxIcon, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /* ---------- Money (tabular numerals, decimal-safe display) ---------- */
@@ -149,7 +149,7 @@ export function SectionTitle({ title, sub, action }: { title: string; sub?: stri
     <div className="flex items-start justify-between gap-3">
       <div>
         <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
-        {sub && <p className="text-[12.5px] text-muted-foreground mt-0.5">{sub}</p>}
+        {sub && <p className="text-[12.5px] text-muted-foreground mt-0.5 max-w-xl">{sub}</p>}
       </div>
       {action}
     </div>
@@ -159,7 +159,7 @@ export function SectionTitle({ title, sub, action }: { title: string; sub?: stri
 /* ---------- States ---------- */
 export function LoadingRows({ rows = 4 }: { rows?: number }) {
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2.5" role="status" aria-label="Loading">
       {Array.from({ length: rows }).map((_, i) => (
         <Skeleton key={i} className="h-14 w-full rounded-lg" style={{ opacity: 1 - i * 0.13 }} />
       ))}
@@ -167,26 +167,58 @@ export function LoadingRows({ rows = 4 }: { rows?: number }) {
   );
 }
 
-export function EmptyState({ title, sub, action }: { title: string; sub?: string; action?: React.ReactNode }) {
+export function InlineSpinner({ className }: { className?: string }) {
+  return <Loader2 className={cn("h-4 w-4 animate-spin", className)} aria-hidden />;
+}
+
+export function EmptyState({
+  title,
+  sub,
+  action,
+  icon: Icon,
+}: {
+  title: string;
+  sub?: string;
+  action?: React.ReactNode;
+  icon?: React.ComponentType<{ className?: string }>;
+}) {
+  const DisplayIcon = Icon ?? InboxIcon;
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/50 px-6 py-12 text-center">
-      <div className="rounded-full bg-muted p-2.5 mb-3">
-        <InboxIcon className="h-5 w-5 text-muted-foreground" />
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/60 px-6 py-12 text-center">
+      <div className="rounded-xl bg-gradient-to-b from-muted to-muted/40 ring-1 ring-border/60 p-3 mb-3 shadow-inner">
+        <DisplayIcon className="h-5 w-5 text-muted-foreground/80" aria-hidden />
       </div>
       <p className="text-[14px] font-medium">{title}</p>
-      {sub && <p className="text-[12.5px] text-muted-foreground mt-1 max-w-sm">{sub}</p>}
+      {sub && <p className="text-[12.5px] text-muted-foreground mt-1 max-w-sm leading-relaxed">{sub}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
 
-export function ErrorState({ message, onRetry, retryLabel }: { message: string; onRetry?: () => void; retryLabel?: string }) {
+export function ErrorState({
+  message,
+  onRetry,
+  retryLabel,
+  title = "Something went wrong",
+}: {
+  message: string;
+  onRetry?: () => void;
+  retryLabel?: string;
+  title?: string;
+}) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-destructive/30 bg-destructive/5 px-6 py-10 text-center">
-      <AlertCircle className="h-5 w-5 text-destructive mb-2" />
-      <p className="text-[13.5px] font-medium text-destructive">{message}</p>
+    <div
+      role="alert"
+      className="flex flex-col items-center justify-center rounded-xl border border-destructive/25 bg-destructive/[0.04] px-6 py-10 text-center"
+    >
+      <div className="rounded-full bg-destructive/10 p-2.5 mb-3">
+        <AlertTriangle className="h-5 w-5 text-destructive" aria-hidden />
+      </div>
+      <p className="text-[13.5px] font-medium text-destructive">{title}</p>
+      <p className="text-[12.5px] text-muted-foreground mt-1 max-w-sm">{message}</p>
       {onRetry && (
-        <Button variant="outline" size="sm" className="mt-3" onClick={onRetry}>
+        <Button variant="outline" size="sm" className="mt-4 gap-1.5" onClick={onRetry}>
+          <RotateCcw className="h-3.5 w-3.5" />
           {retryLabel ?? "Retry"}
         </Button>
       )}
@@ -195,19 +227,86 @@ export function ErrorState({ message, onRetry, retryLabel }: { message: string; 
 }
 
 /* ---------- Stat tile ---------- */
-export function StatTile({ label, value, hint, onClick }: { label: string; value: React.ReactNode; hint?: string; onClick?: () => void }) {
+export function StatTile({
+  label,
+  value,
+  hint,
+  onClick,
+  icon: Icon,
+  loading,
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint?: string;
+  onClick?: () => void;
+  icon?: React.ComponentType<{ className?: string }>;
+  loading?: boolean;
+}) {
   return (
     <button
       onClick={onClick}
       className={cn(
-        "text-left rounded-lg border border-border bg-card p-4 transition-colors",
-        onClick && "hover:border-primary/40 hover:bg-primary/[0.03] cursor-pointer"
+        "group text-start rounded-xl border border-border bg-card p-4 transition-all",
+        onClick && "hover:border-primary/40 hover:bg-primary/[0.03] hover:shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       )}
     >
-      <p className="text-[12px] text-muted-foreground font-medium">{label}</p>
-      <p className="text-[26px] font-semibold leading-tight mt-1 font-tnum">{value}</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[12px] text-muted-foreground font-medium">{label}</p>
+        {Icon && (
+          <span className="rounded-md bg-muted p-1.5 text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+            <Icon className="h-3.5 w-3.5" aria-hidden />
+          </span>
+        )}
+      </div>
+      {loading ? (
+        <Skeleton className="h-8 w-16 mt-1.5 rounded-md" />
+      ) : (
+        <p className="text-[26px] font-semibold leading-tight mt-1 font-tnum">{value}</p>
+      )}
       {hint && <p className="text-[11.5px] text-muted-foreground mt-1">{hint}</p>}
     </button>
+  );
+}
+
+/* ---------- Accessible segmented control (lightweight shadcn Tabs pattern) ---------- */
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  className,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: Array<{ value: T; label: string; icon?: React.ComponentType<{ className?: string }> }>;
+  className?: string;
+}) {
+  return (
+    <div
+      role="tablist"
+      className={cn("inline-flex items-center gap-0.5 rounded-lg border border-border bg-muted/60 p-0.5", className)}
+    >
+      {options.map((opt) => {
+        const Icon = opt.icon;
+        const active = value === opt.value;
+        return (
+          <button
+            key={opt.value}
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(opt.value)}
+            className={cn(
+              "flex items-center gap-1.5 rounded-md px-3 h-7 text-[12.5px] font-medium transition-all",
+              active
+                ? "bg-card text-foreground shadow-sm ring-1 ring-border"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {Icon && <Icon className={cn("h-3.5 w-3.5", active ? "text-primary" : "opacity-70")} aria-hidden />}
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
