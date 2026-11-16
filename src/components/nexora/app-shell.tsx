@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useNexora, type ViewKey } from "@/lib/store";
 import { makeT, langMeta } from "@/lib/i18n";
-import { api, type Person, type Opportunity, type DealRow, type InboxRow, type TaskRow } from "@/lib/api-client";
+import { api, setSessionToken, clearSessionToken, type Person, type Opportunity, type DealRow, type InboxRow, type TaskRow } from "@/lib/api-client";
 import { NexoraMark } from "./logo";
 import { UserAvatar, StatusBadge, PriorityBadge } from "./shared";
 import { cn } from "@/lib/utils";
@@ -245,7 +245,8 @@ function TopBar({ title }: { title: string }) {
 
   const switchPartner = async (id: string) => {
     try {
-      const d = await api<{ user: { id: string; email: string; name: string; title: string; hue: number } }>("/api/session", { method: "POST", json: { userId: id } });
+      const d = await api<{ user: { id: string; email: string; name: string; title: string; hue: number }; token?: string }>("/api/session", { method: "POST", json: { userId: id } });
+      if (d.token) setSessionToken(d.token);
       setSession(d.user, partners);
       toast({ title: t("switchPartner"), description: d.user.name });
     } catch (e) {
@@ -359,6 +360,7 @@ function TopBar({ title }: { title: string }) {
               variant="destructive"
               onClick={async () => {
                 await api("/api/session", { method: "DELETE" }).catch(() => {});
+                clearSessionToken();
                 setSession(null, partners);
               }}
             >
@@ -395,10 +397,13 @@ function SignInGate() {
     setSigningIn(p.id);
     setCodeError(false);
     try {
-      await api("/api/session", {
+      const r = await api<{ token?: string; user: unknown }>("/api/session", {
         method: "POST",
         json: { userId: p.id, code: code.trim() },
       });
+      // Persist the session token so embedded preview contexts that block
+      // cookies still authenticate every subsequent API call.
+      if (r.token) setSessionToken(r.token);
       // Refresh the roster as an authenticated session (reveals partner
       // emails for the profile menu) and land on the home screen.
       const d = await api<{ user: never; partners: never[] }>("/api/session");

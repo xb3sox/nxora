@@ -1,15 +1,48 @@
 "use client";
 
-/** Typed fetch wrapper. Cookie-based session; JSON in/out; consistent errors. */
+/**
+ * Typed fetch wrapper. Cookie-based session with a localStorage-token fallback
+ * (sent via x-nexora-session) for embedded contexts that block cookies.
+ * JSON in/out; consistent errors.
+ */
+
+const TOKEN_KEY = "nexora_session_token";
+
+export function getSessionToken(): string | null {
+  try {
+    return window.localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setSessionToken(token: string) {
+  try {
+    window.localStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    /* storage unavailable — cookie transport still applies */
+  }
+}
+
+export function clearSessionToken() {
+  try {
+    window.localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* noop */
+  }
+}
+
 export async function api<T = unknown>(
   path: string,
   init?: RequestInit & { json?: unknown }
 ): Promise<T> {
   const { json, ...rest } = init ?? {}
+  const token = typeof window !== "undefined" ? getSessionToken() : null;
   const res = await fetch(path, {
     ...rest,
     headers: {
       ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { "x-nexora-session": token } : {}),
       ...(rest.headers ?? {}),
     },
     body: json !== undefined ? JSON.stringify(json) : rest.body,

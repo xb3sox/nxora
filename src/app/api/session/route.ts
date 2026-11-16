@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import {
-  SESSION_COOKIE, signSessionCookie, verifyAccessCode, verifySessionCookie,
+  SESSION_COOKIE, SESSION_HEADER, signSessionCookie, verifyAccessCode, verifySessionCookie,
   hasInternalToken, getSessionUser, rateLimitSignIn, clientIp, accessCodeConfigured,
 } from '@/lib/session'
 import { audit } from '@/lib/audit'
@@ -13,7 +13,11 @@ import { audit } from '@/lib/audit'
  * authenticated session (the settings screen needs them).
  */
 export async function GET(req: NextRequest) {
-  const uid = verifySessionCookie(req.cookies.get(SESSION_COOKIE)?.value)
+  // Cookie first (normal case); falls back to the x-nexora-session header so
+  // sign-in keeps working inside embedded preview contexts that block cookies.
+  const uid = verifySessionCookie(
+    req.cookies.get(SESSION_COOKIE)?.value ?? req.headers.get(SESSION_HEADER) ?? undefined
+  )
   const partners = await db.user.findMany({ orderBy: { createdAt: 'asc' } })
   const me = uid ? partners.find(p => p.id === uid) ?? null : null
   const body = {
@@ -46,7 +50,10 @@ export async function POST(req: NextRequest) {
 
   const user = await db.user.findUnique({ where: { id: userId } })
   if (!user) return NextResponse.json({ error: 'Unknown user' }, { status: 404 })
-  const res = NextResponse.json({ user })
+  // The same signed token is returned in the body: clients in cookie-blocked
+  // embedded contexts keep it in localStorage and send it via x-nexora-session.
+  const token = signSessionCookie(user.id)
+  const res = NextResponse.json({ user, token })
 
   // Cookie must survive every access context. When the app is served over HTTPS
   // (including embedded preview iframes, which are cross-site third-party
@@ -60,10 +67,13 @@ export async function POST(req: NextRequest) {
     req.headers.get('x-forwarded-ssl') === 'on' ||
     (req.nextUrl.protocol === 'https:' && req.nextUrl.host === req.headers.get('host'))
 
-  res.cookies.set(SESSION_COOKIE, signSessionCookie(user.id), {
+  res.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: isHttps ? 'none' : 'lax',
     secure: isHttps,
+    // CHIPS partitioning keeps the cookie usable inside cross-site preview
+    // iframes even when third-party cookies are otherwise blocked.
+    partitioned: isHttps,
     path: '/',
     maxAge: 60 * 60 * 24 * 30,
   })

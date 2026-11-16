@@ -11,6 +11,14 @@ import { db } from '@/lib/db'
  */
 
 export const SESSION_COOKIE = 'nexora_uid'
+/**
+ * Fallback session transport for embedded contexts where cookies are blocked
+ * (preview iframes treated as third-party, strict browser cookie modes). The
+ * client stores the same signed token in localStorage and sends it via this
+ * header; resolution order is cookie → header, so normal sessions are
+ * unaffected.
+ */
+export const SESSION_HEADER = 'x-nexora-session'
 
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000 // 30 days
 const SESSION_VERSION = 'v1'
@@ -98,7 +106,9 @@ export function clientIp(req: NextRequest): string {
 }
 
 export async function getSessionUser(req: NextRequest) {
-  const uid = verifySessionCookie(req.cookies.get(SESSION_COOKIE)?.value)
+  const uid = verifySessionCookie(
+    req.cookies.get(SESSION_COOKIE)?.value ?? req.headers.get(SESSION_HEADER) ?? undefined
+  )
   if (!uid) return null
   const user = await db.user.findUnique({ where: { id: uid } })
   return user

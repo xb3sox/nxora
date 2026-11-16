@@ -36,20 +36,21 @@ async function main() {
   await db.contact.deleteMany()
   await db.company.deleteMany()
 
-  // ---------- Users (the two real principals — upserted by email, ids pinned) ----------
+  // ---------- Users (the two real principals — synced in place, ids pinned) ----------
   // Identity per founder statement: Ibrahem Darmosh (the connector, WhatsApp-native
   // network) and Basem Sufan (technology). Fixed ids keep sessions and ownership
   // stable across reseeds; this replaces the former demo identities.
-  const ibrahem = await db.user.upsert({
-    where: { email: 'ibrahem@nexora.sa' },
-    update: { name: 'Ibrahem Darmosh', title: 'Managing Partner', hue: 215 },
-    create: { id: 'cmwicuxgy0000smf997595q6l', email: 'ibrahem@nexora.sa', name: 'Ibrahem Darmosh', title: 'Managing Partner', hue: 215 },
-  })
-  const basem = await db.user.upsert({
-    where: { email: 'basem@nexora.sa' },
-    update: { name: 'Basem Sufan', title: 'Founder & Technology', hue: 165 },
-    create: { id: 'cmwicuxh00001smf9elrgbblr', email: 'basem@nexora.sa', name: 'Basem Sufan', title: 'Founder & Technology', hue: 165 },
-  })
+  // Reconciliation order: by pinned id → rename in place (sessions survive);
+  // then by email → adopt; otherwise create fresh.
+  const principal = async (id: string, email: string, name: string, title: string, hue: number) => {
+    const byId = await db.user.findUnique({ where: { id } })
+    if (byId) return db.user.update({ where: { id }, data: { email, name, title, hue } })
+    const byEmail = await db.user.findUnique({ where: { email } })
+    if (byEmail) return db.user.update({ where: { id: byEmail.id }, data: { name, title, hue } })
+    return db.user.create({ data: { id, email, name, title, hue } })
+  }
+  const ibrahem = await principal('cmwicuxgy0000smf997595q6l', 'ibrahem@nexora.sa', 'Ibrahem Darmosh', 'Managing Partner', 215)
+  const basem = await principal('cmwicuxh00001smf9elrgbblr', 'basem@nexora.sa', 'Basem Sufan', 'Founder & Technology', 165)
 
   // ---------- Companies (14, Gulf-wide: Riyadh/Jeddah/Dammam/Khobar/Dubai) ----------
   const horizon = await db.company.create({ data: { name: 'Horizon Logistics Group', industry: 'Logistics & Supply Chain', location: 'Riyadh', website: 'horizonlogistics.sa', ownerId: ibrahem.id, visibility: 'SHARED' } })

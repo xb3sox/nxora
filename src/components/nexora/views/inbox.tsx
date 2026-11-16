@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT } from "@/lib/i18n";
-import { api, type InboxRow, type EvidenceRow } from "@/lib/api-client";
+import { api, getSessionToken, type InboxRow, type EvidenceRow } from "@/lib/api-client";
 import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, OriginBadge, InlineSpinner, statusLabels } from "../shared";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -158,7 +158,13 @@ export function InboxView() {
     try {
       const form = new FormData();
       form.append("file", file);
-      const res = await fetch("/api/inbox/document", { method: "POST", body: form, credentials: "include" });
+      const token = getSessionToken();
+      const res = await fetch("/api/inbox/document", {
+        method: "POST",
+        body: form,
+        credentials: "include",
+        headers: token ? { "x-nexora-session": token } : undefined,
+      });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || `Request failed (${res.status})`);
       ingestResponse(d, file.name);
