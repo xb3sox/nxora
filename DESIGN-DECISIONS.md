@@ -168,3 +168,30 @@ Created: `src/app/app/page.tsx`, `src/app/app/app-client.tsx`, `src/components/m
 2. `ar-SA-u-ca-gregorian` tag rejected by Chrome Intl → Arabic view crash. Fix: `calendar: "gregory"` option form across all 7 views (also normalizes every view to Gregorian, closing audit item M7 everywhere).
 
 **Docs hygiene closed:** schema comment now lists PROCESSING; AGENTS.md R5 updated to the two-route reality (marketing `/`, app `/app`).
+
+---
+
+## D-14 — Publish/deploy failure: root cause and layered fix (2026-11-17)
+
+**Symptom:** repeated "Sorry, there was a problem deploying the code" for nxora.space-z.ai.
+
+**Diagnosis (reproduced in an isolated fresh-clone simulation, no platform logs needed):**
+1. `.env` and `db/*.db` are git-ignored → a fresh deploy container has **no DATABASE_URL at all** → PrismaClientInitializationError on first DB touch → every API route 500s → deploy health check fails.
+2. bun blocks lifecycle scripts without `trustedDependencies` → `@prisma/client` postinstall never runs → generated client missing on fresh installs.
+3. `db/custom.db` absent → even a correct URL finds no tables.
+(Locally this was masked: Next traced `.env` + the DB into the standalone bundle because the files exist on the dev machine.)
+
+**Fix — self-provisioning deploy, three layers:**
+- `package.json`: build chain is now `prisma generate && bun prisma/provision.ts && next build && cp … && cp -r db .next/standalone/`; added `trustedDependencies` (prisma, @prisma/client, sharp, esbuild) so bun runs the client postinstall.
+- `prisma/provision.ts`: idempotent deploy-time provisioning — healthy DB → untouched; missing/empty → `prisma db push` + both deterministic seeds. Uses absolute `file:` URL (Prisma resolves relative SQLite URLs against the schema dir — unsafe across contexts).
+- `src/lib/db.ts`: runtime `DATABASE_URL` fallback → `db/custom.db` at CWD, then `.next/standalone/db/`. `.env.example` documents every variable with its fallback.
+
+**Proof:** fresh clone simulation (no .env, no db, no .prisma) → `bun run build` → provisioned+seeded → standalone boot with zero env → `/`, `/app`, `/api/health`, `/api/session` all 200 with real data. The user must re-run **Publish** to pick this up.
+
+## D-15 — Identity evolution: "Morning Brief" horizon system (2026-11-17)
+
+- **Display serif (Fraunces)** added as `--font-display` → `font-display` utility. Latin headlines editorialize; Arabic falls through per-glyph to IBM Plex Sans Arabic (no fake italics on Arabic script).
+- All next/font variables moved to `<html>` — `:root` token chains (`--nx-display`) reference them; variables on `<body>` made any root-level chain invalid at computed-value time (silent → font fell back to sans). Classic pitfall, now documented here.
+- **`.horizon-band`** — the signature surface: deep-navy gradient + teal/blue glows + dot grid + grain. Used at exactly one hero moment per screen (Command Center briefing, Inbox capture strip, Deal Room settlement, AI, landing hero). `.glass-tile` for translucent KPI tiles inside it.
+- Ambient canvas deepened (band 5.5%, glows 6–7%, dot grid layer) — still transform-only animation, still fully gated under `prefers-reduced-motion`.
+- MC self-testing decision: per platform rules no ad-hoc test files; MC's own verification engine (14 real probes) is the self-check mechanism, executed via `POST /api/mission-control/verify` and after every reconcile.

@@ -5,7 +5,7 @@ import { useNexora } from "@/lib/store";
 import { makeT, type Lang } from "@/lib/i18n";
 import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person } from "@/lib/api-client";
 import { formatMoney } from "@/lib/money";
-import { Stagger, StaggerItem, Shimmer, CountUp } from "../motion-primitives";
+import { Reveal, Stagger, StaggerItem, Shimmer, CountUp } from "../motion-primitives";
 import {
   StatusBadge,
   PriorityBadge,
@@ -13,8 +13,6 @@ import {
   OriginBadge,
   ErrorState,
   EmptyState,
-  SectionTitle,
-  Money,
   KV,
   UserAvatar,
   InlineSpinner,
@@ -52,6 +50,10 @@ const RESULT_UNIT_ONE: { en: string; ar: string } = { en: "opportunity", ar: "ف
 const RESULT_UNIT_MANY: { en: string; ar: string } = { en: "opportunities", ar: "فرصة" };
 const TOTAL_VALUE_LABEL: { en: string; ar: string } = { en: "total value", ar: "إجمالي القيمة" };
 const CLEAR_SEARCH_ARIA: { en: string; ar: string } = { en: "Clear search", ar: "مسح البحث" };
+/** Filter-scoped empty state (data exists but the current filters exclude it). */
+const EMPTY_FILTER_TITLE: { en: string; ar: string } = { en: "No matches under these filters", ar: "لا نتائج مطابقة للتصنيفات" };
+const EMPTY_FILTER_SUB: { en: string; ar: string } = { en: "Try a different status, category or search term.", ar: "جرّب حالة أو تصنيفًا أو مصطلح بحث مختلفًا." };
+const CLEAR_FILTERS: { en: string; ar: string } = { en: "Clear filters", ar: "مسح التصنيفات" };
 const FORM_BASICS: { en: string; ar: string } = { en: "Basics", ar: "الأساسيات" };
 const FORM_STRUCTURE: { en: string; ar: string } = { en: "Structured details", ar: "تفاصيل منظَّمة" };
 const FORM_VALUE: { en: string; ar: string } = { en: "Value & timing", ar: "القيمة والتوقيت" };
@@ -67,7 +69,60 @@ const CATEGORY_TONES: Record<string, string> = {
   OTHER: "bg-muted text-muted-foreground ring-foreground/10",
 };
 
+/** Card accent bar tint per category (echoes CATEGORY_TONES). */
+const CATEGORY_BAR: Record<string, string> = {
+  BUYER: "bg-blue",
+  SELLER: "bg-teal",
+  INVESTOR: "bg-amber",
+  PARTNERSHIP: "bg-primary",
+  INTERMEDIARY: "bg-muted-foreground/40",
+  OTHER: "bg-muted-foreground/40",
+};
+
+/** Pipeline legend dot per status (mirrors shared statusDots). */
+const STATUS_DOT: Record<string, string> = {
+  OPEN: "bg-primary",
+  MATCHED: "bg-teal",
+  NEGOTIATION: "bg-amber",
+  WON: "bg-teal",
+  LOST: "bg-destructive",
+};
+
 /* ---------- Local building blocks ---------- */
+
+/** Deterministic hue for contact monograms (contacts carry no hue on the row). */
+function hueFromString(s: string): number {
+  let hash = 0;
+  for (let i = 0; i < s.length; i += 1) hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
+  return hash % 360;
+}
+
+/** Art-directed page header — editorial serif title (font-display). */
+function ViewHeader({
+  eyebrow,
+  title,
+  sub,
+  action,
+}: {
+  eyebrow: string;
+  title: string;
+  sub?: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <header>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          {eyebrow && <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>}
+          <h2 className="font-display mt-1.5 text-[26px] font-medium leading-[1.08] tracking-display md:text-[30px]">{title}</h2>
+          {sub && <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{sub}</p>}
+        </div>
+        {action != null && <div className="shrink-0 pt-2">{action}</div>}
+      </div>
+      <div className="hairline mt-4" />
+    </header>
+  );
+}
 
 function CategoryChip({ category, label }: { category: string; label: string }) {
   const tone = CATEGORY_TONES[category] ?? CATEGORY_TONES.OTHER;
@@ -79,13 +134,23 @@ function CategoryChip({ category, label }: { category: string; label: string }) 
 }
 
 /** Hero money: CountUp spring over the exact amount, formatted like Money, mono + tabular. */
-function MoneyHero({ cents, currency, lang }: { cents: number; currency: string; lang: Lang }) {
+function MoneyHero({
+  cents,
+  currency,
+  lang,
+  className = "text-[15px]",
+}: {
+  cents: number;
+  currency: string;
+  lang: Lang;
+  className?: string;
+}) {
   return (
     <CountUp
       value={cents}
       locale={lang === "ar" ? "ar-SA" : "en-US"}
       format={(n) => formatMoney(Math.round(n), currency, lang === "ar" ? "ar" : "en")}
-      className="font-mono text-[15px] font-semibold tracking-tight text-foreground"
+      className={`font-mono font-semibold tracking-tight text-foreground ${className}`}
     />
   );
 }
@@ -187,7 +252,7 @@ export function OpportunitiesView() {
 
   return (
     <div className="p-4 md:p-6 max-w-[900px]">
-      <SectionTitle
+      <ViewHeader
         eyebrow={EYEBROW[lang]}
         title={t("opportunities")}
         sub={t("opportunitiesSub")}
@@ -235,44 +300,84 @@ export function OpportunitiesView() {
         </Select>
       </div>
 
-      {/* Result-count line — computed from visible data only */}
+      {/* Pipeline pulse — count, single-currency total and a status legend, all from visible data */}
       {!loading && !error && visible.length > 0 && (
-        <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-muted-foreground">
-          <span>
-            <span className="tnum font-semibold text-foreground">{visible.length}</span>{" "}
-            {visible.length === 1 ? RESULT_UNIT_ONE[lang] : RESULT_UNIT_MANY[lang]}
-          </span>
+        <Reveal y={8} className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+          <p className="flex items-baseline gap-1.5">
+            <span className="tnum text-[22px] font-semibold leading-none tracking-display">{visible.length}</span>
+            <span className="text-[12px] text-muted-foreground">
+              {visible.length === 1 ? RESULT_UNIT_ONE[lang] : RESULT_UNIT_MANY[lang]}
+            </span>
+          </p>
           {singleCurrency && totalCents != null && (
-            <>
-              <span aria-hidden className="text-border">·</span>
-              <span className="inline-flex items-center gap-1">
-                {TOTAL_VALUE_LABEL[lang]}: <Money cents={totalCents} currency={singleCurrency} />
+            <p className="flex items-baseline gap-1.5">
+              <span className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                {TOTAL_VALUE_LABEL[lang]}
               </span>
-            </>
+              <MoneyHero cents={totalCents} currency={singleCurrency} lang={lang} className="text-[15px]" />
+            </p>
           )}
-        </p>
+          <span className="ms-auto flex flex-wrap items-center gap-x-3.5 gap-y-1">
+            {["OPEN", "MATCHED", "NEGOTIATION", "WON", "LOST"].map((s) => {
+              const n = visible.filter((o) => o.status === s).length;
+              if (n === 0) return null;
+              return (
+                <span key={s} className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span aria-hidden className={`size-1.5 rounded-full ring-2 ring-current/15 ${STATUS_DOT[s]}`} />
+                  <span className="tnum font-medium text-foreground/80">{n}</span>
+                  {statusLabels[s]?.[lang] ?? s}
+                </span>
+              );
+            })}
+          </span>
+        </Reveal>
       )}
 
       <div className="mt-3">
         {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} />}
         {loading && <OppSkeleton />}
         {!loading && !error && visible.length === 0 && (
-          <EmptyState
-            icon={Target}
-            title={t("emptyTitle")}
-            sub={t("emptyOpportunities")}
-            action={<Button size="sm" variant="outline" className="press" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOpportunity")}</Button>}
-          />
+          (opps?.length ?? 0) > 0 ? (
+            <div className="animate-scale-in flex flex-col items-center rounded-xl border border-dashed border-border bg-card/60 px-6 py-10 text-center">
+              <span aria-hidden className="mb-3 grid size-11 place-items-center rounded-full bg-muted/60 ring-1 ring-inset ring-border/60">
+                <Search className="size-4 text-muted-foreground" />
+              </span>
+              <p className="text-[14px] font-medium">{EMPTY_FILTER_TITLE[lang]}</p>
+              <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-muted-foreground">{EMPTY_FILTER_SUB[lang]}</p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="press mt-4"
+                onClick={() => { setQ(""); setStatusF("ALL"); setCatF("ALL"); }}
+              >
+                {CLEAR_FILTERS[lang]}
+              </Button>
+            </div>
+          ) : (
+            <EmptyState
+              icon={Target}
+              title={t("emptyTitle")}
+              sub={t("emptyOpportunities")}
+              action={<Button size="sm" variant="outline" className="press" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOpportunity")}</Button>}
+            />
+          )
         )}
         {!loading && !error && visible.length > 0 && (
-          <Stagger as="div" className="grid gap-3 sm:grid-cols-2">
+          <Stagger as="div" step={0.06} className="grid gap-3 sm:grid-cols-2">
             {visible.map((o) => (
               <StaggerItem key={o.id} className="h-full">
                 <button
                   onClick={() => openDetail(o)}
                   aria-label={o.title}
-                  className="group surface-card surface-card-hover flex h-full w-full flex-col rounded-xl bg-card p-4 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  className="group surface-card surface-card-hover relative flex h-full w-full flex-col rounded-xl bg-card p-4 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
+                  {/* Category accent — always-on rhythm, blooms on hover */}
+                  <span
+                    aria-hidden
+                    className={`absolute inset-y-3 start-0 w-[3px] rounded-full transition-opacity duration-200 group-hover:opacity-100 opacity-25 ${
+                      CATEGORY_BAR[o.category] ?? CATEGORY_BAR.OTHER
+                    }`}
+                  />
                   <div className="flex items-center gap-1.5">
                     <CategoryChip category={o.category} label={t(o.category.toLowerCase() as never)} />
                     <span className="ms-auto flex items-center gap-1.5">
@@ -280,14 +385,20 @@ export function OpportunitiesView() {
                       <PriorityBadge priority={o.priority} />
                     </span>
                   </div>
-                  <h3 className="mt-2 line-clamp-2 text-[14px] font-semibold leading-snug tracking-display">{o.title}</h3>
+                  <h3 className="mt-2.5 line-clamp-2 text-[14.5px] font-semibold leading-snug tracking-display">{o.title}</h3>
                   {o.description && (
                     <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-muted-foreground">{o.description}</p>
                   )}
+                  {/* Money-forward anchor — the budget is the card's hero */}
                   {o.budgetCents != null && o.budgetCents > 0 && (
-                    <p className="mt-2.5 flex items-baseline">
-                      <MoneyHero cents={o.budgetCents} currency={o.currency} lang={lang} />
-                    </p>
+                    <div className="mt-3 flex items-baseline justify-between gap-2">
+                      <MoneyHero cents={o.budgetCents} currency={o.currency} lang={lang} className="text-[20px]" />
+                      {o.timeline && (
+                        <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
+                          <CalendarClock className="size-3" aria-hidden /> {o.timeline}
+                        </span>
+                      )}
+                    </div>
                   )}
                   <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
                     {o.location && (
@@ -295,7 +406,7 @@ export function OpportunitiesView() {
                         <MapPin className="size-3" aria-hidden /> {o.location}
                       </span>
                     )}
-                    {o.timeline && (
+                    {o.budgetCents == null && o.timeline && (
                       <span className="inline-flex items-center gap-1">
                         <CalendarClock className="size-3" aria-hidden /> {o.timeline}
                       </span>
@@ -311,7 +422,11 @@ export function OpportunitiesView() {
                     <div className="mt-2.5 flex items-center gap-2">
                       {o.owner && (
                         <>
-                          <UserAvatar name={o.owner.name} hue={o.owner.hue} size={22} />
+                          {/* Owner + linked contact as an overlapping avatar cluster */}
+                          <span className="flex shrink-0 -space-x-1.5 rtl:space-x-reverse">
+                            <UserAvatar name={o.owner.name} hue={o.owner.hue} size={22} />
+                            {o.contact && <UserAvatar name={o.contact.name} hue={hueFromString(o.contact.name)} size={22} />}
+                          </span>
                           <span className="truncate text-[11.5px] text-muted-foreground">{o.owner.name}</span>
                         </>
                       )}
@@ -345,7 +460,7 @@ export function OpportunitiesView() {
                     <VisibilityBadge visibility={selected.visibility} label={t(selected.visibility === "PRIVATE" ? "private" : "shared")} />
                   </span>
                 </div>
-                <SheetTitle className="text-[16.5px] leading-snug tracking-display">{selected.title}</SheetTitle>
+                <SheetTitle className="font-display text-[17.5px] leading-snug tracking-display">{selected.title}</SheetTitle>
                 {selected.owner && (
                   <div className="flex items-center gap-2">
                     <UserAvatar name={selected.owner.name} hue={selected.owner.hue} size={24} />
@@ -355,10 +470,10 @@ export function OpportunitiesView() {
               </SheetHeader>
 
               {selected.budgetCents != null && selected.budgetCents > 0 && (
-                <div className="mt-4 rounded-xl border border-border bg-muted/40 px-4 py-3">
+                <div className="mt-4 rounded-xl border border-border bg-muted/40 px-4 py-3.5">
                   <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("budget")}</p>
-                  <p className="mt-1 font-mono text-[19px] font-semibold tracking-tight">
-                    <Money cents={selected.budgetCents} currency={selected.currency} />
+                  <p className="mt-1">
+                    <MoneyHero cents={selected.budgetCents} currency={selected.currency} lang={lang} className="text-[22px]" />
                   </p>
                 </div>
               )}
@@ -418,7 +533,12 @@ export function OpportunitiesView() {
                   <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("evidenceNotes")}</p>
                   <div className="space-y-2">
                     {detail.evidence.map((ev) => (
-                      <div key={ev.id} className="rounded-xl border border-border p-3">
+                      <div
+                        key={ev.id}
+                        className={`rounded-xl border border-border p-3 ${
+                          ev.origin === "AI_EXTRACTED" ? "border-s-2 border-s-violet/50" : "border-s-2 border-s-foreground/15"
+                        }`}
+                      >
                         <div className="mb-1 flex items-center gap-1.5 flex-wrap">
                           <OriginBadge origin={ev.origin} label={ev.origin === "AI_EXTRACTED" ? t("aiExtracted") : t("userProvided")} />
                           <StatusBadge status={ev.status} />

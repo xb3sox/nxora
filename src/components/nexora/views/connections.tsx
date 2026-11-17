@@ -17,6 +17,7 @@ import { io, type ManagerOptions, type SocketOptions } from "socket.io-client";
 import { useNexora } from "@/lib/store";
 import { makeT, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
+import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -38,9 +39,10 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { EmptyState, ErrorState, InlineSpinner, SectionTitle, Segmented, StatTile } from "../shared";
+import { EmptyState, ErrorState, InlineSpinner, Segmented, StatTile } from "../shared";
 import {
   Check,
+  Clock,
   Copy,
   Eye,
   EyeOff,
@@ -105,6 +107,12 @@ interface LinkStatusPayload {
 
 type T = ReturnType<typeof makeT>;
 
+/** View-scoped bilingual eyebrow for the editorial page header. */
+const connectionEyebrow: Record<Lang, string> = {
+  en: "Live channels",
+  ar: "القنوات المباشرة",
+};
+
 const SOCKET_OPTS: Partial<ManagerOptions & SocketOptions> = {
   transports: ["websocket", "polling"],
   forceNew: true,
@@ -137,7 +145,18 @@ function StatusPill({ status, t }: { status: LinkStatus; t: T }) {
   };
   return (
     <Badge variant="outline" className={`text-[11px] font-medium gap-1.5 ${style[status]}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${status === "CONNECTED" ? "bg-teal" : status === "LINKING" ? "bg-amber animate-pulse" : status === "ERROR" ? "bg-destructive" : "bg-muted-foreground/50"}`} aria-hidden />
+      <span
+        className={`h-1.5 w-1.5 rounded-full ${
+          status === "CONNECTED"
+            ? "bg-teal shadow-[0_0_6px_rgb(54_183_160/0.9)]"
+            : status === "LINKING"
+              ? "bg-amber motion-safe:animate-pulse"
+              : status === "ERROR"
+                ? "bg-destructive"
+                : "bg-muted-foreground/50"
+        }`}
+        aria-hidden
+      />
       {label[status]}
     </Badge>
   );
@@ -322,7 +341,7 @@ function WaLinkDialog({
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         {connected ? (
           <div className="flex flex-col items-center py-6 text-center" role="status">
-            <span className="flex h-14 w-14 animate-scale-in items-center justify-center rounded-full bg-teal/12 ring-1 ring-teal/30">
+            <span className="flex h-14 w-14 animate-scale-in items-center justify-center rounded-full bg-teal/12 ring-1 ring-teal/30 shadow-[0_0_36px_-8px_rgb(54_183_160/0.55)]">
               <Check className="h-7 w-7 text-teal-strong" aria-hidden />
             </span>
             <DialogHeader className="mt-4 items-center space-y-1.5">
@@ -360,27 +379,43 @@ function WaLinkDialog({
 
             {mode === "qr" ? (
               <div className="flex flex-col items-center gap-3">
-                <div className="relative flex h-[260px] w-[260px] items-center justify-center overflow-hidden rounded-xl border border-border bg-white shadow-[0_0_40px_-16px_rgb(54_183_160/0.45)] ring-1 ring-inset ring-foreground/5">
-                  {qrLoading ? (
-                    <Skeleton className="h-full w-full rounded-xl" />
-                  ) : qr && !qrExpired ? (
-                    <Image
-                      src={qr.dataUrl}
-                      alt={t("waQrTab")}
-                      width={244}
-                      height={244}
-                      unoptimized
-                      className="h-[244px] w-[244px]"
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center gap-2 px-6 text-center" aria-live="polite">
-                      <InlineSpinner className="h-5 w-5 text-muted-foreground" />
-                      <p className="text-[12px] text-muted-foreground">{qrExpired ? t("qrExpired") : t("waQrWaiting")}</p>
-                    </div>
-                  )}
+                {/* QR plate with scanner viewfinder ticks — static glow only, never motion near a scannable code */}
+                <div className="relative">
+                  <span aria-hidden className="absolute inset-5 rounded-full bg-teal/10 blur-2xl" />
+                  <span aria-hidden className="absolute -left-2 -top-2 h-5 w-5 rounded-tl-lg border-l-2 border-t-2 border-teal/60" />
+                  <span aria-hidden className="absolute -right-2 -top-2 h-5 w-5 rounded-tr-lg border-r-2 border-t-2 border-teal/60" />
+                  <span aria-hidden className="absolute -bottom-2 -left-2 h-5 w-5 rounded-bl-lg border-b-2 border-l-2 border-teal/60" />
+                  <span aria-hidden className="absolute -bottom-2 -right-2 h-5 w-5 rounded-br-lg border-b-2 border-r-2 border-teal/60" />
+                  <div className="relative flex h-[260px] w-[260px] items-center justify-center overflow-hidden rounded-xl border border-border bg-white shadow-[0_0_40px_-16px_rgb(54_183_160/0.45)] ring-1 ring-inset ring-foreground/5">
+                    {qrLoading ? (
+                      <Skeleton className="h-full w-full rounded-xl" />
+                    ) : qr && !qrExpired ? (
+                      <Image
+                        src={qr.dataUrl}
+                        alt={t("waQrTab")}
+                        width={244}
+                        height={244}
+                        unoptimized
+                        className="h-[244px] w-[244px]"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center gap-2 px-6 text-center" aria-live="polite">
+                        <InlineSpinner className="h-5 w-5 text-muted-foreground" />
+                        <p className="text-[12px] text-muted-foreground">{qrExpired ? t("qrExpired") : t("waQrWaiting")}</p>
+                      </div>
+                    )}
+                  </div>
                 </div>
                 {secondsLeft !== null && !qrExpired && (
-                  <p className="text-[11.5px] text-muted-foreground font-tnum" aria-live="off">
+                  <p
+                    className={`tnum inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                      secondsLeft <= 10
+                        ? "border-amber/30 bg-amber/[0.09] text-amber-strong"
+                        : "border-border bg-muted/50 text-muted-foreground"
+                    }`}
+                    aria-live="off"
+                  >
+                    <Clock className="h-3 w-3" aria-hidden />
                     {t("qrExpiresIn")} {secondsLeft}
                     {t("secondsShort")}
                   </p>
@@ -420,7 +455,7 @@ function WaLinkDialog({
                       {t("pairingCodeLabel")}
                     </p>
                     <div className="mt-1.5 flex items-center justify-center gap-2">
-                      <span dir="ltr" className="font-mono text-[24px] font-semibold tracking-[0.25em] text-foreground">
+                      <span dir="ltr" className="tnum font-mono text-[24px] font-semibold tracking-[0.25em] text-foreground">
                         {formattedCode}
                       </span>
                       <TooltipProvider delayDuration={200}>
@@ -565,7 +600,7 @@ function TgLinkDialog({
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         {phase === "linked" ? (
           <div className="flex flex-col items-center py-6 text-center" role="status">
-            <span className="flex h-14 w-14 animate-scale-in items-center justify-center rounded-full bg-teal/12 ring-1 ring-teal/30">
+            <span className="flex h-14 w-14 animate-scale-in items-center justify-center rounded-full bg-teal/12 ring-1 ring-teal/30 shadow-[0_0_36px_-8px_rgb(54_183_160/0.55)]">
               <Check className="h-7 w-7 text-teal-strong" aria-hidden />
             </span>
             <DialogHeader className="mt-4 items-center space-y-1.5">
@@ -806,6 +841,11 @@ function SourcesCard({
                 <ul className="divide-y divide-border">
                   {filtered.map((s) => (
                     <li key={s.id} className="flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-muted/40">
+                      {/* watch-state dot — teal while the source feeds the pipeline */}
+                      <span
+                        aria-hidden
+                        className={cn("size-1.5 shrink-0 rounded-full", s.enabled ? "bg-teal shadow-[0_0_6px_rgb(54_183_160/0.6)]" : "bg-muted-foreground/35")}
+                      />
                       <div className={`min-w-0 flex-1 ${s.enabled ? "" : "opacity-50"}`}>
                         <div className="flex items-center gap-2">
                           <p className="truncate text-[13px] font-medium">{s.name}</p>
@@ -941,15 +981,18 @@ export function ConnectionsView() {
 
   return (
     <div className="p-4 md:p-6 max-w-[900px]">
-      <SectionTitle
-        title={t("connections")}
-        sub={t("channelsSub")}
-        action={
-          <Button variant="outline" size="sm" className="h-8 gap-1.5 text-[12px]" onClick={() => void load()}>
-            <RefreshCcw className="h-3.5 w-3.5" aria-hidden /> {t("refresh")}
-          </Button>
-        }
-      />
+      <header className="flex items-end justify-between gap-4 border-b border-border/70 pb-4">
+        <div className="min-w-0">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-teal-strong">
+            {connectionEyebrow[lang]}
+          </p>
+          <h1 className="font-display tracking-display mt-1.5 text-[28px] font-semibold leading-[1.05]">{t("connections")}</h1>
+          <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{t("channelsSub")}</p>
+        </div>
+        <Button variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-[12px]" onClick={() => void load()}>
+          <RefreshCcw className="h-3.5 w-3.5" aria-hidden /> {t("refresh")}
+        </Button>
+      </header>
 
       {serviceOffline && error && (
         <div className="mt-4">
@@ -969,18 +1012,21 @@ export function ConnectionsView() {
           value={stats ? stats.connections : "—"}
           hint={stats ? `${connectedCount} ${t("connectedShort")}` : undefined}
           icon={Send}
+          tone="teal"
           loading={loading || (!data && !error)}
         />
         <StatTile
           label={t("statWatched")}
           value={stats ? stats.watchedSources : "—"}
           icon={Search}
+          tone="blue"
           loading={loading || (!data && !error)}
         />
         <StatTile
           label={t("statIngested24h")}
           value={stats ? stats.ingested24h : "—"}
           icon={MessageCircle}
+          tone="amber"
           loading={loading || (!data && !error)}
         />
         <StatTile
@@ -988,21 +1034,37 @@ export function ConnectionsView() {
           value={stats ? stats.pipeline.pending : "—"}
           hint={stats ? (stats.pipeline.working ? t("processing") : t("pipelineIdle")) : undefined}
           icon={RefreshCcw}
+          tone="teal"
           loading={loading || (!data && !error)}
           onClick={stats ? () => setView("inbox") : undefined}
         />
       </div>
 
       {/* Channels */}
-      <h3 className="mt-7 mb-3 text-[13px] font-semibold tracking-wide text-muted-foreground uppercase">
-        {t("channelsSection")}
-      </h3>
+      <div className="mt-7 mb-3 flex items-center gap-2.5">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{t("channelsSection")}</h3>
+        <div className="hairline flex-1" aria-hidden />
+      </div>
       <div className="grid gap-4 lg:grid-cols-2">
         {/* WhatsApp */}
-        <section className="rounded-xl border border-border bg-card" aria-label={t("whatsapp")}>
+        <section
+          className={cn(
+            "relative overflow-hidden rounded-xl border border-border bg-card transition-shadow duration-300",
+            wa?.status === "CONNECTED" && "ring-1 ring-teal/25 shadow-[0_20px_56px_-32px_rgb(54_183_160/0.55)]"
+          )}
+          aria-label={t("whatsapp")}
+        >
+          {/* provider accent — a whisper of channel color along the top edge */}
+          <span
+            aria-hidden
+            className={cn(
+              "absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-teal/55 via-teal/20 to-transparent transition-opacity duration-300",
+              wa?.status === "CONNECTED" ? "opacity-100" : "opacity-40"
+            )}
+          />
           <div className="p-4">
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal/10 text-teal-strong">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal/10 text-teal-strong ring-1 ring-inset ring-teal/25">
                 <MessageCircle className="h-5 w-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
@@ -1015,22 +1077,25 @@ export function ConnectionsView() {
             </div>
 
             {wa && (
-              <div className="mt-3 space-y-1 text-[12px] text-muted-foreground">
+              <div className="mt-3 overflow-hidden rounded-lg border border-border/70 divide-y divide-border/60">
                 {(wa.phone || wa.accountName) && (
-                  <p>
-                    {t("linkedAs")}{" "}
-                    <span dir="ltr" className="font-tnum text-foreground/80">
+                  <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
+                    <span className="shrink-0 text-muted-foreground">{t("linkedAs")}</span>
+                    <span dir="ltr" className="tnum min-w-0 truncate font-medium text-foreground/85">
                       {wa.phone ?? wa.accountName}
                     </span>
-                  </p>
+                  </div>
                 )}
-                <p>
-                  {t("lastSync")}: {wa.lastSyncAt ? fmtTime(wa.lastSyncAt, lang) : t("never")}
-                </p>
+                <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
+                  <span className="shrink-0 text-muted-foreground">{t("lastSync")}</span>
+                  <span className="tnum min-w-0 truncate text-foreground/85">{wa.lastSyncAt ? fmtTime(wa.lastSyncAt, lang) : t("never")}</span>
+                </div>
                 {wa.status === "ERROR" && wa.lastError && (
-                  <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/[0.05] px-2.5 py-1.5 text-[11.5px] text-destructive break-words">
-                    {wa.lastError}
-                  </p>
+                  <div className="px-3 py-2">
+                    <p role="alert" className="text-[11.5px] leading-relaxed text-destructive break-words">
+                      {wa.lastError}
+                    </p>
+                  </div>
                 )}
               </div>
             )}
@@ -1077,10 +1142,24 @@ export function ConnectionsView() {
         </section>
 
         {/* Telegram */}
-        <section className="rounded-xl border border-border bg-card" aria-label={t("telegram")}>
+        <section
+          className={cn(
+            "relative overflow-hidden rounded-xl border border-border bg-card transition-shadow duration-300",
+            tg?.status === "CONNECTED" && "ring-1 ring-blue/25 shadow-[0_20px_56px_-32px_rgb(56_107_255/0.5)]"
+          )}
+          aria-label={t("telegram")}
+        >
+          {/* provider accent — a whisper of channel color along the top edge */}
+          <span
+            aria-hidden
+            className={cn(
+              "absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-blue/55 via-blue/20 to-transparent transition-opacity duration-300",
+              tg?.status === "CONNECTED" ? "opacity-100" : "opacity-40"
+            )}
+          />
           <div className="p-4">
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue/10 text-blue ring-1 ring-inset ring-blue/25 dark:text-[#7d9dff]">
                 <Send className="h-5 w-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
@@ -1093,22 +1172,25 @@ export function ConnectionsView() {
             </div>
 
             {tg && (
-              <div className="mt-3 space-y-1 text-[12px] text-muted-foreground">
+              <div className="mt-3 overflow-hidden rounded-lg border border-border/70 divide-y divide-border/60">
                 {tg.accountName && (
-                  <p>
-                    {t("linkedAs")}{" "}
-                    <span dir="ltr" className="text-foreground/80">
+                  <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
+                    <span className="shrink-0 text-muted-foreground">{t("linkedAs")}</span>
+                    <span dir="ltr" className="min-w-0 truncate font-medium text-foreground/85">
                       {tg.accountName}
                     </span>
-                  </p>
+                  </div>
                 )}
-                <p>
-                  {t("lastSync")}: {tg.lastSyncAt ? fmtTime(tg.lastSyncAt, lang) : t("never")}
-                </p>
+                <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
+                  <span className="shrink-0 text-muted-foreground">{t("lastSync")}</span>
+                  <span className="tnum min-w-0 truncate text-foreground/85">{tg.lastSyncAt ? fmtTime(tg.lastSyncAt, lang) : t("never")}</span>
+                </div>
                 {tg.status === "ERROR" && tg.lastError && (
-                  <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/[0.05] px-2.5 py-1.5 text-[11.5px] text-destructive break-words">
-                    {tg.lastError}
-                  </p>
+                  <div className="px-3 py-2">
+                    <p role="alert" className="text-[11.5px] leading-relaxed text-destructive break-words">
+                      {tg.lastError}
+                    </p>
+                  </div>
                 )}
               </div>
             )}

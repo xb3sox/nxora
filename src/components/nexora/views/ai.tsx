@@ -5,8 +5,8 @@ import { useNexora } from "@/lib/store";
 import { makeT } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
-import { SectionTitle, UserAvatar } from "../shared";
-import { Stagger, StaggerItem } from "../motion-primitives";
+import { UserAvatar } from "../shared";
+import { Shimmer, Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ShieldCheck, Sparkles, Network, PenLine, Handshake, ArrowUp } from "lucide-react";
@@ -19,6 +19,9 @@ interface Turn {
 /* ---------------- local bilingual strings (view-scoped) ---------------- */
 
 const L = {
+  heroEyebrow: { en: "Quiet intelligence", ar: "ذكاء هادئ" },
+  standingBy: { en: "Standing by", ar: "جاهز" },
+  thinking: { en: "Thinking…", ar: "يفكّر…" },
   capNetworkTitle: { en: "Map and match", ar: "الخرائط والمطابقة" },
   capNetworkDesc: {
     en: "Summarize your network, spot gaps, and match opportunities to each other.",
@@ -128,14 +131,17 @@ function ContentBlocks({ content }: { content: string }) {
 
 function AiTile({ pulsing }: { pulsing?: boolean }) {
   return (
-    <span
-      className={cn(
-        "grid size-7 shrink-0 place-items-center rounded-lg bg-violet/10 ring-1 ring-violet/30",
-        "shadow-[0_0_16px_-4px_rgb(139_92_246/0.45)]"
-      )}
-      aria-hidden
-    >
-      <Sparkles className={cn("h-3.5 w-3.5 text-violet-strong", pulsing && "animate-pulse")} />
+    <span className="relative grid size-7 shrink-0 place-items-center" aria-hidden>
+      {/* ambient halo — breathes only while the model is thinking */}
+      {pulsing && <span className="absolute inset-0 rounded-lg bg-violet/30 blur-md motion-safe:animate-pulse" />}
+      <span
+        className={cn(
+          "relative grid size-7 place-items-center rounded-lg bg-violet/10 ring-1 ring-violet/30",
+          "shadow-[0_0_16px_-4px_rgb(139_92_246/0.45)]"
+        )}
+      >
+        <Sparkles className={cn("h-3.5 w-3.5 text-violet-strong", pulsing && "motion-safe:animate-pulse")} />
+      </span>
     </span>
   );
 }
@@ -197,32 +203,72 @@ export function AiView() {
 
   return (
     <div className="flex flex-col h-[calc(100vh-7.5rem)] max-w-[900px] w-full mx-auto p-4 md:p-6">
-      <SectionTitle title={t("nexoraAI")} sub={t("aiDisclaimer")} />
+      {/* Hero — the one place the violet glow lives (signature horizon band) */}
+      <div className="horizon-band relative overflow-hidden rounded-2xl">
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -top-24 end-[-48px] size-72 rounded-full bg-violet/25 blur-3xl motion-safe:animate-nx-drift"
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -bottom-32 start-[-40px] size-64 rounded-full bg-blue/20 blur-3xl motion-safe:animate-nx-drift"
+          style={{ animationDelay: "-8s" }}
+        />
+        <div className="relative flex items-center gap-4 p-4 md:px-5">
+          <span
+            className="relative grid size-11 shrink-0 place-items-center rounded-xl bg-violet/25 ring-1 ring-violet/40 shadow-[0_0_30px_-6px_rgb(139_92_246/0.6)]"
+            aria-hidden
+          >
+            {/* quiet ambient orb — a breathing halo, gated to motion-safe */}
+            <span aria-hidden className="absolute -inset-2 rounded-2xl bg-violet/15 blur-lg motion-safe:animate-pulse" />
+            <Sparkles className="relative h-5 w-5 text-white/90 motion-safe:animate-pulse" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/55">{lt(L.heroEyebrow, lang)}</p>
+            <h1 className="font-display tracking-display mt-1 text-[22px] font-semibold leading-[1.05] text-white">{t("nexoraAI")}</h1>
+            <p className="mt-1 line-clamp-1 text-[12px] leading-relaxed text-white/60">{t("aiDisclaimer")}</p>
+          </div>
+          <span
+            role="status"
+            aria-live="polite"
+            className="hidden shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[10.5px] font-medium text-white/70 sm:inline-flex"
+          >
+            <span aria-hidden className={cn("size-1.5 rounded-full", busy ? "bg-amber motion-safe:animate-pulse" : "bg-teal")} />
+            {busy ? lt(L.thinking, lang) : lt(L.standingBy, lang)}
+          </span>
+        </div>
+        {/* inner base hairline — the band reads as one lit surface */}
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-white/[0.08]" />
+      </div>
 
-      <div className="nexora-scroll mt-4 min-h-0 flex-1 overflow-y-auto rounded-xl border border-border bg-card p-4" ref={scrollRef}>
-        {history.length === 0 && (
+      <div className="relative mt-3 min-h-0 flex-1">
+        <div
+          className="nexora-scroll h-full min-h-0 flex-1 overflow-y-auto rounded-xl border border-border bg-card p-4"
+          ref={scrollRef}
+        >
+          {history.length === 0 && (
           /* Quiet onboarding card */
           <div className="mx-auto max-w-lg py-6">
             <div className="surface-card rounded-2xl bg-card p-5">
-              <div className="flex items-center gap-3">
-                <AiTile />
-                <div className="min-w-0">
-                  <p className="tracking-display text-[14.5px] font-semibold">{t("nexoraAI")}</p>
-                  <p className="mt-0.5 text-[11px] font-medium uppercase tracking-[0.12em] text-violet-strong">{lt(L.capabilities, lang)}</p>
-                </div>
-              </div>
-              <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">{t("aiIntro")}</p>
-              <Stagger as="ul" className="mt-4">
-                {CAPABILITIES.map((cap) => {
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-violet-strong">{lt(L.capabilities, lang)}</p>
+              <p className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground">{t("aiIntro")}</p>
+              <Stagger as="ul" className="mt-4 grid gap-2 sm:grid-cols-3">
+                {CAPABILITIES.map((cap, i) => {
                   const Icon = cap.icon;
                   return (
-                    <StaggerItem key={cap.title.en} as="li" className="flex items-start gap-3 border-t border-border py-3 first:border-t-0 first:pt-0 last:pb-0">
-                      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-violet/14 to-violet/[0.05] ring-1 ring-inset ring-violet/25" aria-hidden>
-                        <Icon className="h-3.5 w-3.5 text-violet-strong" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-[13px] font-medium">{lt(cap.title, lang)}</p>
-                        <p className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">{lt(cap.desc, lang)}</p>
+                    <StaggerItem key={cap.title.en} as="li" className="h-full">
+                      {/* Tile visuals live on an inner wrapper so they survive item-level class handling */}
+                      <div className="group h-full rounded-xl border border-violet/15 bg-gradient-to-b from-violet/[0.07] to-violet/[0.02] p-3.5 transition-colors duration-200 hover:border-violet/30">
+                      <div className="flex items-center justify-between">
+                        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-violet/10 ring-1 ring-inset ring-violet/25" aria-hidden>
+                          <Icon className="h-3.5 w-3.5 text-violet-strong" />
+                        </span>
+                        <span aria-hidden className="tnum font-mono text-[10px] font-semibold text-violet-strong/50">
+                          {String(i + 1).padStart(2, "0")}
+                        </span>
+                      </div>
+                      <p className="mt-2.5 text-[12.5px] font-medium">{lt(cap.title, lang)}</p>
+                      <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{lt(cap.desc, lang)}</p>
                       </div>
                     </StaggerItem>
                   );
@@ -248,14 +294,17 @@ export function AiView() {
         {history.length > 0 && (
           <div className="space-y-4">
             {history.map((turn, i) => (
-              <div key={i} className={`flex gap-2.5 ${turn.role === "user" ? "justify-end" : "justify-start"}`}>
+              <div
+                key={i}
+                className={`flex gap-2.5 motion-safe:animate-fade-in-up ${turn.role === "user" ? "justify-end" : "justify-start"}`}
+              >
                 {turn.role === "assistant" && <AiTile />}
                 <div
                   className={cn(
                     "max-w-[78%] rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed break-words",
                     turn.role === "user"
                       ? "rounded-ee-sm bg-navy text-white shadow-sm ring-1 ring-white/10"
-                      : "surface-card rounded-es-sm bg-card text-foreground"
+                      : "surface-card rounded-es-sm bg-card text-foreground ring-1 ring-inset ring-violet/10"
                   )}
                   dir="auto"
                 >
@@ -270,18 +319,28 @@ export function AiView() {
         {busy && (
           <div className="mt-4 flex gap-2.5" role="status" aria-live="polite">
             <AiTile pulsing />
-            <div className="surface-card rounded-2xl rounded-es-sm bg-card px-3.5 py-2.5">
+            <div className="surface-card rounded-2xl rounded-es-sm bg-card px-3.5 py-3">
               <TypingDots />
+              {/* streaming preview — shimmer lines before the answer lands */}
+              <div className="mt-1.5 space-y-2" aria-hidden>
+                <Shimmer className="h-2.5 w-44 rounded-full" />
+                <Shimmer className="h-2.5 w-28 rounded-full" />
+              </div>
             </div>
           </div>
         )}
+        </div>
+
+        {/* transcript fade masks — content dissolves at the edges, never a hard clip */}
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-8 rounded-t-xl bg-gradient-to-b from-card to-transparent" />
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-10 rounded-b-xl bg-gradient-to-t from-card to-transparent" />
       </div>
 
-      {/* Composer — violet focus glow, Enter-to-send preserved */}
+      {/* Composer — refined violet-glow prompt surface, Enter-to-send preserved */}
       <div
         className={cn(
-          "mt-3 rounded-xl border border-border bg-card p-2.5 transition-all duration-200",
-          "focus-within:border-violet/40 focus-within:shadow-[0_0_0_3px_rgb(139_92_246/0.10)]"
+          "mt-3 rounded-2xl border border-border bg-card p-2.5 transition-all duration-200",
+          "focus-within:border-violet/40 focus-within:shadow-[0_0_0_3px_rgb(139_92_246/0.12),0_12px_36px_-16px_rgb(139_92_246/0.35)]"
         )}
       >
         <div className="flex items-end gap-2">
@@ -302,7 +361,7 @@ export function AiView() {
           />
           <Button
             size="icon"
-            className="press size-9 shrink-0"
+            className="press size-9 shrink-0 rounded-xl bg-violet text-white shadow-[0_6px_18px_-6px_rgb(139_92_246/0.55)] hover:bg-violet/90 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
             onClick={send}
             disabled={busy || !input.trim()}
             aria-label={t("send")}

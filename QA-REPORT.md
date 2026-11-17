@@ -72,3 +72,22 @@ Also fixed earlier in this session (context for completeness): session cookie no
 3. Rate limiting is per-process in-memory (documented in code; acceptable for a two-partner private beta).
 
 **Verdict:** no known Critical or High defects remain open. All 11 findings in the register are fixed and browser-verified.
+
+---
+
+## Session addendum — 2026-11-17 (publish fix + elite visual/motion overhaul + MC verification)
+
+**A. Publish link (nxora.space-z.ai)** — root-caused and fixed (see DESIGN-DECISIONS D-14). Fresh-clone build simulation passes end-to-end: provision → seed → build → standalone boot → 200s with real data. **User action required: re-run Publish.**
+
+**B. Visual/motion overhaul — before/after evidence in docs/redesign-evidence/**
+- Baseline (`v3-before/`): landing + 9 app views at 1440px, flat white cards, no display type, generic SaaS.
+- After (`v3-after/` + per-agent dirs `v3-agent-6a/6b/6c/`): horizon-band heroes (landing, Command Center Morning Brief, Inbox capture strip, Deal Room settlement, AI), Fraunces display serif, glass KPI tiles with CountUp, expressive rows/cards, ambient canvas + dot grid, dark/RTL/mobile all re-verified. Gates: tsc + eslint clean repo-wide.
+- Command Center before/after: flat 4-tile gray grid → navy Morning Brief band with live counts (02-command-center.png vs v3-before/02-command-center.png).
+- Landing before/after: white generic hero → horizon hero with editorial serif + glass product composition (01-landing-hero.png vs v3-before/01-landing.png).
+
+**C. Mission Control (real, evidence-backed)**
+- Reconcile run via UI: "no code drift, 19 new product event(s) noted" → drift banner cleared.
+- Full verification run: **14 probes → 12 PASS / 2 FAIL** (failures are the honest known gaps: no test suite, no CI). Milestones promoted on evidence: sec-hygiene, ops-backups, ops-restore-drill. Zero regressions. Status remains honestly **"Not production ready"** with 5+ critical blockers visible.
+- Persisted state survives restarts (DB-backed; provision seeds on fresh deploys).
+
+**D. Verified live this session:** sign-in, Command Center KPI tiles, MC panel open/reconcile/verify, dark mode, Arabic RTL (native mirror + Arabic-Indic numerals), mobile 390px (no overflow), Inbox/Deal Room/AI/Evidence/Action Center/Settings/Connections sweeps by dedicated agents with before/after screenshots.

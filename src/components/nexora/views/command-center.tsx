@@ -67,6 +67,14 @@ const STATUS_DOT: Record<string, string> = {
   ARCHIVED: "bg-muted-foreground/50",
 };
 
+/** On-navy icon chips for the horizon-band pulse tiles (brightened brand hues). */
+const KPI_TILES: Record<"blue" | "teal" | "amber" | "violet", string> = {
+  blue: "bg-[#386bff]/22 text-[#a9c1ff] ring-[#386bff]/40",
+  teal: "bg-[#36b7a0]/18 text-[#8ce6d6] ring-[#36b7a0]/40",
+  amber: "bg-[#f0a13c]/18 text-[#f8cd8f] ring-[#f0a13c]/40",
+  violet: "bg-[#8b5cf6]/20 text-[#c9b2f8] ring-[#8b5cf6]/40",
+};
+
 /** Editorial eyebrows for the daily briefing sections. */
 const EYEBROWS = {
   actionArea: { en: "Action area", ar: "منطقة العمل" },
@@ -191,44 +199,68 @@ export function CommandCenterView() {
 
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-[1200px]">
-      {/* Daily briefing header */}
-      <header>
-        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground/80 tnum">{dateLine}</p>
-        <h2 className="mt-1.5 text-[24px] font-semibold leading-tight tracking-display md:text-[27px]">
-          {greeting}
-          {firstName ? (lang === "ar" ? `، ${firstName}` : `, ${firstName}`) : ""}
-        </h2>
-        <p className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-muted-foreground">
-          {summaryItems
-            ? summaryItems.map((s, i) => (
-                <React.Fragment key={s.label}>
-                  {i > 0 && <span aria-hidden className="text-muted-foreground/40">·</span>}
-                  <span>
-                    <span className="tnum font-semibold text-foreground">{numFmt(s.n)}</span> {s.label}
+      {/* Morning Brief — the NEXORA horizon band. A deep-navy gradient field
+          carrying the greeting and the day's pulse; glass KPI tiles live
+          inside it so the whole brief reads as one art-directed moment. */}
+      <header className="horizon-band relative overflow-hidden rounded-2xl p-5 pb-6 md:p-7 md:pb-7">
+        {/* Ambient drift orbs — slow, decorative, aria-hidden */}
+        <div aria-hidden className="pointer-events-none absolute -top-24 end-[-6rem] h-64 w-64 rounded-full bg-teal/25 blur-3xl motion-safe:animate-nx-drift" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-28 start-[-4rem] h-56 w-56 rounded-full bg-blue/25 blur-3xl" />
+
+        <div className="relative">
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-white/55 tnum">{dateLine}</p>
+          <h2 className="font-display mt-2 max-w-2xl text-[30px] font-medium leading-[1.08] tracking-display md:text-[40px]">
+            {greeting}
+            {firstName ? (lang === "ar" ? `، ${firstName}` : `, ${firstName}`) : ""}
+          </h2>
+          <p className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-white/65">
+            {summaryItems
+              ? summaryItems.map((s, i) => (
+                  <React.Fragment key={s.label}>
+                    {i > 0 && <span aria-hidden className="text-white/30">·</span>}
+                    <span>
+                      <span className="tnum font-semibold text-white/90">{numFmt(s.n)}</span> {s.label}
+                    </span>
+                  </React.Fragment>
+                ))
+              : t("ccSubtitle")}
+          </p>
+        </div>
+
+        {/* Pulse row — glass tiles on the band; CountUp numbers, per-tile tone */}
+        <div className="relative mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {kpis.map((k, i) => {
+            const Icon = k.icon;
+            return (
+              <button
+                key={k.label}
+                onClick={k.onClick}
+                className="glass-tile press group rounded-xl p-3.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-medium text-white/60">{k.label}</span>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "grid size-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset transition-transform duration-200 group-hover:scale-105",
+                      KPI_TILES[k.tone]
+                    )}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
                   </span>
-                </React.Fragment>
-              ))
-            : t("ccSubtitle")}
-        </p>
-        <div className="hairline relative mt-4">
-          <span aria-hidden className="absolute inset-y-0 start-0 w-14 rounded-full bg-gradient-to-r from-blue to-teal rtl:bg-gradient-to-l" />
+                </div>
+                {loading ? (
+                  <span className="shimmer mt-2 block h-8 w-14 rounded-md bg-white/10 after:bg-white/25" />
+                ) : (
+                  <p className="tnum mt-1 text-[28px] font-semibold leading-none text-white">
+                    <CountUp value={k.value} locale={lang === "ar" ? "ar-SA" : "en-US"} immediate={i > 0} />
+                  </p>
+                )}
+              </button>
+            );
+          })}
         </div>
       </header>
-
-      {/* KPI band */}
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {kpis.map((k) => (
-          <StatTile
-            key={k.label}
-            label={k.label}
-            value={k.value}
-            icon={k.icon}
-            tone={k.tone}
-            loading={loading}
-            onClick={k.onClick}
-          />
-        ))}
-      </div>
 
       <div className="grid lg:grid-cols-3 gap-5">
         {/* Priority pipeline */}

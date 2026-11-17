@@ -56,10 +56,13 @@ export function HowItWorks() {
         />
 
         <div className="relative">
-          {/* Connector line + traveling pulse (md+ only, decorative) */}
+          {/* Connector line + traveling pulse (md+ only, decorative). It runs
+              behind the step numerals — each numeral paints itself opaque
+              (bg-background) so the line reads as one continuous flow from
+              01 through 03. */}
           <div
             aria-hidden="true"
-            className="absolute inset-x-[12%] top-6 hidden h-px bg-border md:block"
+            className="absolute inset-x-[10%] top-6 hidden h-px bg-border md:block"
           >
             <span className="animate-nx-ride-x absolute top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-teal shadow-[0_0_10px_var(--teal)]" />
           </div>
@@ -73,11 +76,10 @@ export function HowItWorks() {
                     <div className="flex items-center gap-4">
                       <span
                         aria-hidden="true"
-                        className="tnum bg-background pe-1 font-mono text-4xl font-semibold leading-none text-foreground/20 sm:text-5xl"
+                        className="tnum relative z-10 bg-background pe-2 font-mono text-5xl font-medium leading-none text-foreground/20 sm:text-6xl"
                       >
                         {STEP_NUMBERS[index]}
                       </span>
-                      <span aria-hidden="true" className="hairline flex-1" />
                     </div>
                     <span
                       className={cn(

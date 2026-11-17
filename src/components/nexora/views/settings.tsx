@@ -7,7 +7,7 @@ import { makeT, langMeta, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { SPRINGS, useMotionSafe } from "@/lib/motion";
-import { SectionTitle, UserAvatar, LoadingRows, InlineSpinner, Segmented } from "../shared";
+import { UserAvatar, LoadingRows, InlineSpinner, Segmented } from "../shared";
 import { Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTheme } from "next-themes";
 import { useToast } from "@/hooks/use-toast";
-import { User, Moon, Sun, Monitor, Languages, ScrollText, Database, PenLine, Webhook, Mic, FileText, MessageSquare, Mail, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert, Check } from "lucide-react";
+import { User, Moon, Sun, Monitor, Languages, ScrollText, Database, PenLine, Webhook, Mic, FileText, MessageSquare, Mail, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert, Check, ShieldCheck, Lock, Bot } from "lucide-react";
 
 interface AuditEntry {
   id: string;
@@ -31,6 +31,11 @@ interface AuditEntry {
 /* ---------------- local bilingual strings (view-scoped) ---------------- */
 
 const L = {
+  eyebrowWorkspace: { en: "Workspace", ar: "مساحة العمل" },
+  settingsSub: {
+    en: "Session, preferences, integrations and governance.",
+    ar: "الجلسة والتفضيلات والتكاملات والحوكمة.",
+  },
   eyebrowProfile: { en: "Profile", ar: "الملف الشخصي" },
   eyebrowPreferences: { en: "Preferences", ar: "التفضيلات" },
   eyebrowIntegrations: { en: "Integrations", ar: "التكاملات" },
@@ -44,6 +49,14 @@ const L = {
 
 function lt(map: (typeof L)[keyof typeof L], lang: Lang): string {
   return map[lang];
+}
+
+/** Governance voice for audit verbs: teal for writes-in, amber for changes, red for removals. */
+function auditActionTone(action: string): string {
+  if (/^(DELETE|REMOVE|WIPE)/.test(action)) return "border-destructive/25 bg-destructive/10 text-destructive";
+  if (/^(CREATE|ADD|POST|APPEND|LINK)/.test(action)) return "border-teal/25 bg-teal/10 text-teal-strong";
+  if (/^(UPDATE|PATCH|SET|ROTATE|SWITCH)/.test(action)) return "border-amber/30 bg-amber/[0.09] text-amber-strong";
+  return "border-border bg-muted text-muted-foreground";
 }
 
 /* ---------------- copy-to-clipboard with check-icon morph (1.2s revert) ---------------- */
@@ -101,6 +114,21 @@ function CopyMorphButton({ value, label, className }: { value: string; label: st
         icon
       )}
     </button>
+  );
+}
+
+/* ---------------- section head — numbered settings document typography ---------------- */
+
+function SectionHead({ eyebrow, title, sub, index }: { eyebrow: string; title: string; sub?: string; index?: string }) {
+  return (
+    <div>
+      <p className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+        {index && <span aria-hidden className="tnum font-mono text-[9.5px] font-medium text-muted-foreground/60">{index}</span>}
+        {eyebrow}
+      </p>
+      <h2 className="tracking-display mt-1.5 text-[17px] font-semibold leading-snug">{title}</h2>
+      {sub && <p className="mt-1 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{sub}</p>}
+    </div>
   );
 }
 
@@ -170,15 +198,15 @@ function IntegrationsSection() {
   ];
 
   return (
-    <section className="surface-card rounded-xl bg-card p-4" aria-label={t("integrations")}>
-      <SectionTitle eyebrow={lt(L.eyebrowIntegrations, lang)} title={t("integrations")} sub={t("integrationsSub")} />
+    <section aria-label={t("integrations")} className="mt-7 border-b border-border/70 pb-7">
+      <SectionHead index="03" eyebrow={lt(L.eyebrowIntegrations, lang)} title={t("integrations")} sub={t("integrationsSub")} />
 
       {/* Channel status grid */}
       <div className="mt-4 grid sm:grid-cols-2 gap-2.5">
         {channels.map((ch) => {
           const Icon = ch.icon;
           return (
-            <div key={ch.name} className="min-w-0 flex items-start gap-2.5 rounded-lg border border-border bg-background/40 p-3 transition-colors hover:border-foreground/15">
+            <div key={ch.name} className={cn("min-w-0 flex items-start gap-2.5 rounded-lg border bg-background/40 p-3 transition-colors hover:border-foreground/15", ch.active ? "border-teal/20" : "border-border")}>
               <div className="rounded-md bg-muted p-1.5 shrink-0">
                 <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
               </div>
@@ -200,8 +228,8 @@ function IntegrationsSection() {
         })}
       </div>
 
-      {/* Webhook endpoint + token */}
-      <div className="mt-4 rounded-lg border border-border bg-background/40 p-3.5">
+      {/* Webhook endpoint + token — the one technical anchor panel */}
+      <div className="surface-card mt-4 rounded-xl bg-card p-4">
         <div className="flex items-center gap-2">
           <Webhook className="h-4 w-4 text-primary" aria-hidden />
           <p className="text-[13px] font-medium">{t("webhookUrl")}</p>
@@ -294,11 +322,20 @@ export function SettingsView() {
   }, []);
 
   return (
-    <Stagger as="div" className="space-y-6 p-4 md:p-6 max-w-[900px]" step={0.05}>
-      {/* Profile & session */}
+    <Stagger as="div" className="p-4 md:p-6 max-w-[900px]" step={0.05}>
+      {/* Editorial page header */}
       <StaggerItem as="div">
-        <section className="surface-card rounded-xl bg-card p-4" aria-label={t("session")}>
-          <SectionTitle eyebrow={lt(L.eyebrowProfile, lang)} title={t("session")} />
+        <header className="border-b border-border/70 pb-4">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-teal-strong">{lt(L.eyebrowWorkspace, lang)}</p>
+          <h1 className="font-display tracking-display mt-1.5 text-[28px] font-semibold leading-[1.05]">{t("settings")}</h1>
+          <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{lt(L.settingsSub, lang)}</p>
+        </header>
+      </StaggerItem>
+
+      {/* Profile & session — hairline document section (section rhythm hangs on inner sections) */}
+      <StaggerItem as="div">
+        <section aria-label={t("session")} className="mt-7 border-b border-border/70 pb-7">
+          <SectionHead index="01" eyebrow={lt(L.eyebrowProfile, lang)} title={t("session")} />
           <div className="mt-4 flex items-center gap-3.5">
             {user && (
               <span className="rounded-full ring-2 ring-card">
@@ -344,8 +381,8 @@ export function SettingsView() {
 
       {/* Appearance & language — segmented controls with layoutId pill */}
       <StaggerItem as="div">
-        <section className="surface-card rounded-xl bg-card p-4" aria-label={t("appearance")}>
-          <SectionTitle eyebrow={lt(L.eyebrowPreferences, lang)} title={t("appearance")} />
+        <section aria-label={t("appearance")} className="mt-7 border-b border-border/70 pb-7">
+          <SectionHead index="02" eyebrow={lt(L.eyebrowPreferences, lang)} title={t("appearance")} />
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div className="flex items-center gap-3">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted" aria-hidden>
@@ -393,25 +430,31 @@ export function SettingsView() {
 
       {/* Data policies */}
       <StaggerItem as="div">
-        <section className="surface-card rounded-xl bg-card p-4" aria-label={t("dataPolicies")}>
-          <SectionTitle eyebrow={lt(L.eyebrowData, lang)} title={t("dataPolicies")} />
-          <div className="mt-3 flex gap-2.5 rounded-md border border-border bg-muted/60 px-3 py-2.5">
+        <section aria-label={t("dataPolicies")} className="mt-7 border-b border-border/70 pb-7">
+          <SectionHead index="04" eyebrow={lt(L.eyebrowData, lang)} title={t("dataPolicies")} />
+          <div className="mt-4 flex gap-2.5 rounded-md border border-border bg-muted/60 px-3 py-2.5">
             <Database className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             <p className="text-[12.5px] leading-relaxed text-muted-foreground">{t("retentionNote")}</p>
           </div>
-          <ul className="mt-3 list-disc space-y-1.5 ps-5 text-[12.5px] text-muted-foreground">
-            <li>{t("policyPrivateRecords")}</li>
-            <li>{t("policyLedgerAppendOnly")}</li>
-            <li>{t("policyAiUnverified")}</li>
-            <li>{t("policyAuditTrail")}</li>
+          {/* Policy ledger — icon rows on hairlines instead of a disc list */}
+          <ul className="mt-3 divide-y divide-border/60">
+            {[t("policyPrivateRecords"), t("policyLedgerAppendOnly"), t("policyAiUnverified"), t("policyAuditTrail")].map((policy, i) => {
+              const Icon = [ShieldCheck, Lock, Bot, ScrollText][i];
+              return (
+                <li key={i} className="flex items-start gap-2.5 py-2.5 first:pt-1 last:pb-0">
+                  <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground/80" aria-hidden />
+                  <span className="text-[12.5px] leading-relaxed text-muted-foreground">{policy}</span>
+                </li>
+              );
+            })}
           </ul>
         </section>
       </StaggerItem>
 
       {/* Audit trail */}
       <StaggerItem as="div">
-        <section className="surface-card rounded-xl bg-card p-4" aria-label={t("auditTrail")}>
-          <SectionTitle eyebrow={lt(L.eyebrowAudit, lang)} title={t("auditTrail")} sub={t("auditSub")} />
+        <section aria-label={t("auditTrail")} className="mt-7">
+          <SectionHead index="05" eyebrow={lt(L.eyebrowAudit, lang)} title={t("auditTrail")} sub={t("auditSub")} />
           <div className="nexora-scroll mt-4 max-h-72 overflow-y-auto rounded-md border border-border">
             {loading && <div className="p-3"><LoadingRows rows={4} /></div>}
             {entries?.length === 0 && !loading && !auditError && (
@@ -420,14 +463,17 @@ export function SettingsView() {
             {auditError && !loading && (
               <p role="alert" className="py-6 text-center text-[12.5px] text-destructive">{t("auditFetchFailed")}</p>
             )}
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-border/70">
               {entries?.slice(0, 50).map((e) => (
                 <li key={e.id} className="flex items-center gap-2.5 px-3 py-2 transition-colors hover:bg-muted/40">
                   <ScrollText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
                   <UserAvatar name={e.user.name} hue={e.user.hue} size={18} />
                   <span className="text-[12.5px] font-medium">{e.user.name.split(" ")[0]}</span>
-                  <Badge variant="outline" className="shrink-0 font-mono text-[10px] text-muted-foreground">{e.action}</Badge>
-                  <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground/70">{e.entity}</span>
+                  <Badge variant="outline" className={cn("shrink-0 font-mono text-[10px]", auditActionTone(e.action))}>{e.action}</Badge>
+                  {/* governance log voice — entities read as machine refs, never prose */}
+                  <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted-foreground/70" dir="ltr">
+                    {e.entity}
+                  </span>
                   <time dateTime={e.createdAt} className="tnum shrink-0 text-[11px] text-muted-foreground">
                     {new Date(e.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "short", timeStyle: "short" })}
                   </time>

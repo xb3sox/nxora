@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
   // Document parsers must be required natively at runtime — bundling them
   // breaks pdfjs worker resolution inside the Next server bundle.
   serverExternalPackages: ["pdf-parse", "mammoth"],
+  // The Z.ai preview iframe loads this app from *.space-z.ai origins; without
+  // this allowlist Next logs a cross-origin warning for /_next/* dev assets.
+  allowedDevOrigins: ["*.space-z.ai"],
 };
 
 export default nextConfig;

@@ -7,12 +7,12 @@ import { api, type EvidenceRow } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { DURATIONS_S, EASINGS, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
-import { StatusBadge, OriginBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Segmented, InlineSpinner } from "../shared";
-import { Stagger, StaggerItem } from "../motion-primitives";
+import { OriginBadge, LoadingRows, ErrorState, EmptyState, Segmented, InlineSpinner } from "../shared";
+import { ProgressRing, Stagger, StaggerItem } from "../motion-primitives";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { ShieldCheck, Bot, User, Check, X, Clock, CircleDashed, CircleX, Layers } from "lucide-react";
+import { ShieldCheck, Bot, User, Check, X, Clock, CircleDashed, CircleX, Layers, StickyNote, FileText, MessageSquare, Mic, Globe } from "lucide-react";
 
 /** Bilingual labels for the evidence subject-type enum (schema: CONTACT | COMPANY | OPPORTUNITY | DEAL | INBOX). */
 const SUBJECT_TYPE_LABELS: Record<string, { en: string; ar: string }> = {
@@ -43,6 +43,55 @@ function relTime(iso: string, lang: "en" | "ar"): string {
   const days = Math.round(hrs / 24);
   if (Math.abs(days) < 31) return rtf.format(-days, "day");
   return rtf.format(-Math.round(days / 30), "month");
+}
+
+/* ---------------- local bilingual strings (view-scoped) ---------------- */
+
+const L = {
+  headerEyebrow: { en: "Verification chain", ar: "سلسلة التحقق" },
+  exhibit: { en: "Exhibit", ar: "مرفق" },
+  chainLedger: { en: "Verification ledger", ar: "سجل التحقق" },
+  chainIntegrity: { en: "Chain integrity", ar: "سلامة السلسلة" },
+  chainIntegrityAria: {
+    en: "Share of records verified",
+    ar: "نسبة السجلات الموثّقة",
+  },
+  records: { en: "records", ar: "سجلات" },
+} as const;
+
+function lt(map: (typeof L)[keyof typeof L], lang: "en" | "ar"): string {
+  return map[lang];
+}
+
+/** Icon per evidence kind — quiet ledger typography for the chain. */
+const KIND_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  note: StickyNote,
+  document: FileText,
+  message: MessageSquare,
+  transcription: Mic,
+  web: Globe,
+};
+
+/* ---------------- verdict badge — the chain's verification marks ---------------- */
+
+const VERDICT_TONES: Record<string, { chip: string; dot: string; icon: React.ComponentType<{ className?: string }> }> = {
+  UNVERIFIED: { chip: "border-border bg-muted text-muted-foreground", dot: "bg-muted-foreground/45", icon: CircleDashed },
+  VERIFIED: { chip: "border-teal/25 bg-teal/10 text-teal-strong", dot: "bg-teal", icon: ShieldCheck },
+  DISPUTED: { chip: "border-destructive/25 bg-destructive/[0.07] text-destructive", dot: "bg-destructive", icon: CircleX },
+  OUTDATED: { chip: "border-amber/30 bg-amber/[0.09] text-amber-strong", dot: "bg-amber", icon: Clock },
+};
+
+function VerdictBadge({ status, t }: { status: string; t: ReturnType<typeof makeT> }) {
+  const tone = VERDICT_TONES[status] ?? VERDICT_TONES.UNVERIFIED;
+  const label =
+    status === "VERIFIED" ? t("verified") : status === "DISPUTED" ? t("disputed") : status === "OUTDATED" ? t("outdated") : t("unverified");
+  const Icon = tone.icon;
+  return (
+    <Badge variant="outline" className={cn("shrink-0 gap-1 text-[10.5px] font-medium", tone.chip)}>
+      <Icon className="h-3 w-3" aria-hidden />
+      {label}
+    </Badge>
+  );
 }
 
 /* ---------------- confidence meter — thin bar, animated width 420ms ---------------- */
@@ -111,10 +160,65 @@ export function EvidenceView() {
   };
 
   const visible = (rows ?? []).filter((r) => statusF === "ALL" || r.status === statusF);
+  const all = rows ?? [];
+  // Chain integrity — the verified share across the whole ledger (the ring's one honest number).
+  const verifiedCount = all.filter((r) => r.status === "VERIFIED").length;
+  const verifiedShare = all.length > 0 ? Math.round((verifiedCount / all.length) * 100) : 0;
+  const statusCounts = (
+    [
+      { key: "VERIFIED", label: t("verified"), dot: VERDICT_TONES.VERIFIED.dot },
+      { key: "UNVERIFIED", label: t("unverified"), dot: VERDICT_TONES.UNVERIFIED.dot },
+      { key: "DISPUTED", label: t("disputed"), dot: VERDICT_TONES.DISPUTED.dot },
+      { key: "OUTDATED", label: t("outdated"), dot: VERDICT_TONES.OUTDATED.dot },
+    ] as const
+  ).map((s) => ({ ...s, count: all.filter((r) => r.status === s.key).length }));
 
   return (
     <div className="p-4 md:p-6 max-w-[900px]">
-      <SectionTitle title={t("evidence")} sub={t("aiConfidenceNotVerification")} />
+      <header className="border-b border-border/70 pb-4">
+        <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-teal-strong">{lt(L.headerEyebrow, lang)}</p>
+        <h1 className="font-display tracking-display mt-1.5 text-[28px] font-semibold leading-[1.05]">{t("evidence")}</h1>
+        <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{t("aiConfidenceNotVerification")}</p>
+      </header>
+
+      {/* Verification ledger — integrity ring leads the chain's counts at a glance */}
+      {!loading && !error && all.length > 0 && (
+        <div
+          className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border/70 bg-card/70 px-3.5 py-2.5"
+          aria-label={lt(L.chainLedger, lang)}
+        >
+          <span className="flex items-center gap-2.5">
+            <ProgressRing
+              value={verifiedShare}
+              size={38}
+              strokeWidth={4}
+              color="var(--teal)"
+              label={`${lt(L.chainIntegrityAria, lang)}: ${verifiedShare}%`}
+            >
+              <span className="tnum text-[9.5px] font-semibold">{verifiedShare}%</span>
+            </ProgressRing>
+            <span className="min-w-0">
+              <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                {lt(L.chainIntegrity, lang)}
+              </span>
+              <span className="tnum mt-0.5 block text-[11px] text-muted-foreground/80">
+                {verifiedCount}/{all.length}
+              </span>
+            </span>
+          </span>
+          <span aria-hidden className="hidden h-8 w-px bg-border/70 sm:block" />
+          {statusCounts.map((s) => (
+            <span key={s.key} className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+              <span aria-hidden className={cn("size-1.5 rounded-full", s.dot)} />
+              {s.label}
+              <span className="tnum font-semibold text-foreground/75">{s.count}</span>
+            </span>
+          ))}
+          <span className="tnum ms-auto text-[11px] text-muted-foreground/70">
+            {all.length} {lt(L.records, lang)}
+          </span>
+        </div>
+      )}
 
       <div className="mt-4 flex items-center gap-2 flex-wrap">
         <Segmented
@@ -137,8 +241,12 @@ export function EvidenceView() {
           <EmptyState icon={ShieldCheck} title={t("emptyTitle")} sub={t("evidenceEmpty")} />
         )}
         {!loading && !error && visible.length > 0 && (
-          <Stagger as="ul" className="max-h-[560px] space-y-2.5 overflow-y-auto nexora-scroll pe-0.5">
-            {visible.map((ev) => {
+          /* Row layout hangs off the list container — robust to item-level class handling */
+          <Stagger
+            as="ul"
+            className="max-h-[560px] space-y-0 overflow-y-auto nexora-scroll pe-0.5 [&>li]:flex [&>li]:gap-3 [&>li]:pb-2.5 [&>li:last-child]:pb-0"
+          >
+            {visible.map((ev, idx) => {
               let pretty = ev.content;
               if (ev.kind === "message" && ev.origin === "AI_EXTRACTED") {
                 try {
@@ -147,22 +255,50 @@ export function EvidenceView() {
                 } catch { /* keep raw */ }
               }
               const busy = busyId === ev.id;
+              const tone = VERDICT_TONES[ev.status] ?? VERDICT_TONES.UNVERIFIED;
+              const KindIcon = KIND_ICONS[ev.kind];
               return (
                 <StaggerItem key={ev.id} as="li">
-                  <article className="surface-card rounded-xl bg-card p-3.5">
-                    {/* meta row */}
+                  {/* chain rail — node + hairline link to the next entry */}
+                  <div className="flex w-3 shrink-0 flex-col items-center" aria-hidden>
+                    <span
+                      className={cn(
+                        "z-10 mt-[19px] size-[9px] shrink-0 rounded-full ring-2 ring-background transition-colors duration-300",
+                        tone.dot
+                      )}
+                    />
+                    {idx < visible.length - 1 && <span className="mt-1 w-px flex-1 bg-border/60" />}
+                  </div>
+                  {/* verdict-tinted surface — the record carries its settlement color */}
+                  <article
+                    className={cn(
+                      "surface-card min-w-0 flex-1 rounded-xl bg-card p-3.5 transition-colors duration-300",
+                      ev.status === "VERIFIED" && "ring-1 ring-inset ring-teal/15",
+                      ev.status === "DISPUTED" && "ring-1 ring-inset ring-destructive/15",
+                      ev.status === "OUTDATED" && "ring-1 ring-inset ring-amber/15"
+                    )}
+                  >
+                    {/* meta row — exhibit tag leads the ledger entry */}
                     <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        className="tnum shrink-0 rounded-full border border-border/80 bg-muted/50 px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80"
+                        aria-hidden
+                      >
+                        {lt(L.exhibit, lang)} {String(idx + 1).padStart(2, "0")}
+                      </span>
                       <OriginBadge origin={ev.origin} label={ev.origin === "AI_EXTRACTED" ? t("aiExtracted") : t("userProvided")} />
-                      <StatusBadge
-                        status={ev.status}
-                        className={ev.status === "OUTDATED" ? "bg-amber/10 text-amber-strong border-amber/30" : undefined}
-                      />
+                      <VerdictBadge status={ev.status} t={t} />
                       <Badge variant="outline" className="text-[10.5px] text-muted-foreground">{SUBJECT_TYPE_LABELS[ev.subjectType]?.[lang] ?? ev.subjectType}</Badge>
-                      {ev.kind !== "note" && <Badge variant="outline" className="text-[10.5px] text-muted-foreground">{KIND_LABELS[ev.kind]?.[lang] ?? ev.kind}</Badge>}
+                      {ev.kind !== "note" && KindIcon && (
+                        <Badge variant="outline" className="gap-1 text-[10.5px] text-muted-foreground">
+                          <KindIcon className="h-3 w-3" aria-hidden />
+                          {KIND_LABELS[ev.kind]?.[lang] ?? ev.kind}
+                        </Badge>
+                      )}
                       <time
                         dateTime={ev.createdAt}
                         title={new Date(ev.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "medium", timeStyle: "short" })}
-                        className="ms-auto text-[11px] text-muted-foreground"
+                        className="tnum ms-auto text-[11px] text-muted-foreground"
                       >
                         {relTime(ev.createdAt, lang)}
                       </time>
@@ -224,7 +360,18 @@ export function EvidenceView() {
                           </Button>
                         </div>
                       ) : (
-                        <p className={cn("flex items-center gap-1.5 text-[11px] text-muted-foreground")}>
+                        <p
+                          className={cn(
+                            "flex items-center gap-1.5 text-[11px] font-medium",
+                            ev.status === "VERIFIED"
+                              ? "text-teal-strong"
+                              : ev.status === "DISPUTED"
+                                ? "text-destructive"
+                                : ev.status === "OUTDATED"
+                                  ? "text-amber-strong"
+                                  : "text-muted-foreground"
+                          )}
+                        >
                           <User className="h-3 w-3" aria-hidden />
                           {t("reviewed")}
                           {ev.verifiedAt && (

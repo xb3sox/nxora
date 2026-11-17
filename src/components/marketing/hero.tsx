@@ -9,7 +9,9 @@ import {
   EyeOff,
   Languages,
   Lock,
+  Mic,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import {
   motion,
@@ -25,7 +27,6 @@ import { cn } from "cn";
 
 import { copy, TRUST_CHIPS } from "./copy";
 import { useLang } from "./lang";
-import { IllustrativeTag, MockupHeader, VoiceNoteBubble } from "./mockups";
 
 const TRUST_ICONS = {
   "eye-off": EyeOff,
@@ -69,13 +70,95 @@ function ParallaxLayer({ enabled, x, y, className, children }: ParallaxLayerProp
   );
 }
 
+/* --------------------- band-scoped visual building blocks --------------------- */
+/*
+ * The hero now lives on the `.horizon-band` signature surface, so the product
+ * mockups are rebuilt as translucent white tiles (`.glass-tile`) with explicit
+ * white-ink text — theme tokens would render light-theme grays on the navy
+ * field. Content and bilingual copy are identical to the rest of the site;
+ * sample data stays tagged "Sample / نموذج".
+ */
+
+/** "Sample" tag scoped to the band — white glass pill. */
+function BandSampleTag({ className }: { className?: string }) {
+  const { isAr } = useLang();
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border border-white/25 bg-white/15 px-2 py-0.5 text-[10px] font-semibold text-white/85",
+        isAr && "font-arabic",
+        className
+      )}
+    >
+      {isAr ? copy.visSample.ar : copy.visSample.en}
+    </span>
+  );
+}
+
+/** Voice-note waveform scoped to the band — white bars, teal accents. */
+function BandWaveform({ className }: { className?: string }) {
+  const bars = [10, 16, 7, 13, 18, 9, 15, 11, 6, 14, 17, 8, 12, 16, 9, 13];
+  return (
+    <span aria-hidden="true" className={cn("flex items-center gap-[3px]", className)}>
+      {bars.map((height, index) => (
+        <span
+          key={index}
+          className={cn(
+            "w-[3px] origin-center rounded-full animate-nx-wave",
+            index >= 4 && index <= 7 ? "bg-teal-soft/90" : "bg-white/30"
+          )}
+          style={{
+            height: `${height}px`,
+            animationDelay: `${(index % 8) * 0.12}s`,
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** Chat bubble scoped to the band: voice note + Arabic transcript + AI chip. */
+function BandVoiceBubble() {
+  const { isAr } = useLang();
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-white/10 bg-white/[0.08] p-3.5">
+      <div className="flex items-center gap-2">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-teal/20 text-teal-soft">
+          <Mic className="size-3" aria-hidden="true" />
+        </span>
+        <span
+          className={cn(
+            "text-[10px] font-medium text-white/70",
+            isAr ? "font-arabic" : "font-mono uppercase tracking-[0.12em]"
+          )}
+        >
+          {isAr ? copy.visVoiceLabel.ar : copy.visVoiceLabel.en} · {copy.visVoiceTime.en}
+        </span>
+        <BandWaveform className="ms-2.5 flex-1" />
+      </div>
+      <p
+        lang="ar"
+        dir="rtl"
+        className="text-start font-arabic text-[13px] font-medium leading-relaxed text-white/95"
+      >
+        {copy.visTranscript.ar}
+      </p>
+      <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white/70">
+        <Sparkles className="size-3 text-teal-soft" aria-hidden="true" />
+        {isAr ? copy.aiUnderstood.ar : copy.aiUnderstood.en}
+      </span>
+    </div>
+  );
+}
+
 /**
- * HERO — the signature moment. Layered composition over the ambient canvas:
- * chip → headline → supporting line → CTAs → trust cues, choreographed with
- * CSS keyframe entrances (`.mkt-enter`, 420ms, 70ms steps) that play with or
- * without JS and always end visible. The product visual (voice note →
- * opportunity) floats as parallax depth layers (±6px, spring, pointer-fine
- * only). Sample data stays tagged "Sample"; nothing pretends to be traction.
+ * HERO — the signature moment. The whole composition sits on one
+ * `.horizon-band` field: deep navy, teal/blue glow orbs, dot grid and grain —
+ * floating over the ambient canvas. Entrance choreography (CSS keyframes,
+ * fail-visible, reduced-motion safe): badge → display-serif headline →
+ * subcopy → CTAs → trust chips → product visual. The visual (voice note →
+ * opportunity, rebuilt as glass tiles) floats as parallax depth layers
+ * (±6px, spring, pointer-fine only). Sample data stays tagged "Sample".
  */
 export function Hero() {
   const { lang, isAr } = useLang();
@@ -112,257 +195,299 @@ export function Hero() {
     <section
       id="product"
       aria-labelledby="hero-title"
-      className="relative scroll-mt-24 overflow-hidden"
+      className="relative scroll-mt-24 px-4 pb-16 pt-6 sm:px-6 md:pb-24"
     >
-      {/* Atmosphere: masked dot grid + drifting teal/blue glows over the ambient canvas */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-[size:22px_22px] opacity-60 [mask-image:radial-gradient(ellipse_75%_65%_at_50%_20%,black,transparent)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,transparent,var(--background))]"
-      />
-      <div
-        aria-hidden="true"
-        className="animate-nx-drift pointer-events-none absolute -top-24 end-[8%] size-72 rounded-full bg-teal/20 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="animate-nx-drift pointer-events-none absolute top-40 -start-20 size-80 rounded-full bg-foreground/5 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="animate-nx-drift pointer-events-none absolute -bottom-24 end-[12%] size-80 rounded-full bg-blue/[0.07] blur-3xl"
-      />
-
-      <div className="relative mx-auto grid w-full max-w-6xl gap-14 px-4 pt-16 pb-20 sm:px-6 md:grid-cols-[1.02fr_0.98fr] md:items-center md:gap-10 md:pt-24 md:pb-28 lg:gap-16">
-        {/* Copy — entrance choreography: chip → headline → line → CTAs → trust */}
-        <div className="flex flex-col items-start gap-7">
-          <span className="mkt-enter inline-flex h-8 items-center gap-2.5 rounded-full border border-border bg-background/70 px-3.5 backdrop-blur">
-            <span aria-hidden="true" className="size-2 rounded-full bg-teal shadow-[0_0_8px_var(--teal)]" />
-            <span
-              className={cn(
-                "text-muted-foreground",
-                isAr
-                  ? "font-arabic text-xs font-semibold"
-                  : "font-mono text-[11px] font-medium uppercase tracking-[0.16em]"
-              )}
-            >
-              {copy.heroChip[lang]}
-            </span>
-          </span>
-
-          <h1
-            id="hero-title"
-            className={cn(
-              "mkt-enter [animation-delay:70ms] max-w-2xl text-balance font-semibold text-[clamp(2.5rem,5.2vw,4.5rem)]",
-              isAr
-                ? "font-arabic font-bold leading-[1.2]"
-                : "tracking-display leading-[1.04]"
-            )}
-          >
-            {copy.heroTitle[lang]}
-          </h1>
-
-          <p
-            className={cn(
-              "mkt-enter [animation-delay:140ms] max-w-xl text-lg leading-relaxed text-muted-foreground md:text-xl",
-              isAr && "font-arabic"
-            )}
-          >
-            {copy.heroSub[lang]}
-          </p>
-
-          <div className="mkt-enter [animation-delay:210ms] flex flex-wrap items-center gap-3">
-            <Button
-              asChild
-              className="press h-11 rounded-lg px-5 text-sm font-medium shadow-sm"
-            >
-              <Link href="/app" className="group/cta">
-                {copy.heroCtaPrimary[lang]}
-                <ArrowRight
-                  className="size-4 transition-transform duration-200 group-hover/cta:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover/cta:-translate-x-0.5"
-                  aria-hidden="true"
-                />
-              </Link>
-            </Button>
-            <Button
-              asChild
-              variant="ghost"
-              className="h-11 rounded-lg border border-border bg-background/60 px-5 text-sm font-medium backdrop-blur hover:bg-muted"
-            >
-              <a href="#how-it-works" className="group/cta">
-                {copy.heroCtaSecondary[lang]}
-                <ArrowDown
-                  className="size-4 transition-transform duration-200 group-hover/cta:translate-y-0.5"
-                  aria-hidden="true"
-                />
-              </a>
-            </Button>
-          </div>
-
-          {/* Trust chips — plain human promises, not engineering jargon */}
-          <ul className="mkt-enter [animation-delay:280ms] flex flex-wrap items-center gap-2">
-            {TRUST_CHIPS.map((chip) => {
-              const Icon = TRUST_ICONS[chip.icon];
-              return (
-                <li
-                  key={chip.icon}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-background/60 px-3 text-xs font-medium text-muted-foreground backdrop-blur"
-                >
-                  <Icon className="size-3.5 text-teal" aria-hidden="true" />
-                  <span className={cn(isAr && "font-arabic")}>
-                    {chip.label[lang]}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-
-        {/* Visual — floating layered composition with pointer parallax */}
-        <div
-          className="mkt-enter [animation-delay:350ms] relative mx-auto w-full max-w-[30rem]"
-          onMouseMove={onPointerMove}
-          onMouseLeave={onPointerLeave}
-        >
-          <ParallaxLayer
-            enabled={parallax}
-            x={glowX}
-            y={glowY}
-            className="absolute -inset-8 -z-10"
-          >
+      <div className="mx-auto w-full max-w-6xl">
+        {/* ---- The Midnight Majlis horizon band ---- */}
+        <div className="horizon-band relative overflow-hidden rounded-3xl">
+          {/* Band-local atmosphere: drifting glow orbs + top sheen (decorative) */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+            <div className="animate-nx-drift absolute -top-32 end-[4%] size-[26rem] rounded-full bg-teal/25 blur-3xl" />
             <div
-              aria-hidden="true"
-              className="h-full w-full rounded-full bg-[radial-gradient(circle_at_60%_30%,var(--teal),transparent_55%)] opacity-20 blur-2xl"
+              className="animate-nx-drift absolute -bottom-44 -start-[10%] size-[30rem] rounded-full bg-blue/20 blur-3xl"
+              style={{ animationDelay: "-8s" }}
             />
-          </ParallaxLayer>
-
-          {/* Floating human-confirmation chip */}
-          <ParallaxLayer
-            enabled={parallax}
-            x={chipX}
-            y={chipY}
-            className="absolute -top-5 end-6 z-10 hidden sm:block"
-          >
-            <div className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium shadow-md">
-              <ShieldCheck className="size-3.5 text-teal" aria-hidden="true" />
-              <span className={cn(isAr && "font-arabic")}>
-                {copy.visConfirmChip[lang]}
-              </span>
-            </div>
-          </ParallaxLayer>
-
-          {/* Step 1 — the WhatsApp voice note arrives */}
-          <ParallaxLayer enabled={parallax} x={chatX} y={chatY}>
-            <div className="rounded-3xl border border-border bg-card/90 shadow-[0_24px_60px_-24px_var(--foreground-alpha,rgba(0,0,0,0.35))] backdrop-blur">
-              <MockupHeader title={copy.visChatTitle[lang]}>
-                <IllustrativeTag />
-              </MockupHeader>
-              <div className="flex flex-col gap-3 p-4">
-                <div className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-background font-arabic text-[11px] font-semibold text-muted-foreground"
-                  >
-                    س
-                  </span>
-                  <span
-                    className={cn("text-xs text-muted-foreground", isAr && "font-arabic")}
-                  >
-                    {copy.visChatGroup[lang]}
-                  </span>
-                </div>
-                <VoiceNoteBubble />
-              </div>
-            </div>
-          </ParallaxLayer>
-
-          {/* Connector pulse — the message flows down into the product */}
-          <div
-            aria-hidden="true"
-            className="relative mx-auto h-12 w-px bg-border"
-          >
-            <span className="animate-nx-ride-y absolute left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-teal shadow-[0_0_10px_var(--teal)]" />
+            <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
           </div>
 
-          {/* Step 2 — the structured opportunity, with a match */}
-          <ParallaxLayer
-            enabled={parallax}
-            x={oppX}
-            y={oppY}
-            className="md:ms-10 md:max-w-[94%]"
-          >
-            <div
-              role="img"
-              aria-label={`${copy.visOppTitle[lang]}: ${copy.visOppName[lang]} — ${copy.visMatchLine[lang]}`}
-              className="rounded-3xl border border-border bg-card p-4 shadow-[0_24px_60px_-24px_var(--foreground-alpha,rgba(0,0,0,0.35))]"
-            >
-              <div className="flex items-center justify-between gap-2">
+          <div className="relative grid gap-14 px-5 py-12 sm:px-10 sm:py-16 md:grid-cols-[1.02fr_0.98fr] md:items-center md:gap-10 md:px-12 md:py-20 lg:gap-16 lg:px-16">
+            {/* Copy — entrance choreography: badge → headline → line → CTAs → trust */}
+            <div className="flex flex-col items-start gap-7">
+              <span className="mkt-enter inline-flex h-8 items-center gap-2.5 rounded-full border border-white/15 bg-white/10 px-3.5 backdrop-blur">
+                <span
+                  aria-hidden="true"
+                  className="size-2 rounded-full bg-teal-soft shadow-[0_0_8px_var(--teal)]"
+                />
                 <span
                   className={cn(
-                    "text-[11px] font-medium text-muted-foreground",
-                    isAr ? "font-arabic" : "font-mono uppercase tracking-[0.14em]"
+                    "text-white/70",
+                    isAr
+                      ? "font-arabic text-xs font-semibold"
+                      : "font-mono text-[11px] font-medium uppercase tracking-[0.16em]"
                   )}
                 >
-                  {copy.visOppTitle[lang]}
+                  {copy.heroChip[lang]}
+                </span>
+              </span>
+
+              <h1
+                id="hero-title"
+                className={cn(
+                  "mkt-enter [animation-delay:80ms] max-w-2xl text-balance text-white",
+                  isAr
+                    ? "font-arabic text-[clamp(2.375rem,4.8vw,4rem)] font-bold leading-[1.2]"
+                    : "font-display text-[clamp(2.875rem,6vw,5.25rem)] leading-[1.04] tracking-display"
+                )}
+              >
+                {/* The headline with its one dressed word — an italic serif
+                    accent (English) / tinted emphasis (Arabic, never slanted).
+                    Falls back to the plain string if the accent is missing. */}
+                {(() => {
+                  const title = copy.heroTitle[lang];
+                  const accent = copy.heroTitleAccent[lang];
+                  const at = title.indexOf(accent);
+                  if (at === -1 || accent.length === 0) return title;
+                  return (
+                    <>
+                      {title.slice(0, at)}
+                      <em
+                        className={cn(
+                          "text-teal-soft",
+                          isAr ? "not-italic" : "italic"
+                        )}
+                      >
+                        {accent}
+                      </em>
+                      {title.slice(at + accent.length)}
+                    </>
+                  );
+                })()}
+              </h1>
+
+              <p
+                className={cn(
+                  "mkt-enter [animation-delay:160ms] max-w-lg text-pretty text-base leading-relaxed text-white/75 sm:text-lg md:text-xl",
+                  isAr && "font-arabic"
+                )}
+              >
+                {copy.heroSub[lang]}
+              </p>
+
+              <div className="mkt-enter [animation-delay:240ms] flex flex-wrap items-center gap-3">
+                <Button
+                  asChild
+                  className="press h-12 rounded-lg bg-teal px-6 text-sm font-semibold text-navy shadow-[0_8px_24px_-8px_rgb(54_183_160_/_0.55)] hover:bg-teal/90"
+                >
+                  <Link href="/app" className="group/cta">
+                    {copy.heroCtaPrimary[lang]}
+                    <ArrowRight
+                      className="size-4 transition-transform duration-200 group-hover/cta:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover/cta:-translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="ghost"
+                  className="h-12 rounded-lg border border-white/20 bg-white/5 px-6 text-sm font-medium text-white backdrop-blur hover:bg-white/10 hover:text-white"
+                >
+                  <a href="#how-it-works" className="group/cta">
+                    {copy.heroCtaSecondary[lang]}
+                    <ArrowDown
+                      className="size-4 transition-transform duration-200 group-hover/cta:translate-y-0.5"
+                      aria-hidden="true"
+                    />
+                  </a>
+                </Button>
+              </div>
+
+              {/* Trust promises — one quiet inline line, not a third CTA tier:
+                  no pill chrome, no separator furniture, whisper-weight ink. */}
+              <ul className="mkt-enter [animation-delay:320ms] flex flex-wrap items-center gap-x-4 gap-y-2">
+                {TRUST_CHIPS.map((chip) => {
+                  const Icon = TRUST_ICONS[chip.icon];
+                  return (
+                    <li
+                      key={chip.icon}
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-white/70"
+                    >
+                      <Icon className="size-3 shrink-0 text-teal-soft/90" aria-hidden="true" />
+                      <span className={cn(isAr && "font-arabic")}>
+                        {chip.label[lang]}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            {/* Visual — floating glass composition with pointer parallax.
+                Entrance is staged per layer: chat tile → flow connector →
+                opportunity tile → human-confirmation chip. */}
+            <div
+              className="relative mx-auto w-full max-w-[30rem]"
+              onMouseMove={onPointerMove}
+              onMouseLeave={onPointerLeave}
+            >
+              <ParallaxLayer
+                enabled={parallax}
+                x={glowX}
+                y={glowY}
+                className="absolute -inset-8 -z-10"
+              >
+                <div
+                  aria-hidden="true"
+                  className="h-full w-full rounded-full bg-[radial-gradient(circle_at_60%_30%,rgb(54_183_160/0.4),transparent_60%)] opacity-50 blur-2xl"
+                />
+              </ParallaxLayer>
+
+              {/* Step 1 — the WhatsApp voice note arrives */}
+              <ParallaxLayer enabled={parallax} x={chatX} y={chatY}>
+                <div className="mkt-enter [animation-delay:420ms] glass-tile rounded-2xl p-4 shadow-[0_24px_60px_-24px_rgb(4_10_20/0.8)]">
+                  <div className="mb-3 flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+                    <div className="flex items-center gap-3">
+                      <span className="flex items-center gap-1.5" aria-hidden="true">
+                        <span className="size-2 rounded-full bg-white/25" />
+                        <span className="size-2 rounded-full bg-white/25" />
+                        <span className="size-2 rounded-full bg-teal/60" />
+                      </span>
+                      <span
+                        className={cn(
+                          "text-[11px] font-medium text-white/75",
+                          isAr
+                            ? "font-arabic"
+                            : "font-mono uppercase tracking-[0.14em]"
+                        )}
+                      >
+                        {copy.visChatTitle[lang]}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="flex size-7 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 font-arabic text-[11px] font-semibold text-white/70"
+                      >
+                        س
+                      </span>
+                      <span
+                        className={cn("text-xs text-white/70", isAr && "font-arabic")}
+                      >
+                        {copy.visChatGroup[lang]}
+                      </span>
+                    </div>
+                    <BandVoiceBubble />
+                  </div>
+                </div>
+              </ParallaxLayer>
+
+              {/* Flow connector — the message passes through the point of
+                  understanding: a glass node on the line, pulse riding through */}
+              <div
+                aria-hidden="true"
+                className="mkt-enter [animation-delay:540ms] relative mx-auto flex h-14 w-px justify-center bg-white/30"
+              >
+                <span className="animate-nx-ride-y absolute left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-teal-soft shadow-[0_0_10px_var(--teal)]" />
+                <span className="absolute left-1/2 top-1/2 z-10 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-navy/80 backdrop-blur">
+                  <Sparkles className="size-3 text-teal-soft" />
                 </span>
               </div>
-              <p className="mt-1.5 text-sm font-medium text-foreground">
-                {copy.visOppName[lang]}
-              </p>
-              <dl className="mt-3 grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-0.5">
-                  <dt
-                    className={cn(
-                      "text-[10px] text-muted-foreground",
-                      isAr ? "font-arabic" : "uppercase tracking-[0.12em]"
-                    )}
-                  >
-                    {copy.visBudget[lang]}
-                  </dt>
-                  <dd className="tnum text-sm font-semibold text-foreground">
-                    {copy.visBudgetValue[lang]}
-                  </dd>
-                </div>
-                <div className="flex flex-col gap-0.5">
-                  <dt
-                    className={cn(
-                      "text-[10px] text-muted-foreground",
-                      isAr ? "font-arabic" : "uppercase tracking-[0.12em]"
-                    )}
-                  >
-                    {copy.visTiming[lang]}
-                  </dt>
-                  <dd className="text-sm font-semibold text-foreground">
-                    {copy.visTimingValue[lang]}
-                  </dd>
-                </div>
-              </dl>
-              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-teal/30 bg-teal/5 p-3">
-                <div className="flex flex-col gap-0.5">
-                  <span className="flex items-center gap-2">
-                    <span className="tnum text-sm font-semibold text-foreground">
-                      {copy.visMatchBadge[lang]}
+
+              {/* Step 2 — the structured opportunity, with a match */}
+              <ParallaxLayer
+                enabled={parallax}
+                x={oppX}
+                y={oppY}
+                className="relative md:ms-10 md:max-w-[94%]"
+              >
+                {/* Floating human-confirmation chip — anchored to the
+                    opportunity it refers to, overlapping its lower corner */}
+                <ParallaxLayer
+                  enabled={parallax}
+                  x={chipX}
+                  y={chipY}
+                  className="absolute -bottom-6 -start-4 z-10 hidden sm:block"
+                >
+                  <div className="mkt-enter [animation-delay:760ms] mkt-float flex items-center gap-2 rounded-full border border-white/20 bg-navy/80 px-3 py-1.5 text-xs font-medium text-white shadow-[0_12px_32px_-12px_rgb(4_10_20/0.9)] backdrop-blur">
+                    <ShieldCheck className="size-3.5 text-teal-soft" aria-hidden="true" />
+                    <span className={cn(isAr && "font-arabic")}>
+                      {copy.visConfirmChip[lang]}
                     </span>
+                  </div>
+                </ParallaxLayer>
+                <div
+                  role="img"
+                  aria-label={`${copy.visOppTitle[lang]}: ${copy.visOppName[lang]} — ${copy.visMatchLine[lang]}`}
+                  className="mkt-enter [animation-delay:620ms] glass-tile rounded-2xl p-4 shadow-[0_24px_60px_-24px_rgb(4_10_20/0.8)]"
+                >
+                  <div className="flex items-center justify-between gap-2">
                     <span
-                      className={cn("text-xs font-medium text-foreground", isAr && "font-arabic")}
+                      className={cn(
+                        "text-[11px] font-medium text-white/65",
+                        isAr ? "font-arabic" : "font-mono uppercase tracking-[0.14em]"
+                      )}
                     >
-                      {copy.visMatchLine[lang]}
+                      {copy.visOppTitle[lang]}
                     </span>
-                  </span>
-                  <span className={cn("text-[11px] text-muted-foreground", isAr && "font-arabic")}>
-                    {copy.visMatchWhy[lang]}
-                  </span>
+                    <BandSampleTag />
+                  </div>
+                  <p className="mt-1.5 text-sm font-medium text-white">
+                    {copy.visOppName[lang]}
+                  </p>
+                  <dl className="mt-3 grid grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-0.5">
+                      <dt
+                        className={cn(
+                          "text-[10px] text-white/60",
+                          isAr ? "font-arabic" : "uppercase tracking-[0.12em]"
+                        )}
+                      >
+                        {copy.visBudget[lang]}
+                      </dt>
+                      <dd className="tnum text-sm font-semibold text-white">
+                        {copy.visBudgetValue[lang]}
+                      </dd>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <dt
+                        className={cn(
+                          "text-[10px] text-white/60",
+                          isAr ? "font-arabic" : "uppercase tracking-[0.12em]"
+                        )}
+                      >
+                        {copy.visTiming[lang]}
+                      </dt>
+                      <dd className="text-sm font-semibold text-white">
+                        {copy.visTimingValue[lang]}
+                      </dd>
+                    </div>
+                  </dl>
+                  <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-teal/30 bg-teal/15 p-3">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="flex items-center gap-2">
+                        <span className="tnum text-sm font-semibold text-white">
+                          {copy.visMatchBadge[lang]}
+                        </span>
+                        <span
+                          className={cn("text-xs font-medium text-white", isAr && "font-arabic")}
+                        >
+                          {copy.visMatchLine[lang]}
+                        </span>
+                      </span>
+                      <span className={cn("text-xs text-white/70", isAr && "font-arabic")}>
+                        {copy.visMatchWhy[lang]}
+                      </span>
+                    </div>
+                    <ArrowUpRight
+                      className="size-4 shrink-0 text-teal-soft"
+                      aria-hidden="true"
+                    />
+                  </div>
                 </div>
-                <ArrowUpRight
-                  className="size-4 shrink-0 text-teal"
-                  aria-hidden="true"
-                />
-              </div>
+              </ParallaxLayer>
             </div>
-          </ParallaxLayer>
+          </div>
         </div>
       </div>
     </section>

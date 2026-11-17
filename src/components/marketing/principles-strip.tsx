@@ -34,10 +34,17 @@ const PRINCIPLES: ReadonlyArray<{ icon: LucideIcon; title: Bi; line: Bi }> = [
   },
 ];
 
+/** Editorial index numerals — digits are language-neutral. */
+const PRINCIPLE_NUMBERS = ["01", "02", "03", "04"] as const;
+
 /**
- * Four working principles in one quiet strip — no heading, no theatrics.
- * Fully bilingual: titles/lines come from ./copy, Arabic drops the English
- * tracking-tight, and the Reveal itself is the <li> so cards stretch evenly.
+ * Four working principles as one editorial index strip — no cards, no
+ * theatrics. A full-width top hairline anchors the strip beneath the hero
+ * band; columns are separated by logical (inline-start) hairlines on
+ * desktop, each entry opened by a mono numeral, a rule and the icon. Hover
+ * tints the numeral teal and stretches the entry rule (transform-only).
+ * The Reveal is the <li> so entries stretch evenly; stagger keeps the
+ * cascade tight. Fully bilingual via ./copy.
  */
 export function PrinciplesStrip() {
   const { lang, isAr } = useLang();
@@ -45,33 +52,55 @@ export function PrinciplesStrip() {
   return (
     <section aria-label="NEXORA" className="relative">
       <div className="mx-auto w-full max-w-6xl px-4 pb-4 sm:px-6 md:px-8">
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="grid grid-cols-1 gap-8 border-t border-border/70 pt-9 sm:grid-cols-2 sm:gap-x-10 lg:grid-cols-4 lg:gap-x-0 lg:gap-y-0">
           {PRINCIPLES.map((principle, index) => (
-            <Reveal key={principle.title.en} as="li" delay={staggerCards(index)}>
-              <div className="group surface-card surface-card-hover flex h-full items-start gap-3 rounded-2xl bg-card/60 p-4 backdrop-blur">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-background text-foreground [&_svg]:size-4">
-                  <principle.icon aria-hidden="true" />
+            <Reveal
+              key={principle.title.en}
+              as="li"
+              delay={staggerCards(index)}
+              className={cn(
+                "group flex flex-col gap-3",
+                // Logical inline-start hairline separators on wide screens.
+                "lg:border-s lg:border-border lg:ps-6 lg:first:border-s-0 lg:first:ps-0",
+                // Mid tier: 2×2 grid, hairline only on the inline-start column.
+                "sm:[&:nth-child(2n)]:border-s sm:[&:nth-child(2n)]:border-border sm:[&:nth-child(2n)]:ps-6",
+                "lg:[&:nth-child(2n)]:ps-6"
+              )}
+            >
+              <div className="flex items-center gap-3">
+                <span
+                  className={cn(
+                    "tnum font-mono text-[11px] font-medium text-muted-foreground/70 transition-colors duration-300 group-hover:text-teal-strong"
+                  )}
+                >
+                  {PRINCIPLE_NUMBERS[index]}
                 </span>
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span
-                    className={cn(
-                      "text-sm font-medium text-foreground",
-                      !isAr && "tracking-tight",
-                      isAr && "font-arabic"
-                    )}
-                  >
-                    {principle.title[lang]}
-                  </span>
-                  <span
-                    className={cn(
-                      "text-xs leading-relaxed text-muted-foreground",
-                      isAr && "font-arabic"
-                    )}
-                  >
-                    {principle.line[lang]}
-                  </span>
-                </span>
+                <span
+                  aria-hidden="true"
+                  className="hairline w-8 shrink-0 transition-transform duration-300 ease-out ltr:origin-left rtl:origin-right group-hover:scale-x-[1.5]"
+                />
+                <principle.icon
+                  aria-hidden="true"
+                  className="size-4 text-teal-strong"
+                />
               </div>
+              <h3
+                className={cn(
+                  "text-sm font-semibold text-foreground",
+                  !isAr && "tracking-tight",
+                  isAr && "font-arabic"
+                )}
+              >
+                {principle.title[lang]}
+              </h3>
+              <p
+                className={cn(
+                  "text-[13px] leading-relaxed text-muted-foreground",
+                  isAr && "font-arabic"
+                )}
+              >
+                {principle.line[lang]}
+              </p>
             </Reveal>
           ))}
         </ul>

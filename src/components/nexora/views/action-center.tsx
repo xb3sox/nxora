@@ -7,8 +7,8 @@ import { api, type TaskRow } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { DURATIONS_S, EASINGS, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
-import { PriorityBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Segmented, priorityLabels } from "../shared";
-import { ProgressRing, Stagger, StaggerItem } from "../motion-primitives";
+import { PriorityBadge, LoadingRows, ErrorState, EmptyState, Segmented, priorityLabels } from "../shared";
+import { ProgressRing, CountUp, Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,12 +20,17 @@ import { Plus, ListChecks, CircleDashed, CheckCircle2, CheckSquare, Check, Clock
 /* ---------------- local bilingual strings (view-scoped) ---------------- */
 
 const L = {
+  headerEyebrow: { en: "Follow-through", ar: "المتابعة والإنجاز" },
   doneWord: { en: "done", ar: "منجزة" },
   tasksWord: { en: "tasks", ar: "مهام" },
   completedRatio: { en: "Completion", ar: "الإنجاز" },
   allCaughtUp: { en: "All caught up — nothing open.", ar: "لا مهام مفتوحة — كل شيء منجز." },
   overdueChip: { en: "Overdue", ar: "متأخرة" },
   dueSoonChip: { en: "Due soon", ar: "تستحق قريبًا" },
+  rhythmAria: {
+    en: "Open tasks by due rhythm: overdue, due soon, and no due date.",
+    ar: "المهام المفتوحة حسب موعد الاستحقاق: متأخرة، تستحق قريبًا، وبلا موعد.",
+  },
 } as const;
 
 function lt(map: (typeof L)[keyof typeof L], lang: "en" | "ar"): string {
@@ -53,12 +58,22 @@ function TaskCheckbox({ checked, onToggle, label }: { checked: boolean; onToggle
       aria-label={label}
       onClick={onToggle}
       className={cn(
-        "press grid size-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+        "press relative grid size-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
         checked
           ? "border-teal bg-teal text-teal-foreground"
           : "border-border bg-background hover:border-muted-foreground/60"
       )}
     >
+      {/* one-shot settle ripple on completion */}
+      {checked && safe && (
+        <motion.span
+          aria-hidden
+          className="absolute inset-0 rounded-[5px] ring-2 ring-teal"
+          initial={{ opacity: 0.55, scale: 1 }}
+          animate={{ opacity: 0, scale: 1.9 }}
+          transition={{ duration: DURATIONS_S.slow, ease: EASINGS.exit }}
+        />
+      )}
       {checked &&
         (safe ? (
           <motion.span
@@ -86,8 +101,17 @@ function DueChip({ task, now, lang }: { task: TaskRow; now: number; lang: "en" |
     month: "short",
     day: "numeric",
   });
+  // Living rhythm: relative voice for open items ("tomorrow" / "بعد ٣ أيام"),
+  // absolute date kept as the tooltip anchor.
+  const rtf = new Intl.RelativeTimeFormat(lang === "ar" ? "ar" : "en", { numeric: "auto" });
+  const diffMs = dueTime - now;
+  const rel =
+    Math.abs(diffMs) < 48 * 3600000
+      ? rtf.format(Math.round(diffMs / 3600000), "hour")
+      : rtf.format(Math.round(diffMs / 86400000), "day");
   return (
     <span
+      title={date}
       className={cn(
         "tnum inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-medium",
         overdue
@@ -96,7 +120,7 @@ function DueChip({ task, now, lang }: { task: TaskRow; now: number; lang: "en" |
       )}
     >
       {overdue ? <CalendarX className="h-3 w-3" aria-hidden /> : <Clock className="h-3 w-3" aria-hidden />}
-      {overdue ? lt(L.overdueChip, lang) : date}
+      {overdue ? lt(L.overdueChip, lang) : rel}
     </span>
   );
 }
@@ -104,6 +128,7 @@ function DueChip({ task, now, lang }: { task: TaskRow; now: number; lang: "en" |
 export function ActionCenterView() {
   const { lang, user } = useNexora();
   const t = makeT(lang);
+  const safe = useMotionSafe();
   const { toast } = useToast();
   const [tasks, setTasks] = React.useState<TaskRow[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -176,37 +201,92 @@ export function ActionCenterView() {
   const later = open.filter((tk) => !tk.dueAt);
   const done = visible.filter((tk) => tk.status === "DONE");
 
+  // Due-time rhythm across ALL open tasks (independent of the filter).
+  const openAll = all.filter((tk) => tk.status === "OPEN");
+  const overdueAll = openAll.filter((tk) => tk.dueAt && new Date(tk.dueAt).getTime() < now);
+  const dueSoonAll = openAll.filter((tk) => tk.dueAt && new Date(tk.dueAt).getTime() >= now);
+  const laterAll = openAll.filter((tk) => !tk.dueAt);
+  const rhythmSegments = [
+    { count: overdueAll.length, className: "bg-destructive/70" },
+    { count: dueSoonAll.length, className: "bg-amber/70" },
+    { count: laterAll.length, className: "bg-blue/45" },
+  ].filter((s) => s.count > 0);
+
   return (
     <div className="p-4 md:p-6 max-w-[900px]">
-      <SectionTitle
-        title={t("actionCenter")}
-        sub={t("followUps")}
-        action={
-          <Button size="sm" className="press h-8 gap-1.5 text-[12.5px]" onClick={() => setDialogOpen(true)}>
-            <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newTask")}
-          </Button>
-        }
-      />
+      <header className="flex items-end justify-between gap-4 border-b border-border/70 pb-4">
+        <div className="min-w-0">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-teal-strong">{lt(L.headerEyebrow, lang)}</p>
+          <h1 className="font-display tracking-display mt-1.5 text-[28px] font-semibold leading-[1.05]">{t("actionCenter")}</h1>
+          <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{t("followUps")}</p>
+        </div>
+        <Button size="sm" className="press h-8 shrink-0 gap-1.5 text-[12.5px]" onClick={() => setDialogOpen(true)}>
+          <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newTask")}
+        </Button>
+      </header>
 
-      {/* Completion ratio — computed from the loaded task list only */}
+      {/* Completion ratio + due-time rhythm — computed from the loaded task list only */}
       {!loading && !error && all.length > 0 && (
-        <div className="surface-card mt-4 flex items-center gap-4 rounded-xl bg-card px-4 py-3">
-          <ProgressRing
-            value={ratio}
-            size={42}
-            strokeWidth={4}
-            color={overdue.length > 0 ? "var(--amber)" : "var(--teal)"}
-            label={`${doneAll} / ${all.length} — ${ratio}%`}
-          >
-            <span className="tnum text-[10.5px] font-semibold">{ratio}%</span>
-          </ProgressRing>
-          <div className="min-w-0">
-            <p className="text-[10.5px] font-medium uppercase tracking-[0.12em] text-muted-foreground">{lt(L.completedRatio, lang)}</p>
-            <p className="tnum mt-0.5 text-[14.5px] font-semibold">
-              {doneAll} {lang === "ar" ? "من" : "of"} {all.length} {lt(L.tasksWord, lang)} {lt(L.doneWord, lang)}
-            </p>
-            {open.length === 0 && <p className="mt-0.5 text-[11px] text-teal-strong">{lt(L.allCaughtUp, lang)}</p>}
+        <div className="surface-card mt-4 rounded-xl bg-card px-4 py-3.5">
+          <div className="flex items-center gap-4">
+            <ProgressRing
+              value={ratio}
+              size={42}
+              strokeWidth={4}
+              color={overdueAll.length > 0 ? "var(--amber)" : "var(--teal)"}
+              label={`${doneAll} / ${all.length} — ${ratio}%`}
+            >
+              <CountUp value={ratio} format={(n) => `${Math.round(n)}%`} className="text-[10.5px] font-semibold" />
+            </ProgressRing>
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{lt(L.completedRatio, lang)}</p>
+              <p className="tnum mt-0.5 text-[14.5px] font-semibold">
+                {doneAll} {lang === "ar" ? "من" : "of"} {all.length} {lt(L.tasksWord, lang)} {lt(L.doneWord, lang)}
+              </p>
+              {openAll.length === 0 && <p className="mt-0.5 text-[11px] text-teal-strong">{lt(L.allCaughtUp, lang)}</p>}
+            </div>
           </div>
+
+          {openAll.length > 0 && (
+            <div className="mt-3.5 border-t border-border/70 pt-3">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label={lt(L.rhythmAria, lang)}>
+                <div className="flex h-full">
+                  {rhythmSegments.map((s, i) => {
+                    const width = `${(s.count / openAll.length) * 100}%`;
+                    if (!safe) {
+                      return <span key={i} aria-hidden className={cn("h-full", s.className)} style={{ width }} />;
+                    }
+                    return (
+                      <span key={i} aria-hidden className="h-full overflow-hidden" style={{ width }}>
+                        {/* draw-in via scaleX only — origin follows the reading direction */}
+                        <motion.span
+                          className={cn("block h-full", s.className)}
+                          style={{ transformOrigin: lang === "ar" ? "right" : "left" }}
+                          initial={{ scaleX: 0 }}
+                          whileInView={{ scaleX: 1 }}
+                          viewport={{ once: true }}
+                          transition={{ duration: DURATIONS_S.slow, delay: i * 0.09, ease: EASINGS.entrance }}
+                        />
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                {[
+                  { dot: "bg-destructive/70", label: t("overdue"), count: overdueAll.length },
+                  { dot: "bg-amber/70", label: t("dueSoon"), count: dueSoonAll.length },
+                  { dot: "bg-blue/45", label: t("noDueDate"), count: laterAll.length },
+                ].map((s) => (
+                  <span key={s.label} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span aria-hidden className={cn("size-1.5 rounded-full", s.dot)} />
+                    {s.label}
+                    <span className="tnum font-semibold text-foreground/70">{s.count}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -293,10 +373,24 @@ function TaskGroup({ title, tasks, now, onToggle, tone, muted }: {
   muted?: boolean;
 }) {
   const { lang } = useNexora();
+  const safe = useMotionSafe();
   if (tasks.length === 0) return null;
   return (
     <section>
       <div className="mb-2 flex items-center gap-2.5">
+        <span
+          aria-hidden
+          className={cn(
+            "size-1.5 shrink-0 rounded-full",
+            tone === "destructive"
+              ? "bg-destructive motion-safe:animate-pulse"
+              : tone === "warn"
+                ? "bg-amber"
+                : muted
+                  ? "bg-muted-foreground/40"
+                  : "bg-muted-foreground/50"
+          )}
+        />
         <h3
           className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${
             tone === "destructive" ? "text-destructive" : tone === "warn" ? "text-amber-strong" : "text-muted-foreground"
@@ -306,26 +400,55 @@ function TaskGroup({ title, tasks, now, onToggle, tone, muted }: {
         </h3>
         <div className="hairline flex-1" aria-hidden />
       </div>
-      <Stagger as="ul" className="overflow-hidden rounded-xl border border-border bg-card">
+      {/* Rows hang off the list container (divide-y) so separators do not depend on item-level classes */}
+      <Stagger as="ul" className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border">
         {tasks.map((tk) => {
           const isDone = tk.status === "DONE";
           const related = tk.relatedType ? RELATED_LABELS[tk.relatedType]?.[lang] ?? tk.relatedType : null;
           return (
-            <StaggerItem key={tk.id} as="li" className="border-b border-border last:border-b-0">
+            <StaggerItem key={tk.id} as="li">
               <div
                 className={cn(
-                  "group/row flex items-center gap-3 px-3.5 py-2.5 transition-colors duration-200 hover:bg-muted/50",
+                  "group/row relative flex items-center gap-3 py-2.5 pe-3.5 ps-4 transition-colors duration-200 hover:bg-muted/50",
                   muted && "bg-muted/25"
                 )}
               >
+                {/* due-time spine — the group's rhythm color on the inline start */}
+                {!muted && (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute inset-y-2.5 start-0 w-[2px] rounded-e-full transition-opacity duration-200",
+                      tone === "destructive"
+                        ? "bg-destructive/60 group-hover/row:bg-destructive"
+                        : tone === "warn"
+                          ? "bg-amber/60 group-hover/row:bg-amber"
+                          : "bg-border group-hover/row:bg-muted-foreground/40"
+                    )}
+                  />
+                )}
                 <TaskCheckbox checked={isDone} onToggle={() => onToggle(tk)} label={tk.title} />
                 <p
                   className={cn(
-                    "min-w-0 flex-1 truncate text-[13.5px] transition-colors duration-200",
-                    isDone ? "text-muted-foreground line-through" : "group-hover/row:text-foreground"
+                    "relative min-w-0 flex-1 truncate text-[13.5px] transition-colors duration-200",
+                    isDone
+                      ? safe
+                        ? "text-muted-foreground"
+                        : "text-muted-foreground line-through decoration-muted-foreground/40"
+                      : "group-hover/row:text-foreground"
                   )}
                 >
                   {tk.title}
+                  {/* strike sweep — the satisfying completion draw (motion-safe only) */}
+                  {safe && (
+                    <motion.span
+                      aria-hidden
+                      className="absolute inset-x-0 top-1/2 h-[1.5px] origin-left rounded-full bg-muted-foreground/45 rtl:origin-right"
+                      initial={false}
+                      animate={{ scaleX: isDone ? 1 : 0 }}
+                      transition={{ duration: DURATIONS_S.base, ease: EASINGS.standard }}
+                    />
+                  )}
                 </p>
                 {related && (
                   <span className="hidden shrink-0 items-center gap-1 rounded-full border border-border bg-background/60 px-2 py-0.5 text-[10.5px] text-muted-foreground sm:inline-flex">

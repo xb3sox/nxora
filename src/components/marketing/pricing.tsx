@@ -71,7 +71,7 @@ export function Pricing() {
                     {tier.featured ? (
                       <Badge
                         className={cn(
-                          "rounded-full px-2.5 text-[10px] font-semibold",
+                          "rounded-full border border-teal/40 bg-teal/10 px-2.5 text-[10px] font-semibold text-teal-strong",
                           !isAr && "uppercase tracking-[0.08em]",
                           isAr && "font-arabic"
                         )}

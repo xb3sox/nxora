@@ -57,6 +57,9 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --font-heading: var(--font-sans);
+  /* Display serif stack — Latin via Fraunces, Arabic glyphs fall through to
+     IBM Plex Sans Arabic (per-glyph fallback), data numerals stay tnum-sans. */
+  --font-display: var(--nx-display);
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
@@ -64,6 +67,8 @@
 
 :root {
   --radius: 0.625rem;
+  /* Display family — the editorial voice (hero moments, page titles). */
+  --nx-display: var(--font-fraunces), var(--font-ibm-plex-arabic), var(--font-sans), ui-serif, Georgia, serif;
   /* NEXORA light — Cloud / White / Midnight Navy / Electric Blue / Soft Teal */
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.147 0.004 49.25);
@@ -119,11 +124,12 @@
   --ease-entrance: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   /* ---- Ambient canvas intensities ---- */
-  --nx-canvas-band: 4%;
-  --nx-glow-teal: 5%;
-  --nx-glow-blue: 4%;
+  --nx-canvas-band: 5.5%;
+  --nx-glow-teal: 7%;
+  --nx-glow-blue: 5.5%;
   --nx-glow-violet: 0%; /* violet is AI-context-only; near-top, dark mode only */
   --nx-noise-opacity: 0.025;
+  --nx-dots: 3.5%;
   --nx-shimmer-highlight: 45%;
 }
 
@@ -171,9 +177,10 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.553 0.013 58.071);
   /* Dark ambient canvas — brighter band + the reserved violet field */
-  --nx-canvas-band: 5%;
+  --nx-canvas-band: 7%;
   --nx-glow-violet: 3%;
   --nx-noise-opacity: 0.04;
+  --nx-dots: 5%;
   --nx-shimmer-highlight: 8%;
 }
 
@@ -232,7 +239,9 @@
       radial-gradient(42rem 30rem at 50% -8%, color-mix(in oklab, var(--foreground) var(--nx-canvas-band), transparent) 0%, transparent 62%),
       radial-gradient(46rem 46rem at 10% 6%, rgb(54 183 160 / var(--nx-glow-teal)) 0%, transparent 68%),
       radial-gradient(52rem 52rem at 92% 94%, rgb(56 107 255 / var(--nx-glow-blue)) 0%, transparent 68%),
-      radial-gradient(40rem 40rem at 86% 4%, rgb(139 92 246 / var(--nx-glow-violet)) 0%, transparent 70%);
+      radial-gradient(40rem 40rem at 86% 4%, rgb(139 92 246 / var(--nx-glow-violet)) 0%, transparent 70%),
+      radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--foreground) var(--nx-dots), transparent) 1px, transparent 1.6px);
+    background-size: auto, auto, auto, auto, 22px 22px;
     animation: nx-ambient 26s var(--ease-standard) infinite alternate;
     will-change: transform;
   }
@@ -345,6 +354,59 @@
   }
   .press:active {
     transform: scale(0.985);
+  }
+  /* ---- Horizon band — the NEXORA signature surface. A deep-navy gradient
+     field with teal/blue ambient glows and grain; used for hero moments
+     (Command Center briefing, marketing hero). Content inside is white. */
+  .horizon-band {
+    position: relative;
+    color: rgb(255 255 255 / 0.92);
+    background:
+      radial-gradient(58rem 30rem at 84% -20%, rgb(54 183 160 / 0.18) 0%, transparent 58%),
+      radial-gradient(46rem 26rem at 8% 120%, rgb(56 107 255 / 0.16) 0%, transparent 60%),
+      radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.05) 1px, transparent 1.6px),
+      linear-gradient(132deg, #0c1526 0%, #101b2d 42%, #16273f 100%);
+    background-size: auto, auto, 22px 22px, auto;
+    border: 1px solid rgb(255 255 255 / 0.09);
+    box-shadow:
+      0 24px 56px -28px rgb(16 27 45 / 0.55),
+      inset 0 1px 0 rgb(255 255 255 / 0.08);
+  }
+  .dark .horizon-band {
+    border-color: rgb(255 255 255 / 0.1);
+    background:
+      radial-gradient(58rem 30rem at 84% -20%, rgb(54 183 160 / 0.2) 0%, transparent 58%),
+      radial-gradient(46rem 26rem at 8% 120%, rgb(56 107 255 / 0.18) 0%, transparent 60%),
+      radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.06) 1px, transparent 1.6px),
+      linear-gradient(132deg, #0a111e 0%, #0d1729 44%, #122034 100%);
+    background-size: auto, auto, 22px 22px, auto;
+  }
+  /* Translucent tile for KPIs living inside a horizon band. */
+  .glass-tile {
+    background: rgb(255 255 255 / 0.06);
+    border: 1px solid rgb(255 255 255 / 0.1);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    transition: background var(--motion-base) var(--ease-standard), border-color var(--motion-base) var(--ease-standard), transform var(--motion-base) var(--ease-standard);
+  }
+  .glass-tile:hover {
+    background: rgb(255 255 255 / 0.1);
+    border-color: rgb(255 255 255 / 0.18);
+  }
+  .dark .glass-tile {
+    background: rgb(255 255 255 / 0.07);
+    border-color: rgb(255 255 255 / 0.12);
+  }
+  /* Display voice — editorial serif for hero-level type. Pair with
+     tracking-display and leading-[1.05]. */
+  .font-display {
+    font-family: var(--nx-display);
+    font-optical-sizing: auto;
+  }
+  .font-display .tnum,
+  .font-display.tnum {
+    font-variant-numeric: tabular-nums;
   }
   /* ---- Surface system (NEXORA 3-a) — opt-in, never global ---- */
   .surface-card {

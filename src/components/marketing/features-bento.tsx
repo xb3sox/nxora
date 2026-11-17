@@ -12,6 +12,7 @@ import {
   MessagesSquare,
   Mic,
   Send,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -82,14 +83,15 @@ export function FeaturesBento() {
           eyebrow={copy.featuresEyebrow[lang]}
           title={copy.featuresTitle[lang]}
           description={copy.featuresDesc[lang]}
-          className="pb-12"
+          display
+          className="pb-14"
         />
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-6">
-          {/* A — It listens where you already talk (span 4) */}
-          <Reveal className="lg:col-span-4" delay={staggerCards(0)}>
-            <BentoTile tint={TILE_TINTS.capture}>
-              <div className="flex flex-col gap-5">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {/* A — It listens where you already talk (span 5) */}
+          <Reveal className="lg:col-span-5" delay={staggerCards(0)}>
+            <BentoTile tint={TILE_TINTS.capture} index={1}>
+              <div className="flex h-full flex-col gap-5">
                 <TileHeader
                   tint={TILE_TINTS.capture}
                   icon={<MessagesSquare aria-hidden="true" />}
@@ -103,35 +105,45 @@ export function FeaturesBento() {
                     <ChannelChip key={chip.icon} chip={chip} />
                   ))}
                 </div>
+                {/* The capture pipeline — the product's actual flow: arrives,
+                    understood, confirmed. Icons only, no invented data. */}
+                <div
+                  aria-hidden="true"
+                  className="mt-auto flex items-center gap-3 border-t border-border/70 pt-4 text-muted-foreground/70"
+                >
+                  <Mic className="size-3.5 shrink-0 text-teal" />
+                  <span className="hairline flex-1" />
+                  <Sparkles className="size-3.5 shrink-0 text-blue" />
+                  <span className="hairline flex-1" />
+                  <ShieldCheck className="size-3.5 shrink-0 text-teal" />
+                </div>
               </div>
             </BentoTile>
           </Reveal>
 
-          {/* B — It understands (span 2) */}
-          <Reveal className="lg:col-span-2" delay={staggerCards(1)}>
-            <BentoTile tint={TILE_TINTS.understand}>
+          {/* B — It understands (span 7) */}
+          <Reveal className="lg:col-span-7" delay={staggerCards(1)}>
+            <BentoTile tint={TILE_TINTS.understand} index={2}>
               <div className="flex h-full flex-col gap-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <TileHeader
-                    tint={TILE_TINTS.understand}
-                    icon={<AudioLines aria-hidden="true" />}
-                    title={copy.tileUnderstandTitle[lang]}
-                  />
-                  <IllustrativeTag className="mt-1" />
-                </div>
+                <TileHeader
+                  tint={TILE_TINTS.understand}
+                  icon={<AudioLines aria-hidden="true" />}
+                  title={copy.tileUnderstandTitle[lang]}
+                />
                 <p className={cn("text-sm leading-relaxed text-muted-foreground", isAr && "font-arabic")}>
                   {copy.tileUnderstandCopy[lang]}
                 </p>
-                <div className="mt-auto">
-                  <VoiceNoteBubble />
+                <div className="mt-auto flex flex-col items-start gap-2">
+                  <IllustrativeTag />
+                  <VoiceNoteBubble className="w-full max-w-md" />
                 </div>
               </div>
             </BentoTile>
           </Reveal>
 
-          {/* C — It finds the fit (span 2) */}
-          <Reveal className="lg:col-span-2" delay={staggerCards(2)}>
-            <BentoTile tint={TILE_TINTS.match}>
+          {/* C — It finds the fit (span 5) */}
+          <Reveal className="lg:col-span-5" delay={staggerCards(2)}>
+            <BentoTile tint={TILE_TINTS.match} index={3}>
               <div className="flex h-full flex-col gap-4">
                 <TileHeader
                   tint={TILE_TINTS.match}
@@ -169,18 +181,15 @@ export function FeaturesBento() {
             </BentoTile>
           </Reveal>
 
-          {/* D — Deals stay organized to the end (span 4) */}
-          <Reveal className="lg:col-span-4" delay={staggerCards(3)}>
-            <BentoTile tint={TILE_TINTS.deals}>
+          {/* D — Deals stay organized to the end (span 7) */}
+          <Reveal className="lg:col-span-7" delay={staggerCards(3)}>
+            <BentoTile tint={TILE_TINTS.deals} index={4}>
               <div className="flex flex-col gap-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <TileHeader
-                    tint={TILE_TINTS.deals}
-                    icon={<Handshake aria-hidden="true" />}
-                    title={copy.tileDealsTitle[lang]}
-                  />
-                  <IllustrativeTag className="mt-1" />
-                </div>
+                <TileHeader
+                  tint={TILE_TINTS.deals}
+                  icon={<Handshake aria-hidden="true" />}
+                  title={copy.tileDealsTitle[lang]}
+                />
                 <p className={cn("max-w-lg text-sm leading-relaxed text-muted-foreground", isAr && "font-arabic")}>
                   {copy.tileDealsCopy[lang]}
                 </p>
@@ -189,19 +198,20 @@ export function FeaturesBento() {
                   aria-label={LEDGER_ROWS.map(
                     (row) => `${row.kind[lang]} · ${row.amount[lang]}`
                   ).join(" — ")}
-                  className="flex flex-col overflow-hidden rounded-xl border border-border/70 bg-background"
+                  className="mt-auto flex flex-col overflow-hidden rounded-xl border border-border/70 bg-background"
                 >
                   {LEDGER_ROWS.map((row) => (
                     <LedgerRow key={row.kind.en} row={row} />
                   ))}
                 </div>
+                <IllustrativeTag className="self-start" />
               </div>
             </BentoTile>
           </Reveal>
 
-          {/* E — Ask your network anything (span 3) */}
-          <Reveal className="lg:col-span-3" delay={staggerCards(4)}>
-            <BentoTile tint={TILE_TINTS.ask}>
+          {/* E — Ask your network anything (span 6) */}
+          <Reveal className="lg:col-span-6" delay={staggerCards(4)}>
+            <BentoTile tint={TILE_TINTS.ask} index={5}>
               <div className="flex h-full flex-col gap-5">
                 <TileHeader
                   tint={TILE_TINTS.ask}
@@ -234,9 +244,9 @@ export function FeaturesBento() {
             </BentoTile>
           </Reveal>
 
-          {/* F — Built Arabic-first (span 3) */}
-          <Reveal className="lg:col-span-3" delay={staggerCards(5)}>
-            <BentoTile tint={TILE_TINTS.arabic}>
+          {/* F — Built Arabic-first (span 6) */}
+          <Reveal className="lg:col-span-6" delay={staggerCards(5)}>
+            <BentoTile tint={TILE_TINTS.arabic} index={6}>
               <div className="flex h-full flex-col gap-5">
                 <TileHeader
                   tint={TILE_TINTS.arabic}
@@ -282,9 +292,17 @@ export function FeaturesBento() {
 }
 
 /** Rounded tile shell: shared surface utilities + tinted hover inner glow. */
-function BentoTile({ children, tint }: { children: ReactNode; tint: Tint }) {
+function BentoTile({
+  children,
+  tint,
+  index,
+}: {
+  children: ReactNode;
+  tint: Tint;
+  index: number;
+}) {
   return (
-    <div className="group surface-card surface-card-hover relative h-full overflow-hidden rounded-3xl bg-card p-6">
+    <div className="group surface-card surface-card-hover relative h-full overflow-hidden rounded-3xl bg-card p-6 sm:p-7">
       <div
         aria-hidden="true"
         className={cn(
@@ -292,6 +310,12 @@ function BentoTile({ children, tint }: { children: ReactNode; tint: Tint }) {
           GLOW[tint]
         )}
       />
+      <span
+        aria-hidden="true"
+        className="tnum pointer-events-none absolute end-6 top-6 font-mono text-[11px] font-medium text-muted-foreground/50 transition-colors duration-500 group-hover:text-foreground/40 sm:end-7 sm:top-7"
+      >
+        {String(index).padStart(2, "0")}
+      </span>
       <div className="relative">{children}</div>
     </div>
   );

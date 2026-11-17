@@ -1,0 +1,71 @@
+/**
+ * NEXORA — Deploy-time database provisioning.
+ *
+ * Runs as part of `bun run build` (after `prisma generate`, before `next build`),
+ * so a freshly cloned deployment — where `.env` and `db/*.db` are both
+ * git-ignored — still boots with a complete, seeded database.
+ *
+ * Idempotent and safe to run on any machine:
+ * - Healthy existing DB (users table populated) → left untouched, exit 0.
+ * - Missing, unreadable or empty DB → `prisma db push` + the deterministic
+ *   seeds (prisma/seed.ts, prisma/seed-mission-control.ts) against the
+ *   resolved database URL.
+ *
+ * The URL resolution mirrors src/lib/db.ts: honor DATABASE_URL when set;
+ * otherwise default to an absolute path under the current working directory.
+ * Absolute is deliberate — Prisma resolves relative `file:` URLs against the
+ * schema directory, which differs between local dev and the build step.
+ */
+import { execSync } from "node:child_process";
+import { existsSync, mkdirSync } from "node:fs";
+import path from "node:path";
+
+const cwd = process.cwd();
+const dbDir = path.join(cwd, "db");
+const dbFile = path.join(dbDir, "custom.db");
+const url = process.env.DATABASE_URL ?? `file:${dbFile}`;
+
+/** Count users; null = client not generated or DB structurally unreadable. */
+async function userCount(): Promise<number | null> {
+  try {
+    const mod = await import("@prisma/client");
+    const prisma = new mod.PrismaClient({ datasourceUrl: url, log: [] });
+    try {
+      return await prisma.user.count();
+    } finally {
+      await prisma.$disconnect().catch(() => undefined);
+    }
+  } catch {
+    return null;
+  }
+}
+
+async function main(): Promise<void> {
+  if (!existsSync(dbDir)) mkdirSync(dbDir, { recursive: true });
+
+  const count = await userCount();
+  if (count !== null && count > 0) {
+    console.log(`[provision] database healthy (${count} users) — nothing to do`);
+    return;
+  }
+
+  console.log(
+    `[provision] database missing or empty (users=${count ?? "unreadable"}) — provisioning`,
+  );
+  const env = { ...process.env, DATABASE_URL: url };
+  execSync("bunx prisma db push --accept-data-loss", { stdio: "inherit", env });
+  execSync("bun prisma/seed.ts", { stdio: "inherit", env });
+  execSync("bun prisma/seed-mission-control.ts", { stdio: "inherit", env });
+
+  const after = await userCount();
+  if (after === null || after === 0) {
+    console.error("[provision] FAILED — database still empty after provisioning");
+    process.exit(1);
+  }
+  console.log(`[provision] done — ${after} users seeded at ${url}`);
+}
+
+main().catch((error: unknown) => {
+  console.error("[provision]", error);
+  process.exit(1);
+});

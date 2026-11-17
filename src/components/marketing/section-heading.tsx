@@ -14,6 +14,9 @@ interface SectionHeadingProps {
   align?: "start" | "center";
   /** Editorial index numeral rendered "01"–"09" in mono/.tnum (optional). */
   index?: number;
+  /** Display voice — editorial serif (Fraunces) for signature headings.
+   *  Arabic glyphs fall through to IBM Plex Sans Arabic automatically. */
+  display?: boolean;
   className?: string;
 }
 
@@ -31,6 +34,7 @@ export function SectionHeading({
   description,
   align = "start",
   index,
+  display = false,
   className,
 }: SectionHeadingProps) {
   const { isAr } = useLang();
@@ -74,8 +78,17 @@ export function SectionHeading({
       <h2
         id={id}
         className={cn(
-          "text-3xl font-semibold text-balance sm:text-4xl md:text-[2.75rem]",
-          isAr ? "font-arabic md:leading-[1.3]" : "tracking-display md:leading-[1.15]"
+          "font-semibold text-balance",
+          isAr
+            ? cn(
+                "font-arabic md:leading-[1.3]",
+                display
+                  ? "text-3xl sm:text-4xl md:text-[2.9rem]"
+                  : "text-3xl sm:text-4xl md:text-[2.75rem]"
+              )
+            : display
+              ? "font-display text-4xl leading-[1.12] tracking-display sm:text-5xl md:text-[3.4rem] md:leading-[1.08]"
+              : "text-3xl leading-[1.2] tracking-display sm:text-4xl md:text-[2.75rem] md:leading-[1.15]"
         )}
       >
         {title}

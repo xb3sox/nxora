@@ -99,7 +99,7 @@ function StatValue({ value, prefix }: { value: number; prefix?: string }) {
 
   if (!mounted) {
     return (
-      <span className="tnum font-mono text-4xl font-semibold leading-none tracking-tight text-foreground sm:text-5xl">
+      <span className="tnum font-display text-6xl font-medium leading-none tracking-display text-foreground sm:text-7xl">
         {prefix}
         {value}
       </span>
@@ -109,7 +109,7 @@ function StatValue({ value, prefix }: { value: number; prefix?: string }) {
   return (
     <div
       ref={wrapRef}
-      className="flex items-baseline gap-1 font-mono text-4xl font-semibold leading-none tracking-tight text-foreground sm:text-5xl"
+      className="flex items-baseline gap-1 font-display text-6xl font-medium leading-none tracking-display text-foreground sm:text-7xl"
     >
       {prefix ? (
         <span aria-hidden="true" className="text-muted-foreground">
@@ -140,20 +140,24 @@ export function CapabilityStats() {
           eyebrow={copy.statsEyebrow[lang]}
           title={copy.statsTitle[lang]}
           description={copy.statsDesc[lang]}
-          className="pb-12"
+          display
+          className="pb-14"
         />
 
+        {/* Editorial fact band: each column opens with a hairline + serif
+            numeral — figures in the display voice, notes in the sans voice. */}
         <ul className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-5">
           {STATS.map((stat, index) => (
             <Reveal
               key={stat.label.en}
               delay={staggerCards(index)}
-              className="flex flex-col gap-2.5 lg:border-s lg:border-border/70 lg:ps-6 lg:first:border-s-0 lg:first:ps-0"
+              className="flex flex-col gap-3 lg:border-s lg:border-border/70 lg:ps-6 lg:first:border-s-0 lg:first:ps-0"
               as="li"
             >
+              <span aria-hidden="true" className="hairline w-8" />
               <StatValue value={stat.value} prefix={stat.prefix} />
               <h3
-                className={cn("text-sm font-medium text-foreground", isAr && "font-arabic")}
+                className={cn("mt-1 text-sm font-medium text-foreground", isAr && "font-arabic")}
               >
                 {stat.label[lang]}
               </h3>

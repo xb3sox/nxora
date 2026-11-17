@@ -36,6 +36,9 @@ export const copy = {
   // Grounded in existing copy: pricingDesc ("runs as a private network") + ctaNote ("Riyadh").
   heroChip: { en: "Private business network · Riyadh", ar: "شبكة أعمال خاصة · الرياض" },
   heroTitle: { en: "Your next deal is already in your chats.", ar: "صفقتك القادمة موجودة بالفعل في محادثاتك." },
+  // The one dressed word in the display headline — italic serif (Fraunces) in
+  // English, tinted but never slanted in Arabic (fake italics break the script).
+  heroTitleAccent: { en: "already", ar: "بالفعل" },
   heroSub: {
     en: "NEXORA listens to the WhatsApp groups, voice notes and documents you choose — and quietly turns them into clear opportunities, ready to act on.",
     ar: "نيكسورا يصغي إلى مجموعات واتساب والملاحظات الصوتية والمستندات التي تختارها، ويحوّلها بهدوء إلى فرص واضحة جاهزة للتحرك.",

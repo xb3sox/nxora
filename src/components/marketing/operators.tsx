@@ -24,6 +24,12 @@ const OPERATOR_ICONS: Record<OperatorCard["icon"], LucideIcon> = {
   builder: TerminalSquare,
 };
 
+/** Tinted icon tiles — dealmaker teal, builder blue (consistent with bento). */
+const OPERATOR_TILES: Record<OperatorCard["icon"], string> = {
+  dealmaker: "border-teal/30 bg-teal/10 text-teal-strong",
+  builder: "border-blue/30 bg-blue/10 text-blue",
+};
+
 /**
  * WHO IT'S FOR — the two people NEXORA is built around: the dealmaker whose
  * network lives on WhatsApp, and the builder who checks everything. Small
@@ -42,6 +48,7 @@ export function Operators() {
           eyebrow={copy.operatorsEyebrow[lang]}
           title={copy.operatorsTitle[lang]}
           description={copy.operatorsDesc[lang]}
+          display
           className="pb-12"
         />
 
@@ -50,10 +57,25 @@ export function Operators() {
             const Icon = OPERATOR_ICONS[operator.icon];
             return (
               <Reveal key={operator.title.en} delay={staggerCards(index)}>
-                <Card className="surface-card surface-card-hover h-full rounded-3xl">
+                <Card className="surface-card surface-card-hover relative h-full overflow-hidden rounded-3xl">
+                  {/* Persona accent rule — dealmaker teal / builder blue */}
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute inset-x-0 top-0 h-px bg-gradient-to-r to-transparent rtl:bg-gradient-to-l",
+                      operator.icon === "dealmaker"
+                        ? "from-teal/60"
+                        : "from-blue/60"
+                    )}
+                  />
                   <CardHeader>
                     <div className="flex items-center gap-3">
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-background text-foreground [&_svg]:size-4.5">
+                      <span
+                        className={cn(
+                          "flex size-10 shrink-0 items-center justify-center rounded-xl border [&_svg]:size-4.5",
+                          OPERATOR_TILES[operator.icon]
+                        )}
+                      >
                         <Icon aria-hidden="true" />
                       </span>
                       <div className="flex flex-col gap-0.5">
@@ -97,7 +119,7 @@ export function Operators() {
                       <div className="mt-3 flex items-center gap-3 rounded-xl border border-border/70 bg-background p-3">
                         <VoiceWaveform className="flex-1" />
                         <span
-                          className={cn(microClass(isAr), "shrink-0 text-muted-foreground")}
+                          className={cn(microClass(isAr), "shrink-0 text-foreground/70")}
                         >
                           {copy.chipVoice[lang]}
                         </span>
@@ -108,7 +130,7 @@ export function Operators() {
                           aria-hidden="true"
                           className="size-4 shrink-0 text-teal"
                         />
-                        <span className={cn(microClass(isAr), "text-muted-foreground")}>
+                        <span className={cn(microClass(isAr), "text-foreground/70")}>
                           {copy.youConfirmed[lang]}
                         </span>
                       </div>

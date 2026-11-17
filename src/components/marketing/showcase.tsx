@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowRight, ArrowUpRight, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, ShieldCheck } from "lucide-react";
 
 import { cn } from "cn";
 import { staggerCards } from "@/lib/motion";
@@ -74,10 +74,17 @@ export function Showcase() {
             </div>
           </Reveal>
 
-          {/* Directional connector: down on mobile, inline-end on desktop */}
-          <li aria-hidden="true" className="flex items-center justify-center md:flex-col">
-            <ArrowDown className="size-5 text-muted-foreground md:hidden" />
-            <ArrowRight className="hidden size-5 text-muted-foreground rtl:-scale-x-100 md:block" />
+          {/* Flow conduit: dashed hairline with a teal pulse riding through —
+              vertical on mobile, inline (logical) on desktop. Directional
+              pulse is top→bottom in both axes; the hairline itself is
+              direction-neutral. */}
+          <li
+            aria-hidden="true"
+            className="relative flex items-center justify-center md:flex-col"
+          >
+            <div className="relative h-10 border-s border-dashed border-foreground/25 md:h-14">
+              <span className="animate-nx-ride-y absolute left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-teal shadow-[0_0_8px_var(--teal)]" />
+            </div>
           </li>
 
           {/* (b) What you get — the opportunity card */}
