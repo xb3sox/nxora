@@ -38,65 +38,53 @@ import { AiView } from "./views/ai";
 import { SettingsView } from "./views/settings";
 import { MissionControl } from "@/components/mission-control";
 
-/* ================= Navigation model — grouped "Midnight Majlis" rail ================= */
-
-type AccentKey = "blue" | "teal" | "amber" | "violet" | "muted";
+/* ================= Navigation model — grouped rail ================= */
 
 interface NavItem {
   key: ViewKey;
   icon: React.ComponentType<{ className?: string }>;
   label: { en: string; ar: string };
-  accent: AccentKey;
 }
-
-/** Accent system: leading bar + active icon tile + inline icon text, per section. */
-const ACCENTS: Record<AccentKey, { bar: string; tile: string; text: string }> = {
-  blue: { bar: "bg-blue", tile: "bg-blue/12 text-blue ring-blue/25", text: "text-blue" },
-  teal: { bar: "bg-teal", tile: "bg-teal/12 text-teal-strong ring-teal/25", text: "text-teal-strong" },
-  amber: { bar: "bg-amber", tile: "bg-amber/15 text-amber-strong ring-amber/30", text: "text-amber-strong" },
-  violet: { bar: "bg-violet", tile: "bg-violet/12 text-violet-strong ring-violet/25", text: "text-violet-strong" },
-  muted: { bar: "bg-muted-foreground/60", tile: "bg-foreground/[0.06] text-foreground ring-foreground/10", text: "text-foreground" },
-};
 
 const NAV_GROUPS: Array<{ id: string; label: { en: string; ar: string }; items: NavItem[] }> = [
   {
     id: "workspace",
     label: { en: "Workspace", ar: "مساحة العمل" },
     items: [
-      { key: "command", icon: LayoutDashboard, label: { en: "Command Center", ar: "مركز القيادة" }, accent: "blue" },
-      { key: "inbox", icon: Inbox, label: { en: "Inbox", ar: "صندوق الوارد" }, accent: "teal" },
-      { key: "opportunities", icon: Target, label: { en: "Opportunities", ar: "الفرص" }, accent: "amber" },
+      { key: "command", icon: LayoutDashboard, label: { en: "Command Center", ar: "مركز القيادة" } },
+      { key: "inbox", icon: Inbox, label: { en: "Inbox", ar: "صندوق الوارد" } },
+      { key: "opportunities", icon: Target, label: { en: "Opportunities", ar: "الفرص" } },
     ],
   },
   {
     id: "network",
     label: { en: "Network", ar: "الشبكة" },
     items: [
-      { key: "network", icon: Users, label: { en: "Network", ar: "الشبكة" }, accent: "blue" },
-      { key: "connections", icon: Share2, label: { en: "Connections", ar: "الاتصالات" }, accent: "violet" },
+      { key: "network", icon: Users, label: { en: "Network", ar: "الشبكة" } },
+      { key: "connections", icon: Share2, label: { en: "Connections", ar: "الاتصالات" } },
     ],
   },
   {
     id: "business",
     label: { en: "Business", ar: "الأعمال" },
     items: [
-      { key: "deals", icon: Handshake, label: { en: "Deal Room", ar: "غرفة الصفقات" }, accent: "teal" },
-      { key: "actions", icon: CheckSquare, label: { en: "Action Center", ar: "مركز الإجراءات" }, accent: "amber" },
-      { key: "evidence", icon: ShieldCheck, label: { en: "Evidence", ar: "الأدلة" }, accent: "teal" },
+      { key: "deals", icon: Handshake, label: { en: "Deal Room", ar: "غرفة الصفقات" } },
+      { key: "actions", icon: CheckSquare, label: { en: "Action Center", ar: "مركز الإجراءات" } },
+      { key: "evidence", icon: ShieldCheck, label: { en: "Evidence", ar: "الأدلة" } },
     ],
   },
   {
     id: "intelligence",
     label: { en: "Intelligence", ar: "الذكاء" },
     items: [
-      { key: "ai", icon: Sparkles, label: { en: "Nexora AI", ar: "نيكسورا الذكي" }, accent: "violet" },
+      { key: "ai", icon: Sparkles, label: { en: "Nexora AI", ar: "نيكسورا الذكي" } },
     ],
   },
   {
     id: "system",
     label: { en: "System", ar: "النظام" },
     items: [
-      { key: "settings", icon: Settings, label: { en: "Settings", ar: "الإعدادات" }, accent: "muted" },
+      { key: "settings", icon: Settings, label: { en: "Settings", ar: "الإعدادات" } },
     ],
   },
 ];
@@ -176,18 +164,13 @@ function Sidebar() {
       data-testid="sidebar"
       className="relative hidden md:flex md:w-[64px] lg:w-[232px] md:sticky md:top-0 md:h-screen shrink-0 flex-col border-e border-sidebar-border bg-sidebar text-sidebar-foreground"
     >
-      {/* Subtle vertical gradient — card tone dissolving into the rail surface */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-card/70 to-transparent"
-      />
-      <div className="relative z-10 flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4 lg:px-5">
+      <div className="flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4 lg:px-5">
         <NexoraMark className="h-7 w-7 shrink-0" />
         <span className="hidden lg:block font-semibold tracking-[0.22em] text-[13.5px] text-sidebar-accent-foreground">
           NEXORA
         </span>
       </div>
-      <nav className="relative z-10 flex-1 overflow-y-auto nexora-scroll px-2 py-3 lg:px-2.5" aria-label="Main navigation">
+      <nav className="flex-1 overflow-y-auto nexora-scroll px-2 py-3 lg:px-2.5" aria-label="Main navigation">
         {NAV_GROUPS.map((group, gi) => (
           <div key={group.id}>
             {/* Rail mode: quiet divider instead of the eyebrow */}
@@ -209,7 +192,7 @@ function Sidebar() {
           </div>
         ))}
       </nav>
-      <div className="relative z-10 border-t border-sidebar-border px-3 py-3 lg:px-4">
+      <div className="border-t border-sidebar-border px-3 py-3 lg:px-4">
         {user && (
           <div className="flex items-center justify-center gap-2.5 lg:justify-start">
             <UserAvatar name={user.name} hue={user.hue} size={30} />
@@ -237,7 +220,6 @@ function NavButton({
 }) {
   const safe = useMotionSafe();
   const Icon = item.icon;
-  const accent = ACCENTS[item.accent];
   return (
     <button
       onClick={onSelect}
@@ -254,24 +236,14 @@ function NavButton({
         (safe ? (
           <motion.span
             layoutId="nav-active"
-            className="absolute inset-0 rounded-lg bg-sidebar-accent shadow-sm ring-1 ring-sidebar-border"
+            className="absolute inset-0 rounded-lg bg-sidebar-accent ring-1 ring-sidebar-border"
             transition={springTransition(SPRINGS.soft)}
           />
         ) : (
-          <span className="absolute inset-0 rounded-lg bg-sidebar-accent shadow-sm ring-1 ring-sidebar-border" />
+          <span className="absolute inset-0 rounded-lg bg-sidebar-accent ring-1 ring-sidebar-border" />
         ))}
-      {/* 3px leading accent bar on the inline start, tinted per section */}
-      {active && <span aria-hidden className={cn("absolute -start-px top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full", accent.bar)} />}
-      {/* Icon tile — brightens on hover, takes the accent tint when active */}
-      <span
-        className={cn(
-          "relative z-10 grid size-7 shrink-0 place-items-center rounded-md ring-1 ring-inset transition-colors duration-150",
-          active
-            ? accent.tile
-            : "bg-foreground/[0.03] text-sidebar-foreground/70 ring-foreground/[0.06] group-hover:bg-foreground/[0.07] group-hover:text-sidebar-foreground"
-        )}
-      >
-        <Icon className="h-4 w-4" aria-hidden />
+      <span className="relative z-10 grid size-7 shrink-0 place-items-center">
+        <Icon className={cn("h-4 w-4", active ? "text-primary" : "text-sidebar-foreground/70 group-hover:text-sidebar-accent-foreground")} aria-hidden />
       </span>
       <span className={cn("relative z-10 hidden truncate lg:block", lang === "ar" && "font-arabic")}>
         {item.label[lang]}
@@ -322,14 +294,14 @@ function MobileNav() {
                 (safe ? (
                   <motion.span
                     layoutId="nav-active-mobile"
-                    className="absolute inset-0 rounded-full bg-muted shadow-sm ring-1 ring-border"
+                    className="absolute inset-0 rounded-full bg-muted ring-1 ring-border"
                     transition={springTransition(SPRINGS.snappy)}
                   />
                 ) : (
-                  <span className="absolute inset-0 rounded-full bg-muted shadow-sm ring-1 ring-border" />
+                  <span className="absolute inset-0 rounded-full bg-muted ring-1 ring-border" />
                 ))}
               <span className="relative z-10 flex items-center gap-1.5">
-                <Icon className={cn("h-3.5 w-3.5", active ? ACCENTS[item.accent].text : "opacity-70")} aria-hidden />
+                <Icon className={cn("h-3.5 w-3.5", active ? "text-primary" : "opacity-70")} aria-hidden />
                 {item.label[lang]}
               </span>
             </button>
@@ -401,10 +373,10 @@ function TopBar({ title }: { title: string }) {
 
       <button
         onClick={() => setCmdk(true)}
-        className="group hidden h-9 min-w-0 items-center gap-2 rounded-lg border border-border bg-background/60 px-3 text-[12.5px] text-muted-foreground transition-all duration-200 hover:border-blue/40 hover:bg-background hover:ring-[3px] hover:ring-blue/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:flex sm:max-w-[260px] sm:flex-1"
+        className="group hidden h-9 min-w-0 items-center gap-2 rounded-lg border border-border bg-background/60 px-3 text-[12.5px] text-muted-foreground transition-all duration-200 hover:border-primary/40 hover:bg-background hover:ring-[3px] hover:ring-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:flex sm:max-w-[260px] sm:flex-1"
         aria-label={t("search")}
       >
-        <Search className="h-3.5 w-3.5 transition-colors group-hover:text-blue" aria-hidden />
+        <Search className="h-3.5 w-3.5 transition-colors group-hover:text-primary" aria-hidden />
         <span className="truncate">{t("searchPlaceholder")}</span>
         <kbd className="ms-auto rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium font-tnum">⌘K</kbd>
       </button>
@@ -415,7 +387,7 @@ function TopBar({ title }: { title: string }) {
       <Button
         size="sm"
         onClick={() => setCapture(true)}
-        className="press h-9 gap-1.5 bg-blue text-[12.5px] text-white shadow-sm shadow-blue/25 hover:bg-blue/90"
+        className="press h-9 gap-1.5 bg-primary text-[12.5px] text-white hover:bg-primary/90"
         aria-label={t("quickCapture")}
       >
         <Zap className="h-3.5 w-3.5" aria-hidden />
@@ -428,14 +400,14 @@ function TopBar({ title }: { title: string }) {
             {notifications.length > 0 && (
               <span
                 aria-hidden
-                className="absolute -end-0.5 -top-0.5 hidden h-4 w-4 rounded-full ring-2 ring-blue/30 motion-safe:animate-pulse sm:block"
+                className="absolute -end-0.5 -top-0.5 hidden h-4 w-4 rounded-full ring-2 ring-primary/30 motion-safe:animate-pulse sm:block"
               />
             )}
             <Bell className="h-4 w-4" aria-hidden />
             {notifications.length > 0 && (
               <span
                 aria-hidden
-                className="absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue px-1 text-[9.5px] font-semibold text-white tnum"
+                className="absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9.5px] font-semibold text-white tnum"
               >
                 {notifications.length > 9 ? "9+" : notifications.length}
               </span>
@@ -462,7 +434,7 @@ function TopBar({ title }: { title: string }) {
           <button
             onClick={() => setLang(lang === "en" ? "ar" : "en")}
             aria-label={t("language")}
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/60 px-2.5 text-[11.5px] font-semibold text-muted-foreground transition-colors duration-200 hover:border-blue/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/60 px-2.5 text-[11.5px] font-semibold text-muted-foreground transition-colors duration-200 hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             <Languages className="h-3.5 w-3.5" aria-hidden />
             <span>{lang === "en" ? "عربي" : "EN"}</span>
@@ -543,7 +515,7 @@ function TopBar({ title }: { title: string }) {
   );
 }
 
-/* ================= Sign-in gate — cinematic midnight entrance ================= */
+/* ================= Sign-in gate ================= */
 
 function SignInGate() {
   const { setSession, partners, lang } = useNexora();
@@ -621,36 +593,23 @@ function SignInGate() {
   });
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#101B2D] px-4 dark:bg-background">
-      {/* Ambient gradient mesh — slow drift, disabled by prefers-reduced-motion globally */}
-      <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-32 -end-24 h-96 w-96 rounded-full bg-primary/25 blur-3xl animate-nx-drift" />
-        <div className="absolute -bottom-40 -start-24 h-[28rem] w-[28rem] rounded-full bg-teal/20 blur-3xl" />
-        <div className="absolute top-1/3 start-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-[#8b5cf6]/15 blur-3xl" />
-        {/* Horizon hairline glow */}
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
-      </div>
-      <div className="relative w-full max-w-sm">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center gap-3">
-          <motion.div
-            initial={safe ? { opacity: 0, scale: 0.92, y: 8 } : false}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: DURATIONS_S.slow, ease: EASINGS.entrance }}
-            className="rounded-2xl border border-white/10 bg-white/[0.06] p-3 shadow-2xl shadow-primary/10 backdrop-blur"
-          >
+          <div className="rounded-2xl border border-border bg-card p-3">
             <NexoraMark className="h-11 w-11" />
-          </motion.div>
+          </div>
           <motion.div {...enter(0.1)} className="text-center">
-            <p className="text-[20px] font-semibold tracking-[0.28em] text-white">NEXORA</p>
-            <p className="mt-1.5 text-[12px] tracking-wide text-white/60">Connections. Intelligence. Opportunity.</p>
-            <p className="mt-0.5 text-[12px] text-white/45" dir="rtl">الاتصال الذي يصنع الفرص</p>
+            <p className="text-[20px] font-semibold tracking-[0.28em] text-foreground">NEXORA</p>
+            <p className="mt-1.5 text-[12px] tracking-wide text-muted-foreground">Connections. Intelligence. Opportunity.</p>
+            <p className="mt-0.5 text-[12px] text-muted-foreground" dir="rtl">الاتصال الذي يصنع الفرص</p>
           </motion.div>
         </div>
         <motion.div
           {...enter(0.22)}
-          className="rounded-2xl border border-white/10 bg-white/[0.05] p-5 shadow-2xl shadow-black/20 backdrop-blur-md"
+          className="rounded-2xl border border-border bg-card p-5"
         >
-          <p className="mb-3 text-[12.5px] font-medium text-white/70">
+          <p className="mb-3 text-[12.5px] font-medium text-muted-foreground">
             {ar ? "تسجيل الدخول كشريك" : "Sign in as a partner"}
           </p>
           <div className="space-y-2">
@@ -666,16 +625,16 @@ function SignInGate() {
                     onClick={() => signIn(p)}
                     disabled={!!signingIn || succeeded !== null}
                     className={cn(
-                      "group flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-start backdrop-blur transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60",
+                      "group flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-start transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60",
                       done
-                        ? "border-teal/50 bg-teal/10"
-                        : "border-white/10 bg-white/[0.05] hover:border-white/25 hover:bg-white/[0.09] disabled:hover:bg-white/[0.05]"
+                        ? "border-emerald-600/50 bg-emerald-50 dark:bg-emerald-500/10"
+                        : "border-border bg-card hover:bg-accent disabled:hover:bg-card"
                     )}
                   >
                     <UserAvatar name={p.name} hue={p.hue} size={34} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13.5px] font-medium text-white">{p.name}</p>
-                      <p className="truncate text-[11.5px] text-white/55">{p.title}</p>
+                      <p className="truncate text-[13.5px] font-medium text-foreground">{p.name}</p>
+                      <p className="truncate text-[11.5px] text-muted-foreground">{p.title}</p>
                     </div>
                     {done ? (
                       <motion.span
@@ -685,16 +644,16 @@ function SignInGate() {
                         className="grid place-items-center"
                         aria-hidden
                       >
-                        <CheckCircle2 className="h-5 w-5 text-teal-soft" />
+                        <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                       </motion.span>
                     ) : busy ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-white/80 motion-reduce:animate-none" aria-hidden />
+                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden />
                     ) : (
                       <span
                         aria-hidden
-                        className="grid size-7 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.04] transition-colors duration-200 group-hover:border-white/30 group-hover:bg-white/10"
+                        className="grid size-7 shrink-0 place-items-center rounded-full border border-border transition-colors duration-150 group-hover:border-muted-foreground/40 group-hover:bg-muted"
                       >
-                        <ArrowRight className="h-3.5 w-3.5 text-white/70 transition-transform duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
+                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
                       </span>
                     )}
                   </button>
@@ -702,7 +661,7 @@ function SignInGate() {
               );
             })}
             {partners.length === 0 && (
-              <motion.p {...enter(0.3)} className="py-3 text-center text-[12.5px] leading-relaxed text-white/60">
+              <motion.p {...enter(0.3)} className="py-3 text-center text-[12.5px] leading-relaxed text-muted-foreground">
                 {ar
                   ? "الشبكة غير مهيأة بعد — لا توجد ملفات شركاء للدخول. أعد المحاولة لاحقًا."
                   : "The network isn't set up yet — no partner profiles to sign in with. Please try again later."}
@@ -711,7 +670,7 @@ function SignInGate() {
           </div>
           {partners.length > 0 && (
             <motion.div {...enter(0.3 + staggerItems(partners.length, 0.06) + 0.06)} className="mt-4">
-              <label htmlFor="access-code" className="text-[11.5px] font-medium text-white/55">
+              <label htmlFor="access-code" className="text-[11.5px] font-medium text-muted-foreground">
                 {ar ? "رمز الدخول" : "Access code"}
               </label>
               <motion.div animate={shake} className="mt-1.5">
@@ -728,20 +687,20 @@ function SignInGate() {
                   aria-invalid={codeError}
                   aria-describedby={defaultCodeHint ? "access-code-hint" : undefined}
                   className={cn(
-                    "w-full rounded-lg border bg-white/[0.04] px-3 py-2.5 text-[13px] text-white outline-none transition-all duration-200 placeholder:text-white/30 focus:bg-white/[0.07]",
+                    "w-full rounded-lg border bg-background px-3 py-2.5 text-[13px] text-foreground outline-none transition-colors duration-150 placeholder:text-muted-foreground/50",
                     codeError
-                      ? "border-red-400/70 shadow-[0_0_0_3px_rgb(248_113_113_/_0.14)]"
-                      : "border-white/10 focus:border-white/30 focus:shadow-[0_0_0_3px_rgb(56_107_255_/_0.18)]"
+                      ? "border-destructive/60 focus:border-destructive"
+                      : "border-border focus:border-muted-foreground/40"
                   )}
                 />
               </motion.div>
               {codeError && (
-                <p role="alert" className="mt-1.5 text-[11.5px] text-red-300">
+                <p role="alert" className="mt-1.5 text-[11.5px] text-destructive">
                   {ar ? "رمز غير صحيح — حاول مرة أخرى." : "Incorrect code — try again."}
                 </p>
               )}
               {defaultCodeHint && !codeError && (
-                <p id="access-code-hint" className="mt-1.5 text-[11px] leading-relaxed text-white/40">
+                <p id="access-code-hint" className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
                   {ar
                     ? "الرمز الافتراضي: nexora — يمكن تغييره من إعدادات النشر."
                     : "Default code: nexora — change it in your deployment settings."}
@@ -752,7 +711,7 @@ function SignInGate() {
         </motion.div>
         <motion.p
           {...enter(0.5)}
-          className="mt-6 text-center text-[10.5px] tracking-wide text-white/35"
+          className="mt-6 text-center text-[10.5px] tracking-wide text-muted-foreground"
         >
           {ar ? "شبكة الأعمال الذكية — للشركاء فقط" : "The Intelligent Business Network — partners only"}
         </motion.p>

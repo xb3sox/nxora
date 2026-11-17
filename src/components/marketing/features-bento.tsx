@@ -32,17 +32,17 @@ import { SectionHeading } from "./section-heading";
 type Tint = "teal" | "blue" | "amber" | "violet";
 
 const ICON_TILE: Record<Tint, string> = {
-  teal: "border-teal/30 bg-teal/10 text-teal-strong",
-  blue: "border-blue/30 bg-blue/10 text-blue",
-  amber: "border-amber/30 bg-amber/10 text-amber-strong",
-  violet: "border-violet/30 bg-violet/10 text-violet-strong",
+  teal: "border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
+  blue: "border-primary/30 bg-primary/10 text-primary",
+  amber: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  violet: "border-violet-600/30 bg-violet-600/10 text-violet-700 dark:text-violet-400",
 };
 
 const GLOW: Record<Tint, string> = {
-  teal: "bg-teal/10",
-  blue: "bg-blue/10",
-  amber: "bg-amber/10",
-  violet: "bg-violet/10",
+  teal: "bg-emerald-600/10",
+  blue: "bg-primary/10",
+  amber: "bg-amber-500/10",
+  violet: "bg-violet-600/10",
 };
 
 const TILE_TINTS: Record<"capture" | "understand" | "match" | "deals" | "ask" | "arabic", Tint> = {
@@ -56,10 +56,10 @@ const TILE_TINTS: Record<"capture" | "understand" | "match" | "deals" | "ask" | 
 
 /** Channel tint system — WhatsApp teal, Telegram blue, Voice amber, Documents violet, Email muted. */
 const CHIP_TINTS: Record<ChannelChipItem["icon"], string> = {
-  whatsapp: "border-teal/30 bg-teal/5 text-teal-strong [&_svg]:text-teal",
-  telegram: "border-blue/30 bg-blue/5 text-blue [&_svg]:text-blue",
-  voice: "border-amber/30 bg-amber/5 text-amber-strong [&_svg]:text-amber",
-  docs: "border-violet/30 bg-violet/5 text-violet-strong [&_svg]:text-violet",
+  whatsapp: "border-emerald-600/30 bg-emerald-600/5 text-emerald-700 dark:text-emerald-400 [&_svg]:text-emerald-700 dark:text-emerald-400",
+  telegram: "border-primary/30 bg-primary/5 text-primary [&_svg]:text-primary",
+  voice: "border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-400 [&_svg]:text-amber-700 dark:text-amber-400",
+  docs: "border-violet-600/30 bg-violet-600/5 text-violet-700 dark:text-violet-400 [&_svg]:text-violet-700 dark:text-violet-400",
   email: "border-border bg-background text-muted-foreground [&_svg]:text-muted-foreground",
 };
 
@@ -111,11 +111,11 @@ export function FeaturesBento() {
                   aria-hidden="true"
                   className="mt-auto flex items-center gap-3 border-t border-border/70 pt-4 text-muted-foreground/70"
                 >
-                  <Mic className="size-3.5 shrink-0 text-teal" />
+                  <Mic className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
                   <span className="hairline flex-1" />
-                  <Sparkles className="size-3.5 shrink-0 text-blue" />
+                  <Sparkles className="size-3.5 shrink-0 text-primary" />
                   <span className="hairline flex-1" />
-                  <ShieldCheck className="size-3.5 shrink-0 text-teal" />
+                  <ShieldCheck className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
                 </div>
               </div>
             </BentoTile>
@@ -164,13 +164,13 @@ export function FeaturesBento() {
                     aria-hidden="true"
                     className="relative mx-auto h-8 w-px bg-border"
                   >
-                    <span className="animate-nx-ride-y absolute left-1/2 top-0 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-teal shadow-[0_0_8px_var(--teal)]" />
+                    <span className=" absolute left-1/2 top-0 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-emerald-600" />
                   </div>
                   <MiniPartyCard label={copy.tileMatchSeller[lang]} />
                 </div>
                 <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
                   <Sparkles
-                    className="mt-0.5 size-3.5 shrink-0 text-teal"
+                    className="mt-0.5 size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400"
                     aria-hidden="true"
                   />
                   <span className={cn(isAr && "font-arabic")}>
@@ -230,9 +230,9 @@ export function FeaturesBento() {
                   >
                     {copy.tileAskQ[lang]}
                   </div>
-                  <div className="flex max-w-[90%] items-start gap-2 self-end rounded-2xl rounded-se-sm border border-teal/30 bg-teal/5 px-3.5 py-2.5 text-sm leading-relaxed text-foreground">
+                  <div className="flex max-w-[90%] items-start gap-2 self-end rounded-2xl rounded-se-sm border border-emerald-600/30 bg-emerald-600/5 px-3.5 py-2.5 text-sm leading-relaxed text-foreground">
                     <Sparkles
-                      className="mt-0.5 size-3.5 shrink-0 text-teal"
+                      className="mt-0.5 size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400"
                       aria-hidden="true"
                     />
                     <span className={cn(isAr && "font-arabic")}>
@@ -302,7 +302,7 @@ function BentoTile({
   index: number;
 }) {
   return (
-    <div className="group surface-card surface-card-hover relative h-full overflow-hidden rounded-3xl bg-card p-6 sm:p-7">
+    <div className="group relative h-full overflow-hidden rounded-3xl bg-card p-6 sm:p-7">
       <div
         aria-hidden="true"
         className={cn(
@@ -383,7 +383,7 @@ function MiniPartyCard({ label }: { label: string }) {
       >
         {label}
       </span>
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-teal/60" />
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-600/60" />
     </div>
   );
 }
@@ -395,7 +395,7 @@ function LedgerRow({ row }: { row: LedgerRowItem }) {
     <div
       className={cn(
         "flex items-center justify-between gap-3 border-b border-border/60 px-3.5 py-2.5 last:border-b-0",
-        row.accent && "bg-teal/5"
+        row.accent && "bg-emerald-600/5"
       )}
     >
       <span className="flex min-w-0 items-center gap-2.5">
@@ -403,7 +403,7 @@ function LedgerRow({ row }: { row: LedgerRowItem }) {
           aria-hidden="true"
           className={cn(
             "size-1.5 shrink-0 rounded-full",
-            row.accent ? "bg-teal" : "bg-muted-foreground/50"
+            row.accent ? "bg-emerald-600" : "bg-muted-foreground/50"
           )}
         />
         <span className={cn(microClass(isAr), "shrink-0")}>

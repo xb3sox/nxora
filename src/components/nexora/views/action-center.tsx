@@ -60,7 +60,7 @@ function TaskCheckbox({ checked, onToggle, label }: { checked: boolean; onToggle
       className={cn(
         "press relative grid size-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
         checked
-          ? "border-teal bg-teal text-teal-foreground"
+          ? "border-emerald-600 bg-emerald-600 text-white"
           : "border-border bg-background hover:border-muted-foreground/60"
       )}
     >
@@ -68,7 +68,7 @@ function TaskCheckbox({ checked, onToggle, label }: { checked: boolean; onToggle
       {checked && safe && (
         <motion.span
           aria-hidden
-          className="absolute inset-0 rounded-[5px] ring-2 ring-teal"
+          className="absolute inset-0 rounded-[5px] ring-2 ring-emerald-600"
           initial={{ opacity: 0.55, scale: 1 }}
           animate={{ opacity: 0, scale: 1.9 }}
           transition={{ duration: DURATIONS_S.slow, ease: EASINGS.exit }}
@@ -116,7 +116,7 @@ function DueChip({ task, now, lang }: { task: TaskRow; now: number; lang: "en" |
         "tnum inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-medium",
         overdue
           ? "border-destructive/25 bg-destructive/[0.07] text-destructive"
-          : "border-amber/30 bg-amber/[0.09] text-amber-strong"
+          : "border-amber-500/30 bg-amber-500/[0.09] text-amber-700 dark:text-amber-400"
       )}
     >
       {overdue ? <CalendarX className="h-3 w-3" aria-hidden /> : <Clock className="h-3 w-3" aria-hidden />}
@@ -208,16 +208,16 @@ export function ActionCenterView() {
   const laterAll = openAll.filter((tk) => !tk.dueAt);
   const rhythmSegments = [
     { count: overdueAll.length, className: "bg-destructive/70" },
-    { count: dueSoonAll.length, className: "bg-amber/70" },
-    { count: laterAll.length, className: "bg-blue/45" },
+    { count: dueSoonAll.length, className: "bg-amber-500/70" },
+    { count: laterAll.length, className: "bg-primary/45" },
   ].filter((s) => s.count > 0);
 
   return (
-    <div className="p-4 md:p-6 max-w-[900px]">
+    <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
       <header className="flex items-end justify-between gap-4 border-b border-border/70 pb-4">
         <div className="min-w-0">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-teal-strong">{lt(L.headerEyebrow, lang)}</p>
-          <h1 className="font-display tracking-display mt-1.5 text-[28px] font-semibold leading-[1.05]">{t("actionCenter")}</h1>
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">{lt(L.headerEyebrow, lang)}</p>
+          <h1 className=" tracking-tight mt-1.5 text-[28px] font-semibold leading-[1.05]">{t("actionCenter")}</h1>
           <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{t("followUps")}</p>
         </div>
         <Button size="sm" className="press h-8 shrink-0 gap-1.5 text-[12.5px]" onClick={() => setDialogOpen(true)}>
@@ -227,13 +227,13 @@ export function ActionCenterView() {
 
       {/* Completion ratio + due-time rhythm — computed from the loaded task list only */}
       {!loading && !error && all.length > 0 && (
-        <div className="surface-card mt-4 rounded-xl bg-card px-4 py-3.5">
+        <div className="mt-4 rounded-xl border border-border bg-card px-4 py-3.5">
           <div className="flex items-center gap-4">
             <ProgressRing
               value={ratio}
               size={42}
               strokeWidth={4}
-              color={overdueAll.length > 0 ? "var(--amber)" : "var(--teal)"}
+              color={overdueAll.length > 0 ? "#d97706" : "#059669"}
               label={`${doneAll} / ${all.length} — ${ratio}%`}
             >
               <CountUp value={ratio} format={(n) => `${Math.round(n)}%`} className="text-[10.5px] font-semibold" />
@@ -243,7 +243,7 @@ export function ActionCenterView() {
               <p className="tnum mt-0.5 text-[14.5px] font-semibold">
                 {doneAll} {lang === "ar" ? "من" : "of"} {all.length} {lt(L.tasksWord, lang)} {lt(L.doneWord, lang)}
               </p>
-              {openAll.length === 0 && <p className="mt-0.5 text-[11px] text-teal-strong">{lt(L.allCaughtUp, lang)}</p>}
+              {openAll.length === 0 && <p className="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-400">{lt(L.allCaughtUp, lang)}</p>}
             </div>
           </div>
 
@@ -275,8 +275,8 @@ export function ActionCenterView() {
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
                 {[
                   { dot: "bg-destructive/70", label: t("overdue"), count: overdueAll.length },
-                  { dot: "bg-amber/70", label: t("dueSoon"), count: dueSoonAll.length },
-                  { dot: "bg-blue/45", label: t("noDueDate"), count: laterAll.length },
+                  { dot: "bg-amber-500/70", label: t("dueSoon"), count: dueSoonAll.length },
+                  { dot: "bg-primary/45", label: t("noDueDate"), count: laterAll.length },
                 ].map((s) => (
                   <span key={s.label} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                     <span aria-hidden className={cn("size-1.5 rounded-full", s.dot)} />
@@ -327,7 +327,7 @@ export function ActionCenterView() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="tracking-display text-[15px]">{t("newTask")}</DialogTitle>
+            <DialogTitle className="tracking-tight text-[15px]">{t("newTask")}</DialogTitle>
             <DialogDescription className="text-[12.5px]">{t("followUpsNote")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3.5">
@@ -385,7 +385,7 @@ function TaskGroup({ title, tasks, now, onToggle, tone, muted }: {
             tone === "destructive"
               ? "bg-destructive motion-safe:animate-pulse"
               : tone === "warn"
-                ? "bg-amber"
+                ? "bg-amber-500"
                 : muted
                   ? "bg-muted-foreground/40"
                   : "bg-muted-foreground/50"
@@ -393,7 +393,7 @@ function TaskGroup({ title, tasks, now, onToggle, tone, muted }: {
         />
         <h3
           className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${
-            tone === "destructive" ? "text-destructive" : tone === "warn" ? "text-amber-strong" : "text-muted-foreground"
+ tone === "destructive" ? "text-destructive" : tone === "warn" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"
           }`}
         >
           {title} <span className="tnum">({tasks.length})</span>
@@ -422,7 +422,7 @@ function TaskGroup({ title, tasks, now, onToggle, tone, muted }: {
                       tone === "destructive"
                         ? "bg-destructive/60 group-hover/row:bg-destructive"
                         : tone === "warn"
-                          ? "bg-amber/60 group-hover/row:bg-amber"
+                          ? "bg-amber-500/60 group-hover/row:bg-amber-500"
                           : "bg-border group-hover/row:bg-muted-foreground/40"
                     )}
                   />

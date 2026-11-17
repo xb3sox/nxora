@@ -99,7 +99,7 @@ function StatValue({ value, prefix }: { value: number; prefix?: string }) {
 
   if (!mounted) {
     return (
-      <span className="tnum font-display text-6xl font-medium leading-none tracking-display text-foreground sm:text-7xl">
+      <span className="tnum text-6xl font-medium leading-none tracking-tight text-foreground sm:text-7xl">
         {prefix}
         {value}
       </span>
@@ -109,7 +109,7 @@ function StatValue({ value, prefix }: { value: number; prefix?: string }) {
   return (
     <div
       ref={wrapRef}
-      className="flex items-baseline gap-1 font-display text-6xl font-medium leading-none tracking-display text-foreground sm:text-7xl"
+      className="flex items-baseline gap-1 text-6xl font-medium leading-none tracking-tight text-foreground sm:text-7xl"
     >
       {prefix ? (
         <span aria-hidden="true" className="text-muted-foreground">

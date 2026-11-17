@@ -61,9 +61,9 @@ const FORM_LINKING: { en: string; ar: string } = { en: "Linking", ar: "الرب�
 
 /** Category chip tone — brand hues, violet reserved for AI contexts. */
 const CATEGORY_TONES: Record<string, string> = {
-  BUYER: "bg-blue/10 text-blue ring-blue/25",
-  SELLER: "bg-teal/10 text-teal-strong ring-teal/25",
-  INVESTOR: "bg-amber/10 text-amber-strong ring-amber/25",
+  BUYER: "bg-primary/10 text-primary ring-primary/25",
+  SELLER: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 ring-emerald-600/25",
+  INVESTOR: "bg-amber-500/10 text-amber-700 dark:text-amber-400 ring-amber-500/25",
   PARTNERSHIP: "bg-primary/8 text-primary ring-primary/25",
   INTERMEDIARY: "bg-muted text-muted-foreground ring-foreground/10",
   OTHER: "bg-muted text-muted-foreground ring-foreground/10",
@@ -71,9 +71,9 @@ const CATEGORY_TONES: Record<string, string> = {
 
 /** Card accent bar tint per category (echoes CATEGORY_TONES). */
 const CATEGORY_BAR: Record<string, string> = {
-  BUYER: "bg-blue",
-  SELLER: "bg-teal",
-  INVESTOR: "bg-amber",
+  BUYER: "bg-primary",
+  SELLER: "bg-emerald-600",
+  INVESTOR: "bg-amber-500",
   PARTNERSHIP: "bg-primary",
   INTERMEDIARY: "bg-muted-foreground/40",
   OTHER: "bg-muted-foreground/40",
@@ -82,9 +82,9 @@ const CATEGORY_BAR: Record<string, string> = {
 /** Pipeline legend dot per status (mirrors shared statusDots). */
 const STATUS_DOT: Record<string, string> = {
   OPEN: "bg-primary",
-  MATCHED: "bg-teal",
-  NEGOTIATION: "bg-amber",
-  WON: "bg-teal",
+  MATCHED: "bg-emerald-600",
+  NEGOTIATION: "bg-amber-500",
+  WON: "bg-emerald-600",
   LOST: "bg-destructive",
 };
 
@@ -97,7 +97,7 @@ function hueFromString(s: string): number {
   return hash % 360;
 }
 
-/** Art-directed page header — editorial serif title (font-display). */
+/** Art-directed page header — editorial serif title (). */
 function ViewHeader({
   eyebrow,
   title,
@@ -114,7 +114,7 @@ function ViewHeader({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {eyebrow && <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>}
-          <h2 className="font-display mt-1.5 text-[26px] font-medium leading-[1.08] tracking-display md:text-[30px]">{title}</h2>
+          <h2 className=" mt-1.5 text-[26px] font-medium leading-[1.08] tracking-tight md:text-[30px]">{title}</h2>
           {sub && <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{sub}</p>}
         </div>
         {action != null && <div className="shrink-0 pt-2">{action}</div>}
@@ -160,7 +160,7 @@ function OppSkeleton() {
   return (
     <div role="status" aria-label="Loading" aria-busy="true" className="grid gap-3 sm:grid-cols-2">
       {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="surface-card rounded-xl bg-card p-4" style={{ opacity: 1 - i * 0.12 }}>
+        <div key={i} className=" rounded-xl bg-card p-4" style={{ opacity: 1 - i * 0.12 }}>
           <div className="flex items-center gap-2">
             <Shimmer className="h-5 w-20 rounded-full" />
             <Shimmer className="ms-auto h-5 w-14 rounded-full" />
@@ -251,7 +251,7 @@ export function OpportunitiesView() {
   const totalCents = singleCurrency ? budgeted.reduce((sum, o) => sum + (o.budgetCents ?? 0), 0) : null;
 
   return (
-    <div className="p-4 md:p-6 max-w-[900px]">
+    <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
       <ViewHeader
         eyebrow={EYEBROW[lang]}
         title={t("opportunities")}
@@ -304,7 +304,7 @@ export function OpportunitiesView() {
       {!loading && !error && visible.length > 0 && (
         <Reveal y={8} className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
           <p className="flex items-baseline gap-1.5">
-            <span className="tnum text-[22px] font-semibold leading-none tracking-display">{visible.length}</span>
+            <span className="tnum text-[22px] font-semibold leading-none tracking-tight">{visible.length}</span>
             <span className="text-[12px] text-muted-foreground">
               {visible.length === 1 ? RESULT_UNIT_ONE[lang] : RESULT_UNIT_MANY[lang]}
             </span>
@@ -369,14 +369,14 @@ export function OpportunitiesView() {
                 <button
                   onClick={() => openDetail(o)}
                   aria-label={o.title}
-                  className="group surface-card surface-card-hover relative flex h-full w-full flex-col rounded-xl bg-card p-4 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  className="group relative flex h-full w-full flex-col rounded-xl border border-border bg-card p-4 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   {/* Category accent — always-on rhythm, blooms on hover */}
                   <span
                     aria-hidden
                     className={`absolute inset-y-3 start-0 w-[3px] rounded-full transition-opacity duration-200 group-hover:opacity-100 opacity-25 ${
-                      CATEGORY_BAR[o.category] ?? CATEGORY_BAR.OTHER
-                    }`}
+ CATEGORY_BAR[o.category] ?? CATEGORY_BAR.OTHER
+ }`}
                   />
                   <div className="flex items-center gap-1.5">
                     <CategoryChip category={o.category} label={t(o.category.toLowerCase() as never)} />
@@ -385,7 +385,7 @@ export function OpportunitiesView() {
                       <PriorityBadge priority={o.priority} />
                     </span>
                   </div>
-                  <h3 className="mt-2.5 line-clamp-2 text-[14.5px] font-semibold leading-snug tracking-display">{o.title}</h3>
+                  <h3 className="mt-2.5 line-clamp-2 text-[14.5px] font-semibold leading-snug tracking-tight">{o.title}</h3>
                   {o.description && (
                     <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-muted-foreground">{o.description}</p>
                   )}
@@ -460,7 +460,7 @@ export function OpportunitiesView() {
                     <VisibilityBadge visibility={selected.visibility} label={t(selected.visibility === "PRIVATE" ? "private" : "shared")} />
                   </span>
                 </div>
-                <SheetTitle className="font-display text-[17.5px] leading-snug tracking-display">{selected.title}</SheetTitle>
+                <SheetTitle className=" text-[17.5px] leading-snug tracking-tight">{selected.title}</SheetTitle>
                 {selected.owner && (
                   <div className="flex items-center gap-2">
                     <UserAvatar name={selected.owner.name} hue={selected.owner.hue} size={24} />
@@ -536,7 +536,7 @@ export function OpportunitiesView() {
                       <div
                         key={ev.id}
                         className={`rounded-xl border border-border p-3 ${
-                          ev.origin === "AI_EXTRACTED" ? "border-s-2 border-s-violet/50" : "border-s-2 border-s-foreground/15"
+ ev.origin === "AI_EXTRACTED" ? "border-s-2 border-s-violet/50" : "border-s-2 border-s-foreground/15"
                         }`}
                       >
                         <div className="mb-1 flex items-center gap-1.5 flex-wrap">
@@ -636,7 +636,7 @@ function NewOpportunityDialog({ open, onOpenChange, onCreated }: { open: boolean
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto nexora-scroll sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-[15px] tracking-display">{t("newOpportunity")}</DialogTitle>
+          <DialogTitle className="text-[15px] tracking-tight">{t("newOpportunity")}</DialogTitle>
           <DialogDescription className="text-[12.5px]">{t("captureNote")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-5">

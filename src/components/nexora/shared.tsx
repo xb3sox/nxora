@@ -30,7 +30,7 @@ export function Money({ cents, currency, className }: { cents: number; currency?
   );
 }
 
-/* ---------- Avatar with deterministic hue, soft gradient + hairline ---------- */
+/* ---------- Avatar with deterministic hue — flat color, no gradient ---------- */
 export function UserAvatar({ name, hue = 220, size = 28 }: { name: string; hue?: number; size?: number }) {
   const initials = name
     .split(" ")
@@ -42,10 +42,9 @@ export function UserAvatar({ name, hue = 220, size = 28 }: { name: string; hue?:
     <Avatar style={{ width: size, height: size }} className="shrink-0 ring-1 ring-foreground/10">
       <AvatarFallback
         style={{
-          background: `linear-gradient(140deg, hsl(${hue} 62% 50%) 0%, hsl(${(hue + 26) % 360} 56% 38%) 100%)`,
+          background: `hsl(${hue} 45% 46%)`,
           color: "white",
           fontSize: size * 0.38,
-          boxShadow: "inset 0 1px 0 rgb(255 255 255 / 0.18)",
         }}
         className="font-semibold"
       >
@@ -58,27 +57,27 @@ export function UserAvatar({ name, hue = 220, size = 28 }: { name: string; hue?:
 /* ---------- Status / priority / category badges ---------- */
 const statusStyles: Record<string, string> = {
   OPEN: "bg-primary/10 text-primary border-primary/20",
-  MATCHED: "bg-teal/10 text-teal-strong border-teal/25",
-  NEGOTIATION: "bg-amber/10 text-amber-strong border-amber/25",
-  WON: "bg-teal/10 text-teal-strong border-teal/30",
+  MATCHED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
+  NEGOTIATION: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
+  WON: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/30",
   LOST: "bg-destructive/10 text-destructive border-destructive/20",
-  SETTLED: "bg-teal/10 text-teal-strong border-teal/30",
+  SETTLED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/30",
   ARCHIVED: "bg-muted text-muted-foreground border-border",
   ACTIVE: "bg-primary/10 text-primary border-primary/20",
   NEW: "bg-primary/10 text-primary border-primary/20",
   PROCESSING: "bg-primary/10 text-primary border-primary/20",
-  PROCESSED: "bg-teal/10 text-teal-strong border-teal/25",
-  DONE: "bg-teal/10 text-teal-strong border-teal/25",
-  SUGGESTED: "bg-amber/10 text-amber-strong border-amber/25",
+  PROCESSED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
+  DONE: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
+  SUGGESTED: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
   UNVERIFIED: "bg-muted text-muted-foreground border-border",
-  VERIFIED: "bg-teal/10 text-teal-strong border-teal/25",
+  VERIFIED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
   DISPUTED: "bg-destructive/10 text-destructive border-destructive/20",
   OUTDATED: "bg-muted text-muted-foreground border-border",
 };
 
 const priorityStyles: Record<string, string> = {
   URGENT: "bg-destructive/10 text-destructive border-destructive/25",
-  HIGH: "bg-amber/12 text-amber-strong border-amber/30",
+  HIGH: "bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30",
   MEDIUM: "bg-primary/8 text-primary border-primary/20",
   LOW: "bg-muted text-muted-foreground border-border",
 };
@@ -86,29 +85,29 @@ const priorityStyles: Record<string, string> = {
 /** Status dot + tinted halo — consistent across light/dark. */
 const statusDots: Record<string, { dot: string; halo: string }> = {
   OPEN: { dot: "bg-primary", halo: "ring-primary/25" },
-  MATCHED: { dot: "bg-teal", halo: "ring-teal/25" },
-  NEGOTIATION: { dot: "bg-amber", halo: "ring-amber/25" },
-  WON: { dot: "bg-teal", halo: "ring-teal/30" },
+  MATCHED: { dot: "bg-emerald-600", halo: "ring-emerald-600/25" },
+  NEGOTIATION: { dot: "bg-amber-500", halo: "ring-amber-500/25" },
+  WON: { dot: "bg-emerald-600", halo: "ring-emerald-600/30" },
   LOST: { dot: "bg-destructive", halo: "ring-destructive/25" },
-  SETTLED: { dot: "bg-teal", halo: "ring-teal/30" },
+  SETTLED: { dot: "bg-emerald-600", halo: "ring-emerald-600/30" },
   ARCHIVED: { dot: "bg-muted-foreground/60", halo: "ring-muted-foreground/15" },
   ACTIVE: { dot: "bg-primary", halo: "ring-primary/25" },
   NEW: { dot: "bg-primary", halo: "ring-primary/25" },
   PROCESSING: { dot: "bg-primary", halo: "ring-primary/25" },
-  PROCESSED: { dot: "bg-teal", halo: "ring-teal/25" },
-  DONE: { dot: "bg-teal", halo: "ring-teal/25" },
-  SUGGESTED: { dot: "bg-amber", halo: "ring-amber/25" },
+  PROCESSED: { dot: "bg-emerald-600", halo: "ring-emerald-600/25" },
+  DONE: { dot: "bg-emerald-600", halo: "ring-emerald-600/25" },
+  SUGGESTED: { dot: "bg-amber-500", halo: "ring-amber-500/25" },
   UNVERIFIED: { dot: "bg-muted-foreground/60", halo: "ring-muted-foreground/15" },
-  VERIFIED: { dot: "bg-teal", halo: "ring-teal/25" },
+  VERIFIED: { dot: "bg-emerald-600", halo: "ring-emerald-600/25" },
   DISPUTED: { dot: "bg-destructive", halo: "ring-destructive/25" },
   OUTDATED: { dot: "bg-muted-foreground/60", halo: "ring-muted-foreground/15" },
-  ACCEPTED: { dot: "bg-teal", halo: "ring-teal/25" },
+  ACCEPTED: { dot: "bg-emerald-600", halo: "ring-emerald-600/25" },
   DISMISSED: { dot: "bg-muted-foreground/60", halo: "ring-muted-foreground/15" },
 };
 
 const priorityDots: Record<string, { dot: string; halo: string }> = {
   URGENT: { dot: "bg-destructive", halo: "ring-destructive/25" },
-  HIGH: { dot: "bg-amber", halo: "ring-amber/30" },
+  HIGH: { dot: "bg-amber-500", halo: "ring-amber-500/30" },
   MEDIUM: { dot: "bg-primary", halo: "ring-primary/25" },
   LOW: { dot: "bg-muted-foreground/60", halo: "ring-muted-foreground/15" },
 };
@@ -150,7 +149,7 @@ export function StatusBadge({ status, className }: { status: string; className?:
   return (
     <Badge
       variant="outline"
-      className={cn("animate-scale-in text-[11px] font-medium gap-1.5", statusStyles[status] ?? "", className)}
+      className={cn("text-[11px] font-medium gap-1.5", statusStyles[status] ?? "", className)}
     >
       {dot && <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full ring-2", dot.dot, dot.halo)} />}
       {label}
@@ -165,7 +164,7 @@ export function PriorityBadge({ priority, className }: { priority: string; class
   return (
     <Badge
       variant="outline"
-      className={cn("animate-scale-in text-[11px] font-medium gap-1.5", priorityStyles[priority] ?? "", className)}
+      className={cn("text-[11px] font-medium gap-1.5", priorityStyles[priority] ?? "", className)}
     >
       {dot && <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full ring-2", dot.dot, dot.halo)} />}
       {label}
@@ -199,7 +198,7 @@ export function VisibilityBadge({ visibility, label }: { visibility: "PRIVATE" |
 export function OriginBadge({ origin, label }: { origin: string; label: string }) {
   const ai = origin === "AI_EXTRACTED";
   return (
-    <Badge variant="outline" className={cn("text-[11px]", ai ? "bg-violet/10 text-violet-strong border-violet/25" : "bg-muted text-muted-foreground border-border")}>
+    <Badge variant="outline" className={cn("text-[11px]", ai ? "bg-violet-600/10 text-violet-700 dark:text-violet-400 border-violet-600/25" : "bg-muted text-muted-foreground border-border")}>
       {label}
     </Badge>
   );
@@ -208,7 +207,7 @@ export function OriginBadge({ origin, label }: { origin: string; label: string }
 /* ---------- Score ring for matches (spring-drawn, mono tabular number) ---------- */
 export function ScoreRing({ score, size = 52 }: { score: number; size?: number }) {
   const { lang } = useNexora();
-  const color = score >= 70 ? "var(--teal)" : score >= 45 ? "var(--blue)" : "var(--muted-foreground)";
+  const color = score >= 70 ? "#059669" : score >= 45 ? "#d97706" : "var(--muted-foreground)";
   return (
     <ProgressRing
       value={score}
@@ -245,7 +244,7 @@ export function SectionTitle({
           {eyebrow && (
             <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>
           )}
-          <h2 className="tracking-display text-[15px] font-semibold">{title}</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
           {sub && <p className="mt-0.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{sub}</p>}
         </div>
         {action != null && <div className="shrink-0">{action}</div>}
@@ -282,11 +281,9 @@ export function EmptyState({
 }) {
   const DisplayIcon = Icon ?? InboxIcon;
   return (
-    <div className="animate-scale-in flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/60 px-6 py-12 text-center">
-      <div className="relative mb-3 grid size-14 place-items-center" aria-hidden>
-        <span className="absolute inset-0 rounded-full bg-muted/60 ring-1 ring-inset ring-border/60" />
-        <span className="absolute inset-[6px] rounded-full bg-card shadow-sm ring-1 ring-inset ring-border/70" />
-        <DisplayIcon className="relative h-5 w-5 text-muted-foreground" />
+    <div className="animate-fade-in flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/60 px-6 py-12 text-center">
+      <div className="mb-3 grid size-12 place-items-center rounded-full bg-muted" aria-hidden>
+        <DisplayIcon className="h-5 w-5 text-muted-foreground" />
       </div>
       <p className="text-[14px] font-medium">{title}</p>
       {sub && <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-muted-foreground">{sub}</p>}
@@ -309,9 +306,9 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="animate-scale-in flex flex-col items-center justify-center rounded-xl border border-destructive/20 bg-destructive/[0.045] px-6 py-10 text-center shadow-sm"
+      className="animate-fade-in flex flex-col items-center justify-center rounded-xl border border-destructive/20 bg-destructive/[0.045] px-6 py-10 text-center"
     >
-      <div className="mb-3 grid size-11 place-items-center rounded-full bg-destructive/10 ring-1 ring-inset ring-destructive/20">
+      <div className="mb-3 grid size-11 place-items-center rounded-full bg-destructive/10">
         <AlertTriangle className="h-5 w-5 text-destructive" aria-hidden />
       </div>
       <p className="text-[14px] font-semibold text-foreground">{title}</p>
@@ -330,11 +327,12 @@ export function ErrorState({
 const TILE_TONES = ["blue", "teal", "amber"] as const;
 type TileTone = "blue" | "teal" | "amber" | "violet";
 
+/** Flat, light tinted chips — standard status-chip pattern, no gradients. */
 const tileIconTones: Record<TileTone, string> = {
-  blue: "from-blue/12 to-blue/[0.04] text-blue ring-blue/25",
-  teal: "from-teal/12 to-teal/[0.04] text-teal-strong ring-teal/25",
-  amber: "from-amber/12 to-amber/[0.04] text-amber-strong ring-amber/25",
-  violet: "from-violet/12 to-violet/[0.04] text-violet-strong ring-violet/25",
+  blue: "bg-primary/10 text-primary",
+  teal: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+  amber: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
+  violet: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-400",
 };
 
 /** Deterministic tone from the label; violet stays opt-in (AI contexts only). */
@@ -372,9 +370,9 @@ export function StatTile({
     <button
       onClick={onClick}
       className={cn(
-        "group surface-card surface-card-hover text-start rounded-xl bg-card p-4",
+        "group text-start rounded-xl border border-border bg-card p-4 transition-colors duration-150",
         onClick &&
-          "cursor-pointer hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          "cursor-pointer hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -382,7 +380,7 @@ export function StatTile({
         {Icon && (
           <span
             className={cn(
-              "grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br ring-1 ring-inset transition-transform duration-200 group-hover:scale-105",
+              "grid size-8 shrink-0 place-items-center rounded-lg",
               toneClasses
             )}
           >
@@ -440,11 +438,11 @@ export function Segmented<T extends string>({
               (safe ? (
                 <motion.span
                   layoutId={layoutId}
-                  className="absolute inset-0 rounded-md bg-card shadow-sm ring-1 ring-border"
+                  className="absolute inset-0 rounded-md bg-card ring-1 ring-border"
                   transition={{ type: "spring", stiffness: SPRINGS.snappy.stiffness, damping: SPRINGS.snappy.damping }}
                 />
               ) : (
-                <span className="absolute inset-0 rounded-md bg-card shadow-sm ring-1 ring-border" />
+                <span className="absolute inset-0 rounded-md bg-card ring-1 ring-border" />
               ))}
             <span className="relative z-10 flex items-center gap-1.5">
               {Icon && <Icon className={cn("h-3.5 w-3.5", active ? "text-primary" : "opacity-70")} aria-hidden />}

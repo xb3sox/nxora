@@ -139,18 +139,18 @@ function StatusPill({ status, t }: { status: LinkStatus; t: T }) {
   };
   const style: Record<LinkStatus, string> = {
     DISCONNECTED: "bg-muted text-muted-foreground border-border",
-    LINKING: "bg-amber/10 text-amber-strong border-amber/25",
-    CONNECTED: "bg-teal/10 text-teal-strong border-teal/25",
+    LINKING: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
+    CONNECTED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
     ERROR: "bg-destructive/10 text-destructive border-destructive/25",
   };
   return (
     <Badge variant="outline" className={`text-[11px] font-medium gap-1.5 ${style[status]}`}>
       <span
         className={`h-1.5 w-1.5 rounded-full ${
-          status === "CONNECTED"
-            ? "bg-teal shadow-[0_0_6px_rgb(54_183_160/0.9)]"
+ status === "CONNECTED"
+            ? "bg-emerald-600"
             : status === "LINKING"
-              ? "bg-amber motion-safe:animate-pulse"
+              ? "bg-amber-500 motion-safe:animate-pulse"
               : status === "ERROR"
                 ? "bg-destructive"
                 : "bg-muted-foreground/50"
@@ -341,8 +341,8 @@ function WaLinkDialog({
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         {connected ? (
           <div className="flex flex-col items-center py-6 text-center" role="status">
-            <span className="flex h-14 w-14 animate-scale-in items-center justify-center rounded-full bg-teal/12 ring-1 ring-teal/30 shadow-[0_0_36px_-8px_rgb(54_183_160/0.55)]">
-              <Check className="h-7 w-7 text-teal-strong" aria-hidden />
+            <span className="flex h-14 w-14 animate-scale-in items-center justify-center rounded-full bg-emerald-600/12 ring-1 ring-emerald-600/30">
+              <Check className="h-7 w-7 text-emerald-700 dark:text-emerald-400" aria-hidden />
             </span>
             <DialogHeader className="mt-4 items-center space-y-1.5">
               <DialogTitle className="text-[15px]">{t("waLinkedTitle")}</DialogTitle>
@@ -381,12 +381,12 @@ function WaLinkDialog({
               <div className="flex flex-col items-center gap-3">
                 {/* QR plate with scanner viewfinder ticks — static glow only, never motion near a scannable code */}
                 <div className="relative">
-                  <span aria-hidden className="absolute inset-5 rounded-full bg-teal/10 blur-2xl" />
-                  <span aria-hidden className="absolute -left-2 -top-2 h-5 w-5 rounded-tl-lg border-l-2 border-t-2 border-teal/60" />
-                  <span aria-hidden className="absolute -right-2 -top-2 h-5 w-5 rounded-tr-lg border-r-2 border-t-2 border-teal/60" />
-                  <span aria-hidden className="absolute -bottom-2 -left-2 h-5 w-5 rounded-bl-lg border-b-2 border-l-2 border-teal/60" />
-                  <span aria-hidden className="absolute -bottom-2 -right-2 h-5 w-5 rounded-br-lg border-b-2 border-r-2 border-teal/60" />
-                  <div className="relative flex h-[260px] w-[260px] items-center justify-center overflow-hidden rounded-xl border border-border bg-white shadow-[0_0_40px_-16px_rgb(54_183_160/0.45)] ring-1 ring-inset ring-foreground/5">
+                  <span aria-hidden className="absolute inset-5 rounded-full bg-emerald-600/10 blur-2xl" />
+                  <span aria-hidden className="absolute -left-2 -top-2 h-5 w-5 rounded-tl-lg border-l-2 border-t-2 border-emerald-600/60" />
+                  <span aria-hidden className="absolute -right-2 -top-2 h-5 w-5 rounded-tr-lg border-r-2 border-t-2 border-emerald-600/60" />
+                  <span aria-hidden className="absolute -bottom-2 -left-2 h-5 w-5 rounded-bl-lg border-b-2 border-l-2 border-emerald-600/60" />
+                  <span aria-hidden className="absolute -bottom-2 -right-2 h-5 w-5 rounded-br-lg border-b-2 border-r-2 border-emerald-600/60" />
+                  <div className="relative flex h-[260px] w-[260px] items-center justify-center overflow-hidden rounded-xl border border-border bg-white ring-1 ring-inset ring-foreground/5">
                     {qrLoading ? (
                       <Skeleton className="h-full w-full rounded-xl" />
                     ) : qr && !qrExpired ? (
@@ -409,8 +409,8 @@ function WaLinkDialog({
                 {secondsLeft !== null && !qrExpired && (
                   <p
                     className={`tnum inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-                      secondsLeft <= 10
-                        ? "border-amber/30 bg-amber/[0.09] text-amber-strong"
+ secondsLeft <= 10
+ ? "border-amber-500/30 bg-amber-500/[0.09] text-amber-700 dark:text-amber-400"
                         : "border-border bg-muted/50 text-muted-foreground"
                     }`}
                     aria-live="off"
@@ -450,8 +450,8 @@ function WaLinkDialog({
                 </div>
 
                 {formattedCode && (
-                  <div className="rounded-xl border border-teal/30 bg-teal/[0.06] px-4 py-3 text-center">
-                    <p className="text-[11.5px] uppercase tracking-wide text-teal-strong font-medium">
+                  <div className="rounded-xl border border-emerald-600/30 bg-emerald-600/[0.06] px-4 py-3 text-center">
+                    <p className="text-[11.5px] uppercase tracking-wide text-emerald-700 dark:text-emerald-400 font-medium">
                       {t("pairingCodeLabel")}
                     </p>
                     <div className="mt-1.5 flex items-center justify-center gap-2">
@@ -478,7 +478,7 @@ function WaLinkDialog({
                   {steps.map((s, i) => (
                     <li key={i} className="relative flex items-start gap-3 pb-3 last:pb-0">
                       {i < steps.length - 1 && <span aria-hidden className="absolute bottom-0 top-5 start-[9px] w-px bg-border" />}
-                      <span className="tnum relative z-10 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border border-border bg-card text-[10px] font-semibold text-muted-foreground shadow-sm">
+                      <span className="tnum relative z-10 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border border-border bg-card text-[10px] font-semibold text-muted-foreground">
                         {i + 1}
                       </span>
                       <span className="pt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">{s}</span>
@@ -600,8 +600,8 @@ function TgLinkDialog({
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         {phase === "linked" ? (
           <div className="flex flex-col items-center py-6 text-center" role="status">
-            <span className="flex h-14 w-14 animate-scale-in items-center justify-center rounded-full bg-teal/12 ring-1 ring-teal/30 shadow-[0_0_36px_-8px_rgb(54_183_160/0.55)]">
-              <Check className="h-7 w-7 text-teal-strong" aria-hidden />
+            <span className="flex h-14 w-14 animate-scale-in items-center justify-center rounded-full bg-emerald-600/12 ring-1 ring-emerald-600/30">
+              <Check className="h-7 w-7 text-emerald-700 dark:text-emerald-400" aria-hidden />
             </span>
             <DialogHeader className="mt-4 items-center space-y-1.5">
               <DialogTitle className="text-[15px]">{t("tgLinkedTitle")}</DialogTitle>
@@ -631,7 +631,7 @@ function TgLinkDialog({
               {steps.map((s, i) => (
                 <li key={i} className="relative flex items-start gap-3 pb-3 last:pb-0">
                   {i < steps.length - 1 && <span aria-hidden className="absolute bottom-0 top-5 start-[9px] w-px bg-border" />}
-                  <span className="tnum relative z-10 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border border-border bg-card text-[10px] font-semibold text-muted-foreground shadow-sm">
+                  <span className="tnum relative z-10 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border border-border bg-card text-[10px] font-semibold text-muted-foreground">
                     {i + 1}
                   </span>
                   <span className="pt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">{s}</span>
@@ -776,7 +776,7 @@ function SourcesCard({
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 text-[14px] font-semibold">
             {connection.provider === "WHATSAPP" ? (
-              <MessageCircle className="h-4 w-4 text-teal-strong" aria-hidden />
+              <MessageCircle className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden />
             ) : (
               <Send className="h-4 w-4 text-primary" aria-hidden />
             )}
@@ -844,7 +844,7 @@ function SourcesCard({
                       {/* watch-state dot — teal while the source feeds the pipeline */}
                       <span
                         aria-hidden
-                        className={cn("size-1.5 shrink-0 rounded-full", s.enabled ? "bg-teal shadow-[0_0_6px_rgb(54_183_160/0.6)]" : "bg-muted-foreground/35")}
+                        className={cn("size-1.5 shrink-0 rounded-full", s.enabled ? "bg-emerald-600" : "bg-muted-foreground/35")}
                       />
                       <div className={`min-w-0 flex-1 ${s.enabled ? "" : "opacity-50"}`}>
                         <div className="flex items-center gap-2">
@@ -852,9 +852,9 @@ function SourcesCard({
                           <Badge
                             variant="outline"
                             className={`shrink-0 text-[10px] font-normal ${
-                              connection.provider === "WHATSAPP"
-                                ? "border-teal/25 bg-teal/10 text-teal-strong"
-                                : "border-blue/25 bg-blue/10 text-blue dark:text-[#7d9dff]"
+ connection.provider === "WHATSAPP"
+                                ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
+                                : "border-primary/25 bg-primary/10 text-primary dark:text-[#7d9dff]"
                             }`}
                           >
                             {s.type === "GROUP" ? t("typeGroup") : t("typeDm")}
@@ -980,13 +980,13 @@ export function ConnectionsView() {
   const offlineBanner = !online && !loading;
 
   return (
-    <div className="p-4 md:p-6 max-w-[900px]">
+    <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
       <header className="flex items-end justify-between gap-4 border-b border-border/70 pb-4">
         <div className="min-w-0">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-teal-strong">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">
             {connectionEyebrow[lang]}
           </p>
-          <h1 className="font-display tracking-display mt-1.5 text-[28px] font-semibold leading-[1.05]">{t("connections")}</h1>
+          <h1 className=" tracking-tight mt-1.5 text-[28px] font-semibold leading-[1.05]">{t("connections")}</h1>
           <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{t("channelsSub")}</p>
         </div>
         <Button variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-[12px]" onClick={() => void load()}>
@@ -1050,7 +1050,7 @@ export function ConnectionsView() {
         <section
           className={cn(
             "relative overflow-hidden rounded-xl border border-border bg-card transition-shadow duration-300",
-            wa?.status === "CONNECTED" && "ring-1 ring-teal/25 shadow-[0_20px_56px_-32px_rgb(54_183_160/0.55)]"
+            wa?.status === "CONNECTED" && "ring-1 ring-emerald-600/25"
           )}
           aria-label={t("whatsapp")}
         >
@@ -1058,13 +1058,13 @@ export function ConnectionsView() {
           <span
             aria-hidden
             className={cn(
-              "absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-teal/55 via-teal/20 to-transparent transition-opacity duration-300",
+              "absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-emerald-600/55 via-emerald-600/20 to-transparent transition-opacity duration-300",
               wa?.status === "CONNECTED" ? "opacity-100" : "opacity-40"
             )}
           />
           <div className="p-4">
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal/10 text-teal-strong ring-1 ring-inset ring-teal/25">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-600/25">
                 <MessageCircle className="h-5 w-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
@@ -1145,7 +1145,7 @@ export function ConnectionsView() {
         <section
           className={cn(
             "relative overflow-hidden rounded-xl border border-border bg-card transition-shadow duration-300",
-            tg?.status === "CONNECTED" && "ring-1 ring-blue/25 shadow-[0_20px_56px_-32px_rgb(56_107_255/0.5)]"
+            tg?.status === "CONNECTED" && "ring-1 ring-primary/25"
           )}
           aria-label={t("telegram")}
         >
@@ -1153,13 +1153,13 @@ export function ConnectionsView() {
           <span
             aria-hidden
             className={cn(
-              "absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-blue/55 via-blue/20 to-transparent transition-opacity duration-300",
+              "absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-primary/55 via-primary/20 to-transparent transition-opacity duration-300",
               tg?.status === "CONNECTED" ? "opacity-100" : "opacity-40"
             )}
           />
           <div className="p-4">
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue/10 text-blue ring-1 ring-inset ring-blue/25 dark:text-[#7d9dff]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/25 dark:text-[#7d9dff]">
                 <Send className="h-5 w-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">

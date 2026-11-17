@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * NEXORA motion primitives — "Midnight Majlis".
+ * NEXORA motion primitives.
  *
  * Reusable, composable motion components built on the NEXORA Motion Language
  * (src/lib/motion.ts) and the CSS environment in globals.css. Every primitive
@@ -247,10 +247,10 @@ export function PageFade({ viewKey, children, className, ...rest }: PageFadeProp
       <motion.div
         key={viewKey}
         className={className}
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -8 }}
-        transition={{ duration: DURATIONS_S.base, ease: EASINGS.entrance }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: DURATIONS_S.fast, ease: EASINGS.entrance }}
         {...rest}
       >
         {children}
@@ -359,7 +359,7 @@ export function ProgressRing({
   value,
   size = 48,
   strokeWidth = 5,
-  color = "var(--teal)",
+  color = "var(--primary)",
   track = "var(--border)",
   label,
   className,

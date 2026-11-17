@@ -70,7 +70,7 @@ export function PrinciplesStrip() {
               <div className="flex items-center gap-3">
                 <span
                   className={cn(
-                    "tnum font-mono text-[11px] font-medium text-muted-foreground/70 transition-colors duration-300 group-hover:text-teal-strong"
+                    "tnum font-mono text-[11px] font-medium text-muted-foreground/70 transition-colors duration-300 group-hover:text-emerald-700 dark:text-emerald-400"
                   )}
                 >
                   {PRINCIPLE_NUMBERS[index]}
@@ -81,7 +81,7 @@ export function PrinciplesStrip() {
                 />
                 <principle.icon
                   aria-hidden="true"
-                  className="size-4 text-teal-strong"
+                  className="size-4 text-emerald-700 dark:text-emerald-400"
                 />
               </div>
               <h3

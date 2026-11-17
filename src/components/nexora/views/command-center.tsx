@@ -24,10 +24,10 @@ const CHANNEL_LABELS: Record<string, { en: string; ar: string }> = {
 /** Channel chip system — same tints as the Inbox view (WhatsApp teal, Telegram blue, Voice amber, Document violet, Email/Manual muted). */
 const CHANNEL_CHIP: Record<string, { icon: React.ComponentType<{ className?: string }>; chip: string }> = {
   MANUAL: { icon: PenLine, chip: "bg-muted text-muted-foreground ring-foreground/10" },
-  WHATSAPP: { icon: MessageSquare, chip: "bg-teal/10 text-teal-strong ring-teal/25" },
-  TELEGRAM: { icon: Bot, chip: "bg-blue/10 text-blue ring-blue/25" },
-  VOICE: { icon: Mic, chip: "bg-amber/12 text-amber-strong ring-amber/30" },
-  DOCUMENT: { icon: FileText, chip: "bg-violet/10 text-violet-strong ring-violet/25" },
+  WHATSAPP: { icon: MessageSquare, chip: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 ring-emerald-600/25" },
+  TELEGRAM: { icon: Bot, chip: "bg-primary/10 text-primary ring-primary/25" },
+  VOICE: { icon: Mic, chip: "bg-amber-500/12 text-amber-700 dark:text-amber-400 ring-amber-500/30" },
+  DOCUMENT: { icon: FileText, chip: "bg-violet-600/10 text-violet-700 dark:text-violet-400 ring-violet-600/25" },
   EMAIL: { icon: Mail, chip: "bg-muted text-muted-foreground ring-foreground/10" },
 };
 
@@ -44,8 +44,8 @@ const CATEGORY_LABELS: Record<string, { en: string; ar: string }> = {
 /** Leading accent bar tint per priority. */
 const PRIORITY_BAR: Record<string, string> = {
   URGENT: "bg-destructive/70",
-  HIGH: "bg-amber",
-  MEDIUM: "bg-blue/70",
+  HIGH: "bg-amber-500",
+  MEDIUM: "bg-primary/70",
   LOW: "bg-muted-foreground/30",
 };
 
@@ -57,22 +57,22 @@ const VISIBILITY_LABELS: Record<string, { en: string; ar: string }> = {
 
 /** Status dots for deal/commission rows (kept in sync with shared.tsx statusDots). */
 const STATUS_DOT: Record<string, string> = {
-  ACTIVE: "bg-blue",
-  OPEN: "bg-blue",
-  MATCHED: "bg-teal",
-  NEGOTIATION: "bg-amber",
-  WON: "bg-teal",
-  SETTLED: "bg-teal",
+  ACTIVE: "bg-primary",
+  OPEN: "bg-primary",
+  MATCHED: "bg-emerald-600",
+  NEGOTIATION: "bg-amber-500",
+  WON: "bg-emerald-600",
+  SETTLED: "bg-emerald-600",
   LOST: "bg-destructive",
   ARCHIVED: "bg-muted-foreground/50",
 };
 
-/** On-navy icon chips for the horizon-band pulse tiles (brightened brand hues). */
+/** On-navy icon chips for the pulse tiles (brightened brand hues). */
 const KPI_TILES: Record<"blue" | "teal" | "amber" | "violet", string> = {
-  blue: "bg-[#386bff]/22 text-[#a9c1ff] ring-[#386bff]/40",
-  teal: "bg-[#36b7a0]/18 text-[#8ce6d6] ring-[#36b7a0]/40",
-  amber: "bg-[#f0a13c]/18 text-[#f8cd8f] ring-[#f0a13c]/40",
-  violet: "bg-[#8b5cf6]/20 text-[#c9b2f8] ring-[#8b5cf6]/40",
+  blue: "bg-primary/10 text-primary",
+  teal: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+  amber: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
+  violet: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-400",
 };
 
 /** Editorial eyebrows for the daily briefing sections. */
@@ -198,51 +198,43 @@ export function CommandCenterView() {
     : null;
 
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-[1200px]">
-      {/* Morning Brief — the NEXORA horizon band. A deep-navy gradient field
-          carrying the greeting and the day's pulse; glass KPI tiles live
-          inside it so the whole brief reads as one art-directed moment. */}
-      <header className="horizon-band relative overflow-hidden rounded-2xl p-5 pb-6 md:p-7 md:pb-7">
-        {/* Ambient drift orbs — slow, decorative, aria-hidden */}
-        <div aria-hidden className="pointer-events-none absolute -top-24 end-[-6rem] h-64 w-64 rounded-full bg-teal/25 blur-3xl motion-safe:animate-nx-drift" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-28 start-[-4rem] h-56 w-56 rounded-full bg-blue/25 blur-3xl" />
+    <div className="mx-auto w-full max-w-[1200px] space-y-6 p-4 md:p-6">
+      {/* Morning Brief — standard header row with the day's pulse as KPI cards */}
+      <header>
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground tnum">{dateLine}</p>
+        <h2 className="mt-2 max-w-2xl text-[28px] font-semibold leading-[1.08] tracking-tight md:text-[34px]">
+          {greeting}
+          {firstName ? (lang === "ar" ? `، ${firstName}` : `, ${firstName}`) : ""}
+        </h2>
+        <p className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-muted-foreground">
+          {summaryItems
+            ? summaryItems.map((s, i) => (
+                <React.Fragment key={s.label}>
+                  {i > 0 && <span aria-hidden className="text-muted-foreground/50">·</span>}
+                  <span>
+                    <span className="tnum font-semibold text-foreground">{numFmt(s.n)}</span> {s.label}
+                  </span>
+                </React.Fragment>
+              ))
+            : t("ccSubtitle")}
+        </p>
 
-        <div className="relative">
-          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-white/55 tnum">{dateLine}</p>
-          <h2 className="font-display mt-2 max-w-2xl text-[30px] font-medium leading-[1.08] tracking-display md:text-[40px]">
-            {greeting}
-            {firstName ? (lang === "ar" ? `، ${firstName}` : `, ${firstName}`) : ""}
-          </h2>
-          <p className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-white/65">
-            {summaryItems
-              ? summaryItems.map((s, i) => (
-                  <React.Fragment key={s.label}>
-                    {i > 0 && <span aria-hidden className="text-white/30">·</span>}
-                    <span>
-                      <span className="tnum font-semibold text-white/90">{numFmt(s.n)}</span> {s.label}
-                    </span>
-                  </React.Fragment>
-                ))
-              : t("ccSubtitle")}
-          </p>
-        </div>
-
-        {/* Pulse row — glass tiles on the band; CountUp numbers, per-tile tone */}
-        <div className="relative mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {/* Pulse row — flat KPI cards; CountUp numbers, per-tile tone */}
+        <div className="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
           {kpis.map((k, i) => {
             const Icon = k.icon;
             return (
               <button
                 key={k.label}
                 onClick={k.onClick}
-                className="glass-tile press group rounded-xl p-3.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                className="press group rounded-xl border border-border bg-card p-4 text-start transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12px] font-medium text-white/60">{k.label}</span>
+                  <span className="text-[12px] font-medium text-muted-foreground">{k.label}</span>
                   <span
                     aria-hidden
                     className={cn(
-                      "grid size-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset transition-transform duration-200 group-hover:scale-105",
+                      "grid size-8 shrink-0 place-items-center rounded-lg",
                       KPI_TILES[k.tone]
                     )}
                   >
@@ -250,9 +242,9 @@ export function CommandCenterView() {
                   </span>
                 </div>
                 {loading ? (
-                  <span className="shimmer mt-2 block h-8 w-14 rounded-md bg-white/10 after:bg-white/25" />
+                  <span className="shimmer mt-2 block h-8 w-14 rounded-md" />
                 ) : (
-                  <p className="tnum mt-1 text-[28px] font-semibold leading-none text-white">
+                  <p className="tnum mt-1 text-[28px] font-semibold leading-none text-foreground">
                     <CountUp value={k.value} locale={lang === "ar" ? "ar-SA" : "en-US"} immediate={i > 0} />
                   </p>
                 )}
@@ -264,7 +256,7 @@ export function CommandCenterView() {
 
       <div className="grid lg:grid-cols-3 gap-5">
         {/* Priority pipeline */}
-        <section className="surface-card min-w-0 rounded-xl bg-card p-4 md:p-5 lg:col-span-2" aria-label={t("priorityOpportunities")}>
+        <section className=" min-w-0 rounded-xl border border-border bg-card p-4 md:p-5 lg:col-span-2" aria-label={t("priorityOpportunities")}>
           <SectionTitle
             eyebrow={EYEBROWS.actionArea[lang]}
             title={t("priorityOpportunities")}
@@ -292,7 +284,7 @@ export function CommandCenterView() {
         </section>
 
         {/* Follow-ups timeline */}
-        <section className="surface-card min-w-0 rounded-xl bg-card p-4 md:p-5" aria-label={t("followUps")}>
+        <section className=" min-w-0 rounded-xl border border-border bg-card p-4 md:p-5" aria-label={t("followUps")}>
           <SectionTitle
             eyebrow={EYEBROWS.timeline[lang]}
             title={t("followUps")}
@@ -313,7 +305,7 @@ export function CommandCenterView() {
               </TaskGroup>
             )}
             {data && data.tasks.dueSoon.length > 0 && (
-              <TaskGroup label={t("dueSoon")} count={data.tasks.dueSoon.length} dot="bg-amber">
+              <TaskGroup label={t("dueSoon")} count={data.tasks.dueSoon.length} dot="bg-amber-500">
                 {data.tasks.dueSoon.map((tk) => <TaskRowLine key={tk.id} task={tk} tone="soon" lang={lang} />)}
               </TaskGroup>
             )}
@@ -328,7 +320,7 @@ export function CommandCenterView() {
 
       {/* Active deals strip */}
       {data && data.activeDeals.length > 0 && (
-        <section className="surface-card rounded-xl bg-card p-4 md:p-5" aria-label={t("activeDeals")}>
+        <section className=" rounded-xl border border-border bg-card p-4 md:p-5" aria-label={t("activeDeals")}>
           <SectionTitle
             eyebrow={EYEBROWS.dealFlow[lang]}
             title={t("activeDeals")}
@@ -350,7 +342,7 @@ export function CommandCenterView() {
 
       <div className="grid lg:grid-cols-3 gap-5">
         {/* Recent captures */}
-        <section className="surface-card min-w-0 rounded-xl bg-card p-4 md:p-5 lg:col-span-2" aria-label={t("recentCaptures")}>
+        <section className=" min-w-0 rounded-xl border border-border bg-card p-4 md:p-5 lg:col-span-2" aria-label={t("recentCaptures")}>
           <SectionTitle
             eyebrow={EYEBROWS.inboxFeed[lang]}
             title={t("recentCaptures")}
@@ -378,12 +370,11 @@ export function CommandCenterView() {
         </section>
 
         {/* Commission summary */}
-        <section className="surface-card min-w-0 rounded-xl bg-card p-4 md:p-5" aria-label={t("commissionSummary")}>
+        <section className=" min-w-0 rounded-xl border border-border bg-card p-4 md:p-5" aria-label={t("commissionSummary")}>
           <SectionTitle eyebrow={EYEBROWS.earnings[lang]} title={t("commissionSummary")} />
-          <div className="relative mt-3 overflow-hidden rounded-xl bg-gradient-to-br from-[#386BFF] to-[#2c56d6] p-4 text-white dark:from-[#2c56d6] dark:to-[#1d3f9e]">
-            <div aria-hidden className="pointer-events-none absolute -top-10 -end-10 h-28 w-28 rounded-full bg-white/10 blur-2xl" />
-            <p className="text-[11.5px] font-medium opacity-80">{t("myEarnedCommissions")}</p>
-            <p className="tnum mt-1 text-[26px] font-semibold leading-tight">
+          <div className="mt-3 rounded-xl border border-border bg-muted/40 p-4">
+            <p className="text-[11.5px] font-medium text-muted-foreground">{t("myEarnedCommissions")}</p>
+            <p className="tnum mt-1 text-[26px] font-semibold leading-tight text-foreground">
               <CountUp
                 value={data?.commissionSummary.totalCents ?? 0}
                 format={(n) => formatMoney(Math.round(n), data?.commissionSummary.currency ?? "SAR", lang)}
@@ -409,7 +400,7 @@ export function CommandCenterView() {
       </div>
 
       {/* Suggested matches — the explainable matching engine, on the home screen */}
-      <section id="cc-matches" className="surface-card min-w-0 scroll-mt-20 rounded-xl bg-card p-4 md:p-5" aria-label={t("suggestedMatches")}>
+      <section id="cc-matches" className=" min-w-0 scroll-mt-20 rounded-xl border border-border bg-card p-4 md:p-5" aria-label={t("suggestedMatches")}>
         <SectionTitle
           eyebrow={EYEBROWS.matchEngine[lang]}
           title={t("suggestedMatches")}
@@ -432,7 +423,7 @@ export function CommandCenterView() {
       </section>
 
       {/* AI insight */}
-      <section className="surface-card rounded-xl bg-card p-4 md:p-5" aria-label={t("aiInsight")}>
+      <section className=" rounded-xl border border-border bg-card p-4 md:p-5" aria-label={t("aiInsight")}>
         <SectionTitle
           eyebrow={EYEBROWS.aiSignals[lang]}
           title={t("aiInsight")}
@@ -446,10 +437,10 @@ export function CommandCenterView() {
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           <button
             onClick={scrollToMatches}
-            className="press group flex gap-3 rounded-xl border border-violet/25 bg-violet/[0.05] p-3.5 text-start transition-colors duration-200 hover:bg-violet/[0.09] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="press group flex gap-3 rounded-xl border border-violet-600/25 bg-violet-600/[0.05] p-3.5 text-start transition-colors duration-200 hover:bg-violet-600/[0.09] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-violet/15 to-violet/[0.04] ring-1 ring-inset ring-violet/30" aria-hidden>
-              <Sparkles className="h-4 w-4 text-violet-strong" />
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-violet-600/15 to-violet-600/[0.04] ring-1 ring-inset ring-violet-600/30" aria-hidden>
+              <Sparkles className="h-4 w-4 text-violet-700 dark:text-violet-400" />
             </span>
             <span className="min-w-0">
               <span className="flex items-center gap-1.5 text-[13px] font-medium">
@@ -462,8 +453,8 @@ export function CommandCenterView() {
             </span>
           </button>
           <div className="flex gap-3 rounded-xl border border-border p-3.5">
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-teal/15 to-teal/[0.04] ring-1 ring-inset ring-teal/30" aria-hidden>
-              <CalendarClock className="h-4 w-4 text-teal-strong" />
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-emerald-600/15 to-emerald-600/[0.04] ring-1 ring-inset ring-emerald-600/30" aria-hidden>
+              <CalendarClock className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
             </span>
             <div className="min-w-0">
               <p className="text-[13px] font-medium">
@@ -485,7 +476,7 @@ function PriorityRow({ opp, lang, onOpen }: { opp: Opportunity; lang: Lang; onOp
   return (
     <button
       onClick={onOpen}
-      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 px-3 py-2.5 text-start transition-all duration-200 hover:border-blue/35 hover:bg-blue/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 px-3 py-2.5 text-start transition-all duration-200 hover:border-primary/35 hover:bg-primary/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <span aria-hidden className={cn("h-9 w-1 shrink-0 rounded-full", PRIORITY_BAR[opp.priority] ?? "bg-muted-foreground/30")} />
       <span className="min-w-0 flex-1">
@@ -504,7 +495,7 @@ function PriorityRow({ opp, lang, onOpen }: { opp: Opportunity; lang: Lang; onOp
       {opp.owner && <UserAvatar name={opp.owner.name} hue={opp.owner.hue} size={26} />}
       <PriorityBadge priority={opp.priority} />
       <ArrowRight
-        className="h-4 w-4 shrink-0 text-muted-foreground/40 transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-blue rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+        className="h-4 w-4 shrink-0 text-muted-foreground/40 transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-primary rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
         aria-hidden
       />
     </button>
@@ -532,12 +523,12 @@ function TaskRowLine({ task, tone, lang }: { task: TaskRow; tone: "overdue" | "s
     ? new Date(task.dueAt).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", month: "short", day: "numeric" })
     : "—";
   const iconCls =
-    tone === "overdue" ? "text-destructive" : tone === "soon" ? "text-amber" : "text-muted-foreground/50";
+    tone === "overdue" ? "text-destructive" : tone === "soon" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground/50";
   const chipCls =
     tone === "overdue"
       ? "border border-destructive/20 bg-destructive/10 text-destructive"
       : tone === "soon"
-        ? "border border-amber/25 bg-amber/12 text-amber-strong"
+        ? "border border-amber-500/25 bg-amber-500/12 text-amber-700 dark:text-amber-400"
         : "border border-border bg-muted text-muted-foreground";
   return (
     <div className="press flex items-center gap-2.5 rounded-lg border border-transparent px-2 py-1.5 transition-colors duration-150 hover:border-border hover:bg-muted/50">
@@ -556,7 +547,7 @@ function DealCard({ deal, lang }: { deal: DealRow; lang: Lang }) {
   return (
     <button
       onClick={() => useNexora.getState().setView("deals")}
-      className="press group flex w-full flex-col gap-1.5 rounded-xl border border-border bg-background/40 p-3.5 text-start transition-all duration-200 hover:border-teal/35 hover:bg-teal/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="press group flex w-full flex-col gap-1.5 rounded-xl border border-border bg-background/40 p-3.5 text-start transition-all duration-200 hover:border-emerald-600/35 hover:bg-emerald-600/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <span className="flex items-center justify-between gap-2">
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{deal.title}</span>
@@ -640,7 +631,7 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
           </p>
           <div className="mt-1.5 flex flex-wrap gap-1">
             {matched.slice(0, 3).map((r) => (
-              <span key={r.name} className="inline-flex items-center gap-1 rounded-full border border-teal/25 bg-teal/10 px-1.5 py-px text-[10.5px] font-medium text-teal-strong">
+              <span key={r.name} className="inline-flex items-center gap-1 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-1.5 py-px text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="h-2.5 w-2.5" aria-hidden /> {r.name}
               </span>
             ))}
@@ -655,7 +646,7 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
           <Button
             variant="outline"
             size="sm"
-            className="press h-7.5 gap-1 border-teal/40 text-[12px] text-teal hover:bg-teal/10 hover:text-teal"
+            className="press h-7.5 gap-1 border-emerald-600/40 text-[12px] text-emerald-700 dark:text-emerald-400 hover:bg-emerald-600/10 hover:text-emerald-700 dark:text-emerald-400"
             disabled={busy !== null}
             onClick={() => decide("ACCEPTED", "accept")}
           >
@@ -682,7 +673,7 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
         <div className="mt-2 grid gap-x-4 gap-y-1.5 ps-4 sm:grid-cols-2">
           {match.reasons.map((r) => (
             <p key={r.name} className={cn("flex items-start gap-1.5 text-[11.5px]", r.matched ? "text-foreground" : "text-muted-foreground")}>
-              {r.matched ? <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-teal" aria-hidden /> : <XCircle className="mt-0.5 h-3 w-3 shrink-0 opacity-50" aria-hidden />}
+              {r.matched ? <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden /> : <XCircle className="mt-0.5 h-3 w-3 shrink-0 opacity-50" aria-hidden />}
               <span><span className="font-medium">{r.name}</span> — {r.detail}</span>
             </p>
           ))}

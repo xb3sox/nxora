@@ -76,9 +76,9 @@ const KIND_ICONS: Record<string, React.ComponentType<{ className?: string }>> = 
 
 const VERDICT_TONES: Record<string, { chip: string; dot: string; icon: React.ComponentType<{ className?: string }> }> = {
   UNVERIFIED: { chip: "border-border bg-muted text-muted-foreground", dot: "bg-muted-foreground/45", icon: CircleDashed },
-  VERIFIED: { chip: "border-teal/25 bg-teal/10 text-teal-strong", dot: "bg-teal", icon: ShieldCheck },
+  VERIFIED: { chip: "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400", dot: "bg-emerald-600", icon: ShieldCheck },
   DISPUTED: { chip: "border-destructive/25 bg-destructive/[0.07] text-destructive", dot: "bg-destructive", icon: CircleX },
-  OUTDATED: { chip: "border-amber/30 bg-amber/[0.09] text-amber-strong", dot: "bg-amber", icon: Clock },
+  OUTDATED: { chip: "border-amber-500/30 bg-amber-500/[0.09] text-amber-700 dark:text-amber-400", dot: "bg-amber-500", icon: Clock },
 };
 
 function VerdictBadge({ status, t }: { status: string; t: ReturnType<typeof makeT> }) {
@@ -104,14 +104,14 @@ function ConfidenceMeter({ value, label }: { value: number; label: string }) {
       <div className="h-1 w-24 overflow-hidden rounded-full bg-muted" aria-hidden>
         {safe ? (
           <motion.div
-            className="h-full rounded-full bg-teal"
+            className="h-full rounded-full bg-emerald-600"
             initial={{ width: 0 }}
             whileInView={{ width: `${pct}%` }}
             viewport={{ once: true, margin: "-20px" }}
             transition={{ duration: DURATIONS_S.slow, ease: EASINGS.entrance }}
           />
         ) : (
-          <div className="h-full rounded-full bg-teal" style={{ width: `${pct}%` }} />
+          <div className="h-full rounded-full bg-emerald-600" style={{ width: `${pct}%` }} />
         )}
       </div>
       <span className="tnum text-[10.5px] text-muted-foreground">{pct}%</span>
@@ -174,10 +174,10 @@ export function EvidenceView() {
   ).map((s) => ({ ...s, count: all.filter((r) => r.status === s.key).length }));
 
   return (
-    <div className="p-4 md:p-6 max-w-[900px]">
+    <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
       <header className="border-b border-border/70 pb-4">
-        <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-teal-strong">{lt(L.headerEyebrow, lang)}</p>
-        <h1 className="font-display tracking-display mt-1.5 text-[28px] font-semibold leading-[1.05]">{t("evidence")}</h1>
+        <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">{lt(L.headerEyebrow, lang)}</p>
+        <h1 className=" tracking-tight mt-1.5 text-[28px] font-semibold leading-[1.05]">{t("evidence")}</h1>
         <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{t("aiConfidenceNotVerification")}</p>
       </header>
 
@@ -192,7 +192,7 @@ export function EvidenceView() {
               value={verifiedShare}
               size={38}
               strokeWidth={4}
-              color="var(--teal)"
+              color="#059669"
               label={`${lt(L.chainIntegrityAria, lang)}: ${verifiedShare}%`}
             >
               <span className="tnum text-[9.5px] font-semibold">{verifiedShare}%</span>
@@ -272,10 +272,10 @@ export function EvidenceView() {
                   {/* verdict-tinted surface — the record carries its settlement color */}
                   <article
                     className={cn(
-                      "surface-card min-w-0 flex-1 rounded-xl bg-card p-3.5 transition-colors duration-300",
-                      ev.status === "VERIFIED" && "ring-1 ring-inset ring-teal/15",
+                      " min-w-0 flex-1 rounded-xl border border-border bg-card p-3.5 transition-colors duration-300",
+                      ev.status === "VERIFIED" && "ring-1 ring-inset ring-emerald-600/15",
                       ev.status === "DISPUTED" && "ring-1 ring-inset ring-destructive/15",
-                      ev.status === "OUTDATED" && "ring-1 ring-inset ring-amber/15"
+                      ev.status === "OUTDATED" && "ring-1 ring-inset ring-amber-500/15"
                     )}
                   >
                     {/* meta row — exhibit tag leads the ledger entry */}
@@ -312,7 +312,7 @@ export function EvidenceView() {
                       <div className="mt-2.5 flex items-center gap-3 flex-wrap">
                         {ev.confidence != null && (
                           <span className="flex items-center gap-2">
-                            <Bot className="h-3 w-3 text-violet-strong" aria-hidden />
+                            <Bot className="h-3 w-3 text-violet-700 dark:text-violet-400" aria-hidden />
                             <ConfidenceMeter value={ev.confidence} label={t("confidenceShort")} />
                           </span>
                         )}
@@ -331,7 +331,7 @@ export function EvidenceView() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="press h-7 gap-1 text-[11.5px] text-teal-strong hover:text-teal-strong"
+                            className="press h-7 gap-1 text-[11.5px] text-emerald-700 dark:text-emerald-400 hover:text-emerald-700 dark:text-emerald-400"
                             disabled={busy}
                             onClick={() => verify(ev, "VERIFIED")}
                           >
@@ -364,11 +364,11 @@ export function EvidenceView() {
                           className={cn(
                             "flex items-center gap-1.5 text-[11px] font-medium",
                             ev.status === "VERIFIED"
-                              ? "text-teal-strong"
+                              ? "text-emerald-700 dark:text-emerald-400"
                               : ev.status === "DISPUTED"
                                 ? "text-destructive"
                                 : ev.status === "OUTDATED"
-                                  ? "text-amber-strong"
+                                  ? "text-amber-700 dark:text-amber-400"
                                   : "text-muted-foreground"
                           )}
                         >

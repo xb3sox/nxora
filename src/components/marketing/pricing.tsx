@@ -53,8 +53,8 @@ export function Pricing() {
                 className={cn(
                   "h-full rounded-3xl",
                   tier.featured
-                    ? "border-teal/40 shadow-[0_0_0_1px_var(--teal),0_16px_48px_-24px_var(--teal)]"
-                    : "surface-card"
+                    ? "border-emerald-600/40"
+                    : ""
                 )}
               >
                 <CardHeader>
@@ -71,7 +71,7 @@ export function Pricing() {
                     {tier.featured ? (
                       <Badge
                         className={cn(
-                          "rounded-full border border-teal/40 bg-teal/10 px-2.5 text-[10px] font-semibold text-teal-strong",
+                          "rounded-full border border-emerald-600/40 bg-emerald-600/10 px-2.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400",
                           !isAr && "uppercase tracking-[0.08em]",
                           isAr && "font-arabic"
                         )}
@@ -98,7 +98,7 @@ export function Pricing() {
                       <li key={feature.en} className="flex items-start gap-2.5">
                         <Check
                           aria-hidden="true"
-                          className="mt-0.5 size-4 shrink-0 text-teal"
+                          className="mt-0.5 size-4 shrink-0 text-emerald-700 dark:text-emerald-400"
                         />
                         <span
                           className={cn(

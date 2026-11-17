@@ -43,7 +43,7 @@ export function AiChip({ className }: { className?: string }) {
         className
       )}
     >
-      <Sparkles className="size-3 text-teal" aria-hidden="true" />
+      <Sparkles className="size-3 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
       {isAr ? copy.aiUnderstood.ar : copy.aiUnderstood.en}
     </span>
   );
@@ -55,12 +55,12 @@ export function ConfirmedChip({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex w-fit items-center gap-1.5 rounded-full border border-teal/35 bg-teal/10 px-2 py-0.5 text-[10px] font-medium text-foreground",
+        "inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-600/35 bg-emerald-600/10 px-2 py-0.5 text-[10px] font-medium text-foreground",
         isAr && "font-arabic",
         className
       )}
     >
-      <ShieldCheck className="size-3 text-teal" aria-hidden="true" />
+      <ShieldCheck className="size-3 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
       {isAr ? copy.youConfirmed.ar : copy.youConfirmed.en}
     </span>
   );
@@ -81,7 +81,7 @@ export function MockupHeader({
         <span className="flex items-center gap-1.5" aria-hidden="true">
           <span className="size-2 rounded-full bg-border" />
           <span className="size-2 rounded-full bg-border" />
-          <span className="size-2 rounded-full bg-teal/50" />
+          <span className="size-2 rounded-full bg-emerald-600/50" />
         </span>
         <span
           className={cn(
@@ -108,8 +108,8 @@ export function VoiceWaveform({ className }: { className?: string }) {
         <span
           key={index}
           className={cn(
-            "w-[3px] origin-center rounded-full animate-nx-wave",
-            index >= 4 && index <= 7 ? "bg-teal/70" : "bg-foreground/25"
+            "w-[3px] origin-center rounded-full",
+            index >= 4 && index <= 7 ? "bg-emerald-600/70" : "bg-foreground/25"
           )}
           style={{
             height: `${height}px`,
@@ -140,7 +140,7 @@ export function VoiceNoteBubble({ className }: { className?: string }) {
       )}
     >
       <div className="flex items-center gap-2">
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-teal/15 text-teal">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-600/15 text-emerald-700 dark:text-emerald-400">
           <Mic className="size-3" aria-hidden="true" />
         </span>
         <span

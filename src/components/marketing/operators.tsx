@@ -26,8 +26,8 @@ const OPERATOR_ICONS: Record<OperatorCard["icon"], LucideIcon> = {
 
 /** Tinted icon tiles — dealmaker teal, builder blue (consistent with bento). */
 const OPERATOR_TILES: Record<OperatorCard["icon"], string> = {
-  dealmaker: "border-teal/30 bg-teal/10 text-teal-strong",
-  builder: "border-blue/30 bg-blue/10 text-blue",
+  dealmaker: "border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
+  builder: "border-primary/30 bg-primary/10 text-primary",
 };
 
 /**
@@ -57,15 +57,15 @@ export function Operators() {
             const Icon = OPERATOR_ICONS[operator.icon];
             return (
               <Reveal key={operator.title.en} delay={staggerCards(index)}>
-                <Card className="surface-card surface-card-hover relative h-full overflow-hidden rounded-3xl">
+                <Card className=" relative h-full overflow-hidden rounded-3xl">
                   {/* Persona accent rule — dealmaker teal / builder blue */}
                   <div
                     aria-hidden="true"
                     className={cn(
                       "absolute inset-x-0 top-0 h-px bg-gradient-to-r to-transparent rtl:bg-gradient-to-l",
                       operator.icon === "dealmaker"
-                        ? "from-teal/60"
-                        : "from-blue/60"
+                        ? "from-emerald-600/60"
+                        : "from-primary/60"
                     )}
                   />
                   <CardHeader>
@@ -102,7 +102,7 @@ export function Operators() {
                         <li key={point.en} className="flex items-start gap-2.5">
                           <Check
                             aria-hidden="true"
-                            className="mt-0.5 size-4 shrink-0 text-teal"
+                            className="mt-0.5 size-4 shrink-0 text-emerald-700 dark:text-emerald-400"
                           />
                           <span
                             className={cn(
@@ -128,7 +128,7 @@ export function Operators() {
                       <div className="mt-3 flex items-center gap-3 rounded-xl border border-border/70 bg-background p-3">
                         <ShieldCheck
                           aria-hidden="true"
-                          className="size-4 shrink-0 text-teal"
+                          className="size-4 shrink-0 text-emerald-700 dark:text-emerald-400"
                         />
                         <span className={cn(microClass(isAr), "text-foreground/70")}>
                           {copy.youConfirmed[lang]}

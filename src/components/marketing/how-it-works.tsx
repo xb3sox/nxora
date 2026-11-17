@@ -23,9 +23,9 @@ const STEP_NUMBERS = ["01", "02", "03"] as const;
 
 /** Icon tile tints, consistent with the bento (teal / blue / amber). */
 const STEP_TINTS = [
-  "border-teal/30 bg-teal/10 text-teal-strong",
-  "border-blue/30 bg-blue/10 text-blue",
-  "border-amber/30 bg-amber/10 text-amber-strong",
+  "border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
+  "border-primary/30 bg-primary/10 text-primary",
+  "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
 ] as const;
 
 /**
@@ -64,7 +64,7 @@ export function HowItWorks() {
             aria-hidden="true"
             className="absolute inset-x-[10%] top-6 hidden h-px bg-border md:block"
           >
-            <span className="animate-nx-ride-x absolute top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-teal shadow-[0_0_10px_var(--teal)]" />
+            <span className=" absolute top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-emerald-600" />
           </div>
 
           <ol className="grid grid-cols-1 gap-10 sm:grid-cols-3 md:gap-6">

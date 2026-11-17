@@ -52,7 +52,7 @@ export function MissionControlWidget({
         onClick={onOpen}
         aria-label={`Open Mission Control — ${product.statusLabel}. Verified ${verification}%, ${critical} critical blockers.`}
         data-testid="mc-widget-mobile"
-        className="fixed bottom-[calc(3.25rem+env(safe-area-inset-bottom))] end-3 z-40 flex h-[52px] w-[52px] items-center justify-center rounded-full border bg-card shadow-lg transition-transform hover:scale-105 active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 sm:hidden"
+        className="fixed bottom-[calc(3.25rem+env(safe-area-inset-bottom))] end-3 z-40 flex h-[52px] w-[52px] items-center justify-center rounded-full border bg-card transition-transform hover:scale-105 active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 sm:hidden"
       >
         <svg viewBox="0 0 36 36" className="h-11 w-11 -rotate-90" aria-hidden="true">
           <circle cx="18" cy="18" r={R} fill="none" strokeWidth="3" className="stroke-muted" />
@@ -85,7 +85,7 @@ export function MissionControlWidget({
         aria-label={`Open Mission Control — ${product.name}: ${product.statusLabel}. Verified ${verification}%, ${critical} critical blockers.`}
         data-testid="mc-widget"
         className={cn(
-          "group fixed bottom-[calc(3rem+env(safe-area-inset-bottom))] end-5 z-40 hidden w-[264px] flex-col gap-2 rounded-xl border bg-card/95 p-3 text-start shadow-lg backdrop-blur transition-all hover:border-foreground/20 hover:shadow-xl motion-reduce:transition-none sm:flex"
+          "group fixed bottom-[calc(3rem+env(safe-area-inset-bottom))] end-5 z-40 hidden w-[264px] flex-col gap-2 rounded-xl border bg-card/95 p-3 text-start backdrop-blur transition-all hover:border-foreground/20 hover: motion-reduce:transition-none sm:flex"
         )}
       >
         <div className="flex items-center gap-2">

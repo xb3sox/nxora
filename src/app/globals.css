@@ -39,37 +39,23 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --color-teal: var(--teal);
-  --color-teal-foreground: var(--teal-foreground);
-  --color-navy: var(--navy);
-  /* Brand tint family — Electric Blue, Soft Teal, Amber, Violet (AI) */
-  --color-blue: var(--blue);
-  --color-teal-strong: var(--tint-teal-text);
-  --color-teal-soft: var(--teal-soft);
-  --color-amber: var(--amber);
-  --color-amber-strong: var(--tint-amber-text);
-  --color-amber-soft: var(--amber-soft);
-  --color-violet: var(--violet);
-  --color-violet-strong: var(--tint-violet-text);
-  --color-violet-soft: var(--violet-soft);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --font-heading: var(--font-sans);
-  /* Display serif stack — Latin via Fraunces, Arabic glyphs fall through to
-     IBM Plex Sans Arabic (per-glyph fallback), data numerals stay tnum-sans. */
-  --font-display: var(--nx-display);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  /* ---- Motion tokens — mirror src/lib/motion.ts ---- */
+  --motion-instant: 120ms;
+  --motion-fast: 180ms;
+  --motion-base: 240ms;
+  --motion-slow: 420ms;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-entrance: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 }
 
 :root {
   --radius: 0.625rem;
-  /* Display family — the editorial voice (hero moments, page titles). */
-  --nx-display: var(--font-fraunces), var(--font-ibm-plex-arabic), var(--font-sans), ui-serif, Georgia, serif;
-  /* NEXORA light — Cloud / White / Midnight Navy / Electric Blue / Soft Teal */
+  /* shadcn preset — radix-nova / stone */
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.147 0.004 49.25);
   --popover: oklch(1 0 0);
@@ -82,19 +68,6 @@
   --muted-foreground: oklch(0.553 0.013 58.071);
   --accent: oklch(0.97 0.001 106.424);
   --accent-foreground: oklch(0.216 0.006 56.043);
-  --teal: #36b7a0;
-  --teal-foreground: #ffffff;
-  --navy: #101b2d;
-  /* Brand palette tokens — single source of truth (docs/DESIGN_SYSTEM.md) */
-  --blue: #386bff;
-  --teal-soft: #5fd0bd;
-  --tint-teal-text: #1d7a6b;
-  --amber: #f0a13c;
-  --amber-soft: #f0b45f;
-  --tint-amber-text: #9a6212;
-  --violet: #8b5cf6;
-  --violet-soft: #b79df5;
-  --tint-violet-text: #6d3fc4;
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.923 0.003 48.717);
   --input: oklch(0.923 0.003 48.717);
@@ -114,27 +87,9 @@
   --sidebar-ring: oklch(0.709 0.01 56.259);
   --background: oklch(1 0 0);
   --foreground: oklch(0.147 0.004 49.25);
-  /* ---- Motion tokens (NEXORA 3-a) — mirror src/lib/motion.ts ---- */
-  --motion-instant: 120ms;
-  --motion-fast: 180ms;
-  --motion-base: 240ms;
-  --motion-slow: 420ms;
-  --motion-ambient: 800ms;
-  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-entrance: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  /* ---- Ambient canvas intensities ---- */
-  --nx-canvas-band: 5.5%;
-  --nx-glow-teal: 7%;
-  --nx-glow-blue: 5.5%;
-  --nx-glow-violet: 0%; /* violet is AI-context-only; near-top, dark mode only */
-  --nx-noise-opacity: 0.025;
-  --nx-dots: 3.5%;
-  --nx-shimmer-highlight: 45%;
 }
 
 .dark {
-  /* NEXORA dark — Midnight Navy surfaces, brightened Electric Blue */
   --background: oklch(0.147 0.004 49.25);
   --foreground: oklch(0.985 0.001 106.423);
   --card: oklch(0.216 0.006 56.043);
@@ -149,16 +104,6 @@
   --muted-foreground: oklch(0.709 0.01 56.259);
   --accent: oklch(0.268 0.007 34.298);
   --accent-foreground: oklch(0.985 0.001 106.423);
-  --teal: #45c7b1;
-  --teal-foreground: #0c1422;
-  --navy: #0a111e;
-  /* Dark-mode tint text brightens; base hues stay brand-stable */
-  --teal-soft: #5fd0bd;
-  --tint-teal-text: #5fd0bd;
-  --amber-soft: #f0b45f;
-  --tint-amber-text: #f0b45f;
-  --violet-soft: #b79df5;
-  --tint-violet-text: #b79df5;
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
@@ -170,18 +115,12 @@
   --chart-5: oklch(0.268 0.007 34.298);
   --sidebar: oklch(0.216 0.006 56.043);
   --sidebar-foreground: oklch(0.985 0.001 106.423);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0.001 106.423);
+  --sidebar-primary: oklch(0.923 0.003 48.717);
+  --sidebar-primary-foreground: oklch(0.216 0.006 56.043);
   --sidebar-accent: oklch(0.268 0.007 34.298);
   --sidebar-accent-foreground: oklch(0.985 0.001 106.423);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.553 0.013 58.071);
-  /* Dark ambient canvas — brighter band + the reserved violet field */
-  --nx-canvas-band: 7%;
-  --nx-glow-violet: 3%;
-  --nx-noise-opacity: 0.04;
-  --nx-dots: 5%;
-  --nx-shimmer-highlight: 8%;
 }
 
 @layer base {
@@ -192,8 +131,10 @@
     @apply font-sans;
     scrollbar-width: thin;
     scrollbar-color: color-mix(in oklab, var(--foreground) 18%, transparent) transparent;
+    /* Reserve the vertical scrollbar gutter so opening a dropdown, select or
+       dialog never shifts the layout horizontally (the reported "page jump"). */
+    scrollbar-gutter: stable;
   }
-  /* Thin, muted scrollbar for both axes; darkens on hover. */
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -208,71 +149,27 @@
   ::-webkit-scrollbar-thumb:hover {
     background: color-mix(in oklab, var(--foreground) 34%, transparent);
   }
-  /* Unified focus ring — 2px outline, 2px offset, ring token. Components that
-     provide their own focus-visible ring utilities (shadcn) override this. */
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
   ::selection {
-    background: color-mix(in oklab, var(--teal) 24%, transparent);
+    background: color-mix(in oklab, var(--primary) 14%, transparent);
   }
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "cv11", "ss01";
     line-height: 1.6;
-    /* Own stacking context so the fixed, z-index:-1 ambient layers below
-       paint above body's background yet below every piece of content. */
-    isolation: isolate;
-  }
-  /* Ambient canvas — fixed, non-interactive, transform-only animation.
-     Top light band, teal/blue color fields at opposite corners, violet field
-     (dark only, AI-adjacent atmosphere). inset is negative so the slow drift
-     never exposes an edge. Pseudo-elements carry no a11y semantics. */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: -12%;
-    z-index: -1;
-    pointer-events: none;
-    background:
-      radial-gradient(42rem 30rem at 50% -8%, color-mix(in oklab, var(--foreground) var(--nx-canvas-band), transparent) 0%, transparent 62%),
-      radial-gradient(46rem 46rem at 10% 6%, rgb(54 183 160 / var(--nx-glow-teal)) 0%, transparent 68%),
-      radial-gradient(52rem 52rem at 92% 94%, rgb(56 107 255 / var(--nx-glow-blue)) 0%, transparent 68%),
-      radial-gradient(40rem 40rem at 86% 4%, rgb(139 92 246 / var(--nx-glow-violet)) 0%, transparent 70%),
-      radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--foreground) var(--nx-dots), transparent) 1px, transparent 1.6px);
-    background-size: auto, auto, auto, auto, 22px 22px;
-    animation: nx-ambient 26s var(--ease-standard) infinite alternate;
-    will-change: transform;
-  }
-  /* Subtle SVG noise (feTurbulence, desaturated) — static, tiny, aria-free. */
-  body::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    opacity: var(--nx-noise-opacity);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='nx-noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23nx-noise)'/%3E%3C/svg%3E");
-    background-size: 180px 180px;
   }
   html[dir="rtl"] body {
-    font-family: var(--font-ibm-plex-arabic), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-ibm-plex-arabic), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   }
 }
 
 @layer utilities {
-  .font-tnum {
-    font-variant-numeric: tabular-nums;
-    font-feature-settings: "tnum";
-  }
-  /* ---- Typography refinement (NEXORA 3-a) ---- */
   .tnum {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum";
-  }
-  .tracking-display {
-    letter-spacing: -0.02em;
   }
   .nexora-scroll {
     scrollbar-width: thin;
@@ -289,22 +186,7 @@
   .nexora-scroll::-webkit-scrollbar-track {
     background: transparent;
   }
-  /* Marketing-site ambient motion — all clamped under prefers-reduced-motion
-     by the global rule below (animation-duration: 0.01ms). */
-  .animate-nx-drift {
-    animation: nx-drift 16s ease-in-out infinite;
-  }
-  .animate-nx-ride-x {
-    animation: nx-ride-x 7s linear infinite;
-  }
-  .animate-nx-ride-y {
-    animation: nx-ride-y 2.8s linear infinite;
-  }
-  .animate-nx-wave {
-    animation: nx-wave 1.15s ease-in-out infinite;
-    transform-origin: center;
-  }
-  /* ---- Motion utilities (NEXORA 3-a) — token-driven keyframe entrances ---- */
+  /* ---- Motion utilities — token-driven entrances, transform/opacity only ---- */
   .animate-fade-in-up {
     animation: nx-fade-in-up var(--motion-base) var(--ease-entrance) both;
   }
@@ -314,21 +196,7 @@
   .animate-scale-in {
     animation: nx-scale-in var(--motion-fast) var(--ease-entrance) both;
   }
-  /* Drawer slide-ins with explicit [dir="rtl"] counterparts (keyframes flip
-     the translateX sign; framer-based drawers use rtlX()/drawer* variants). */
-  .animate-drawer-end {
-    animation: nx-drawer-end var(--motion-slow) var(--ease-entrance) both;
-  }
-  .animate-drawer-start {
-    animation: nx-drawer-start var(--motion-slow) var(--ease-entrance) both;
-  }
-  [dir="rtl"] .animate-drawer-end {
-    animation-name: nx-drawer-end-rtl;
-  }
-  [dir="rtl"] .animate-drawer-start {
-    animation-name: nx-drawer-start-rtl;
-  }
-  /* Skeleton shimmer — gradient sweep, 1.4s infinite, reduced-motion safe. */
+  /* Skeleton shimmer — gradient sweep, reduced-motion safe. */
   .shimmer {
     position: relative;
     overflow: hidden;
@@ -339,7 +207,12 @@
     position: absolute;
     inset: 0;
     transform: translate3d(-100%, 0, 0);
-    background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / var(--nx-shimmer-highlight)) 50%, transparent 100%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in oklab, var(--card) 80%, transparent) 50%,
+      transparent 100%
+    );
     animation: nx-shimmer 1.4s ease-in-out infinite;
   }
   [dir="rtl"] .shimmer::after {
@@ -349,98 +222,18 @@
   .press {
     transition:
       transform var(--motion-fast) var(--ease-standard),
-      box-shadow var(--motion-fast) var(--ease-standard),
-      background-color var(--motion-fast) var(--ease-standard);
+      background-color var(--motion-fast) var(--ease-standard),
+      border-color var(--motion-fast) var(--ease-standard),
+      color var(--motion-fast) var(--ease-standard);
   }
   .press:active {
     transform: scale(0.985);
   }
-  /* ---- Horizon band — the NEXORA signature surface. A deep-navy gradient
-     field with teal/blue ambient glows and grain; used for hero moments
-     (Command Center briefing, marketing hero). Content inside is white. */
-  .horizon-band {
-    position: relative;
-    color: rgb(255 255 255 / 0.92);
-    background:
-      radial-gradient(58rem 30rem at 84% -20%, rgb(54 183 160 / 0.18) 0%, transparent 58%),
-      radial-gradient(46rem 26rem at 8% 120%, rgb(56 107 255 / 0.16) 0%, transparent 60%),
-      radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.05) 1px, transparent 1.6px),
-      linear-gradient(132deg, #0c1526 0%, #101b2d 42%, #16273f 100%);
-    background-size: auto, auto, 22px 22px, auto;
-    border: 1px solid rgb(255 255 255 / 0.09);
-    box-shadow:
-      0 24px 56px -28px rgb(16 27 45 / 0.55),
-      inset 0 1px 0 rgb(255 255 255 / 0.08);
-  }
-  .dark .horizon-band {
-    border-color: rgb(255 255 255 / 0.1);
-    background:
-      radial-gradient(58rem 30rem at 84% -20%, rgb(54 183 160 / 0.2) 0%, transparent 58%),
-      radial-gradient(46rem 26rem at 8% 120%, rgb(56 107 255 / 0.18) 0%, transparent 60%),
-      radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.06) 1px, transparent 1.6px),
-      linear-gradient(132deg, #0a111e 0%, #0d1729 44%, #122034 100%);
-    background-size: auto, auto, 22px 22px, auto;
-  }
-  /* Translucent tile for KPIs living inside a horizon band. */
-  .glass-tile {
-    background: rgb(255 255 255 / 0.06);
-    border: 1px solid rgb(255 255 255 / 0.1);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-    transition: background var(--motion-base) var(--ease-standard), border-color var(--motion-base) var(--ease-standard), transform var(--motion-base) var(--ease-standard);
-  }
-  .glass-tile:hover {
-    background: rgb(255 255 255 / 0.1);
-    border-color: rgb(255 255 255 / 0.18);
-  }
-  .dark .glass-tile {
-    background: rgb(255 255 255 / 0.07);
-    border-color: rgb(255 255 255 / 0.12);
-  }
-  /* Display voice — editorial serif for hero-level type. Pair with
-     tracking-display and leading-[1.05]. */
-  .font-display {
-    font-family: var(--nx-display);
-    font-optical-sizing: auto;
-  }
-  .font-display .tnum,
-  .font-display.tnum {
-    font-variant-numeric: tabular-nums;
-  }
-  /* ---- Surface system (NEXORA 3-a) — opt-in, never global ---- */
-  .surface-card {
-    border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
-    box-shadow:
-      0 1px 2px rgb(0 0 0 / 0.05),
-      0 12px 32px -16px rgb(16 27 45 / 0.18);
-  }
-  .dark .surface-card {
-    border-color: rgb(255 255 255 / 0.08);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.05),
-      0 1px 2px rgb(0 0 0 / 0.05),
-      0 12px 32px -16px rgb(0 0 0 / 0.35);
-  }
-  .surface-card-hover {
-    transition:
-      transform var(--motion-base) var(--ease-standard),
-      box-shadow var(--motion-base) var(--ease-standard),
-      border-color var(--motion-base) var(--ease-standard);
-  }
-  .surface-card-hover:hover {
-    transform: translateY(-2px);
-    border-color: color-mix(in oklab, var(--foreground) 16%, transparent);
-    box-shadow:
-      0 2px 4px rgb(0 0 0 / 0.06),
-      0 20px 44px -18px rgb(16 27 45 / 0.28);
-  }
-  .dark .surface-card-hover:hover {
-    border-color: rgb(255 255 255 / 0.16);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.05),
-      0 2px 4px rgb(0 0 0 / 0.06),
-      0 20px 44px -18px rgb(0 0 0 / 0.45);
+  /* Frosted bar for the sticky header — no border, no shadow. */
+  .glass {
+    background: color-mix(in oklab, var(--background) 82%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
   }
   /* 1px color-mix divider — use as <div className="hairline" />. */
   .hairline {
@@ -452,70 +245,13 @@
   .dark .hairline {
     background: rgb(255 255 255 / 0.08);
   }
-  /* Frosted surface for bars, headers and overlays. */
-  .glass {
-    background: color-mix(in oklab, var(--card) 70%, transparent);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-    border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
-  }
-  .dark .glass {
-    border-color: rgb(255 255 255 / 0.08);
-  }
 }
 
-@keyframes nx-wave {
-  0%,
-  100% {
-    transform: scaleY(0.45);
-  }
-  50% {
-    transform: scaleY(1);
-  }
-}
-
-@keyframes nx-drift {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(10px, -14px, 0);
-  }
-}
-
-@keyframes nx-ride-x {
-  from {
-    left: 0%;
-  }
-  to {
-    left: 100%;
-  }
-}
-
-@keyframes nx-ride-y {
-  from {
-    top: 0%;
-  }
-  to {
-    top: 100%;
-  }
-}
-
-/* ---- NEXORA 3-a keyframes (transform/opacity only) ---- */
-@keyframes nx-ambient {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-1.6%, 1.8%, 0);
-  }
-}
-
+/* ---- Keyframes (transform/opacity only) ---- */
 @keyframes nx-fade-in-up {
   from {
     opacity: 0;
-    transform: translate3d(0, 12px, 0);
+    transform: translate3d(0, 10px, 0);
   }
   to {
     opacity: 1;
@@ -561,42 +297,6 @@
   }
 }
 
-@keyframes nx-drawer-end {
-  from {
-    transform: translate3d(100%, 0, 0);
-  }
-  to {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes nx-drawer-end-rtl {
-  from {
-    transform: translate3d(-100%, 0, 0);
-  }
-  to {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes nx-drawer-start {
-  from {
-    transform: translate3d(-100%, 0, 0);
-  }
-  to {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes nx-drawer-start-rtl {
-  from {
-    transform: translate3d(100%, 0, 0);
-  }
-  to {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
@@ -604,17 +304,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
   html {
     scroll-behavior: auto;
-  }
-  /* Ambient canvas and skeleton shimmer must not loop at all. */
-  body::before {
-    animation: none !important;
   }
   .shimmer::after {
     animation: none !important;

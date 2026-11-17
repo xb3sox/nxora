@@ -54,8 +54,8 @@ function lt(map: (typeof L)[keyof typeof L], lang: Lang): string {
 /** Governance voice for audit verbs: teal for writes-in, amber for changes, red for removals. */
 function auditActionTone(action: string): string {
   if (/^(DELETE|REMOVE|WIPE)/.test(action)) return "border-destructive/25 bg-destructive/10 text-destructive";
-  if (/^(CREATE|ADD|POST|APPEND|LINK)/.test(action)) return "border-teal/25 bg-teal/10 text-teal-strong";
-  if (/^(UPDATE|PATCH|SET|ROTATE|SWITCH)/.test(action)) return "border-amber/30 bg-amber/[0.09] text-amber-strong";
+  if (/^(CREATE|ADD|POST|APPEND|LINK)/.test(action)) return "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400";
+  if (/^(UPDATE|PATCH|SET|ROTATE|SWITCH)/.test(action)) return "border-amber-500/30 bg-amber-500/[0.09] text-amber-700 dark:text-amber-400";
   return "border-border bg-muted text-muted-foreground";
 }
 
@@ -84,7 +84,7 @@ function CopyMorphButton({ value, label, className }: { value: string; label: st
     }
   };
 
-  const icon = copied ? <Check className="h-3.5 w-3.5 text-teal-strong" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />;
+  const icon = copied ? <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />;
 
   return (
     <button
@@ -126,7 +126,7 @@ function SectionHead({ eyebrow, title, sub, index }: { eyebrow: string; title: s
         {index && <span aria-hidden className="tnum font-mono text-[9.5px] font-medium text-muted-foreground/60">{index}</span>}
         {eyebrow}
       </p>
-      <h2 className="tracking-display mt-1.5 text-[17px] font-semibold leading-snug">{title}</h2>
+      <h2 className="tracking-tight mt-1.5 text-[17px] font-semibold leading-snug">{title}</h2>
       {sub && <p className="mt-1 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{sub}</p>}
     </div>
   );
@@ -206,7 +206,7 @@ function IntegrationsSection() {
         {channels.map((ch) => {
           const Icon = ch.icon;
           return (
-            <div key={ch.name} className={cn("min-w-0 flex items-start gap-2.5 rounded-lg border bg-background/40 p-3 transition-colors hover:border-foreground/15", ch.active ? "border-teal/20" : "border-border")}>
+            <div key={ch.name} className={cn("min-w-0 flex items-start gap-2.5 rounded-lg border bg-background/40 p-3 transition-colors hover:border-foreground/15", ch.active ? "border-emerald-600/20" : "border-border")}>
               <div className="rounded-md bg-muted p-1.5 shrink-0">
                 <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
               </div>
@@ -215,7 +215,7 @@ function IntegrationsSection() {
                   <p className="truncate text-[13px] font-medium">{ch.name}</p>
                   <Badge
                     variant="outline"
-                    className={`ms-auto shrink-0 gap-1 text-[10px] ${ch.active ? "border-teal/25 bg-teal/10 text-teal-strong" : "border-border bg-muted text-muted-foreground"}`}
+                    className={`ms-auto shrink-0 gap-1 text-[10px] ${ch.active ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400" : "border-border bg-muted text-muted-foreground"}`}
                   >
                     {ch.active ? <CheckCircle2 className="h-3 w-3" aria-hidden /> : <CircleAlert className="h-3 w-3" aria-hidden />}
                     {ch.active ? t("channelActive") : t("channelSetupRequired")}
@@ -229,7 +229,7 @@ function IntegrationsSection() {
       </div>
 
       {/* Webhook endpoint + token — the one technical anchor panel */}
-      <div className="surface-card mt-4 rounded-xl bg-card p-4">
+      <div className=" mt-4 rounded-xl border border-border bg-card p-4">
         <div className="flex items-center gap-2">
           <Webhook className="h-4 w-4 text-primary" aria-hidden />
           <p className="text-[13px] font-medium">{t("webhookUrl")}</p>
@@ -269,7 +269,7 @@ function IntegrationsSection() {
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle className="tracking-display text-[15px]">{t("rotateConfirmTitle")}</AlertDialogTitle>
+                    <AlertDialogTitle className="tracking-tight text-[15px]">{t("rotateConfirmTitle")}</AlertDialogTitle>
                     <AlertDialogDescription className="text-[12.5px]">{t("rotateConfirmBody")}</AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
@@ -322,12 +322,12 @@ export function SettingsView() {
   }, []);
 
   return (
-    <Stagger as="div" className="p-4 md:p-6 max-w-[900px]" step={0.05}>
+    <Stagger as="div" className="mx-auto w-full max-w-6xl p-4 md:p-6" step={0.05}>
       {/* Editorial page header */}
       <StaggerItem as="div">
         <header className="border-b border-border/70 pb-4">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-teal-strong">{lt(L.eyebrowWorkspace, lang)}</p>
-          <h1 className="font-display tracking-display mt-1.5 text-[28px] font-semibold leading-[1.05]">{t("settings")}</h1>
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">{lt(L.eyebrowWorkspace, lang)}</p>
+          <h1 className=" tracking-tight mt-1.5 text-[28px] font-semibold leading-[1.05]">{t("settings")}</h1>
           <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{lt(L.settingsSub, lang)}</p>
         </header>
       </StaggerItem>
@@ -343,7 +343,7 @@ export function SettingsView() {
               </span>
             )}
             <div className="min-w-0 flex-1">
-              <p className="tracking-display truncate text-[14.5px] font-semibold">{user?.name}</p>
+              <p className="tracking-tight truncate text-[14.5px] font-semibold">{user?.name}</p>
               <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] text-muted-foreground">
                 <span className="truncate">{user?.email}</span>
                 {user?.email && <CopyMorphButton value={user.email} label={lt(L.copyEmail, lang)} />}

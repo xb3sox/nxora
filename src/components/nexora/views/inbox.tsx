@@ -58,20 +58,20 @@ const CHANNEL_LABELS: Record<string, { en: string; ar: string }> = {
 /** Soft tinted tile (12% bg + matching text/icon ring). Email/Manual stay neutral. */
 const CHANNEL_TONES: Record<string, { tile: string }> = {
   MANUAL: { tile: "bg-secondary text-secondary-foreground ring-foreground/10" },
-  WHATSAPP: { tile: "bg-teal/12 text-teal-strong ring-teal/30" },
-  TELEGRAM: { tile: "bg-blue/12 text-blue ring-blue/30" },
-  VOICE: { tile: "bg-amber/12 text-amber-strong ring-amber/30" },
-  DOCUMENT: { tile: "bg-violet/12 text-violet-strong ring-violet/30" },
+  WHATSAPP: { tile: "bg-emerald-600/12 text-emerald-700 dark:text-emerald-400 ring-emerald-600/30" },
+  TELEGRAM: { tile: "bg-primary/12 text-primary ring-primary/30" },
+  VOICE: { tile: "bg-amber-500/12 text-amber-700 dark:text-amber-400 ring-amber-500/30" },
+  DOCUMENT: { tile: "bg-violet-600/12 text-violet-700 dark:text-violet-400 ring-violet-600/30" },
   EMAIL: { tile: "bg-muted text-muted-foreground ring-foreground/10" },
 };
 
 /** Leading accent bar tint per channel (echoes CHANNEL_TONES). */
 const CHANNEL_BAR: Record<string, string> = {
   MANUAL: "bg-foreground/30",
-  WHATSAPP: "bg-teal",
-  TELEGRAM: "bg-blue",
-  VOICE: "bg-amber",
-  DOCUMENT: "bg-violet",
+  WHATSAPP: "bg-emerald-600",
+  TELEGRAM: "bg-primary",
+  VOICE: "bg-amber-500",
+  DOCUMENT: "bg-violet-600",
   EMAIL: "bg-muted-foreground/40",
 };
 
@@ -144,7 +144,7 @@ function ChannelTile({ channel, size = "md" }: { channel: string; size?: "md" | 
       aria-label={label}
       title={label}
       className={`grid shrink-0 place-items-center rounded-xl ring-1 ring-inset ${tone.tile} ${
-        size === "md" ? "size-10" : "size-8"
+ size === "md" ? "size-10" : "size-8"
       }`}
     >
       <Icon className={size === "md" ? "size-4.5" : "size-3.5"} aria-hidden />
@@ -180,18 +180,18 @@ function StatusTabs({
             aria-selected={active}
             onClick={() => onChange(f)}
             className={`relative flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium transition-colors ${
-              active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+ active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
             }`}
           >
             {active &&
               (safe ? (
                 <motion.span
                   layoutId={layoutId}
-                  className="absolute inset-0 rounded-lg bg-card shadow-sm ring-1 ring-border"
+                  className="absolute inset-0 rounded-lg bg-card ring-1 ring-border"
                   transition={{ type: "spring", stiffness: SPRINGS.soft.stiffness, damping: SPRINGS.soft.damping }}
                 />
               ) : (
-                <span className="absolute inset-0 rounded-lg bg-card shadow-sm ring-1 ring-border" />
+                <span className="absolute inset-0 rounded-lg bg-card ring-1 ring-border" />
               ))}
             <span className="relative z-10">{INBOX_FILTER_LABELS[f]?.[lang] ?? f}</span>
             <span className={`relative z-10 tnum text-[11px] ${active ? "text-primary" : "text-muted-foreground/70"}`}>
@@ -209,9 +209,9 @@ function InboxEmptyGlyph({ className }: { className?: string }) {
   return (
     <span className={`relative inline-flex size-5 ${className ?? ""}`} aria-hidden>
       <InboxIcon className="relative z-10 h-5 w-5 text-muted-foreground" />
-      <MessageSquare className="absolute -end-3.5 -top-1 size-3 text-teal/60" />
-      <AudioLines className="absolute -end-4 top-2.5 size-3 text-amber/60" />
-      <FileText className="absolute -end-3 top-5 size-3 text-violet/60" />
+      <MessageSquare className="absolute -end-3.5 -top-1 size-3 text-emerald-700/60 dark:text-emerald-400/60" />
+      <AudioLines className="absolute -end-4 top-2.5 size-3 text-amber-700/60 dark:text-amber-400/60" />
+      <FileText className="absolute -end-3 top-5 size-3 text-violet-700/60 dark:text-violet-400/60" />
     </span>
   );
 }
@@ -221,7 +221,7 @@ function InboxSkeleton() {
   return (
     <div role="status" aria-label="Loading" aria-busy="true" className="space-y-2.5">
       {Array.from({ length: 5 }).map((_, i) => (
-        <div key={i} className="surface-card rounded-xl bg-card p-3.5" style={{ opacity: 1 - i * 0.12 }}>
+        <div key={i} className=" rounded-xl bg-card p-3.5" style={{ opacity: 1 - i * 0.12 }}>
           <div className="flex items-center gap-3">
             <Shimmer className="size-9 rounded-full" />
             <div className="min-w-0 flex-1 space-y-2">
@@ -404,37 +404,33 @@ export function InboxView() {
   };
 
   return (
-    <div className="p-4 md:p-6 max-w-[900px]">
-      {/* Capture strip — the view's one hero moment: a slim horizon band
-          carrying the editorial title and the live pipeline pulse. */}
-      <header className="horizon-band relative overflow-hidden rounded-2xl p-5 md:p-6">
-        {/* Ambient drift orbs — slow, decorative, aria-hidden */}
-        <div aria-hidden className="pointer-events-none absolute -top-16 end-[-5rem] h-44 w-44 rounded-full bg-teal/25 blur-3xl motion-safe:animate-nx-drift" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-24 start-[-3.5rem] h-40 w-40 rounded-full bg-blue/20 blur-3xl" />
-        <div className="relative flex items-start justify-between gap-3">
+    <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
+      {/* Capture strip — the view's header: title, live pipeline counts, channels */}
+      <header>
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-white/55">{EYEBROW[lang]}</p>
-            <h2 className="font-display mt-1.5 text-[26px] font-medium leading-[1.08] tracking-display text-white md:text-[30px]">{t("inbox")}</h2>
-            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-white/65">
+            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">{EYEBROW[lang]}</p>
+            <h2 className="mt-1.5 text-[26px] font-medium leading-[1.08] tracking-tight text-foreground md:text-[30px]">{t("inbox")}</h2>
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted-foreground">
               {items && items.length > 0 ? (
                 <>
                   <span>
-                    <CountUp value={counts.ALL} locale={countLocale} immediate className="font-semibold text-white/90" /> {INBOX_TOTAL[lang]}
+                    <CountUp value={counts.ALL} locale={countLocale} immediate className="font-semibold text-foreground" /> {INBOX_TOTAL[lang]}
                   </span>
-                  <span aria-hidden className="text-white/30">·</span>
+                  <span aria-hidden className="text-muted-foreground/50">·</span>
                   <span>
-                    <CountUp value={counts.NEW} locale={countLocale} immediate className="font-semibold text-white/90" /> {INBOX_FILTER_LABELS.NEW[lang]}
+                    <CountUp value={counts.NEW} locale={countLocale} immediate className="font-semibold text-foreground" /> {INBOX_FILTER_LABELS.NEW[lang]}
                   </span>
-                  <span aria-hidden className="text-white/30">·</span>
+                  <span aria-hidden className="text-muted-foreground/50">·</span>
                   <span>
-                    <CountUp value={counts.PROCESSED} locale={countLocale} immediate className="font-semibold text-white/90" /> {INBOX_FILTER_LABELS.PROCESSED[lang]}
+                    <CountUp value={counts.PROCESSED} locale={countLocale} immediate className="font-semibold text-foreground" /> {INBOX_FILTER_LABELS.PROCESSED[lang]}
                   </span>
                 </>
               ) : (
                 t("autoPipelineSub")
               )}
             </p>
-            {/* Channel mix — glass chips showing which lanes are live in the inbox */}
+            {/* Channel mix — quiet chips showing which lanes are live in the inbox */}
             {channelsPresent.length > 0 && (
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
                 {channelsPresent.map((ch) => {
@@ -445,11 +441,11 @@ export function InboxView() {
                     <span
                       key={ch}
                       title={label}
-                      className="glass-tile inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-white/85"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground"
                     >
                       <Icon className="size-3" aria-hidden />
                       {label}
-                      <span className="tnum text-white/60">{n}</span>
+                      <span className="tnum">{n}</span>
                     </span>
                   );
                 })}
@@ -458,12 +454,14 @@ export function InboxView() {
           </div>
           <Button
             size="sm"
-            className="press h-8 shrink-0 gap-1.5 border-white/25 bg-white/10 text-[12.5px] text-white hover:bg-white/[0.16] hover:text-white dark:border-white/25 dark:bg-white/10 dark:text-white dark:hover:bg-white/[0.16] dark:hover:text-white"
+            variant="outline"
+            className="press h-8 shrink-0 gap-1.5 text-[12.5px]"
             onClick={() => useNexora.getState().setCapture(true)}
           >
             <PenLine className="h-3.5 w-3.5" aria-hidden /> {t("quickCapture")}
           </Button>
         </div>
+        <div className="hairline mt-4" />
       </header>
 
       {/* Control bar: status tabs + capture quick actions */}
@@ -541,8 +539,8 @@ export function InboxView() {
               return (
                 <StaggerItem as="li" key={item.id}>
                   <div
-                    className={`group surface-card surface-card-hover relative rounded-xl bg-card transition-colors ${
-                      open ? "bg-primary/[0.02] ring-1 ring-inset ring-primary/40" : ""
+                    className={`group relative rounded-xl border border-border bg-card transition-colors hover:bg-accent/50 ${
+ open ? "bg-primary/[0.02] ring-1 ring-inset ring-primary/40" : ""
                     }`}
                   >
                     {/* Full-row hit target (single tab stop); quick actions sit above it */}
@@ -556,7 +554,7 @@ export function InboxView() {
                       <span
                         aria-hidden
                         className={`h-10 w-1 shrink-0 rounded-full ${CHANNEL_BAR[item.channel] ?? CHANNEL_BAR.MANUAL} ${
-                          item.status === "NEW" || item.status === "PROCESSING" ? "" : "opacity-45"
+ item.status === "NEW" || item.status === "PROCESSING" ? "" : "opacity-45"
                         } ${item.status === "PROCESSING" ? "motion-safe:animate-pulse" : ""}`}
                       />
                       <span className="relative shrink-0">
@@ -637,7 +635,7 @@ export function InboxView() {
                 <div className="flex items-start gap-3">
                   <ChannelTile channel={selected.channel} />
                   <div className="min-w-0 flex-1">
-                    <SheetTitle className="font-display text-[17px] leading-snug tracking-display">{selected.senderName}</SheetTitle>
+                    <SheetTitle className=" text-[17px] leading-snug tracking-tight">{selected.senderName}</SheetTitle>
                     <SheetDescription className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px]">
                       <span>{CHANNEL_LABELS[selected.channel]?.[lang] ?? selected.channel}</span>
                       {selected.senderInfo && (

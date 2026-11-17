@@ -32,7 +32,7 @@ export function LogoMark({ className }: { className?: string }) {
       <circle cx="9.5" cy="9.5" r="2.2" className="fill-background" />
       <circle cx="22.5" cy="22.5" r="2.2" className="fill-background" />
       <circle cx="22.5" cy="9.5" r="2.2" className="fill-background" />
-      <circle cx="16" cy="16" r="1.6" className="fill-teal" />
+      <circle cx="16" cy="16" r="1.6" className="fill-emerald-600" />
     </svg>
   );
 }

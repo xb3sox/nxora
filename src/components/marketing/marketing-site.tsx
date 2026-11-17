@@ -34,14 +34,8 @@ const MARKETING_MOTION_CSS = `
 .mkt-enter {
   animation: nx-mkt-enter var(--motion-slow, 420ms) var(--ease-entrance, cubic-bezier(0.16, 1, 0.3, 1)) both;
 }
-@keyframes nx-mkt-float {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(0, -4px, 0); }
-}
-.mkt-float { animation: nx-mkt-float 7s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .mkt-enter { animation-duration: 0.01ms !important; animation-delay: 0ms !important; }
-  .mkt-float { animation: none !important; }
 }
 `;
 

@@ -26,7 +26,7 @@ export function Showcase() {
       {/* Soft teal glow behind the strip (decorative, symmetric) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-1/4 -z-10 h-96 bg-[radial-gradient(ellipse_50%_50%_at_50%_50%,var(--teal),transparent)] opacity-[0.06]"
+        className="pointer-events-none absolute inset-x-0 top-1/4 -z-10 h-96 bg-[radial-gradient(ellipse_50%_50%_at_50%_50%,var(--foreground),transparent)] opacity-[0.03]"
       />
       <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 md:px-8 md:py-24">
         <SectionHeading
@@ -41,7 +41,7 @@ export function Showcase() {
         <ol className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-[1fr_auto_1fr] md:gap-6">
           {/* (a) What arrives — the voice note, kept as sent */}
           <Reveal as="li" delay={staggerCards(0)}>
-            <div className="group surface-card surface-card-hover flex h-full flex-col gap-3 rounded-3xl bg-card p-5">
+            <div className="group flex h-full flex-col gap-3 rounded-3xl bg-card p-5">
               <div className="flex items-center justify-between gap-2">
                 <h3 className={cn("text-sm font-semibold text-foreground", isAr && "font-arabic")}>
                   {copy.showcaseCardATitle[lang]}
@@ -83,13 +83,13 @@ export function Showcase() {
             className="relative flex items-center justify-center md:flex-col"
           >
             <div className="relative h-10 border-s border-dashed border-foreground/25 md:h-14">
-              <span className="animate-nx-ride-y absolute left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-teal shadow-[0_0_8px_var(--teal)]" />
+              <span className=" absolute left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-emerald-600" />
             </div>
           </li>
 
           {/* (b) What you get — the opportunity card */}
           <Reveal as="li" delay={staggerCards(1)}>
-            <div className="group surface-card surface-card-hover flex h-full flex-col gap-3 rounded-3xl bg-card p-5">
+            <div className="group flex h-full flex-col gap-3 rounded-3xl bg-card p-5">
               <div className="flex items-center justify-between gap-2">
                 <h3 className={cn("text-sm font-semibold text-foreground", isAr && "font-arabic")}>
                   {copy.showcaseCardBTitle[lang]}
@@ -132,7 +132,7 @@ export function Showcase() {
                     </div>
                   </dl>
                 </div>
-                <div className="flex items-center justify-between gap-2 rounded-2xl border border-teal/30 bg-teal/5 p-3">
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-600/30 bg-emerald-600/5 p-3">
                   <div className="flex flex-col gap-0.5">
                     <span className="flex flex-wrap items-baseline gap-x-2">
                       <span className="tnum text-sm font-semibold text-foreground">
@@ -151,7 +151,7 @@ export function Showcase() {
                     </span>
                   </div>
                   {/* Diagonal icon — not direction-dependent, never flipped */}
-                  <ArrowUpRight className="size-4 shrink-0 text-teal" aria-hidden="true" />
+                  <ArrowUpRight className="size-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
                 </div>
               </div>
             </div>
@@ -165,7 +165,7 @@ export function Showcase() {
               isAr && "font-arabic"
             )}
           >
-            <ShieldCheck className="size-3.5 shrink-0 text-teal" aria-hidden="true" />
+            <ShieldCheck className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
             <span>{copy.showcaseNote[lang]}</span>
           </p>
         </Reveal>

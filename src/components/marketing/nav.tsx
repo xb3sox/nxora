@@ -81,13 +81,13 @@ export function Nav() {
       className={cn(
         "sticky top-0 z-50 w-full transition-[background-color,border-color,box-shadow] duration-300",
         scrolled
-          ? "glass shadow-[0_12px_32px_-24px_rgb(16_27_45_/_0.5)]"
+          ? "glass"
           : "border-b border-transparent bg-transparent"
       )}
     >
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:start-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:start-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:"
       >
         {copy.skipToContent[lang]}
       </a>
@@ -126,7 +126,7 @@ export function Nav() {
 
           <Button
             asChild
-            className="press hidden h-11 rounded-lg px-5 text-sm font-medium shadow-sm md:inline-flex"
+            className="press hidden h-11 rounded-lg px-5 text-sm font-medium md:inline-flex"
           >
             <Link href="/app" className="group/cta">
               {copy.navCta[lang]}

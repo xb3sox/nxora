@@ -1,30 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, IBM_Plex_Sans_Arabic, Geist_Mono, IBM_Plex_Sans, Fraunces } from "next/font/google";
+import { IBM_Plex_Sans_Arabic, Geist_Mono, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "next-themes";
 import { cn } from "@/lib/utils";
 
 const ibmPlexSans = IBM_Plex_Sans({subsets:['latin'],variable:'--font-sans'});
-
-/**
- * Display serif — the NEXORA editorial voice. Used for hero-level moments
- * (greeting, page titles, marketing headline). Arabic glyphs fall through the
- * stack to IBM Plex Sans Arabic (per-glyph fallback), so RTL headlines keep
- * their native sans voice without a second display family.
- */
-const fraunces = Fraunces({
-  variable: "--font-fraunces",
-  subsets: ["latin"],
-  display: "swap",
-  axes: ["opsz"],
-});
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  display: "swap",
-});
 
 const ibmPlexArabic = IBM_Plex_Sans_Arabic({
   variable: "--font-ibm-plex-arabic",
@@ -50,7 +31,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#101B2D",
+  themeColor: "#fafaf9",
 };
 
 export default function RootLayout({
@@ -63,16 +44,11 @@ export default function RootLayout({
       lang="en"
       dir="ltr"
       suppressHydrationWarning
-      /* All next/font variables live on <html> so :root-level token chains
-         (--nx-display etc.) can resolve them — variables on <body> would make
-         any :root reference invalid at computed-value time. */
       className={cn(
         "font-sans",
         ibmPlexSans.variable,
-        inter.variable,
         ibmPlexArabic.variable,
         geistMono.variable,
-        fraunces.variable,
       )}
     >
       <body className="antialiased bg-background text-foreground">

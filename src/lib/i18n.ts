@@ -438,7 +438,7 @@ const dict = {
 
   // Task T-i18n additions — Settings
   theme: { en: "Theme", ar: "السمة" },
-  themeDarkHint: { en: "Midnight Navy surfaces in dark mode", ar: "أسطح بالكحلي الليلي في الوضع الداكن" },
+  themeDarkHint: { en: "Dark surfaces with the same layout", ar: "أسطح داكنة بالتخطيط نفسه" },
   languageDirectionNote: { en: "English LTR · العربية RTL", ar: "English LTR · العربية RTL" },
   policyPrivateRecords: {
     en: "PRIVATE records are visible only to their owner — enforced at the API, search, AI and export layers.",

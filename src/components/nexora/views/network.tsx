@@ -60,29 +60,29 @@ const INTRO_STATUS_LABELS: Record<string, { en: string; ar: string }> = {
 
 /** Intro-status chip tone — amber=waiting, primary=done, teal=positive, red=declined. */
 const INTRO_TONES: Record<string, string> = {
-  REQUESTED: "bg-amber/10 text-amber-strong border-amber/25",
+  REQUESTED: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
   MADE: "bg-primary/8 text-primary border-primary/20",
-  ACCEPTED: "bg-teal/10 text-teal-strong border-teal/25",
+  ACCEPTED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
   DECLINED: "bg-destructive/10 text-destructive border-destructive/20",
 };
 
 /** Intro-row leading accent bar tint per status (echoes INTRO_TONES). */
 const INTRO_BAR: Record<string, string> = {
-  REQUESTED: "bg-amber",
+  REQUESTED: "bg-amber-500",
   MADE: "bg-primary",
-  ACCEPTED: "bg-teal",
+  ACCEPTED: "bg-emerald-600",
   DECLINED: "bg-destructive",
 };
 
 /** Company-card accent bar tint — same deterministic hue index as the monogram. */
-const COMPANY_BARS = ["bg-blue", "bg-teal", "bg-amber", "bg-violet"] as const;
+const COMPANY_BARS = ["bg-primary", "bg-emerald-600", "bg-amber-500", "bg-violet-600"] as const;
 
 /** Company monogram tone — deterministic brand hue from the name. */
 const MONOGRAM_TONES = [
-  "from-blue/12 to-blue/[0.04] text-blue ring-blue/25",
-  "from-teal/12 to-teal/[0.04] text-teal-strong ring-teal/25",
-  "from-amber/12 to-amber/[0.04] text-amber-strong ring-amber/25",
-  "from-violet/12 to-violet/[0.04] text-violet-strong ring-violet/25",
+  "bg-primary/10 text-primary",
+  "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
+  "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
+  "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-400",
 ];
 
 /* ---------- View-local bilingual strings ---------- */
@@ -158,7 +158,7 @@ function CompanyMonogram({ name }: { name: string }) {
   );
 }
 
-/** Art-directed page header — editorial serif title (font-display). */
+/** Art-directed page header — editorial serif title (). */
 function ViewHeader({
   eyebrow,
   title,
@@ -175,7 +175,7 @@ function ViewHeader({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {eyebrow && <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>}
-          <h2 className="font-display mt-1.5 text-[26px] font-medium leading-[1.08] tracking-display md:text-[30px]">{title}</h2>
+          <h2 className=" mt-1.5 text-[26px] font-medium leading-[1.08] tracking-tight md:text-[30px]">{title}</h2>
           {sub && <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{sub}</p>}
         </div>
         {action != null && <div className="shrink-0 pt-2">{action}</div>}
@@ -221,18 +221,18 @@ function NetworkTabs({
             aria-selected={active}
             onClick={() => onChange(opt.value)}
             className={`relative flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium transition-colors ${
-              active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+ active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
             }`}
           >
             {active &&
               (safe ? (
                 <motion.span
                   layoutId={layoutId}
-                  className="absolute inset-0 rounded-lg bg-card shadow-sm ring-1 ring-border"
+                  className="absolute inset-0 rounded-lg bg-card ring-1 ring-border"
                   transition={{ type: "spring", stiffness: SPRINGS.soft.stiffness, damping: SPRINGS.soft.damping }}
                 />
               ) : (
-                <span className="absolute inset-0 rounded-lg bg-card shadow-sm ring-1 ring-border" />
+                <span className="absolute inset-0 rounded-lg bg-card ring-1 ring-border" />
               ))}
             <span className="relative z-10 flex items-center gap-1.5">
               <Icon className={`size-3.5 ${active ? "text-primary" : "opacity-70"}`} aria-hidden />
@@ -254,7 +254,7 @@ function NetworkSkeleton({ tab }: { tab: "people" | "companies" }) {
     return (
       <div role="status" aria-label="Loading" aria-busy="true" className="grid gap-3 sm:grid-cols-2">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="surface-card rounded-xl bg-card p-4" style={{ opacity: 1 - i * 0.12 }}>
+          <div key={i} className=" rounded-xl bg-card p-4" style={{ opacity: 1 - i * 0.12 }}>
             <div className="flex items-center gap-3">
               <Shimmer className="size-10 rounded-xl" />
               <div className="min-w-0 flex-1 space-y-2">
@@ -274,7 +274,7 @@ function NetworkSkeleton({ tab }: { tab: "people" | "companies" }) {
   return (
     <div role="status" aria-label="Loading" aria-busy="true" className="space-y-2">
       {Array.from({ length: 5 }).map((_, i) => (
-        <div key={i} className="surface-card rounded-xl bg-card p-3.5" style={{ opacity: 1 - i * 0.12 }}>
+        <div key={i} className=" rounded-xl bg-card p-3.5" style={{ opacity: 1 - i * 0.12 }}>
           <div className="flex items-center gap-3">
             <Shimmer className="size-10 rounded-full" />
             <div className="min-w-0 flex-1 space-y-2">
@@ -386,7 +386,7 @@ export function NetworkView() {
   });
 
   return (
-    <div className="p-4 md:p-6 max-w-[900px]">
+    <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
       <ViewHeader
         eyebrow={EYEBROW[lang]}
         title={t("network")}
@@ -457,7 +457,7 @@ export function NetworkView() {
                     <button
                       onClick={() => openDetail(c)}
                       aria-label={`${c.name}${c.title ? ` — ${c.title}` : ""}`}
-                      className="group surface-card surface-card-hover flex w-full items-center gap-3 rounded-xl bg-card p-3.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                      className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                     >
                       <UserAvatar name={c.name} hue={c.owner?.hue ?? hueFromString(c.name)} size={40} />
                       <div className="min-w-0 flex-1">
@@ -470,7 +470,7 @@ export function NetworkView() {
                         <p className="mt-0.5 truncate text-[12px] text-muted-foreground">{c.title ?? "—"}</p>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1">
                           {c.company && (
-                            <span className="inline-flex items-center rounded-full bg-blue/10 px-2 py-0.5 text-[10.5px] font-medium text-blue ring-1 ring-inset ring-blue/20">
+                            <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-medium text-primary ring-1 ring-inset ring-primary/20">
                               <Building2 className="me-1 size-2.5" aria-hidden />
                               {c.company.name}
                             </span>
@@ -539,13 +539,13 @@ export function NetworkView() {
         <Stagger as="div" className="mt-4 grid gap-3 sm:grid-cols-2">
           {(companies ?? []).map((co) => (
             <StaggerItem key={co.id} className="h-full">
-              <div className="surface-card relative flex h-full flex-col rounded-xl bg-card p-4">
+              <div className=" relative flex h-full flex-col rounded-xl border border-border bg-card p-4">
                 {/* Deterministic tone accent — each company carries its monogram hue */}
                 <span
                   aria-hidden
                   className={`absolute inset-y-3 start-0 w-[3px] rounded-full opacity-40 ${
-                    COMPANY_BARS[hueFromString(co.name) % COMPANY_BARS.length]
-                  }`}
+ COMPANY_BARS[hueFromString(co.name) % COMPANY_BARS.length]
+ }`}
                 />
                 <div className="flex items-center gap-3">
                   <CompanyMonogram name={co.name} />
@@ -602,7 +602,7 @@ export function NetworkView() {
                 <div className="flex items-center gap-3">
                   <UserAvatar name={selected.name} hue={selected.owner?.hue ?? hueFromString(selected.name)} size={42} />
                   <div className="min-w-0">
-                    <SheetTitle className="font-display text-[17px] leading-snug tracking-display">{selected.name}</SheetTitle>
+                    <SheetTitle className=" text-[17px] leading-snug tracking-tight">{selected.name}</SheetTitle>
                     <p className="mt-0.5 text-[12.5px] text-muted-foreground">{selected.title ?? "—"}{selected.company ? ` · ${selected.company.name}` : ""}</p>
                   </div>
                 </div>
@@ -667,12 +667,12 @@ export function NetworkView() {
                                 key={i}
                                 aria-hidden
                                 className={`size-1.5 rounded-full ${
-                                  i < r.strength
-                                    ? r.strength >= 4
-                                      ? "bg-teal"
+ i < r.strength
+ ? r.strength >= 4
+ ? "bg-emerald-600"
                                       : r.strength === 3
-                                        ? "bg-blue"
-                                        : "bg-amber"
+                                        ? "bg-primary"
+                                        : "bg-amber-500"
                                     : "bg-border"
                                 }`}
                               />
@@ -694,7 +694,7 @@ export function NetworkView() {
                   <div className="space-y-1.5">
                     {detail.paths.map((p, idx) => (
                       <div key={idx} className="flex items-center gap-2.5 rounded-xl border border-border px-3 py-2">
-                        <NetworkIcon className="size-3.5 shrink-0" style={{ color: "var(--teal)" }} aria-hidden />
+                        <NetworkIcon className="size-3.5 shrink-0 text-emerald-600" aria-hidden />
                         <div className="min-w-0 flex-1">
                           <p className="flex items-center gap-1 truncate text-[12.5px] font-medium">
                             <span className="truncate">{p.via.name}</span>
@@ -790,7 +790,7 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto nexora-scroll sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-[15px] tracking-display">{t("addContact")}</DialogTitle>
+          <DialogTitle className="text-[15px] tracking-tight">{t("addContact")}</DialogTitle>
           <DialogDescription className="text-[12.5px]">{t("nameOnlyHint")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-5">

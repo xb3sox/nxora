@@ -104,7 +104,7 @@ export function DayFlow() {
                   <div className="relative mt-3 h-40 w-px bg-border">
                     <motion.div
                       style={{ scaleY: progress }}
-                      className="absolute inset-0 origin-top bg-teal"
+                      className="absolute inset-0 origin-top bg-emerald-600"
                     />
                   </div>
                 </>
@@ -133,7 +133,7 @@ export function DayFlow() {
               {motionSafe && (
                 <motion.div
                   style={{ scaleY: progress }}
-                  className="absolute inset-0 origin-top bg-teal"
+                  className="absolute inset-0 origin-top bg-emerald-600"
                 />
               )}
             </div>
@@ -152,10 +152,10 @@ export function DayFlow() {
                   {/* Node on the rail */}
                   <span
                     className={cn(
-                      "absolute start-6 top-0 z-10 flex size-11 items-center justify-center rounded-2xl border shadow-sm [&_svg]:size-5",
+                      "absolute start-6 top-0 z-10 flex size-11 items-center justify-center rounded-2xl border [&_svg]:size-5",
                       "md:relative md:inset-auto md:col-start-2 md:row-start-1 md:mx-0 md:mt-1 md:flex md:justify-self-center md:self-start",
                       isMatch
-                        ? "border-teal/40 bg-teal/5 text-teal"
+                        ? "border-emerald-600/40 bg-emerald-600/5 text-emerald-700 dark:text-emerald-400"
                         : "border-border bg-card text-foreground"
                     )}
                   >
@@ -175,8 +175,8 @@ export function DayFlow() {
                       className={cn(
                         "rounded-2xl p-4 sm:p-5",
                         isMatch
-                          ? "border border-teal/40 bg-teal/5 shadow-sm"
-                          : "surface-card bg-card"
+                          ? "border border-emerald-600/40 bg-emerald-600/5"
+                          : " bg-card"
                       )}
                     >
                       <div className="flex items-center gap-3">

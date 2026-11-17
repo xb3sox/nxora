@@ -87,8 +87,8 @@ export function SectionHeading({
                   : "text-3xl sm:text-4xl md:text-[2.75rem]"
               )
             : display
-              ? "font-display text-4xl leading-[1.12] tracking-display sm:text-5xl md:text-[3.4rem] md:leading-[1.08]"
-              : "text-3xl leading-[1.2] tracking-display sm:text-4xl md:text-[2.75rem] md:leading-[1.15]"
+              ? " text-4xl leading-[1.12] tracking-tight sm:text-5xl md:text-[3.4rem] md:leading-[1.08]"
+              : "text-3xl leading-[1.2] tracking-tight sm:text-4xl md:text-[2.75rem] md:leading-[1.15]"
         )}
       >
         {title}
