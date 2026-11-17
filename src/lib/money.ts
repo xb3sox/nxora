@@ -15,8 +15,11 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
 export function formatMoney(cents: number, currency = 'SAR', locale = 'en'): string {
   const major = cents / 100
   const symbol = CURRENCY_SYMBOLS[currency] ?? currency
+  // Whole amounts stay clean (4,250,000); fractional amounts always carry a
+  // consistent two-digit fraction (26,562.50) — never a lone halala digit.
+  const hasFraction = Math.round(cents) % 100 !== 0
   const formatted = major.toLocaleString(locale === 'ar' ? 'ar-SA' : 'en-US', {
-    minimumFractionDigits: 0,
+    minimumFractionDigits: hasFraction ? 2 : 0,
     maximumFractionDigits: 2,
   })
   if (symbol.length > 1) return `${symbol} ${formatted}`

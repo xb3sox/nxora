@@ -57,7 +57,7 @@ Also fixed earlier in this session (context for completeness): session cookie no
 
 **Strengths** — permission-aware two-partner model enforced server-side; capture→triage→evidence→match→deal ledger chain is real and auditable; bilingual native RTL; design system consistency (one component vocabulary, deliberate dark identity); honest empty/error states everywhere.
 
-**Weaknesses** — SQLite single-file storage suits the private beta but not scale; in-memory rate limiting resets on restart; marketing full-page renders depend on JS (reveal-on-scroll) for non-JS crawlers; minor cosmetic: `SAR 26,562.5` shows a single halala fraction digit (technically correct, could force 2-decimals).
+**Weaknesses** — SQLite single-file storage suits the private beta but not scale; in-memory rate limiting resets on restart; marketing full-page renders depend on JS (reveal-on-scroll) for non-JS crawlers. ~~Minor cosmetic: `SAR 26,562.5` shows a single halala fraction digit~~ RESOLVED 2026-11-17: `formatMoney` now renders fractional amounts with a consistent two-digit fraction (`SAR 26,562.50`) while whole amounts stay clean (`SAR 4,250,000`); verified by unit probe + browser re-check.
 
 **Opportunities** — Telegram bot flow is built but underused; watched-sources digest mode (SUMMARY) is implemented but not surfaced in onboarding; commission ledger is a differentiator worth marketing.
 
@@ -91,3 +91,17 @@ Also fixed earlier in this session (context for completeness): session cookie no
 - Persisted state survives restarts (DB-backed; provision seeds on fresh deploys).
 
 **D. Verified live this session:** sign-in, Command Center KPI tiles, MC panel open/reconcile/verify, dark mode, Arabic RTL (native mirror + Arabic-Indic numerals), mobile 390px (no overflow), Inbox/Deal Room/AI/Evidence/Action Center/Settings/Connections sweeps by dedicated agents with before/after screenshots.
+
+## Session addendum — 2026-11-17 (final goal verification pass)
+
+**Scope:** independent end-to-end verification of the completed product against the approved plan, executed in the running app (agent-browser) after all prior fix sessions.
+
+**Checks executed (all passed):**
+- Static gates: `bun run lint` exit 0; `bunx tsc --noEmit` exit 0.
+- Runtime: `/api/health` 200 (db connected); connector service `GET /status` (x-internal-token) → `{ok:true, runtimeCount:0}`; 401 without token; dev.log clean of errors across the whole browser session.
+- Browser (desktop 1280): landing → marketing hero renders; app gate → sign-in as Ibrahem (access-code flow); all 10 views opened with live data; Mission Control panel (verified 41% / delivery 59% / readiness 6/11 / confidence 83%, 7 blockers ranked by impact); Reconcile → "no code drift, 7 product events noted", drift banner cleared.
+- Browser (interactive): Quick Capture → item appears in Inbox processed; global search "Tamkeen" → contact + deal results → navigation works; deal sheet → settlement statement (Collected SAR 60,000 / Earned SAR 60,000 / Outstanding 0; Ibrahem 20% = SAR 12,000, Basem 40% = SAR 24,000 — math exact); sign out → gate; wrong code rejected inline; correct code re-signs in.
+- Responsive & themes: mobile 390px scrollWidth exactly 390 (no horizontal overflow); Arabic RTL (`dir=rtl`, Arabic-Indic numerals, mirrored sidebar); dark+RTL combination legible.
+- Fixed in this pass: money fraction formatting (see SWOT); test capture removed afterwards (demo state pristine, 6 seeded inbox items remain).
+
+**Known remaining limitations (unchanged, documented):** automated test suite/CI (out of authorized scope in this environment), production build proof (sandbox restriction), human sign-offs for auth hardening and external credentials (WhatsApp Cloud API, ASR) — tracked in Mission Control blockers and docs/PROGRESS.md.
