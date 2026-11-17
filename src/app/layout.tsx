@@ -1,23 +1,48 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Sans_Arabic, Geist_Mono, IBM_Plex_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "next-themes";
 import { cn } from "@/lib/utils";
 
-const ibmPlexSans = IBM_Plex_Sans({subsets:['latin'],variable:'--font-sans'});
+/*
+ * Self-hosted fonts (next/font/local) — the previous next/font/google setup
+ * fetched IBM Plex Sans / IBM Plex Sans Arabic / Geist Mono from
+ * fonts.googleapis.com at BUILD time; on network-restricted deploy
+ * environments that fetch times out and the whole deployment fails
+ * ("problem deploying the code"). The .woff2 files now live in src/fonts/
+ * so builds are fully offline-deterministic.
+ */
 
-const ibmPlexArabic = IBM_Plex_Sans_Arabic({
-  variable: "--font-ibm-plex-arabic",
-  subsets: ["arabic"],
-  weight: ["400", "500", "600", "700"],
+const ibmPlexSans = localFont({
+  variable: "--font-sans",
   display: "swap",
+  src: [
+    { path: "../fonts/IBMPlexSans-Regular.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/IBMPlexSans-Medium.woff2", weight: "500", style: "normal" },
+    { path: "../fonts/IBMPlexSans-SemiBold.woff2", weight: "600", style: "normal" },
+    { path: "../fonts/IBMPlexSans-Bold.woff2", weight: "700", style: "normal" },
+  ],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const ibmPlexArabic = localFont({
+  variable: "--font-ibm-plex-arabic",
   display: "swap",
+  src: [
+    { path: "../fonts/IBMPlexSansArabic-Regular.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/IBMPlexSansArabic-Medium.woff2", weight: "500", style: "normal" },
+    { path: "../fonts/IBMPlexSansArabic-SemiBold.woff2", weight: "600", style: "normal" },
+    { path: "../fonts/IBMPlexSansArabic-Bold.woff2", weight: "700", style: "normal" },
+  ],
+});
+
+const geistMono = localFont({
+  variable: "--font-geist-mono",
+  display: "swap",
+  src: [
+    { path: "../fonts/GeistMono-Regular.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/GeistMono-Medium.woff2", weight: "500", style: "normal" },
+  ],
 });
 
 export const metadata: Metadata = {

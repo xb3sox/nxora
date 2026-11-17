@@ -64,3 +64,8 @@ server.log
 tool-results/
 upload/
 download/
+
+# one-off QA screenshots (keep local, never ship)
+before-*.png
+after-*.png
+qa-*.png
