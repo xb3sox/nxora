@@ -412,7 +412,7 @@ function NextActionCard({
           </span>
         )}
         {external && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-zinc-500/10 px-2 py-0.5 text-[10px] font-semibold text-zinc-500 ring-1 ring-zinc-500/25">
+          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground ring-1 ring-border">
             <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" /> external
           </span>
         )}
@@ -471,9 +471,9 @@ function ProgressBar({ detail }: { detail: DetailPayload }) {
         <div className="flex flex-wrap gap-x-4 gap-y-1 pt-2 text-[10.5px] text-muted-foreground">
           <Legend color="bg-emerald-500" label="Verified" value={verified} />
           <Legend color="bg-amber-500" label="Unverified" value={implemented} />
-          <Legend color="bg-cyan-500" label="In progress" value={progressing} />
+          <Legend color="bg-primary" label="In progress" value={progressing} />
           <Legend color="bg-red-500" label="Blocked" value={blocked} />
-          <Legend color="bg-zinc-400 dark:bg-zinc-500" label="Not started / unknown" value={notStarted} />
+          <Legend color="bg-border" label="Not started / unknown" value={notStarted} />
         </div>
       </div>
       <Separator />
@@ -687,7 +687,7 @@ function MilestoneRow({ milestone: m, expanded, onToggle }: { milestone: Milesto
       >
         <span className="shrink-0" aria-hidden="true">{milestoneStatusIcon(m.status, "h-3.5 w-3.5")}</span>
         <span className="sr-only">{meta?.label ?? m.status}</span>
-        <span className={cn("min-w-0 flex-1 truncate text-[12px]", m.status === "NOT_APPLICABLE" ? "text-muted-foreground/60 line-through decoration-zinc-300" : "font-medium")}>
+        <span className={cn("min-w-0 flex-1 truncate text-[12px]", m.status === "NOT_APPLICABLE" ? "text-muted-foreground/60 line-through decoration-muted-foreground/40" : "font-medium")}>
           {m.name}
         </span>
         <span className="hidden shrink-0 text-[10px] text-muted-foreground sm:block">{m.ownerType === "HUMAN" ? "human" : m.ownerType === "JOINT" ? "joint" : "agent"}</span>
@@ -743,7 +743,7 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
               <li key={i} className="flex items-center gap-1.5 text-[11.5px]">
                 <span className={cn(
                   "h-1.5 w-1.5 shrink-0 rounded-full",
-                  t.status === "DONE" ? "bg-emerald-500" : t.status === "IN_PROGRESS" ? "bg-cyan-500" : t.status === "BLOCKED" ? "bg-red-500" : "bg-zinc-400"
+                  t.status === "DONE" ? "bg-emerald-500" : t.status === "IN_PROGRESS" ? "bg-primary" : t.status === "BLOCKED" ? "bg-red-500" : "bg-border"
                 )} aria-hidden="true" />
                 <span className={cn(t.status === "DONE" ? "text-muted-foreground" : "")}>{t.title}</span>
                 {t.status === "NOT_STARTED" && <span className="text-[9.5px] text-muted-foreground/60">· not started</span>}
@@ -777,14 +777,14 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
           <p className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Evidence</p>
           <div className="space-y-1.5">
             {m.evidence.map((e, i) => (
-              <div key={i} className={cn("rounded-lg border px-2.5 py-2", e.status === "OUTDATED" ? "border-zinc-400/40 bg-zinc-500/5 opacity-75" : "border-border/70 bg-muted/40")}>
+              <div key={i} className={cn("rounded-lg border px-2.5 py-2", e.status === "OUTDATED" ? "border-dashed border-muted-foreground/40 bg-muted/30 opacity-75" : "border-border/70 bg-muted/40")}>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className={cn(
                     "rounded px-1 py-px text-[9px] font-bold uppercase tracking-wide",
                     e.result === "PASS" ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : e.result === "FAIL" ? "bg-red-500/10 text-red-600" : "bg-amber-500/10 text-amber-700 dark:text-amber-300"
                   )}>{e.result}</span>
                   <span className="text-[11px] font-medium">{e.title}</span>
-                  {e.status === "OUTDATED" && <span className="rounded bg-zinc-500/15 px-1 py-px text-[9px] font-semibold uppercase text-zinc-500">stale</span>}
+                  {e.status === "OUTDATED" && <span className="rounded bg-muted px-1 py-px text-[9px] font-semibold uppercase text-muted-foreground ring-1 ring-border">stale</span>}
                   <span className="ml-auto text-[9.5px] text-muted-foreground/70">{e.environment} · {timeAgo(e.recordedAt)}{e.commit ? ` · ${e.commit}` : ""}</span>
                 </div>
                 <p className="pt-0.5 text-[10.5px] leading-relaxed text-muted-foreground">{e.whatWasChecked}</p>
@@ -873,7 +873,7 @@ function GatesSection({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[12px] font-medium">{g.name}</span>
                   {!g.mandatory && <span className="text-[9.5px] text-muted-foreground">optional</span>}
-                  {g.requiresHumanApproval && <span className="rounded bg-violet-500/10 px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide text-violet-600 dark:text-violet-300 ring-1 ring-violet-500/25">human</span>}
+                  {g.requiresHumanApproval && <span className="rounded bg-secondary px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide text-secondary-foreground ring-1 ring-foreground/15">human</span>}
                 </div>
                 <p className="text-[10.5px] leading-relaxed text-muted-foreground">{g.description}</p>
                 {g.note && <p className="pt-0.5 text-[10.5px] leading-relaxed text-muted-foreground/80">{g.note}</p>}

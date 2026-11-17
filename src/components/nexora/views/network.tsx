@@ -75,14 +75,14 @@ const INTRO_BAR: Record<string, string> = {
 };
 
 /** Company-card accent bar tint — same deterministic hue index as the monogram. */
-const COMPANY_BARS = ["bg-primary", "bg-emerald-600", "bg-amber-500", "bg-violet-600"] as const;
+const COMPANY_BARS = ["bg-primary", "bg-emerald-600", "bg-amber-500", "bg-muted-foreground"] as const;
 
 /** Company monogram tone — deterministic brand hue from the name. */
 const MONOGRAM_TONES = [
   "bg-primary/10 text-primary",
   "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
   "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
-  "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-400",
+  "bg-muted text-muted-foreground ring-1 ring-inset ring-border",
 ];
 
 /* ---------- View-local bilingual strings ---------- */
@@ -386,7 +386,7 @@ export function NetworkView() {
   });
 
   return (
-    <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
+    <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
       <ViewHeader
         eyebrow={EYEBROW[lang]}
         title={t("network")}
@@ -448,12 +448,12 @@ export function NetworkView() {
               )}
             </div>
           ) : (
-            <Stagger as="ul" className="mt-4 space-y-2">
+            <Stagger as="ul" className="mt-4 grid grid-cols-1 gap-2 xl:grid-cols-2">
               {visibleContacts.map((c) => {
                 const mine = c.ownerId === user?.id;
                 const tags = parseTags(c.tags);
                 return (
-                  <StaggerItem as="li" key={c.id}>
+                  <StaggerItem as="li" key={c.id} className="min-w-0">
                     <button
                       onClick={() => openDetail(c)}
                       aria-label={`${c.name}${c.title ? ` — ${c.title}` : ""}`}

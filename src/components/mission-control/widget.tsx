@@ -85,7 +85,7 @@ export function MissionControlWidget({
         aria-label={`Open Mission Control — ${product.name}: ${product.statusLabel}. Verified ${verification}%, ${critical} critical blockers.`}
         data-testid="mc-widget"
         className={cn(
-          "group fixed bottom-[calc(3rem+env(safe-area-inset-bottom))] end-5 z-40 hidden w-[264px] flex-col gap-2 rounded-xl border bg-card/95 p-3 text-start backdrop-blur transition-all hover:border-foreground/20 hover: motion-reduce:transition-none sm:flex"
+          "group fixed bottom-[calc(3rem+env(safe-area-inset-bottom))] end-5 z-40 hidden w-[264px] flex-col gap-2 rounded-xl border bg-card/95 p-3 text-start backdrop-blur transition-colors hover:border-foreground/20 motion-reduce:transition-none sm:flex"
         )}
       >
         <div className="flex items-center gap-2">

@@ -387,7 +387,7 @@ function TopBar({ title }: { title: string }) {
       <Button
         size="sm"
         onClick={() => setCapture(true)}
-        className="press h-9 gap-1.5 bg-primary text-[12.5px] text-white hover:bg-primary/90"
+        className="press h-9 gap-1.5 bg-primary text-[12.5px] text-primary-foreground hover:bg-primary/90"
         aria-label={t("quickCapture")}
       >
         <Zap className="h-3.5 w-3.5" aria-hidden />
@@ -407,7 +407,7 @@ function TopBar({ title }: { title: string }) {
             {notifications.length > 0 && (
               <span
                 aria-hidden
-                className="absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9.5px] font-semibold text-white tnum"
+                className="absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9.5px] font-semibold text-primary-foreground tnum"
               >
                 {notifications.length > 9 ? "9+" : notifications.length}
               </span>

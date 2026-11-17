@@ -32,7 +32,7 @@ const LEDGER_LABELS: Record<string, { en: string; ar: string }> = {
   AGREEMENT: { en: "Agreement", ar: "اتفاق" },
 };
 
-/** Semantic chip tints for ledger entry types (agreement is teal — violet is reserved for AI surfaces). */
+/** Semantic chip tints for ledger entry types (token-based). */
 const LEDGER_TONES: Record<string, { chip: string; amount?: string }> = {
   EXPECTED: { chip: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25", amount: "text-amber-700 dark:text-amber-400" },
   EARNED: { chip: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25", amount: "text-emerald-700 dark:text-emerald-400" },
@@ -214,7 +214,7 @@ export function DealRoomView() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
+    <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
       {/* Settlement band — the Deal Room header with flat KPI tiles */}
       <header>
         <div className="flex flex-wrap items-end justify-between gap-4">

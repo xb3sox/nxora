@@ -198,7 +198,7 @@ export function VisibilityBadge({ visibility, label }: { visibility: "PRIVATE" |
 export function OriginBadge({ origin, label }: { origin: string; label: string }) {
   const ai = origin === "AI_EXTRACTED";
   return (
-    <Badge variant="outline" className={cn("text-[11px]", ai ? "bg-violet-600/10 text-violet-700 dark:text-violet-400 border-violet-600/25" : "bg-muted text-muted-foreground border-border")}>
+    <Badge variant="outline" className={cn("text-[11px]", ai ? "bg-secondary text-secondary-foreground border-foreground/15" : "bg-muted text-muted-foreground border-border")}>
       {label}
     </Badge>
   );
@@ -332,10 +332,10 @@ const tileIconTones: Record<TileTone, string> = {
   blue: "bg-primary/10 text-primary",
   teal: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
   amber: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
-  violet: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-400",
+  violet: "bg-secondary text-secondary-foreground ring-1 ring-inset ring-foreground/10",
 };
 
-/** Deterministic tone from the label; violet stays opt-in (AI contexts only). */
+/** Deterministic tone from the label. */
 function tileToneFor(label: string, tone?: TileTone): TileTone {
   if (tone) return tone;
   let hash = 0;

@@ -41,6 +41,7 @@ import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { EmptyState, ErrorState, InlineSpinner, Segmented, StatTile } from "../shared";
 import {
+  ArrowRight,
   Check,
   Clock,
   Copy,
@@ -112,6 +113,34 @@ const connectionEyebrow: Record<Lang, string> = {
   en: "Live channels",
   ar: "القنوات المباشرة",
 };
+
+/** View-scoped bilingual copy for the three-step pipeline explainer. */
+const PIPELINE_STEPS: Array<{ num: string; title: Record<Lang, string>; desc: Record<Lang, string> }> = [
+  {
+    num: "01",
+    title: { en: "Link once", ar: "اربط مرة واحدة" },
+    desc: {
+      en: "Connect WhatsApp as a linked device or add the Telegram bot to a chat — no forwarding apps, no copy-paste.",
+      ar: "اربط واتساب كجهاز مقترن أو أضف بوت تليجرام إلى المحادثة — دون تطبيقات إعادة توجيه أو نسخ ولصق.",
+    },
+  },
+  {
+    num: "02",
+    title: { en: "Choose what flows", ar: "اختر ما يصل" },
+    desc: {
+      en: "Watch only the chats you pick. Voice notes are transcribed, images described, files parsed — originals preserved.",
+      ar: "راقب المحادثات التي تختارها فقط. الملاحظات الصوتية تُنسخ نصيًا، والصور تُوصف، والملفات تُحلل — مع حفظ الأصل.",
+    },
+  },
+  {
+    num: "03",
+    title: { en: "Work the inbox", ar: "اعمل من الصندوق" },
+    desc: {
+      en: "Every capture lands in your inbox as structured, AI-triaged items you can verify, link and turn into opportunities.",
+      ar: "كل رسالة تصل إلى صندوق الوارد كبند منظم مرتب بالذكاء الاصطناعي يمكنك التحقق منه وربطه وتحويله إلى فرصة.",
+    },
+  },
+];
 
 const SOCKET_OPTS: Partial<ManagerOptions & SocketOptions> = {
   transports: ["websocket", "polling"],
@@ -980,7 +1009,7 @@ export function ConnectionsView() {
   const offlineBanner = !online && !loading;
 
   return (
-    <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
+    <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
       <header className="flex items-end justify-between gap-4 border-b border-border/70 pb-4">
         <div className="min-w-0">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">
@@ -1230,6 +1259,32 @@ export function ConnectionsView() {
           </div>
         </section>
       </div>
+
+      {/* How ingestion works — the three-step pipeline, quiet and instructional */}
+      <div className="mt-7 mb-3 flex items-center gap-2.5">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          {lang === "ar" ? "كيف يعمل الالتقاط" : "How ingestion works"}
+        </h3>
+        <div className="hairline flex-1" aria-hidden />
+      </div>
+      <ol className="grid gap-3 md:grid-cols-3">
+        {PIPELINE_STEPS.map((step, i) => (
+          <li key={step.num} className="relative rounded-xl border border-border bg-card p-4">
+            <div className="flex items-center justify-between">
+              <span aria-hidden className="tnum font-mono text-[11px] font-semibold text-muted-foreground/70">
+                {step.num}
+              </span>
+              {i < PIPELINE_STEPS.length - 1 && (
+                <span aria-hidden className="hidden text-muted-foreground/40 md:block">
+                  <ArrowRight className="h-3.5 w-3.5 rtl:-scale-x-100" />
+                </span>
+              )}
+            </div>
+            <p className="mt-2 text-[13px] font-medium text-foreground">{step.title[lang]}</p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{step.desc[lang]}</p>
+          </li>
+        ))}
+      </ol>
 
       {/* Watched sources — one card per connected channel */}
       {connections

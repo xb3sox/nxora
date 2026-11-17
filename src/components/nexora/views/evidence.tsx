@@ -174,7 +174,7 @@ export function EvidenceView() {
   ).map((s) => ({ ...s, count: all.filter((r) => r.status === s.key).length }));
 
   return (
-    <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
+    <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
       <header className="border-b border-border/70 pb-4">
         <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">{lt(L.headerEyebrow, lang)}</p>
         <h1 className=" tracking-tight mt-1.5 text-[28px] font-semibold leading-[1.05]">{t("evidence")}</h1>
@@ -312,7 +312,7 @@ export function EvidenceView() {
                       <div className="mt-2.5 flex items-center gap-3 flex-wrap">
                         {ev.confidence != null && (
                           <span className="flex items-center gap-2">
-                            <Bot className="h-3 w-3 text-violet-700 dark:text-violet-400" aria-hidden />
+                            <Bot className="h-3 w-3 text-muted-foreground" aria-hidden />
                             <ConfidenceMeter value={ev.confidence} label={t("confidenceShort")} />
                           </span>
                         )}

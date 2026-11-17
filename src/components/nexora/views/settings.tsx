@@ -322,7 +322,7 @@ export function SettingsView() {
   }, []);
 
   return (
-    <Stagger as="div" className="mx-auto w-full max-w-6xl p-4 md:p-6" step={0.05}>
+    <Stagger as="div" className="mx-auto w-full max-w-[1600px] p-4 md:p-6" step={0.05}>
       {/* Editorial page header */}
       <StaggerItem as="div">
         <header className="border-b border-border/70 pb-4">

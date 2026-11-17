@@ -35,14 +35,14 @@ const ICON_TILE: Record<Tint, string> = {
   teal: "border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
   blue: "border-primary/30 bg-primary/10 text-primary",
   amber: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  violet: "border-violet-600/30 bg-violet-600/10 text-violet-700 dark:text-violet-400",
+  violet: "border-border bg-secondary text-secondary-foreground",
 };
 
 const GLOW: Record<Tint, string> = {
   teal: "bg-emerald-600/10",
   blue: "bg-primary/10",
   amber: "bg-amber-500/10",
-  violet: "bg-violet-600/10",
+  violet: "bg-secondary",
 };
 
 const TILE_TINTS: Record<"capture" | "understand" | "match" | "deals" | "ask" | "arabic", Tint> = {
@@ -54,12 +54,12 @@ const TILE_TINTS: Record<"capture" | "understand" | "match" | "deals" | "ask" | 
   arabic: "blue",
 };
 
-/** Channel tint system — WhatsApp teal, Telegram blue, Voice amber, Documents violet, Email muted. */
+/** Channel tint system — WhatsApp teal, Telegram blue, Voice amber, Documents neutral, Email muted. */
 const CHIP_TINTS: Record<ChannelChipItem["icon"], string> = {
   whatsapp: "border-emerald-600/30 bg-emerald-600/5 text-emerald-700 dark:text-emerald-400 [&_svg]:text-emerald-700 dark:text-emerald-400",
   telegram: "border-primary/30 bg-primary/5 text-primary [&_svg]:text-primary",
   voice: "border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-400 [&_svg]:text-amber-700 dark:text-amber-400",
-  docs: "border-violet-600/30 bg-violet-600/5 text-violet-700 dark:text-violet-400 [&_svg]:text-violet-700 dark:text-violet-400",
+  docs: "border-border bg-secondary text-secondary-foreground [&_svg]:text-secondary-foreground",
   email: "border-border bg-background text-muted-foreground [&_svg]:text-muted-foreground",
 };
 

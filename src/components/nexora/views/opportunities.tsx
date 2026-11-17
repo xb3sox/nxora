@@ -59,7 +59,7 @@ const FORM_STRUCTURE: { en: string; ar: string } = { en: "Structured details", a
 const FORM_VALUE: { en: string; ar: string } = { en: "Value & timing", ar: "القيمة والتوقيت" };
 const FORM_LINKING: { en: string; ar: string } = { en: "Linking", ar: "الربط" };
 
-/** Category chip tone — brand hues, violet reserved for AI contexts. */
+/** Category chip tone — token-based functional hues. */
 const CATEGORY_TONES: Record<string, string> = {
   BUYER: "bg-primary/10 text-primary ring-primary/25",
   SELLER: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 ring-emerald-600/25",
@@ -251,7 +251,7 @@ export function OpportunitiesView() {
   const totalCents = singleCurrency ? budgeted.reduce((sum, o) => sum + (o.budgetCents ?? 0), 0) : null;
 
   return (
-    <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
+    <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
       <ViewHeader
         eyebrow={EYEBROW[lang]}
         title={t("opportunities")}
@@ -536,7 +536,7 @@ export function OpportunitiesView() {
                       <div
                         key={ev.id}
                         className={`rounded-xl border border-border p-3 ${
- ev.origin === "AI_EXTRACTED" ? "border-s-2 border-s-violet/50" : "border-s-2 border-s-foreground/15"
+ ev.origin === "AI_EXTRACTED" ? "border-s-2 border-s-primary/50" : "border-s-2 border-s-foreground/15"
                         }`}
                       >
                         <div className="mb-1 flex items-center gap-1.5 flex-wrap">

@@ -213,7 +213,7 @@ export function ActionCenterView() {
   ].filter((s) => s.count > 0);
 
   return (
-    <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
+    <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
       <header className="flex items-end justify-between gap-4 border-b border-border/70 pb-4">
         <div className="min-w-0">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">{lt(L.headerEyebrow, lang)}</p>

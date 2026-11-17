@@ -61,7 +61,7 @@ const CHANNEL_TONES: Record<string, { tile: string }> = {
   WHATSAPP: { tile: "bg-emerald-600/12 text-emerald-700 dark:text-emerald-400 ring-emerald-600/30" },
   TELEGRAM: { tile: "bg-primary/12 text-primary ring-primary/30" },
   VOICE: { tile: "bg-amber-500/12 text-amber-700 dark:text-amber-400 ring-amber-500/30" },
-  DOCUMENT: { tile: "bg-violet-600/12 text-violet-700 dark:text-violet-400 ring-violet-600/30" },
+  DOCUMENT: { tile: "bg-secondary text-secondary-foreground ring-foreground/15" },
   EMAIL: { tile: "bg-muted text-muted-foreground ring-foreground/10" },
 };
 
@@ -71,7 +71,7 @@ const CHANNEL_BAR: Record<string, string> = {
   WHATSAPP: "bg-emerald-600",
   TELEGRAM: "bg-primary",
   VOICE: "bg-amber-500",
-  DOCUMENT: "bg-violet-600",
+  DOCUMENT: "bg-foreground/50",
   EMAIL: "bg-muted-foreground/40",
 };
 
@@ -211,7 +211,7 @@ function InboxEmptyGlyph({ className }: { className?: string }) {
       <InboxIcon className="relative z-10 h-5 w-5 text-muted-foreground" />
       <MessageSquare className="absolute -end-3.5 -top-1 size-3 text-emerald-700/60 dark:text-emerald-400/60" />
       <AudioLines className="absolute -end-4 top-2.5 size-3 text-amber-700/60 dark:text-amber-400/60" />
-      <FileText className="absolute -end-3 top-5 size-3 text-violet-700/60 dark:text-violet-400/60" />
+      <FileText className="absolute -end-3 top-5 size-3 text-muted-foreground/50" />
     </span>
   );
 }
@@ -404,7 +404,7 @@ export function InboxView() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
+    <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
       {/* Capture strip — the view's header: title, live pipeline counts, channels */}
       <header>
         <div className="flex items-start justify-between gap-3">

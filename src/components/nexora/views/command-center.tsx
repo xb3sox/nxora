@@ -21,13 +21,13 @@ const CHANNEL_LABELS: Record<string, { en: string; ar: string }> = {
   EMAIL: { en: "Email", ar: "بريد" },
 };
 
-/** Channel chip system — same tints as the Inbox view (WhatsApp teal, Telegram blue, Voice amber, Document violet, Email/Manual muted). */
+/** Channel chip system — same tints as the Inbox view (functional hues, token-based). */
 const CHANNEL_CHIP: Record<string, { icon: React.ComponentType<{ className?: string }>; chip: string }> = {
   MANUAL: { icon: PenLine, chip: "bg-muted text-muted-foreground ring-foreground/10" },
   WHATSAPP: { icon: MessageSquare, chip: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 ring-emerald-600/25" },
   TELEGRAM: { icon: Bot, chip: "bg-primary/10 text-primary ring-primary/25" },
   VOICE: { icon: Mic, chip: "bg-amber-500/12 text-amber-700 dark:text-amber-400 ring-amber-500/30" },
-  DOCUMENT: { icon: FileText, chip: "bg-violet-600/10 text-violet-700 dark:text-violet-400 ring-violet-600/25" },
+  DOCUMENT: { icon: FileText, chip: "bg-secondary text-secondary-foreground ring-foreground/15" },
   EMAIL: { icon: Mail, chip: "bg-muted text-muted-foreground ring-foreground/10" },
 };
 
@@ -67,12 +67,12 @@ const STATUS_DOT: Record<string, string> = {
   ARCHIVED: "bg-muted-foreground/50",
 };
 
-/** On-navy icon chips for the pulse tiles (brightened brand hues). */
+/** Token-based icon chips for the pulse tiles (functional hues only). */
 const KPI_TILES: Record<"blue" | "teal" | "amber" | "violet", string> = {
   blue: "bg-primary/10 text-primary",
   teal: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
   amber: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
-  violet: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-400",
+  violet: "bg-secondary text-secondary-foreground ring-1 ring-inset ring-foreground/10",
 };
 
 /** Editorial eyebrows for the daily briefing sections. */
@@ -181,7 +181,7 @@ export function CommandCenterView() {
 
   if (error) return <div className="p-4 md:p-10"><ErrorState message={error} onRetry={load} retryLabel={t("retry")} /></div>;
 
-  /* KPI band — four business tiles; violet stays reserved for AI contexts. */
+  /* KPI band — four business tiles. */
   const kpis = [
     { label: t("openOpportunities"), value: data?.counts.openOpportunities ?? 0, icon: Target, tone: "blue" as const, onClick: () => setView("opportunities") },
     { label: t("pendingFollowUps"), value: data?.counts.pendingFollowUps ?? 0, icon: CalendarClock, tone: "amber" as const, onClick: () => setView("actions") },
@@ -198,7 +198,7 @@ export function CommandCenterView() {
     : null;
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] space-y-6 p-4 md:p-6">
+    <div className="mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-6">
       {/* Morning Brief — standard header row with the day's pulse as KPI cards */}
       <header>
         <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground tnum">{dateLine}</p>
@@ -437,10 +437,10 @@ export function CommandCenterView() {
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           <button
             onClick={scrollToMatches}
-            className="press group flex gap-3 rounded-xl border border-violet-600/25 bg-violet-600/[0.05] p-3.5 text-start transition-colors duration-200 hover:bg-violet-600/[0.09] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="press group flex gap-3 rounded-xl border border-primary/20 bg-primary/[0.04] p-3.5 text-start transition-colors duration-200 hover:bg-primary/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-violet-600/15 to-violet-600/[0.04] ring-1 ring-inset ring-violet-600/30" aria-hidden>
-              <Sparkles className="h-4 w-4 text-violet-700 dark:text-violet-400" />
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 ring-1 ring-inset ring-primary/20" aria-hidden>
+              <Sparkles className="h-4 w-4 text-primary" />
             </span>
             <span className="min-w-0">
               <span className="flex items-center gap-1.5 text-[13px] font-medium">

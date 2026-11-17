@@ -29,14 +29,14 @@ const CHANNEL_ICONS: Record<IntegrationItem["icon"], LucideIcon> = {
 
 /**
  * Channel tint system — WhatsApp teal, Telegram blue, Voice amber,
- * Documents violet, Email/Cloud muted. Icon tiles float gently (4px,
+ * Documents neutral, Email/Cloud muted. Icon tiles float gently (4px,
  * staggered); reduced-motion turns the float off entirely.
  */
 const CHANNEL_TINTS: Record<IntegrationItem["icon"], { tile: string; glow: string }> = {
   whatsapp: { tile: "border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400", glow: "bg-emerald-600/10" },
   telegram: { tile: "border-primary/30 bg-primary/10 text-primary", glow: "bg-primary/10" },
   voice: { tile: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400", glow: "bg-amber-500/10" },
-  docs: { tile: "border-violet-600/30 bg-violet-600/10 text-violet-700 dark:text-violet-400", glow: "bg-violet-600/10" },
+  docs: { tile: "border-border bg-secondary text-secondary-foreground", glow: "bg-secondary" },
   email: { tile: "border-border/70 bg-background text-muted-foreground", glow: "bg-foreground/5" },
   cloud: { tile: "border-border/70 bg-background text-muted-foreground", glow: "bg-foreground/5" },
 };

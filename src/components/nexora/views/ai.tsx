@@ -104,7 +104,7 @@ function ContentBlocks({ content }: { content: string }) {
               <ul key={`ul-${bi}-${pi}`} className="ms-1 space-y-1">
                 {lines.map((ln, li) => (
                   <li key={li} className="flex gap-2">
-                    <span aria-hidden className="mt-[0.55em] size-1 shrink-0 rounded-full bg-violet-600/60" />
+                    <span aria-hidden className="mt-[0.55em] size-1 shrink-0 rounded-full bg-muted-foreground/50" />
                     <span className="min-w-0">{renderInline(ln.replace(/^\s*[-•*]\s+/, ""), `li-${bi}-${pi}-${li}`)}</span>
                   </li>
                 ))}
@@ -127,13 +127,13 @@ function ContentBlocks({ content }: { content: string }) {
   );
 }
 
-/* ---------------- assistant avatar tile — violet is reserved for AI surfaces ---------------- */
+/* ---------------- assistant avatar tile — quiet, token-based ---------------- */
 
 function AiTile({ pulsing }: { pulsing?: boolean }) {
   return (
     <span
       className={cn(
-        "relative grid size-7 shrink-0 place-items-center rounded-lg bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-400",
+        "relative grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground ring-1 ring-inset ring-border",
         pulsing && "motion-safe:animate-pulse"
       )}
       aria-hidden
@@ -151,7 +151,7 @@ function TypingDots() {
       {[0, 1, 2].map((i) => (
         <span
           key={i}
-          className="size-1.5 animate-pulse rounded-full bg-violet-strong/70"
+          className="size-1.5 animate-pulse rounded-full bg-muted-foreground/50"
           style={{ animationDelay: `${i * 180}ms` }}
         />
       ))}
@@ -199,12 +199,10 @@ export function AiView() {
   ];
 
   return (
-    <div className="flex flex-col h-[calc(100vh-7.5rem)] w-full max-w-3xl mx-auto p-4 md:p-6">
-      {/* Hero — the one place the violet glow lives (signature horizon band) */}
-      {/* Assistant header — quiet, single violet accent */}
+    <div className="flex flex-col h-[calc(100vh-7.5rem)] w-full max-w-4xl mx-auto p-4 md:p-6">
       <div className="flex items-center gap-4">
         <span
-          className="grid size-11 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-400"
+          className="grid size-11 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground ring-1 ring-inset ring-border"
           aria-hidden
         >
           <Sparkles className="h-5 w-5" />
@@ -230,10 +228,10 @@ export function AiView() {
           ref={scrollRef}
         >
           {history.length === 0 && (
-          /* Quiet onboarding card */
-          <div className="mx-auto max-w-lg py-6">
-            <div className=" rounded-2xl border border-border bg-card p-5">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-violet-700 dark:text-violet-400">{lt(L.capabilities, lang)}</p>
+          /* Quiet onboarding card — vertically centered in the transcript area */
+          <div className="flex h-full min-h-[420px] items-center justify-center p-4">
+            <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-5">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{lt(L.capabilities, lang)}</p>
               <p className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground">{t("aiIntro")}</p>
               <Stagger as="ul" className="mt-4 grid gap-2 sm:grid-cols-3">
                 {CAPABILITIES.map((cap, i) => {
@@ -241,9 +239,9 @@ export function AiView() {
                   return (
                     <StaggerItem key={cap.title.en} as="li" className="h-full">
                       {/* Tile visuals live on an inner wrapper so they survive item-level class handling */}
-                      <div className="group h-full rounded-xl border border-violet-600/15 border-border bg-muted/40 p-3.5 transition-colors duration-150 hover:bg-accent">
+                      <div className="group h-full rounded-xl border border-border bg-muted/40 p-3.5 transition-colors duration-150 hover:bg-accent">
                       <div className="flex items-center justify-between">
-                        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-400" aria-hidden>
+                        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-background text-muted-foreground ring-1 ring-inset ring-border" aria-hidden>
                           <Icon className="h-3.5 w-3.5" />
                         </span>
                         <span aria-hidden className="tnum font-mono text-[10px] font-semibold text-muted-foreground/60">
@@ -264,7 +262,7 @@ export function AiView() {
                     type="button"
                     dir="auto"
                     onClick={() => setInput(t(s.key))}
-                    className="press rounded-full border border-border bg-background/60 px-3 py-1.5 text-[12px] text-muted-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                    className="press rounded-full border border-border bg-background/60 px-3 py-1.5 text-[12px] text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
                   >
                     {t(s.key)}
                   </button>

@@ -164,6 +164,21 @@
   html[dir="rtl"] body {
     font-family: var(--font-ibm-plex-arabic), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   }
+  /*
+   * Scroll-lock anti-jump — Radix (dropdown / select / dialog / sheet) locks
+   * body scroll via react-remove-scroll, which adds margin/padding equal to
+   * the scrollbar width. Because html already reserves the gutter with
+   * scrollbar-gutter: stable, that compensation double-counts and shifts the
+   * whole page ("page jumps when using dropdown"). Zero it out — the reserved
+   * gutter alone keeps every layout pixel-identical while locked.
+   * Specificity (0,1,2) beats the runtime-injected !important rule (0,1,1).
+   */
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+    margin-left: 0 !important;
+    padding-right: 0 !important;
+    padding-left: 0 !important;
+  }
 }
 
 @layer utilities {
