@@ -33,6 +33,8 @@ export const copy = {
 
   // ---------- Hero ----------
   heroBadge: { en: "Private beta", ar: "نسخة تجريبية خاصة" },
+  // Grounded in existing copy: pricingDesc ("runs as a private network") + ctaNote ("Riyadh").
+  heroChip: { en: "Private business network · Riyadh", ar: "شبكة أعمال خاصة · الرياض" },
   heroTitle: { en: "Your next deal is already in your chats.", ar: "صفقتك القادمة موجودة بالفعل في محادثاتك." },
   heroSub: {
     en: "NEXORA listens to the WhatsApp groups, voice notes and documents you choose — and quietly turns them into clear opportunities, ready to act on.",
@@ -215,6 +217,27 @@ export const copy = {
   day3: { en: "A match: someone in Jeddah offers exactly that.", ar: "مطابقة: أحدهم في جدة يقدم الشيء نفسه." },
   day4: { en: "You approve. The deal — and its commission — are on record.", ar: "توافق، فتُسجَّل الصفقة وعمولتها على الفور." },
 
+  // ---------- Capability stats ----------
+  // Same facts as before, now bilingual. Every figure is verifiable in the
+  // repository (capture channels, product modules, matching criteria,
+  // introduction-path hops, release gates) — presentation only, no claims.
+  statsEyebrow: { en: "What’s inside", ar: "ما بداخل النظام" },
+  statsTitle: { en: "Capability, stated plainly.", ar: "قدرات النظام، بوضوح." },
+  statsDesc: {
+    en: "No traction numbers, no customer logos — none exist and none are claimed. These are facts of the system as it ships today.",
+    ar: "لا أرقام نموّ ولا شعارات عملاء — لا شيء منها موجود، ولا نزعم وجوده. هذه حقائق النظام كما يعمل اليوم.",
+  },
+  statChannelsLabel: { en: "Capture channels", ar: "قنوات الالتقاط" },
+  statChannelsNote: { en: "Manual, WhatsApp, voice, email, document.", ar: "يدوي، وواتساب، وصوتي، وبريد، ومستندات." },
+  statModulesLabel: { en: "Product modules", ar: "وحدات المنتج" },
+  statModulesNote: { en: "Command Center through Settings — all implemented.", ar: "من مركز القيادة إلى الإعدادات — كلها مُنفَّذة." },
+  statCriteriaLabel: { en: "Matching criteria", ar: "معايير المطابقة" },
+  statCriteriaNote: { en: "Weighted, deterministic, fully explainable.", ar: "مرجّحة، وحتمية، وقابلة للتفسير بالكامل." },
+  statHopsLabel: { en: "Hops to an introduction", ar: "خطوات حتى التعريف" },
+  statHopsNote: { en: "Who can introduce me — found, not guessed.", ar: "من يمكنه تعريفي — يُكتشف، ولا يُخمَّن." },
+  statGatesLabel: { en: "Release gates", ar: "بوابات الإصدار" },
+  statGatesNote: { en: "Mandatory, machine-run, human-approved.", ar: "إلزامية، وتُشغَّل آليًا، ويُعتمدها الإنسان." },
+
   // ---------- Pricing ----------
   pricingEyebrow: { en: "Pricing", ar: "الأسعار" },
   pricingTitle: { en: "Private, and by invitation.", ar: "خاص، وبالتعريف." },
@@ -276,6 +299,10 @@ export const copy = {
 } as const;
 
 export type CopyKey = keyof typeof copy;
+
+/** The partners’ real contact inbox — shared by pricing, final CTA and footer. */
+export const ACCESS_MAILTO =
+  "mailto:basem@nexora.sa?cc=ibrahem@nexora.sa&subject=NEXORA%20access%20request";
 
 /** Convenience list structures consumed by the section components. */
 

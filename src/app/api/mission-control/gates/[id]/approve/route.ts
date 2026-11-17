@@ -26,6 +26,14 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     if (!gate.requiresHumanApproval) {
       throw new HttpError(400, "This gate does not accept human approval records.");
     }
+    if (gate.approvedAt) {
+      // An approval is an immutable human decision record — it is never
+      // silently overwritten. Refuse with the existing decision on record.
+      throw new HttpError(
+        409,
+        `Release approval was already recorded by ${gate.approvedBy ?? "a product owner"} — approvals are immutable.`
+      );
+    }
 
     const allGates = await db.mcReleaseGate.findMany({ where: { productId: gate.productId } });
     const mandatoryOthers = allGates.filter(

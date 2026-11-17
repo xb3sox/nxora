@@ -59,10 +59,10 @@ export const MILESTONE_STATUS_META: Record<
   },
   UNKNOWN: {
     label: "Unknown",
-    dot: "bg-violet-400",
-    text: "text-violet-600 dark:text-violet-300",
-    chip: "bg-violet-500/10 text-violet-700 dark:text-violet-300 ring-1 ring-violet-400/30",
-    bar: "bg-violet-400",
+    dot: "bg-zinc-400",
+    text: "text-zinc-500 dark:text-zinc-400",
+    chip: "bg-zinc-500/10 text-zinc-500 dark:text-zinc-400 ring-1 ring-zinc-500/20",
+    bar: "bg-zinc-400 dark:bg-zinc-500",
   },
   NOT_APPLICABLE: {
     label: "Not applicable",
@@ -142,11 +142,11 @@ export function milestoneStatusIcon(status: MilestoneStatus, className = "h-3.5 
     case "IMPLEMENTED_UNVERIFIED":
       return <CircleDashed className={cn(className, "text-amber-500")} />;
     case "IN_PROGRESS":
-      return <Loader2 className={cn(className, "text-cyan-500 animate-spin [animation-duration:2.5s]")} />;
+      return <Loader2 className={cn(className, "text-cyan-500 animate-spin [animation-duration:2.5s] motion-reduce:animate-none")} />;
     case "BLOCKED":
       return <OctagonAlert className={cn(className, "text-red-500")} />;
     case "UNKNOWN":
-      return <CircleHelp className={cn(className, "text-violet-400")} />;
+      return <CircleHelp className={cn(className, "text-zinc-400")} />;
     case "NOT_APPLICABLE":
       return <CircleOff className={cn(className, "text-zinc-300")} />;
     default:
@@ -176,23 +176,32 @@ export function SegmentedBar({
   const total = verified + implemented + progressing + blocked + unknown;
   if (total <= 0) return <div className={cn(height, "rounded-full bg-muted", className)} />;
   const pct = (n: number) => `${(n / total) * 100}%`;
+  // Segments always render so width changes animate on data refresh (~420ms);
+  // empty segments collapse to 0 width. Reduced motion snaps instantly.
+  const segments: { n: number; cls: string; title: string }[] = [
+    { n: verified, cls: "bg-emerald-500", title: `Verified: ${verified}` },
+    { n: implemented, cls: "bg-amber-500", title: `Implemented, unverified: ${implemented}` },
+    { n: progressing, cls: "bg-cyan-500", title: `In progress: ${progressing}` },
+    { n: blocked, cls: "bg-red-500", title: `Blocked: ${blocked}` },
+    { n: unknown, cls: "bg-zinc-400 dark:bg-zinc-500", title: `Unknown/not started: ${unknown}` },
+  ];
   return (
     <div
       className={cn("flex w-full overflow-hidden rounded-full bg-muted", height, className)}
       role="progressbar"
       aria-label={`Verified ${verified}, implemented unverified ${implemented}, remaining ${progressing + blocked + unknown}`}
     >
-      {verified > 0 && (
-        <div className="bg-emerald-500" style={{ width: pct(verified) }} title={`Verified: ${verified}`} />
-      )}
-      {implemented > 0 && (
-        <div className="bg-amber-500" style={{ width: pct(implemented) }} title={`Implemented, unverified: ${implemented}`} />
-      )}
-      {progressing > 0 && (
-        <div className="bg-cyan-500" style={{ width: pct(progressing) }} title={`In progress: ${progressing}`} />
-      )}
-      {blocked > 0 && <div className="bg-red-500" style={{ width: pct(blocked) }} title={`Blocked: ${blocked}`} />}
-      {unknown > 0 && <div className="bg-violet-400" style={{ width: pct(unknown) }} title={`Unknown/not started: ${unknown}`} />}
+      {segments.map((s, i) => (
+        <div
+          key={i}
+          className={cn(
+            "transition-[width] duration-[420ms] ease-out motion-reduce:transition-none",
+            s.cls
+          )}
+          style={{ width: pct(s.n) }}
+          title={s.n > 0 ? s.title : undefined}
+        />
+      ))}
     </div>
   );
 }

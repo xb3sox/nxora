@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { cn } from "cn";
+import { staggerCards } from "@/lib/motion";
 
 import { copy, OPERATOR_CARDS, type OperatorCard } from "./copy";
 import { microClass, useLang } from "./lang";
@@ -34,11 +35,10 @@ export function Operators() {
 
   return (
     <section aria-labelledby="operators-title" className="relative">
-      <div className="mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 md:px-8 md:py-28">
-        <h2 id="operators-title" className="sr-only">
-          {copy.navProduct[lang]}
-        </h2>
+      <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 md:px-8 md:py-24">
         <SectionHeading
+          id="operators-title"
+          index={5}
           eyebrow={copy.operatorsEyebrow[lang]}
           title={copy.operatorsTitle[lang]}
           description={copy.operatorsDesc[lang]}
@@ -49,8 +49,8 @@ export function Operators() {
           {OPERATOR_CARDS.map((operator, index) => {
             const Icon = OPERATOR_ICONS[operator.icon];
             return (
-              <Reveal key={operator.title.en} delay={index * 0.08}>
-                <Card className="h-full rounded-3xl border-border/80 shadow-md transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-lg">
+              <Reveal key={operator.title.en} delay={staggerCards(index)}>
+                <Card className="surface-card surface-card-hover h-full rounded-3xl">
                   <CardHeader>
                     <div className="flex items-center gap-3">
                       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-background text-foreground [&_svg]:size-4.5">

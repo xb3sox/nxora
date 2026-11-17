@@ -4,7 +4,11 @@ import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT } from "@/lib/i18n";
 import { api, type EvidenceRow } from "@/lib/api-client";
-import { StatusBadge, OriginBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Segmented } from "../shared";
+import { cn } from "@/lib/utils";
+import { DURATIONS_S, EASINGS, useMotionSafe } from "@/lib/motion";
+import { motion } from "framer-motion";
+import { StatusBadge, OriginBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Segmented, InlineSpinner } from "../shared";
+import { Stagger, StaggerItem } from "../motion-primitives";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -28,6 +32,44 @@ const KIND_LABELS: Record<string, { en: string; ar: string }> = {
   web: { en: "Web", ar: "ويب" },
 };
 
+/** Compact relative time, bilingual — falls back to the absolute date for older items. */
+function relTime(iso: string, lang: "en" | "ar"): string {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const rtf = new Intl.RelativeTimeFormat(lang === "ar" ? "ar" : "en", { numeric: "auto" });
+  const mins = Math.round(diffMs / 60000);
+  if (Math.abs(mins) < 60) return rtf.format(-mins, "minute");
+  const hrs = Math.round(mins / 60);
+  if (Math.abs(hrs) < 24) return rtf.format(-hrs, "hour");
+  const days = Math.round(hrs / 24);
+  if (Math.abs(days) < 31) return rtf.format(-days, "day");
+  return rtf.format(-Math.round(days / 30), "month");
+}
+
+/* ---------------- confidence meter — thin bar, animated width 420ms ---------------- */
+
+function ConfidenceMeter({ value, label }: { value: number; label: string }) {
+  const safe = useMotionSafe();
+  const pct = Math.min(100, Math.max(0, value));
+  return (
+    <div className="flex items-center gap-2" role="img" aria-label={`${label} ${pct}%`}>
+      <div className="h-1 w-24 overflow-hidden rounded-full bg-muted" aria-hidden>
+        {safe ? (
+          <motion.div
+            className="h-full rounded-full bg-teal"
+            initial={{ width: 0 }}
+            whileInView={{ width: `${pct}%` }}
+            viewport={{ once: true, margin: "-20px" }}
+            transition={{ duration: DURATIONS_S.slow, ease: EASINGS.entrance }}
+          />
+        ) : (
+          <div className="h-full rounded-full bg-teal" style={{ width: `${pct}%` }} />
+        )}
+      </div>
+      <span className="tnum text-[10.5px] text-muted-foreground">{pct}%</span>
+    </div>
+  );
+}
+
 export function EvidenceView() {
   const { lang } = useNexora();
   const t = makeT(lang);
@@ -36,6 +78,7 @@ export function EvidenceView() {
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [statusF, setStatusF] = React.useState("ALL");
+  const [busyId, setBusyId] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -55,12 +98,15 @@ export function EvidenceView() {
   }, [load]);
 
   const verify = async (ev: EvidenceRow, status: "VERIFIED" | "DISPUTED" | "OUTDATED") => {
+    setBusyId(ev.id);
     try {
       await api(`/api/evidence/${ev.id}`, { method: "PATCH", json: { status } });
       setRows((prev) => prev?.map((r) => (r.id === ev.id ? { ...r, status, reviewerId: "me", verifiedAt: new Date().toISOString() } : r)) ?? null);
       toast({ title: status === "VERIFIED" ? t("markVerified") : status === "DISPUTED" ? t("markDisputed") : t("outdated"), description: ev.sourceRef ?? (KIND_LABELS[ev.kind]?.[lang] ?? ev.kind) });
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -91,7 +137,7 @@ export function EvidenceView() {
           <EmptyState icon={ShieldCheck} title={t("emptyTitle")} sub={t("evidenceEmpty")} />
         )}
         {!loading && !error && visible.length > 0 && (
-          <div className="space-y-2.5 max-h-[560px] overflow-y-auto nexora-scroll pe-0.5">
+          <Stagger as="ul" className="max-h-[560px] space-y-2.5 overflow-y-auto nexora-scroll pe-0.5">
             {visible.map((ev) => {
               let pretty = ev.content;
               if (ev.kind === "message" && ev.origin === "AI_EXTRACTED") {
@@ -100,50 +146,100 @@ export function EvidenceView() {
                   pretty = parsed.summary ?? ev.content;
                 } catch { /* keep raw */ }
               }
+              const busy = busyId === ev.id;
               return (
-                <div key={ev.id} className="rounded-xl border border-border bg-card p-3.5">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <OriginBadge origin={ev.origin} label={ev.origin === "AI_EXTRACTED" ? t("aiExtracted") : t("userProvided")} />
-                    <StatusBadge status={ev.status} />
-                    <Badge variant="outline" className="text-[10.5px] text-muted-foreground">{SUBJECT_TYPE_LABELS[ev.subjectType]?.[lang] ?? ev.subjectType}</Badge>
-                    {ev.kind !== "note" && <Badge variant="outline" className="text-[10.5px] text-muted-foreground">{KIND_LABELS[ev.kind]?.[lang] ?? ev.kind}</Badge>}
-                    {ev.confidence != null && (
-                      <span className="text-[11px] text-muted-foreground font-tnum flex items-center gap-1">
-                        <Bot className="h-3 w-3" aria-hidden /> {t("confidenceShort")} {ev.confidence}%
-                      </span>
+                <StaggerItem key={ev.id} as="li">
+                  <article className="surface-card rounded-xl bg-card p-3.5">
+                    {/* meta row */}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <OriginBadge origin={ev.origin} label={ev.origin === "AI_EXTRACTED" ? t("aiExtracted") : t("userProvided")} />
+                      <StatusBadge
+                        status={ev.status}
+                        className={ev.status === "OUTDATED" ? "bg-amber/10 text-amber-strong border-amber/30" : undefined}
+                      />
+                      <Badge variant="outline" className="text-[10.5px] text-muted-foreground">{SUBJECT_TYPE_LABELS[ev.subjectType]?.[lang] ?? ev.subjectType}</Badge>
+                      {ev.kind !== "note" && <Badge variant="outline" className="text-[10.5px] text-muted-foreground">{KIND_LABELS[ev.kind]?.[lang] ?? ev.kind}</Badge>}
+                      <time
+                        dateTime={ev.createdAt}
+                        title={new Date(ev.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "medium", timeStyle: "short" })}
+                        className="ms-auto text-[11px] text-muted-foreground"
+                      >
+                        {relTime(ev.createdAt, lang)}
+                      </time>
+                    </div>
+
+                    {/* content */}
+                    <p className="mt-2.5 break-words text-[13px] leading-relaxed text-foreground/90 line-clamp-4">{pretty}</p>
+
+                    {/* confidence + source ref */}
+                    {(ev.confidence != null || ev.sourceRef) && (
+                      <div className="mt-2.5 flex items-center gap-3 flex-wrap">
+                        {ev.confidence != null && (
+                          <span className="flex items-center gap-2">
+                            <Bot className="h-3 w-3 text-violet-strong" aria-hidden />
+                            <ConfidenceMeter value={ev.confidence} label={t("confidenceShort")} />
+                          </span>
+                        )}
+                        {ev.sourceRef && (
+                          <span className="min-w-0 truncate font-mono text-[10.5px] text-muted-foreground" dir="ltr">
+                            {t("source")}: {ev.sourceRef}
+                          </span>
+                        )}
+                      </div>
                     )}
-                    <span className="ms-auto text-[11px] text-muted-foreground font-tnum">
-                      {new Date(ev.createdAt).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", month: "short", day: "numeric" })}
-                    </span>
-                  </div>
-                  <p className="text-[13px] mt-2 leading-relaxed text-foreground/90 line-clamp-4 break-words">{pretty}</p>
-                  {ev.sourceRef && (
-                    <p className="text-[11px] text-muted-foreground mt-2 font-mono truncate">{t("source")}: {ev.sourceRef}</p>
-                  )}
-                  <div className="mt-2.5 flex items-center gap-2">
-                    {ev.status === "UNVERIFIED" && (
-                      <>
-                        <Button size="sm" variant="outline" className="h-7 text-[11.5px] gap-1" onClick={() => verify(ev, "VERIFIED")}>
-                          <Check className="h-3 w-3" aria-hidden /> {t("markVerified")}
-                        </Button>
-                        <Button size="sm" variant="ghost" className="h-7 text-[11.5px] gap-1" onClick={() => verify(ev, "DISPUTED")}>
-                          <X className="h-3 w-3" aria-hidden /> {t("markDisputed")}
-                        </Button>
-                        <Button size="sm" variant="ghost" className="h-7 text-[11.5px] gap-1" onClick={() => verify(ev, "OUTDATED")}>
-                          <Clock className="h-3 w-3" aria-hidden /> {t("outdated")}
-                        </Button>
-                      </>
-                    )}
-                    {ev.status !== "UNVERIFIED" && (
-                      <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-                        <User className="h-3 w-3" aria-hidden /> {t("reviewed")} {ev.verifiedAt ? new Date(ev.verifiedAt).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory" }) : "—"}
-                      </p>
-                    )}
-                  </div>
-                </div>
+
+                    {/* actions */}
+                    <div className="mt-3 border-t border-border pt-2.5">
+                      {ev.status === "UNVERIFIED" ? (
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="press h-7 gap-1 text-[11.5px] text-teal-strong hover:text-teal-strong"
+                            disabled={busy}
+                            onClick={() => verify(ev, "VERIFIED")}
+                          >
+                            {busy ? <InlineSpinner className="h-3 w-3" /> : <Check className="h-3 w-3" aria-hidden />}
+                            {t("markVerified")}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="press h-7 gap-1 text-[11.5px] text-destructive hover:text-destructive"
+                            disabled={busy}
+                            onClick={() => verify(ev, "DISPUTED")}
+                          >
+                            {busy ? <InlineSpinner className="h-3 w-3" /> : <X className="h-3 w-3" aria-hidden />}
+                            {t("markDisputed")}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="press h-7 gap-1 text-[11.5px] text-muted-foreground"
+                            disabled={busy}
+                            onClick={() => verify(ev, "OUTDATED")}
+                          >
+                            {busy ? <InlineSpinner className="h-3 w-3" /> : <Clock className="h-3 w-3" aria-hidden />}
+                            {t("outdated")}
+                          </Button>
+                        </div>
+                      ) : (
+                        <p className={cn("flex items-center gap-1.5 text-[11px] text-muted-foreground")}>
+                          <User className="h-3 w-3" aria-hidden />
+                          {t("reviewed")}
+                          {ev.verifiedAt && (
+                            <time dateTime={ev.verifiedAt} className="tnum">
+                              {relTime(ev.verifiedAt, lang)}
+                            </time>
+                          )}
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                </StaggerItem>
               );
             })}
-          </div>
+          </Stagger>
         )}
       </div>
     </div>

@@ -1,9 +1,18 @@
 "use client";
 
+import * as React from "react";
 import { BadgeCheck, GitMerge, Mic, Sparkles } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import {
+  motion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "framer-motion";
+import type { MotionValue } from "framer-motion";
 
 import { cn } from "cn";
+import { SPRINGS, staggerCards, useMotionSafe } from "@/lib/motion";
 
 import { copy, DAY_EVENTS, type DayEvent } from "./copy";
 import { useLang } from "./lang";
@@ -18,13 +27,42 @@ const EVENT_ICONS: Record<DayEvent["icon"], LucideIcon> = {
 };
 
 /**
- * A DAY WITH NEXORA — full-width ledger band: one quiet morning, four
- * moments in order. Rows read [time] [moment] [what happens] with a thin
- * rule between them; times are language-neutral digits. The match moment
- * gets the teal accent. All strings bilingual via ./copy.
+ * A DAY WITH NEXORA — scroll storytelling timeline. Desktop: a sticky rail
+ * (current time + step counter + vertical progress hairline that fills with
+ * scroll via useScroll → useSpring, clamped) beside a timeline whose cards
+ * alternate inline-start/inline-end around a central hairline. Mobile: the
+ * cards stack along an inline-start rail. All strings bilingual; times are
+ * language-neutral digits; reduced motion renders static rails and lines.
  */
 export function DayFlow() {
   const { lang, isAr } = useLang();
+  const motionSafe = useMotionSafe();
+  const listRef = React.useRef<HTMLOListElement | null>(null);
+
+  const { scrollYProgress } = useScroll({
+    target: listRef,
+    offset: ["start 82%", "end 45%"],
+  });
+  const springProgress = useSpring(scrollYProgress, {
+    stiffness: SPRINGS.gentle.stiffness,
+    damping: SPRINGS.gentle.damping,
+    mass: 0.5,
+  });
+  const progress = useTransform(springProgress, (v) =>
+    Math.min(1, Math.max(0, v))
+  );
+  const stepIndex = useTransform(progress, (v) =>
+    Math.min(DAY_EVENTS.length - 1, Math.floor(v * DAY_EVENTS.length))
+  );
+  const railTime: MotionValue<string> = useTransform(
+    stepIndex,
+    (i) => DAY_EVENTS[i]?.time ?? ""
+  );
+  const railStep: MotionValue<string> = useTransform(
+    stepIndex,
+    (i) =>
+      `${String(i + 1).padStart(2, "0")} / ${String(DAY_EVENTS.length).padStart(2, "0")}`
+  );
 
   return (
     <section
@@ -32,12 +70,10 @@ export function DayFlow() {
       className="relative border-y border-border bg-muted/30"
     >
       <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 md:px-8 md:py-24">
-        <h2 id="day-title" className="sr-only">
-          {copy.navProduct[lang]}
-        </h2>
-
-        <div className="flex flex-wrap items-end justify-between gap-4 pb-10">
+        <div className="flex flex-wrap items-end justify-between gap-4 pb-12">
           <SectionHeading
+            id="day-title"
+            index={6}
             eyebrow={copy.dayEyebrow[lang]}
             title={copy.dayTitle[lang]}
             description={copy.dayDesc[lang]}
@@ -45,7 +81,7 @@ export function DayFlow() {
           />
           <span
             className={cn(
-              "shrink-0 rounded-full border border-border bg-background px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground",
+              "mb-1 shrink-0 rounded-full border border-border bg-background px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground",
               isAr && "font-arabic"
             )}
           >
@@ -53,43 +89,117 @@ export function DayFlow() {
           </span>
         </div>
 
-        <ol className="flex flex-col gap-6">
-          {DAY_EVENTS.map((event, index) => {
-            const Icon = EVENT_ICONS[event.icon];
-            const isMatch = event.icon === "match";
-            return (
-              <Reveal
-                key={event.time}
-                as="li"
-                delay={index * 0.08}
-                className="flex items-start gap-4 border-b border-border/60 pb-6 last:border-b-0"
-              >
-                <span className="w-14 shrink-0 pt-3 font-tnum text-xs font-semibold text-muted-foreground sm:text-sm">
-                  {event.time}
-                </span>
-                <span
-                  className={cn(
-                    "flex size-11 shrink-0 items-center justify-center rounded-xl border shadow-sm",
-                    isMatch ? "border-teal/40 bg-teal/5" : "border-border bg-card"
-                  )}
+        <div className="md:grid md:grid-cols-[13rem_1fr] md:gap-12">
+          {/* Sticky rail (desktop) — current moment + scroll progress hairline */}
+          <aside aria-hidden="true" className="hidden md:block">
+            <div className="sticky top-28 flex flex-col gap-3">
+              {motionSafe ? (
+                <>
+                  <motion.span className="tnum font-mono text-4xl font-semibold leading-none text-foreground">
+                    {railTime}
+                  </motion.span>
+                  <motion.span className="tnum font-mono text-[11px] font-medium text-muted-foreground">
+                    {railStep}
+                  </motion.span>
+                  <div className="relative mt-3 h-40 w-px bg-border">
+                    <motion.div
+                      style={{ scaleY: progress }}
+                      className="absolute inset-0 origin-top bg-teal"
+                    />
+                  </div>
+                </>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {DAY_EVENTS.map((event) => (
+                    <li
+                      key={event.time}
+                      className="tnum font-mono text-xs font-medium text-muted-foreground"
+                    >
+                      {event.time}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </aside>
+
+          {/* Timeline — central hairline on desktop, inline-start rail on mobile */}
+          <ol ref={listRef} className="relative">
+            <div
+              aria-hidden="true"
+              className="absolute inset-y-2 start-[2.875rem] w-px md:start-1/2 md:-translate-x-1/2"
+            >
+              <div className="h-full w-px bg-border" />
+              {motionSafe && (
+                <motion.div
+                  style={{ scaleY: progress }}
+                  className="absolute inset-0 origin-top bg-teal"
+                />
+              )}
+            </div>
+
+            {DAY_EVENTS.map((event, index) => {
+              const Icon = EVENT_ICONS[event.icon];
+              const isMatch = event.icon === "match";
+              const even = index % 2 === 0;
+              return (
+                <Reveal
+                  key={event.time}
+                  as="li"
+                  delay={staggerCards(index)}
+                  className="relative pb-10 last:pb-0 md:grid md:grid-cols-[1fr_5rem_1fr] md:pb-14 md:last:pb-0"
                 >
-                  <Icon
-                    aria-hidden="true"
-                    className={cn("size-5", isMatch ? "text-teal" : "text-foreground")}
-                  />
-                </span>
-                <span
-                  className={cn(
-                    "flex-1 pt-3 text-sm leading-relaxed text-foreground md:text-[15px]",
-                    isAr && "font-arabic"
-                  )}
-                >
-                  {event.text[lang]}
-                </span>
-              </Reveal>
-            );
-          })}
-        </ol>
+                  {/* Node on the rail */}
+                  <span
+                    className={cn(
+                      "absolute start-6 top-0 z-10 flex size-11 items-center justify-center rounded-2xl border shadow-sm [&_svg]:size-5",
+                      "md:relative md:inset-auto md:col-start-2 md:row-start-1 md:mx-0 md:mt-1 md:flex md:justify-self-center md:self-start",
+                      isMatch
+                        ? "border-teal/40 bg-teal/5 text-teal"
+                        : "border-border bg-card text-foreground"
+                    )}
+                  >
+                    <Icon aria-hidden="true" />
+                  </span>
+
+                  {/* Moment card — alternates around the rail on desktop */}
+                  <div
+                    className={cn(
+                      "flex flex-col gap-2 ps-20 md:row-start-1 md:ps-0",
+                      even
+                        ? "md:col-start-1 md:pe-10"
+                        : "md:col-start-3 md:ps-10"
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "rounded-2xl p-4 sm:p-5",
+                        isMatch
+                          ? "border border-teal/40 bg-teal/5 shadow-sm"
+                          : "surface-card bg-card"
+                      )}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="tnum font-mono text-xs font-semibold text-muted-foreground">
+                          {event.time}
+                        </span>
+                        <span aria-hidden="true" className="hairline flex-1" />
+                      </div>
+                      <p
+                        className={cn(
+                          "mt-2.5 text-sm leading-relaxed text-foreground md:text-[15px]",
+                          isAr && "font-arabic"
+                        )}
+                      >
+                        {event.text[lang]}
+                      </p>
+                    </div>
+                  </div>
+                </Reveal>
+              );
+            })}
+          </ol>
+        </div>
       </div>
     </section>
   );

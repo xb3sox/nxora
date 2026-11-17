@@ -109,6 +109,22 @@
   --sidebar-ring: oklch(0.709 0.01 56.259);
   --background: oklch(1 0 0);
   --foreground: oklch(0.147 0.004 49.25);
+  /* ---- Motion tokens (NEXORA 3-a) — mirror src/lib/motion.ts ---- */
+  --motion-instant: 120ms;
+  --motion-fast: 180ms;
+  --motion-base: 240ms;
+  --motion-slow: 420ms;
+  --motion-ambient: 800ms;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-entrance: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* ---- Ambient canvas intensities ---- */
+  --nx-canvas-band: 4%;
+  --nx-glow-teal: 5%;
+  --nx-glow-blue: 4%;
+  --nx-glow-violet: 0%; /* violet is AI-context-only; near-top, dark mode only */
+  --nx-noise-opacity: 0.025;
+  --nx-shimmer-highlight: 45%;
 }
 
 .dark {
@@ -154,21 +170,85 @@
   --sidebar-accent-foreground: oklch(0.985 0.001 106.423);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.553 0.013 58.071);
+  /* Dark ambient canvas — brighter band + the reserved violet field */
+  --nx-canvas-band: 5%;
+  --nx-glow-violet: 3%;
+  --nx-noise-opacity: 0.04;
+  --nx-shimmer-highlight: 8%;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    @apply font-sans;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 18%, transparent) transparent;
+  }
+  /* Thin, muted scrollbar for both axes; darkens on hover. */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--foreground) 18%, transparent);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--foreground) 34%, transparent);
+  }
+  /* Unified focus ring — 2px outline, 2px offset, ring token. Components that
+     provide their own focus-visible ring utilities (shadcn) override this. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--teal) 24%, transparent);
+  }
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "cv11", "ss01";
+    line-height: 1.6;
+    /* Own stacking context so the fixed, z-index:-1 ambient layers below
+       paint above body's background yet below every piece of content. */
+    isolation: isolate;
+  }
+  /* Ambient canvas — fixed, non-interactive, transform-only animation.
+     Top light band, teal/blue color fields at opposite corners, violet field
+     (dark only, AI-adjacent atmosphere). inset is negative so the slow drift
+     never exposes an edge. Pseudo-elements carry no a11y semantics. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: -12%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(42rem 30rem at 50% -8%, color-mix(in oklab, var(--foreground) var(--nx-canvas-band), transparent) 0%, transparent 62%),
+      radial-gradient(46rem 46rem at 10% 6%, rgb(54 183 160 / var(--nx-glow-teal)) 0%, transparent 68%),
+      radial-gradient(52rem 52rem at 92% 94%, rgb(56 107 255 / var(--nx-glow-blue)) 0%, transparent 68%),
+      radial-gradient(40rem 40rem at 86% 4%, rgb(139 92 246 / var(--nx-glow-violet)) 0%, transparent 70%);
+    animation: nx-ambient 26s var(--ease-standard) infinite alternate;
+    will-change: transform;
+  }
+  /* Subtle SVG noise (feTurbulence, desaturated) — static, tiny, aria-free. */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: var(--nx-noise-opacity);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='nx-noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23nx-noise)'/%3E%3C/svg%3E");
+    background-size: 180px 180px;
   }
   html[dir="rtl"] body {
     font-family: var(--font-ibm-plex-arabic), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  }
-  html {
-    @apply font-sans;
   }
 }
 
@@ -176,6 +256,14 @@
   .font-tnum {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum";
+  }
+  /* ---- Typography refinement (NEXORA 3-a) ---- */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+  .tracking-display {
+    letter-spacing: -0.02em;
   }
   .nexora-scroll {
     scrollbar-width: thin;
@@ -206,6 +294,111 @@
   .animate-nx-wave {
     animation: nx-wave 1.15s ease-in-out infinite;
     transform-origin: center;
+  }
+  /* ---- Motion utilities (NEXORA 3-a) — token-driven keyframe entrances ---- */
+  .animate-fade-in-up {
+    animation: nx-fade-in-up var(--motion-base) var(--ease-entrance) both;
+  }
+  .animate-fade-in {
+    animation: nx-fade-in var(--motion-base) var(--ease-entrance) both;
+  }
+  .animate-scale-in {
+    animation: nx-scale-in var(--motion-fast) var(--ease-entrance) both;
+  }
+  /* Drawer slide-ins with explicit [dir="rtl"] counterparts (keyframes flip
+     the translateX sign; framer-based drawers use rtlX()/drawer* variants). */
+  .animate-drawer-end {
+    animation: nx-drawer-end var(--motion-slow) var(--ease-entrance) both;
+  }
+  .animate-drawer-start {
+    animation: nx-drawer-start var(--motion-slow) var(--ease-entrance) both;
+  }
+  [dir="rtl"] .animate-drawer-end {
+    animation-name: nx-drawer-end-rtl;
+  }
+  [dir="rtl"] .animate-drawer-start {
+    animation-name: nx-drawer-start-rtl;
+  }
+  /* Skeleton shimmer — gradient sweep, 1.4s infinite, reduced-motion safe. */
+  .shimmer {
+    position: relative;
+    overflow: hidden;
+    background: color-mix(in oklab, var(--muted) 85%, transparent);
+  }
+  .shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translate3d(-100%, 0, 0);
+    background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / var(--nx-shimmer-highlight)) 50%, transparent 100%);
+    animation: nx-shimmer 1.4s ease-in-out infinite;
+  }
+  [dir="rtl"] .shimmer::after {
+    animation-name: nx-shimmer-rtl;
+  }
+  /* Press micro-interaction — pair with buttons/links. */
+  .press {
+    transition:
+      transform var(--motion-fast) var(--ease-standard),
+      box-shadow var(--motion-fast) var(--ease-standard),
+      background-color var(--motion-fast) var(--ease-standard);
+  }
+  .press:active {
+    transform: scale(0.985);
+  }
+  /* ---- Surface system (NEXORA 3-a) — opt-in, never global ---- */
+  .surface-card {
+    border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.05),
+      0 12px 32px -16px rgb(16 27 45 / 0.18);
+  }
+  .dark .surface-card {
+    border-color: rgb(255 255 255 / 0.08);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.05),
+      0 1px 2px rgb(0 0 0 / 0.05),
+      0 12px 32px -16px rgb(0 0 0 / 0.35);
+  }
+  .surface-card-hover {
+    transition:
+      transform var(--motion-base) var(--ease-standard),
+      box-shadow var(--motion-base) var(--ease-standard),
+      border-color var(--motion-base) var(--ease-standard);
+  }
+  .surface-card-hover:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in oklab, var(--foreground) 16%, transparent);
+    box-shadow:
+      0 2px 4px rgb(0 0 0 / 0.06),
+      0 20px 44px -18px rgb(16 27 45 / 0.28);
+  }
+  .dark .surface-card-hover:hover {
+    border-color: rgb(255 255 255 / 0.16);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.05),
+      0 2px 4px rgb(0 0 0 / 0.06),
+      0 20px 44px -18px rgb(0 0 0 / 0.45);
+  }
+  /* 1px color-mix divider — use as <div className="hairline" />. */
+  .hairline {
+    height: 1px;
+    width: 100%;
+    border: 0;
+    background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  }
+  .dark .hairline {
+    background: rgb(255 255 255 / 0.08);
+  }
+  /* Frosted surface for bars, headers and overlays. */
+  .glass {
+    background: color-mix(in oklab, var(--card) 70%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+  }
+  .dark .glass {
+    border-color: rgb(255 255 255 / 0.08);
   }
 }
 
@@ -247,6 +440,101 @@
   }
 }
 
+/* ---- NEXORA 3-a keyframes (transform/opacity only) ---- */
+@keyframes nx-ambient {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-1.6%, 1.8%, 0);
+  }
+}
+
+@keyframes nx-fade-in-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nx-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes nx-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes nx-shimmer {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@keyframes nx-shimmer-rtl {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+@keyframes nx-drawer-end {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nx-drawer-end-rtl {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nx-drawer-start {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nx-drawer-start-rtl {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
@@ -257,5 +545,16 @@
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+  /* Ambient canvas and skeleton shimmer must not loop at all. */
+  body::before {
+    animation: none !important;
+  }
+  .shimmer::after {
+    animation: none !important;
   }
 }

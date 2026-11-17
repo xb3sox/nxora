@@ -4,6 +4,7 @@ import { ListChecks, MousePointerClick, QrCode } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { cn } from "cn";
+import { staggerCards } from "@/lib/motion";
 
 import { STEPS, copy } from "./copy";
 import type { StepItem } from "./copy";
@@ -20,12 +21,20 @@ const STEP_ICONS: Record<StepItem["icon"], LucideIcon> = {
 /** Step numbers are digits — language-neutral by nature. */
 const STEP_NUMBERS = ["01", "02", "03"] as const;
 
+/** Icon tile tints, consistent with the bento (teal / blue / amber). */
+const STEP_TINTS = [
+  "border-teal/30 bg-teal/10 text-teal-strong",
+  "border-blue/30 bg-blue/10 text-blue",
+  "border-amber/30 bg-amber/10 text-amber-strong",
+] as const;
+
 /**
- * HOW IT WORKS (#how-it-works) — three numbered steps, fully bilingual.
- * On md+ a connector line runs behind the step nodes with a single teal
+ * HOW IT WORKS (#how-it-works) — three numbered steps with big mono
+ * numerals (01/02/03, .tnum), hairline connectors and tinted icon tiles.
+ * On md+ a connector line runs behind the numerals with a single teal
  * pulse; the nx-ride-x keyframes animate `left: 0%→100%`, which is
- * direction-agnostic, and globals.css clamps the animation to 0.01ms
- * under prefers-reduced-motion.
+ * direction-agnostic, and globals.css clamps the animation under
+ * prefers-reduced-motion.
  */
 export function HowItWorks() {
   const { lang, isAr } = useLang();
@@ -36,16 +45,15 @@ export function HowItWorks() {
       aria-labelledby="how-title"
       className="relative scroll-mt-24"
     >
-      <div className="mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 md:px-8 md:py-28">
+      <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 md:px-8 md:py-24">
         <SectionHeading
+          id="how-title"
+          index={2}
           eyebrow={copy.howEyebrow[lang]}
           title={copy.howTitle[lang]}
           description={copy.howDesc[lang]}
           className="pb-14"
         />
-        <h2 id="how-title" className="sr-only">
-          {copy.navHow[lang]}
-        </h2>
 
         <div className="relative">
           {/* Connector line + traveling pulse (md+ only, decorative) */}
@@ -60,26 +68,40 @@ export function HowItWorks() {
             {STEPS.map((step, index) => {
               const Icon = STEP_ICONS[step.icon];
               return (
-                <Reveal key={step.title.en} as="li" delay={index * 0.08}>
-                  <div className="flex h-full flex-col gap-3">
-                    <span className="relative z-10 flex size-12 items-center justify-center rounded-2xl border border-border bg-card shadow-sm [&_svg]:size-5 [&_svg]:text-foreground">
-                      <Icon aria-hidden="true" />
+                <Reveal key={step.title.en} as="li" delay={staggerCards(index)}>
+                  <div className="relative flex h-full flex-col gap-4">
+                    <div className="flex items-center gap-4">
                       <span
                         aria-hidden="true"
-                        className="absolute -top-2 -end-2 flex size-6 items-center justify-center rounded-full border border-border bg-background font-tnum text-[10px] font-semibold text-muted-foreground"
+                        className="tnum bg-background pe-1 font-mono text-4xl font-semibold leading-none text-foreground/20 sm:text-5xl"
                       >
                         {STEP_NUMBERS[index]}
                       </span>
+                      <span aria-hidden="true" className="hairline flex-1" />
+                    </div>
+                    <span
+                      className={cn(
+                        "mt-1 flex size-12 items-center justify-center rounded-2xl border [&_svg]:size-5",
+                        STEP_TINTS[index]
+                      )}
+                    >
+                      <Icon aria-hidden="true" />
                     </span>
                     <h3
                       className={cn(
-                        "pt-1 text-base font-semibold text-foreground",
-                        !isAr && "tracking-tight"
+                        "text-lg font-semibold text-foreground",
+                        !isAr && "tracking-tight",
+                        isAr && "font-arabic"
                       )}
                     >
                       {step.title[lang]}
                     </h3>
-                    <p className="max-w-[30ch] text-sm leading-relaxed text-muted-foreground">
+                    <p
+                      className={cn(
+                        "max-w-[32ch] text-sm leading-relaxed text-muted-foreground",
+                        isAr && "font-arabic"
+                      )}
+                    >
                       {step.copy[lang]}
                     </p>
                   </div>

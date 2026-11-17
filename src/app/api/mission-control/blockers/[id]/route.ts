@@ -53,8 +53,9 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       },
     });
 
-    // Milestone un-blocking: when the last OPEN blocker of the linked
-    // milestone is closed, move the milestone out of BLOCKED/NOT_STARTED.
+    // Milestone un-blocking: when the last active (OPEN or IN_PROGRESS)
+    // blocker of the linked milestone is closed, move the milestone out of
+    // BLOCKED/NOT_STARTED.
     // It becomes IMPLEMENTED_UNVERIFIED — promotion to COMPLETE_VERIFIED
     // still requires a passing independent probe (runVerification).
     const closed = body.status === "RESOLVED" || body.status === "WAIVED";
@@ -64,7 +65,9 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       });
       if (milestone && (milestone.status === "BLOCKED" || milestone.status === "NOT_STARTED")) {
         const stillOpen = await db.mcBlocker.count({
-          where: { milestoneId: blocker.milestoneId, status: "OPEN" },
+          // IN_PROGRESS blockers are still active work — the milestone only
+          // unblocks when nothing is OPEN *or* IN_PROGRESS against it.
+          where: { milestoneId: blocker.milestoneId, status: { in: ["OPEN", "IN_PROGRESS"] } },
         });
         if (stillOpen === 0) {
           await db.mcMilestone.update({
@@ -76,7 +79,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
               productId: blocker.productId,
               milestoneId: milestone.id,
               subject: milestone.name,
-              fromStatus: "BLOCKED",
+              fromStatus: milestone.status,
               toStatus: "IMPLEMENTED_UNVERIFIED",
               reason: `Last open blocker resolved: ${blocker.key}. Awaiting independent verification.`,
               actor: `human:${user.name}`,

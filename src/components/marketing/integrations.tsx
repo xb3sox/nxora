@@ -11,6 +11,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 
 import { cn } from "cn";
+import { staggerCards } from "@/lib/motion";
 
 import { copy, INTEGRATIONS, type Bi, type IntegrationItem } from "./copy";
 import { useLang } from "./lang";
@@ -24,6 +25,20 @@ const CHANNEL_ICONS: Record<IntegrationItem["icon"], LucideIcon> = {
   docs: FileText,
   email: Mail,
   cloud: Cloud,
+};
+
+/**
+ * Channel tint system — WhatsApp teal, Telegram blue, Voice amber,
+ * Documents violet, Email/Cloud muted. Icon tiles float gently (4px,
+ * staggered); reduced-motion turns the float off entirely.
+ */
+const CHANNEL_TINTS: Record<IntegrationItem["icon"], { tile: string; glow: string }> = {
+  whatsapp: { tile: "border-teal/30 bg-teal/10 text-teal-strong", glow: "bg-teal/10" },
+  telegram: { tile: "border-blue/30 bg-blue/10 text-blue", glow: "bg-blue/10" },
+  voice: { tile: "border-amber/30 bg-amber/10 text-amber-strong", glow: "bg-amber/10" },
+  docs: { tile: "border-violet/30 bg-violet/10 text-violet-strong", glow: "bg-violet/10" },
+  email: { tile: "border-border/70 bg-background text-muted-foreground", glow: "bg-foreground/5" },
+  cloud: { tile: "border-border/70 bg-background text-muted-foreground", glow: "bg-foreground/5" },
 };
 
 /** Honest channel statuses — chip + dot styling per state (copy stays in copy.ts). */
@@ -66,9 +81,9 @@ function StatusChip({ status }: { status: IntegrationItem["status"] }) {
 }
 
 /**
- * CHANNELS (#channels) — the honest channel map. WhatsApp linking is Beta,
- * the official enterprise path is Coming Soon; statuses are stated exactly
- * as they are, with no overclaims. All strings bilingual via ./copy.
+ * CHANNELS (#channels) — the honest channel map as refined tiles. WhatsApp
+ * linking is Beta, the official enterprise path is Coming Soon; statuses are
+ * stated exactly as they are, with no overclaims. All strings bilingual.
  */
 export function Integrations() {
   const { lang, isAr } = useLang();
@@ -79,11 +94,10 @@ export function Integrations() {
       aria-labelledby="integrations-title"
       className="relative scroll-mt-24"
     >
-      <div className="mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 md:px-8 md:py-28">
-        <h2 id="integrations-title" className="sr-only">
-          {copy.navChannels[lang]}
-        </h2>
+      <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 md:px-8 md:py-24">
         <SectionHeading
+          id="integrations-title"
+          index={4}
           eyebrow={copy.channelsEyebrow[lang]}
           title={copy.channelsTitle[lang]}
           description={copy.channelsDesc[lang]}
@@ -93,16 +107,30 @@ export function Integrations() {
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {INTEGRATIONS.map((item, index) => {
             const Icon = CHANNEL_ICONS[item.icon];
+            const tint = CHANNEL_TINTS[item.icon];
             return (
-              <Reveal key={item.name.en} as="li" delay={(index % 3) * 0.07}>
-                <div className="flex h-full flex-col gap-4 rounded-2xl border border-border bg-card p-5 transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-lg">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-background text-foreground [&_svg]:size-4.5">
+              <Reveal key={item.name.en} as="li" delay={staggerCards(index % 3)}>
+                <div className="group surface-card surface-card-hover relative flex h-full flex-col gap-4 overflow-hidden rounded-2xl bg-card p-5">
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      "pointer-events-none absolute -top-16 start-1/2 h-32 w-56 -translate-x-1/2 rounded-full opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-100",
+                      tint.glow
+                    )}
+                  />
+                  <div className="relative flex items-center justify-between gap-2">
+                    <span
+                      className={cn(
+                        "mkt-float flex size-10 shrink-0 items-center justify-center rounded-xl border [&_svg]:size-4.5",
+                        tint.tile
+                      )}
+                      style={{ animationDelay: `${(index % 3) * 0.45}s` }}
+                    >
                       <Icon aria-hidden="true" />
                     </span>
                     <StatusChip status={item.status} />
                   </div>
-                  <div className="flex flex-col gap-1.5">
+                  <div className="relative flex flex-col gap-1.5">
                     <h3
                       className={cn("text-sm font-semibold text-foreground", isAr && "font-arabic")}
                     >

@@ -18,6 +18,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "cn";
+import { staggerCards } from "@/lib/motion";
 
 import { CHANNEL_CHIPS, LEDGER_ROWS, copy } from "./copy";
 import type { ChannelChipItem, LedgerRowItem } from "./copy";
@@ -26,39 +27,75 @@ import { microClass, useLang } from "./lang";
 import { Reveal } from "./reveal";
 import { SectionHeading } from "./section-heading";
 
+/** Brand tint family used for icon tiles and hover glows. */
+type Tint = "teal" | "blue" | "amber" | "violet";
+
+const ICON_TILE: Record<Tint, string> = {
+  teal: "border-teal/30 bg-teal/10 text-teal-strong",
+  blue: "border-blue/30 bg-blue/10 text-blue",
+  amber: "border-amber/30 bg-amber/10 text-amber-strong",
+  violet: "border-violet/30 bg-violet/10 text-violet-strong",
+};
+
+const GLOW: Record<Tint, string> = {
+  teal: "bg-teal/10",
+  blue: "bg-blue/10",
+  amber: "bg-amber/10",
+  violet: "bg-violet/10",
+};
+
+const TILE_TINTS: Record<"capture" | "understand" | "match" | "deals" | "ask" | "arabic", Tint> = {
+  capture: "teal",
+  understand: "blue",
+  match: "amber",
+  deals: "teal",
+  ask: "violet",
+  arabic: "blue",
+};
+
+/** Channel tint system — WhatsApp teal, Telegram blue, Voice amber, Documents violet, Email muted. */
+const CHIP_TINTS: Record<ChannelChipItem["icon"], string> = {
+  whatsapp: "border-teal/30 bg-teal/5 text-teal-strong [&_svg]:text-teal",
+  telegram: "border-blue/30 bg-blue/5 text-blue [&_svg]:text-blue",
+  voice: "border-amber/30 bg-amber/5 text-amber-strong [&_svg]:text-amber",
+  docs: "border-violet/30 bg-violet/5 text-violet-strong [&_svg]:text-violet",
+  email: "border-border bg-background text-muted-foreground [&_svg]:text-muted-foreground",
+};
+
 /**
  * FEATURES BENTO — six tiles on an asymmetric lg:grid-cols-6 grid
- * (spans 4/2 · 2/4 · 3/3). Fully bilingual (EN LTR / AR RTL): every
- * user-facing string comes from ./copy, every layout offset is logical
- * (ms/me/start/end), and every mini-visual is coded HTML/CSS with a
- * bilingual role="img" label. Sample data carries <IllustrativeTag />.
+ * (spans 4/2 · 2/4 · 3/3). Every tile: tinted icon tile, hairline, copy and
+ * a pure HTML/CSS micro-visual (voice bubble, match connector, ledger rows,
+ * Q&A bubbles, native-RTL mini card). Hover: lift + border brighten + inner
+ * glow via the shared surface utilities. Fully bilingual; every layout
+ * offset is logical (ms/me/start/end); sample data carries IllustrativeTag.
  */
 export function FeaturesBento() {
   const { lang, isAr } = useLang();
 
   return (
     <section aria-labelledby="features-title" className="relative">
-      <div className="mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 md:px-8 md:py-28">
+      <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 md:px-8 md:py-24">
         <SectionHeading
+          id="features-title"
+          index={1}
           eyebrow={copy.featuresEyebrow[lang]}
           title={copy.featuresTitle[lang]}
           description={copy.featuresDesc[lang]}
           className="pb-12"
         />
-        <h2 id="features-title" className="sr-only">
-          {copy.navProduct[lang]}
-        </h2>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-6">
           {/* A — It listens where you already talk (span 4) */}
-          <Reveal className="lg:col-span-4">
-            <BentoTile>
+          <Reveal className="lg:col-span-4" delay={staggerCards(0)}>
+            <BentoTile tint={TILE_TINTS.capture}>
               <div className="flex flex-col gap-5">
                 <TileHeader
+                  tint={TILE_TINTS.capture}
                   icon={<MessagesSquare aria-hidden="true" />}
                   title={copy.tileCaptureTitle[lang]}
                 />
-                <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
+                <p className={cn("max-w-md text-sm leading-relaxed text-muted-foreground", isAr && "font-arabic")}>
                   {copy.tileCaptureCopy[lang]}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -71,17 +108,18 @@ export function FeaturesBento() {
           </Reveal>
 
           {/* B — It understands (span 2) */}
-          <Reveal delay={0.07} className="lg:col-span-2">
-            <BentoTile>
+          <Reveal className="lg:col-span-2" delay={staggerCards(1)}>
+            <BentoTile tint={TILE_TINTS.understand}>
               <div className="flex h-full flex-col gap-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <TileHeader
+                    tint={TILE_TINTS.understand}
                     icon={<AudioLines aria-hidden="true" />}
                     title={copy.tileUnderstandTitle[lang]}
                   />
                   <IllustrativeTag className="mt-1" />
                 </div>
-                <p className="text-sm leading-relaxed text-muted-foreground">
+                <p className={cn("text-sm leading-relaxed text-muted-foreground", isAr && "font-arabic")}>
                   {copy.tileUnderstandCopy[lang]}
                 </p>
                 <div className="mt-auto">
@@ -92,14 +130,15 @@ export function FeaturesBento() {
           </Reveal>
 
           {/* C — It finds the fit (span 2) */}
-          <Reveal delay={0.07} className="lg:col-span-2">
-            <BentoTile>
+          <Reveal className="lg:col-span-2" delay={staggerCards(2)}>
+            <BentoTile tint={TILE_TINTS.match}>
               <div className="flex h-full flex-col gap-4">
                 <TileHeader
+                  tint={TILE_TINTS.match}
                   icon={<GitMerge aria-hidden="true" />}
                   title={copy.tileMatchTitle[lang]}
                 />
-                <p className="text-sm leading-relaxed text-muted-foreground">
+                <p className={cn("text-sm leading-relaxed text-muted-foreground", isAr && "font-arabic")}>
                   {copy.tileMatchCopy[lang]}
                 </p>
                 <div
@@ -131,17 +170,18 @@ export function FeaturesBento() {
           </Reveal>
 
           {/* D — Deals stay organized to the end (span 4) */}
-          <Reveal delay={0.08} className="lg:col-span-4">
-            <BentoTile>
+          <Reveal className="lg:col-span-4" delay={staggerCards(3)}>
+            <BentoTile tint={TILE_TINTS.deals}>
               <div className="flex flex-col gap-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <TileHeader
+                    tint={TILE_TINTS.deals}
                     icon={<Handshake aria-hidden="true" />}
                     title={copy.tileDealsTitle[lang]}
                   />
                   <IllustrativeTag className="mt-1" />
                 </div>
-                <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">
+                <p className={cn("max-w-lg text-sm leading-relaxed text-muted-foreground", isAr && "font-arabic")}>
                   {copy.tileDealsCopy[lang]}
                 </p>
                 <div
@@ -160,18 +200,24 @@ export function FeaturesBento() {
           </Reveal>
 
           {/* E — Ask your network anything (span 3) */}
-          <Reveal delay={0.08} className="lg:col-span-3">
-            <BentoTile>
+          <Reveal className="lg:col-span-3" delay={staggerCards(4)}>
+            <BentoTile tint={TILE_TINTS.ask}>
               <div className="flex h-full flex-col gap-5">
                 <TileHeader
+                  tint={TILE_TINTS.ask}
                   icon={<MessageCircleQuestion aria-hidden="true" />}
                   title={copy.tileAskTitle[lang]}
                 />
-                <p className="text-sm leading-relaxed text-muted-foreground">
+                <p className={cn("text-sm leading-relaxed text-muted-foreground", isAr && "font-arabic")}>
                   {copy.tileAskCopy[lang]}
                 </p>
                 <div className="mt-auto flex flex-col gap-2">
-                  <div className="max-w-[90%] self-start rounded-2xl rounded-ss-sm border border-border/70 bg-muted/60 px-3.5 py-2.5 text-sm leading-relaxed text-foreground">
+                  <div
+                    className={cn(
+                      "max-w-[90%] self-start rounded-2xl rounded-ss-sm border border-border/70 bg-muted/60 px-3.5 py-2.5 text-sm leading-relaxed text-foreground",
+                      isAr && "font-arabic"
+                    )}
+                  >
                     {copy.tileAskQ[lang]}
                   </div>
                   <div className="flex max-w-[90%] items-start gap-2 self-end rounded-2xl rounded-se-sm border border-teal/30 bg-teal/5 px-3.5 py-2.5 text-sm leading-relaxed text-foreground">
@@ -189,14 +235,15 @@ export function FeaturesBento() {
           </Reveal>
 
           {/* F — Built Arabic-first (span 3) */}
-          <Reveal delay={0.09} className="lg:col-span-3">
-            <BentoTile>
+          <Reveal className="lg:col-span-3" delay={staggerCards(5)}>
+            <BentoTile tint={TILE_TINTS.arabic}>
               <div className="flex h-full flex-col gap-5">
                 <TileHeader
+                  tint={TILE_TINTS.arabic}
                   icon={<Languages aria-hidden="true" />}
                   title={copy.tileArabicTitle[lang]}
                 />
-                <p className="text-sm leading-relaxed text-muted-foreground">
+                <p className={cn("text-sm leading-relaxed text-muted-foreground", isAr && "font-arabic")}>
                   {copy.tileArabicCopy[lang]}
                 </p>
                 {/* Always-Arabic miniature card — proof of native RTL. Its
@@ -220,7 +267,7 @@ export function FeaturesBento() {
                     <span className="text-xs text-muted-foreground">
                       {copy.tileArabicCardB.ar}
                     </span>
-                    <span className="font-tnum text-xs font-semibold text-foreground">
+                    <span className="tnum text-xs font-semibold text-foreground">
                       3
                     </span>
                   </div>
@@ -234,32 +281,40 @@ export function FeaturesBento() {
   );
 }
 
-/** Rounded tile shell with the shared hover lift. */
-function BentoTile({ children }: { children: ReactNode }) {
+/** Rounded tile shell: shared surface utilities + tinted hover inner glow. */
+function BentoTile({ children, tint }: { children: ReactNode; tint: Tint }) {
   return (
-    <div
-      className={cn(
-        "h-full rounded-3xl border border-border bg-card p-6",
-        "transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-lg"
-      )}
-    >
-      {children}
+    <div className="group surface-card surface-card-hover relative h-full overflow-hidden rounded-3xl bg-card p-6">
+      <div
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute -top-20 start-1/2 h-40 w-72 -translate-x-1/2 rounded-full opacity-0 blur-3xl transition-opacity duration-500 group-hover:opacity-100",
+          GLOW[tint]
+        )}
+      />
+      <div className="relative">{children}</div>
     </div>
   );
 }
 
-/** Icon square + tile title. tracking-tight is English-only (breaks Arabic). */
-function TileHeader({ icon, title }: { icon: ReactNode; title: string }) {
+/** Tinted icon square + tile title. tracking-tight is English-only (breaks Arabic). */
+function TileHeader({ icon, title, tint }: { icon: ReactNode; title: string; tint: Tint }) {
   const { isAr } = useLang();
   return (
     <div className="flex items-center gap-3">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-background text-foreground [&_svg]:size-4">
+      <span
+        className={cn(
+          "flex size-9 shrink-0 items-center justify-center rounded-lg border [&_svg]:size-4",
+          ICON_TILE[tint]
+        )}
+      >
         {icon}
       </span>
       <h3
         className={cn(
           "text-base font-semibold text-foreground",
-          !isAr && "tracking-tight"
+          !isAr && "tracking-tight",
+          isAr && "font-arabic"
         )}
       >
         {title}
@@ -276,12 +331,18 @@ const CHIP_ICONS: Record<ChannelChipItem["icon"], LucideIcon> = {
   email: Mail,
 };
 
-/** Rounded-full channel chip with a teal icon. */
+/** Rounded-full channel chip with the channel tint system. */
 function ChannelChip({ chip }: { chip: ChannelChipItem }) {
-  const { lang } = useLang();
+  const { lang, isAr } = useLang();
   const Icon = CHIP_ICONS[chip.icon];
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground [&_svg]:size-3.5 [&_svg]:text-teal">
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium [&_svg]:size-3.5",
+        isAr && "font-arabic",
+        CHIP_TINTS[chip.icon]
+      )}
+    >
       <Icon aria-hidden="true" />
       {chip.label[lang]}
     </span>
@@ -333,7 +394,7 @@ function LedgerRow({ row }: { row: LedgerRowItem }) {
           {row.note[lang]}
         </span>
       </span>
-      <span className="font-tnum text-xs font-semibold text-foreground">
+      <span className="tnum text-xs font-semibold text-foreground">
         {row.amount[lang]}
       </span>
     </div>

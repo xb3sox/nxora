@@ -3,19 +3,20 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api-client";
+import { useNexora } from "@/lib/store";
+import { langMeta } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import {
   ChevronDown, ChevronRight, RefreshCcw, ShieldCheck, Radar, Loader2,
-  TriangleAlert, ExternalLink, Lock, History, Zap, CircleCheck, CircleDot,
+  TriangleAlert, ExternalLink, Lock, History, Zap, CircleCheck, CircleDot, CirclePlay,
 } from "lucide-react";
 import {
   MILESTONE_STATUS_META, GATE_STATUS_META, CRITICALITY_META,
@@ -24,9 +25,65 @@ import {
 import { MC_REFRESH_EVENT, useMissionControlDetail } from "./use-mission-control";
 import type { DetailPayload, MilestoneDetail, AreaDetail, BlockerDetail, VerifyResponse, ReconcileResponse } from "./types";
 
+/**
+ * Expandable region — smooth height transition via the grid-template-rows
+ * 0fr → 1fr technique (240ms). Content is lazy-mounted on first open and kept
+ * mounted afterwards (so closing animates too); while collapsed it is inert
+ * and aria-hidden, so hidden controls are never focusable.
+ * Respects prefers-reduced-motion (snaps instantly).
+ */
+function Expandable({
+  open,
+  children,
+  className,
+}: {
+  open: boolean;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const [mounted, setMounted] = React.useState(false);
+  const [shown, setShown] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!open) {
+      setShown(false);
+      return;
+    }
+    setMounted(true);
+    // Double rAF guarantees the collapsed frame paints before expanding,
+    // so the grid-template-rows transition actually plays on first open.
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setShown(true));
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [open]);
+
+  return (
+    <div
+      aria-hidden={!open}
+      inert={!open}
+      className={cn(
+        "grid transition-[grid-template-rows] duration-[240ms] ease-out motion-reduce:transition-none",
+        shown ? "[grid-template-rows:1fr]" : "[grid-template-rows:0fr]",
+        className
+      )}
+    >
+      <div className="min-h-0 overflow-hidden">
+        {mounted ? children : null}
+      </div>
+    </div>
+  );
+}
+
 export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const { toast } = useToast();
   const { detail, loading, error, refresh } = useMissionControlDetail(open);
+  const lang = useNexora((s) => s.lang);
+  const rtl = langMeta[lang].dir === "rtl";
   const [verifying, setVerifying] = React.useState(false);
   const [reconciling, setReconciling] = React.useState(false);
   const [expandedBlockers, setExpandedBlockers] = React.useState<Set<string>>(new Set());
@@ -34,6 +91,7 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
   const [expandedMilestones, setExpandedMilestones] = React.useState<Set<string>>(new Set());
   const [approveOpen, setApproveOpen] = React.useState(false);
   const [approveNote, setApproveNote] = React.useState("");
+  const [blockerBusy, setBlockerBusy] = React.useState<string | null>(null);
 
   const bump = React.useCallback(() => {
     window.dispatchEvent(new Event(MC_REFRESH_EVENT));
@@ -89,12 +147,15 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
   };
 
   const updateBlocker = async (b: BlockerDetail, status: string) => {
+    setBlockerBusy(b.key);
     try {
       await api(`/api/mission-control/blockers/${b.key}`, { method: "PATCH", json: { status } });
       toast({ title: status === "RESOLVED" ? "Blocker resolved" : `Blocker marked ${status.toLowerCase().replace("_", " ")}` });
       bump();
     } catch (e) {
       toast({ title: "Update failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setBlockerBusy(null);
     }
   };
 
@@ -131,31 +192,40 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         dir="ltr"
-        className="w-full gap-0 overflow-hidden p-0 sm:max-w-[560px]"
+        // RTL: side panels anchor to the visual left when reading right-to-left.
+        side={rtl ? "left" : "right"}
+        className="w-full! gap-0 overflow-hidden p-0 sm:max-w-[560px]!"
         data-testid="mc-panel"
       >
-        <SheetHeader className="border-b border-border bg-card/60 px-5 py-4">
+        <SheetHeader className="shrink-0 border-b border-border bg-card/60 px-5 pb-4 pt-4">
           <SheetTitle className="flex items-center gap-2.5 text-left">
-            <Radar className="h-4 w-4 text-foreground/60" />
+            <Radar className="h-4 w-4 text-foreground/60" aria-hidden="true" />
             <span className="text-[14px] font-semibold tracking-[0.16em]">MISSION CONTROL</span>
             {prod && (
-              <Badge variant="outline" className={cn("ml-auto shrink-0 rounded-full text-[10.5px] font-medium", statusChipClass(prod.status))}>
+              <Badge variant="outline" className={cn("ms-auto me-7 shrink-0 rounded-full text-[10.5px] font-medium", statusChipClass(prod.status))}>
                 {prod.status === "PRODUCTION_READY" ? "Production ready" : prod.status === "AWAITING_APPROVAL" ? "Awaiting approval" : "Not production ready"}
               </Badge>
             )}
           </SheetTitle>
           <SheetDescription asChild>
             <div className="space-y-2 pt-1">
-              {prod && (
+              {prod && detail && (
                 <>
                   <p className="text-[12.5px] leading-relaxed text-muted-foreground">
                     {prod.name} — {prod.tagline}
                   </p>
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground/80">
+                    {/* WHERE ARE WE, answered in the first line */}
+                    <span className="font-medium text-foreground/80">
+                      verified <span className="tabular-nums">{detail.dimensions.verification.percent}%</span>
+                    </span>
+                    <span className="text-border">·</span>
+                    <span>delivery <span className="tabular-nums">{detail.dimensions.delivery.percent}%</span></span>
+                    <span className="text-border">·</span>
                     <span>code <code className="rounded bg-muted px-1 font-mono text-[10px]">{prod.codeVersion ?? "—"}</code></span>
                     <span className="text-border">·</span>
                     <span>reconciled {timeAgo(prod.lastReconciledAt)}</span>
-                    {detail?.auditDrift ? (
+                    {detail.auditDrift ? (
                       <>
                         <span className="text-border">·</span>
                         <span className="font-medium text-amber-600">{detail.auditDrift} new product event{detail.auditDrift === 1 ? "" : "s"} since — review suggested</span>
@@ -168,25 +238,26 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
           </SheetDescription>
           <div className="flex items-center gap-2 pt-1">
             <Button size="sm" variant="outline" className="h-7 gap-1.5 rounded-md text-[11.5px]" onClick={runVerify} disabled={verifying}>
-              {verifying ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShieldCheck className="h-3 w-3" />}
+              {verifying ? <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <ShieldCheck className="h-3 w-3" aria-hidden="true" />}
               Run verification
             </Button>
             <Button size="sm" variant="ghost" className="h-7 gap-1.5 rounded-md text-[11.5px]" onClick={runReconcile} disabled={reconciling}>
-              {reconciling ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCcw className="h-3 w-3" />}
+              {reconciling ? <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <RefreshCcw className="h-3 w-3" aria-hidden="true" />}
               Reconcile
             </Button>
           </div>
         </SheetHeader>
 
-        <ScrollArea className="h-[calc(100%-136px)]">
-          <div className="space-y-6 px-5 py-4 pb-10">
+        <div className="nexora-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div className="space-y-6 px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4">
             {loading && !detail && (
               <div className="flex items-center justify-center py-16 text-muted-foreground">
-                <Loader2 className="h-5 w-5 animate-spin" />
+                <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                <span className="sr-only">Loading Mission Control</span>
               </div>
             )}
             {error && !detail && (
-              <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-4 text-[12.5px] text-red-600">
+              <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-4 text-[12.5px] text-red-600" role="alert">
                 {error}
               </div>
             )}
@@ -194,38 +265,53 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
               <>
                 {detail.auditDrift > 0 && (
                   <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2.5 text-[11.5px] leading-relaxed text-amber-700 dark:text-amber-300">
-                    <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     Agent actions happened in the product since the last reconciliation. Run “Reconcile” to confirm Mission Control still reflects reality.
                   </div>
                 )}
 
-                <NextActionCard action={detail.nextAction} />
-
+                {/* 1 — WHERE ARE WE */}
                 <section className="space-y-3">
-                  <SectionHeading>Progress — four independent dimensions</SectionHeading>
+                  <SectionHeading>Where we are — four independent dimensions</SectionHeading>
                   <ProgressBar detail={detail} />
                 </section>
 
+                {/* 2 — WHAT IS BLOCKING */}
                 <section className="space-y-3">
                   <SectionHeading right={<span className="text-[10.5px] text-muted-foreground">{detail.blockers.filter((b) => b.status === "OPEN" || b.status === "IN_PROGRESS").length} open</span>}>
-                    Blockers — ranked by impact
+                    What is blocking — ranked by impact
                   </SectionHeading>
                   <BlockerList
                     blockers={detail.blockers}
                     expanded={expandedBlockers}
+                    busy={blockerBusy}
                     onToggle={(k) => toggle(setExpandedBlockers, k)}
                     onUpdate={updateBlocker}
                   />
                 </section>
 
+                {/* 3 — WHAT REMAINS */}
                 <section className="space-y-3">
-                  <SectionHeading>Roadmap — lifecycle status</SectionHeading>
+                  <SectionHeading>What remains — roadmap by area</SectionHeading>
                   <RoadmapList
                     areas={detail.areas}
                     expandedAreas={expandedAreas}
                     expandedMilestones={expandedMilestones}
                     onToggleArea={(k) => toggle(setExpandedAreas, k)}
                     onToggleMilestone={(k) => toggle(setExpandedMilestones, k)}
+                  />
+                </section>
+
+                {/* 4 — WHAT'S NEXT */}
+                <section className="space-y-3">
+                  <SectionHeading right={<span className="text-[10px] text-muted-foreground">one action · highest impact</span>}>
+                    What&apos;s next
+                  </SectionHeading>
+                  <NextActionCard
+                    action={detail.nextAction}
+                    blockers={detail.blockers}
+                    busy={blockerBusy != null}
+                    onStatus={(b, status) => updateBlocker(b, status)}
                   />
                 </section>
 
@@ -245,7 +331,7 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
               </>
             )}
           </div>
-        </ScrollArea>
+        </div>
 
         {/* Human approval dialog */}
         <Dialog open={approveOpen} onOpenChange={setApproveOpen}>
@@ -265,7 +351,7 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
             <DialogFooter>
               <Button variant="ghost" size="sm" onClick={() => setApproveOpen(false)}>Cancel</Button>
               <Button size="sm" onClick={approveRelease} disabled={!readyToApprove}>
-                <ShieldCheck className="h-3.5 w-3.5" />
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 Approve release
               </Button>
             </DialogFooter>
@@ -277,14 +363,26 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
 }
 
 function statusChipClass(status: string) {
+  // Color system: emerald = production ready, amber = awaiting human decision,
+  // neutral = normal development. Red is reserved for blockers/failures.
   if (status === "PRODUCTION_READY") return "text-emerald-700 dark:text-emerald-300 border-emerald-500/40";
   if (status === "AWAITING_APPROVAL") return "text-amber-700 dark:text-amber-300 border-amber-500/40";
-  return "text-red-700 dark:text-red-300 border-red-500/40";
+  return "text-muted-foreground border-foreground/25";
 }
 
-/* ================= Next best action ================= */
+/* ================= next best action ================= */
 
-function NextActionCard({ action }: { action: DetailPayload["nextAction"] }) {
+function NextActionCard({
+  action,
+  blockers,
+  busy,
+  onStatus,
+}: {
+  action: DetailPayload["nextAction"];
+  blockers: BlockerDetail[];
+  busy: boolean;
+  onStatus: (b: BlockerDetail, status: string) => void;
+}) {
   if (!action) {
     return (
       <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-[12.5px] text-emerald-700 dark:text-emerald-300">
@@ -293,40 +391,54 @@ function NextActionCard({ action }: { action: DetailPayload["nextAction"] }) {
     );
   }
   const crit = CRITICALITY_META[action.criticality as keyof typeof CRITICALITY_META];
+  const record = blockers.find((b) => b.key === action.key);
+  const status = record?.status ?? "OPEN";
+  const external = action.externalDependency;
+  // One clear primary action: start local work, or record resolution once
+  // started (external dependencies cannot be "started" in-app, so the only
+  // honest action is recording that they cleared).
+  const primary = status === "OPEN" && !external ? "IN_PROGRESS" : "RESOLVED";
+  const primaryLabel = primary === "IN_PROGRESS" ? "Start work" : "Mark resolved";
   return (
-    <section className="space-y-2">
-      <SectionHeading right={<span className="text-[10px] text-muted-foreground">one action · highest impact</span>}>
-        What happens next
-      </SectionHeading>
-      <div className={cn("rounded-xl border bg-card p-4", action.criticality === "CRITICAL" ? "border-red-500/40 ring-1 ring-red-500/20" : "border-border")}>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide", crit?.chip)}>
-            <span className={cn("h-1.5 w-1.5 rounded-full", crit?.dot)} />
-            {crit?.label}
+    <div className={cn("rounded-xl border bg-card p-4", action.criticality === "CRITICAL" ? "border-red-500/40 ring-1 ring-red-500/20" : "border-border")}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide", crit?.chip)}>
+          <span className={cn("h-1.5 w-1.5 rounded-full", crit?.dot)} aria-hidden="true" />
+          {crit?.label}
+        </span>
+        {action.blocksProduction && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-600 ring-1 ring-red-500/25">
+            blocks production
           </span>
-          {action.blocksProduction && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-600 ring-1 ring-red-500/25">
-              blocks production
-            </span>
-          )}
-          {action.externalDependency && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-zinc-500/10 px-2 py-0.5 text-[10px] font-semibold text-zinc-500 ring-1 ring-zinc-500/25">
-              <ExternalLink className="h-2.5 w-2.5" /> external
-            </span>
-          )}
-          <span className="ml-auto text-[10px] font-tnum tabular-nums text-muted-foreground">impact {action.impactScore}</span>
-        </div>
-        <h4 className="pt-2 text-[13.5px] font-semibold leading-snug">{action.title}</h4>
-        <p className="pt-1 text-[11.5px] italic leading-relaxed text-muted-foreground">{action.whyNow}</p>
-        <div className="mt-3 space-y-1.5 rounded-lg bg-muted/60 p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Recommended resolution</p>
-          <p className="text-[12.5px] leading-relaxed">{action.recommendedResolution}</p>
-        </div>
-        <p className="pt-2 text-[11px] text-muted-foreground">
+        )}
+        {external && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-zinc-500/10 px-2 py-0.5 text-[10px] font-semibold text-zinc-500 ring-1 ring-zinc-500/25">
+            <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" /> external
+          </span>
+        )}
+        <span className="ml-auto text-[10px] font-tnum tabular-nums text-muted-foreground">impact {action.impactScore}</span>
+      </div>
+      <h4 className="pt-2 text-[13.5px] font-semibold leading-snug">{action.title}</h4>
+      <p className="pt-1 text-[11.5px] italic leading-relaxed text-muted-foreground">{action.whyNow}</p>
+      <div className="mt-3 space-y-1.5 rounded-lg bg-muted/60 p-3">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Recommended resolution</p>
+        <p className="text-[12.5px] leading-relaxed">{action.recommendedResolution}</p>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button
+          size="sm"
+          className="h-8 min-w-[44px] gap-1.5 rounded-lg text-[12px]"
+          onClick={() => record && onStatus(record, primary)}
+          disabled={busy || !record}
+        >
+          {primary === "IN_PROGRESS" ? <CirclePlay className="h-3.5 w-3.5" aria-hidden="true" /> : <CircleCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+          {primaryLabel}
+        </Button>
+        <p className="text-[11px] text-muted-foreground">
           Business impact: {action.businessImpact} · Owner: <span className="font-medium text-foreground/80">{action.ownerName}</span>
         </p>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -361,7 +473,7 @@ function ProgressBar({ detail }: { detail: DetailPayload }) {
           <Legend color="bg-amber-500" label="Unverified" value={implemented} />
           <Legend color="bg-cyan-500" label="In progress" value={progressing} />
           <Legend color="bg-red-500" label="Blocked" value={blocked} />
-          <Legend color="bg-zinc-400" label="Not started / unknown" value={notStarted} />
+          <Legend color="bg-zinc-400 dark:bg-zinc-500" label="Not started / unknown" value={notStarted} />
         </div>
       </div>
       <Separator />
@@ -393,7 +505,7 @@ function ProgressBar({ detail }: { detail: DetailPayload }) {
 function Legend({ color, label, value }: { color: string; label: string; value: number }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className={cn("h-2 w-2 rounded-sm", color)} />
+      <span className={cn("h-2 w-2 rounded-sm", color)} aria-hidden="true" />
       {label} <span className="font-semibold text-foreground/80 tabular-nums">{value}</span>
     </span>
   );
@@ -414,11 +526,13 @@ function Metric({ label, value, hint }: { label: string; value: string; hint: st
 function BlockerList({
   blockers,
   expanded,
+  busy,
   onToggle,
   onUpdate,
 }: {
   blockers: BlockerDetail[];
   expanded: Set<string>;
+  busy: string | null;
   onToggle: (k: string) => void;
   onUpdate: (b: BlockerDetail, status: string) => void;
 }) {
@@ -430,66 +544,68 @@ function BlockerList({
   return (
     <div className="space-y-2">
       {active.map((b) => {
-        const crit = CRITICALITY_META[b.criticality];
-        const isOpen = expanded.has(b.key);
-        return (
-          <div key={b.key} className="overflow-hidden rounded-xl border bg-card">
-            <button
-              type="button"
-              onClick={() => onToggle(b.key)}
-              aria-expanded={isOpen}
-              className="flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50"
-            >
-              <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", crit?.dot)} />
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-1.5">
-                  <span className={cn("rounded px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide", crit?.chip)}>{crit?.label}</span>
-                  <span className="text-[9.5px] font-medium text-muted-foreground tabular-nums">impact {b.impactScore}</span>
-                  {b.blocksProduction && (
-                    <span className="rounded bg-red-500/10 px-1.5 py-px text-[9.5px] font-semibold text-red-600 ring-1 ring-red-500/25">blocks production</span>
-                  )}
-                  {b.externalDependency && <span className="text-[9.5px] text-muted-foreground">· external</span>}
-                </span>
-                <span className="block pt-0.5 text-[12.5px] font-medium leading-snug">{b.title}</span>
-              </span>
-              {isOpen ? <ChevronDown className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : <ChevronRight className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
-            </button>
-            {isOpen && (
-              <div className="space-y-2.5 border-t border-border/70 px-3.5 py-3">
-                <p className="text-[12px] leading-relaxed text-muted-foreground">{b.detail}</p>
-                <div className="space-y-1.5 rounded-lg bg-muted/60 p-2.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Business impact</p>
-                  <p className="text-[11.5px] leading-relaxed">{b.businessImpact}</p>
-                </div>
-                <div className="space-y-1.5 rounded-lg bg-muted/60 p-2.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Recommended resolution</p>
-                  <p className="text-[11.5px] leading-relaxed">{b.recommendedResolution}</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-muted-foreground">
-                  <span>Owner: <span className="font-medium text-foreground/80">{b.ownerName}</span></span>
-                  {b.milestoneName && <span>Milestone: <span className="font-medium text-foreground/80">{b.milestoneName}</span></span>}
-                  <span className="ml-auto flex gap-1.5">
-                    {b.status === "OPEN" && !b.externalDependency && (
-                      <Button size="sm" variant="outline" className="h-6 rounded px-2 text-[10.5px]" onClick={() => onUpdate(b, "IN_PROGRESS")}>
-                        Start work
-                      </Button>
+          const crit = CRITICALITY_META[b.criticality];
+          const isOpen = expanded.has(b.key);
+          return (
+            <div key={b.key} className="overflow-hidden rounded-xl border bg-card">
+              <button
+                type="button"
+                onClick={() => onToggle(b.key)}
+                aria-expanded={isOpen}
+                className="flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50 motion-reduce:transition-none"
+              >
+                <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", crit?.dot)} aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className={cn("rounded px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide", crit?.chip)}>{crit?.label}</span>
+                    <span className="text-[9.5px] font-medium text-muted-foreground tabular-nums">impact {b.impactScore}</span>
+                    {b.blocksProduction && (
+                      <span className="rounded bg-red-500/10 px-1.5 py-px text-[9.5px] font-semibold text-red-600 ring-1 ring-red-500/25">blocks production</span>
                     )}
-                    <Button size="sm" variant="outline" className="h-6 rounded px-2 text-[10.5px] text-emerald-600" onClick={() => onUpdate(b, "RESOLVED")}>
-                      Mark resolved
-                    </Button>
+                    {b.externalDependency && <span className="text-[9.5px] text-muted-foreground">· external</span>}
                   </span>
+                  <span className="block pt-0.5 text-[12.5px] font-medium leading-snug">{b.title}</span>
+                </span>
+                {isOpen ? <ChevronDown className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+              </button>
+              <Expandable open={isOpen}>
+                <div className="space-y-2.5 border-t border-border/70 px-3.5 py-3">
+                  <p className="text-[12px] leading-relaxed text-muted-foreground">{b.detail}</p>
+                  <div className="space-y-1.5 rounded-lg bg-muted/60 p-2.5">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Business impact</p>
+                    <p className="text-[11.5px] leading-relaxed">{b.businessImpact}</p>
+                  </div>
+                  <div className="space-y-1.5 rounded-lg bg-muted/60 p-2.5">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Recommended resolution</p>
+                    <p className="text-[11.5px] leading-relaxed">{b.recommendedResolution}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-muted-foreground">
+                    <span>Owner: <span className="font-medium text-foreground/80">{b.ownerName}</span></span>
+                    {b.milestoneName && <span>Milestone: <span className="font-medium text-foreground/80">{b.milestoneName}</span></span>}
+                    <span className="ml-auto flex gap-1.5">
+                      {b.status === "OPEN" && !b.externalDependency && (
+                        <Button size="sm" variant="outline" className="h-6 rounded px-2 text-[10.5px]" disabled={busy != null} onClick={() => onUpdate(b, "IN_PROGRESS")}>
+                          {busy === b.key ? <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
+                          Start work
+                        </Button>
+                      )}
+                      <Button size="sm" variant="outline" className="h-6 rounded px-2 text-[10.5px] text-emerald-600" disabled={busy != null} onClick={() => onUpdate(b, "RESOLVED")}>
+                        {busy === b.key ? <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
+                        Mark resolved
+                      </Button>
+                    </span>
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
-        );
-      })}
-      {settled.length > 0 && (
-        <p className="text-[10.5px] text-muted-foreground">
-          {settled.length} resolved/waived blocker{settled.length === 1 ? "" : "s"} hidden.
-        </p>
-      )}
-    </div>
+              </Expandable>
+            </div>
+          );
+        })}
+        {settled.length > 0 && (
+          <p className="text-[10.5px] text-muted-foreground">
+            {settled.length} resolved/waived blocker{settled.length === 1 ? "" : "s"} hidden.
+          </p>
+        )}
+      </div>
   );
 }
 
@@ -524,19 +640,19 @@ function RoadmapList({
               type="button"
               onClick={() => onToggleArea(area.key)}
               aria-expanded={isOpen}
-              className="w-full px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50"
+              className="w-full px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50 motion-reduce:transition-none"
             >
               <div className="flex items-center gap-2">
-                {isOpen ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+                {isOpen ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
                 <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">{area.name}</span>
                 <span className="shrink-0 text-[10.5px] text-muted-foreground tabular-nums">{verified}/{ms.filter((m) => m.status !== "NOT_APPLICABLE").length} verified</span>
               </div>
-              <div className="flex items-center gap-2 pl-[22px] pt-1.5">
+              <div className="flex items-center gap-2 ps-[22px] pt-1.5">
                 <SegmentedBar verified={verified} implemented={implemented} progressing={progressing} blocked={blocked} unknown={other} className="flex-1" height="h-1" />
                 <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">{ms.length} ms</span>
               </div>
             </button>
-            {isOpen && (
+            <Expandable open={isOpen}>
               <div className="border-t border-border/70 px-2 py-1.5">
                 <p className="px-2 pb-1.5 pt-1 text-[10.5px] leading-relaxed text-muted-foreground">{area.description}</p>
                 <div className="space-y-0.5">
@@ -550,7 +666,7 @@ function RoadmapList({
                   ))}
                 </div>
               </div>
-            )}
+            </Expandable>
           </div>
         );
       })}
@@ -567,9 +683,10 @@ function MilestoneRow({ milestone: m, expanded, onToggle }: { milestone: Milesto
         type="button"
         onClick={onToggle}
         aria-expanded={expanded}
-        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted/50"
+        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted/50 motion-reduce:transition-none"
       >
-        <span className={cn("h-2 w-2 shrink-0 rounded-full", meta?.dot)} aria-label={meta?.label} />
+        <span className="shrink-0" aria-hidden="true">{milestoneStatusIcon(m.status, "h-3.5 w-3.5")}</span>
+        <span className="sr-only">{meta?.label ?? m.status}</span>
         <span className={cn("min-w-0 flex-1 truncate text-[12px]", m.status === "NOT_APPLICABLE" ? "text-muted-foreground/60 line-through decoration-zinc-300" : "font-medium")}>
           {m.name}
         </span>
@@ -577,9 +694,11 @@ function MilestoneRow({ milestone: m, expanded, onToggle }: { milestone: Milesto
         {m.tasks.length > 0 && (
           <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">{doneTasks}/{m.tasks.length}</span>
         )}
-        {expanded ? <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" /> : <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" />}
+        {expanded ? <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />}
       </button>
-      {expanded && <MilestoneDetailCard milestone={m} />}
+      <Expandable open={expanded} className="ps-3">
+        <MilestoneDetailCard milestone={m} />
+      </Expandable>
     </div>
   );
 }
@@ -587,7 +706,7 @@ function MilestoneRow({ milestone: m, expanded, onToggle }: { milestone: Milesto
 function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
   const meta = MILESTONE_STATUS_META[m.status];
   return (
-    <div className="ml-3 space-y-3 border-l border-border/70 pl-3.5 pb-3 pt-1">
+    <div className="me-1 ms-3 space-y-3 border-s border-border/70 pb-3 pe-3 pt-1 ps-3.5">
       <div className="flex flex-wrap items-center gap-2">
         <span className={cn("rounded px-1.5 py-px text-[10px] font-semibold", meta?.chip)}>{meta?.label}</span>
         <span className="text-[10px] text-muted-foreground">weight {m.weight}</span>
@@ -608,7 +727,7 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
           <ul className="space-y-0.5">
             {m.acceptanceCriteria.map((ac, i) => (
               <li key={i} className="flex items-start gap-1.5 text-[11.5px] leading-relaxed">
-                <CircleDot className="mt-1 h-2.5 w-2.5 shrink-0 text-muted-foreground/60" />
+                <CircleDot className="mt-1 h-2.5 w-2.5 shrink-0 text-muted-foreground/60" aria-hidden="true" />
                 {ac}
               </li>
             ))}
@@ -625,7 +744,7 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
                 <span className={cn(
                   "h-1.5 w-1.5 shrink-0 rounded-full",
                   t.status === "DONE" ? "bg-emerald-500" : t.status === "IN_PROGRESS" ? "bg-cyan-500" : t.status === "BLOCKED" ? "bg-red-500" : "bg-zinc-400"
-                )} />
+                )} aria-hidden="true" />
                 <span className={cn(t.status === "DONE" ? "text-muted-foreground" : "")}>{t.title}</span>
                 {t.status === "NOT_STARTED" && <span className="text-[9.5px] text-muted-foreground/60">· not started</span>}
                 {t.status === "BLOCKED" && <span className="text-[9.5px] text-red-500">· blocked</span>}
@@ -697,7 +816,7 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
       {m.history.length > 0 && (
         <div>
           <p className="flex items-center gap-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <History className="h-3 w-3" /> Status history
+            <History className="h-3 w-3" aria-hidden="true" /> Status history
           </p>
           <div className="space-y-0.5">
             {m.history.map((h, i) => (
@@ -736,7 +855,7 @@ function GatesSection({
       {!approved && unmet.length > 0 && (
         <div className="rounded-xl border border-red-500/30 bg-red-500/5 px-3.5 py-3">
           <p className="flex items-center gap-1.5 text-[12px] font-semibold text-red-700 dark:text-red-300">
-            <Lock className="h-3.5 w-3.5" /> Not production ready — {unmet.length} mandatory gate{unmet.length === 1 ? "" : "s"} unmet
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Not production ready — {unmet.length} mandatory gate{unmet.length === 1 ? "" : "s"} unmet
           </p>
           <p className="pt-1 text-[11px] leading-relaxed text-muted-foreground">
             The product cannot receive production-ready status while gates remain unverified or failed. Release approval is locked.
@@ -749,7 +868,7 @@ function GatesSection({
           const Icon = meta?.icon ?? ShieldCheck;
           return (
             <div key={g.key} className={cn("flex items-start gap-2.5 px-3.5 py-2.5", i > 0 && "border-t border-border/60")}>
-              <Icon className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", meta?.text)} />
+              <Icon className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", meta?.text)} aria-hidden="true" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[12px] font-medium">{g.name}</span>
@@ -771,7 +890,7 @@ function GatesSection({
       {approvalGate && (
         approved ? (
           <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/5 px-3.5 py-3 text-[12px] text-emerald-700 dark:text-emerald-300">
-            <CircleCheck className="h-4 w-4" />
+            <CircleCheck className="h-4 w-4" aria-hidden="true" />
             Release approved by <strong>{approvalGate.approvedBy}</strong> · {timeAgo(approvalGate.approvedAt)}
           </div>
         ) : (
@@ -782,7 +901,7 @@ function GatesSection({
             disabled={!readyToApprove}
             title={readyToApprove ? "Record the human release approval" : "Locked until all mandatory gates PASS"}
           >
-            {readyToApprove ? <ShieldCheck className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+            {readyToApprove ? <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> : <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
             {readyToApprove ? "Approve production release (human decision)" : "Release approval locked until all gates PASS"}
           </Button>
         )
@@ -811,7 +930,7 @@ function ActivityList({ items }: { items: DetailPayload["activity"] }) {
         const Icon = KIND_ICON[a.kind] ?? History;
         return (
           <div key={i} className={cn("flex items-start gap-2.5 py-2", i > 0 && "border-t border-border/50")}>
-            <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="text-[11.5px] font-medium leading-snug">{a.title}</p>
               {a.detail && <p className="text-[10.5px] leading-relaxed text-muted-foreground">{a.detail}</p>}

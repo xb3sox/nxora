@@ -6,18 +6,69 @@ import type { OverviewPayload, DetailPayload } from "./types";
 
 export const MC_REFRESH_EVENT = "mission-control:refresh";
 
+/**
+ * Abort helper — every fetch is cancellable and at most one request per hook is
+ * in flight: a new refresh aborts the previous one, so a slow stale response
+ * can never overwrite a fresh one, and unmount/close aborts cleanly (no
+ * setState-after-unmount, no leaked timers or requests).
+ */
+function useAbortableFetch() {
+  const aliveRef = React.useRef(true);
+  const inflightRef = React.useRef<AbortController | null>(null);
+
+  React.useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+      inflightRef.current?.abort();
+    };
+  }, []);
+
+  const run = React.useCallback(
+    <T,>(
+      path: string,
+      onOk: (data: T) => void,
+      onErr: (message: string) => void
+    ): AbortController => {
+      inflightRef.current?.abort();
+      const ctrl = new AbortController();
+      inflightRef.current = ctrl;
+      api<T>(path, { signal: ctrl.signal })
+        .then((d) => {
+          if (!aliveRef.current || ctrl.signal.aborted) return;
+          onOk(d);
+        })
+        .catch((e: unknown) => {
+          // Abort is expected lifecycle behavior, not an error state.
+          if (ctrl.signal.aborted || !aliveRef.current) return;
+          if (e instanceof DOMException && e.name === "AbortError") return;
+          onErr(e instanceof Error ? e.message : String(e));
+        });
+      return ctrl;
+    },
+    []
+  );
+
+  return run;
+}
+
 export function useMissionControlOverview() {
   const [overview, setOverview] = React.useState<OverviewPayload | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const run = useAbortableFetch();
 
   const refresh = React.useCallback(() => {
-    api<OverviewPayload>("/api/mission-control/overview")
-      .then((d) => {
+    run<OverviewPayload>(
+      "/api/mission-control/overview",
+      (d) => {
         setOverview(d);
         setError(null);
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, []);
+      },
+      (message) => {
+        setError(message);
+      }
+    );
+  }, [run]);
 
   React.useEffect(() => {
     refresh();
@@ -39,17 +90,23 @@ export function useMissionControlDetail(open: boolean) {
   const [detail, setDetail] = React.useState<DetailPayload | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const run = useAbortableFetch();
 
   const refresh = React.useCallback(() => {
     setLoading(true);
-    api<DetailPayload>("/api/mission-control/detail")
-      .then((d) => {
+    run<DetailPayload>(
+      "/api/mission-control/detail",
+      (d) => {
         setDetail(d);
         setError(null);
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => setLoading(false));
-  }, []);
+        setLoading(false);
+      },
+      (message) => {
+        setError(message);
+        setLoading(false);
+      }
+    );
+  }, [run]);
 
   React.useEffect(() => {
     if (!open) return;

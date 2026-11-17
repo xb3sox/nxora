@@ -131,13 +131,13 @@ function StatusPill({ status, t }: { status: LinkStatus; t: T }) {
   };
   const style: Record<LinkStatus, string> = {
     DISCONNECTED: "bg-muted text-muted-foreground border-border",
-    LINKING: "bg-[#f0a13c]/10 text-[#9a6212] border-[#f0a13c]/25 dark:text-[#f0b45f]",
-    CONNECTED: "bg-[#36B7A0]/10 text-[#1d7a6b] border-[#36B7A0]/25 dark:text-[#5fd0bd]",
+    LINKING: "bg-amber/10 text-amber-strong border-amber/25",
+    CONNECTED: "bg-teal/10 text-teal-strong border-teal/25",
     ERROR: "bg-destructive/10 text-destructive border-destructive/25",
   };
   return (
     <Badge variant="outline" className={`text-[11px] font-medium gap-1.5 ${style[status]}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${status === "CONNECTED" ? "bg-[#36B7A0]" : status === "LINKING" ? "bg-[#f0a13c] animate-pulse" : status === "ERROR" ? "bg-destructive" : "bg-muted-foreground/50"}`} aria-hidden />
+      <span className={`h-1.5 w-1.5 rounded-full ${status === "CONNECTED" ? "bg-teal" : status === "LINKING" ? "bg-amber animate-pulse" : status === "ERROR" ? "bg-destructive" : "bg-muted-foreground/50"}`} aria-hidden />
       {label[status]}
     </Badge>
   );
@@ -322,8 +322,8 @@ function WaLinkDialog({
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         {connected ? (
           <div className="flex flex-col items-center py-6 text-center" role="status">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#36B7A0]/12 ring-1 ring-[#36B7A0]/30">
-              <Check className="h-7 w-7 text-[#1d7a6b] dark:text-[#5fd0bd]" aria-hidden />
+            <span className="flex h-14 w-14 animate-scale-in items-center justify-center rounded-full bg-teal/12 ring-1 ring-teal/30">
+              <Check className="h-7 w-7 text-teal-strong" aria-hidden />
             </span>
             <DialogHeader className="mt-4 items-center space-y-1.5">
               <DialogTitle className="text-[15px]">{t("waLinkedTitle")}</DialogTitle>
@@ -360,7 +360,7 @@ function WaLinkDialog({
 
             {mode === "qr" ? (
               <div className="flex flex-col items-center gap-3">
-                <div className="relative flex h-[260px] w-[260px] items-center justify-center overflow-hidden rounded-xl border border-border bg-white">
+                <div className="relative flex h-[260px] w-[260px] items-center justify-center overflow-hidden rounded-xl border border-border bg-white shadow-[0_0_40px_-16px_rgb(54_183_160/0.45)] ring-1 ring-inset ring-foreground/5">
                   {qrLoading ? (
                     <Skeleton className="h-full w-full rounded-xl" />
                   ) : qr && !qrExpired ? (
@@ -415,8 +415,8 @@ function WaLinkDialog({
                 </div>
 
                 {formattedCode && (
-                  <div className="rounded-xl border border-[#36B7A0]/30 bg-[#36B7A0]/[0.06] px-4 py-3 text-center">
-                    <p className="text-[11.5px] uppercase tracking-wide text-[#1d7a6b] dark:text-[#5fd0bd] font-medium">
+                  <div className="rounded-xl border border-teal/30 bg-teal/[0.06] px-4 py-3 text-center">
+                    <p className="text-[11.5px] uppercase tracking-wide text-teal-strong font-medium">
                       {t("pairingCodeLabel")}
                     </p>
                     <div className="mt-1.5 flex items-center justify-center gap-2">
@@ -439,13 +439,14 @@ function WaLinkDialog({
 
                 <Separator />
 
-                <ol className="space-y-2" aria-label={t("waPhoneTab")}>
+                <ol className="space-y-0" aria-label={t("waPhoneTab")}>
                   {steps.map((s, i) => (
-                    <li key={i} className="flex items-start gap-2.5 text-[12.5px] leading-relaxed">
-                      <span className="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground font-tnum">
+                    <li key={i} className="relative flex items-start gap-3 pb-3 last:pb-0">
+                      {i < steps.length - 1 && <span aria-hidden className="absolute bottom-0 top-5 start-[9px] w-px bg-border" />}
+                      <span className="tnum relative z-10 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border border-border bg-card text-[10px] font-semibold text-muted-foreground shadow-sm">
                         {i + 1}
                       </span>
-                      <span className="text-muted-foreground">{s}</span>
+                      <span className="pt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">{s}</span>
                     </li>
                   ))}
                 </ol>
@@ -564,8 +565,8 @@ function TgLinkDialog({
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         {phase === "linked" ? (
           <div className="flex flex-col items-center py-6 text-center" role="status">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#36B7A0]/12 ring-1 ring-[#36B7A0]/30">
-              <Check className="h-7 w-7 text-[#1d7a6b] dark:text-[#5fd0bd]" aria-hidden />
+            <span className="flex h-14 w-14 animate-scale-in items-center justify-center rounded-full bg-teal/12 ring-1 ring-teal/30">
+              <Check className="h-7 w-7 text-teal-strong" aria-hidden />
             </span>
             <DialogHeader className="mt-4 items-center space-y-1.5">
               <DialogTitle className="text-[15px]">{t("tgLinkedTitle")}</DialogTitle>
@@ -591,13 +592,14 @@ function TgLinkDialog({
               </p>
             )}
 
-            <ol className="space-y-2" aria-label={t("tgLinkTitle")}>
+            <ol className="space-y-0" aria-label={t("tgLinkTitle")}>
               {steps.map((s, i) => (
-                <li key={i} className="flex items-start gap-2.5 text-[12.5px] leading-relaxed">
-                  <span className="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground font-tnum">
+                <li key={i} className="relative flex items-start gap-3 pb-3 last:pb-0">
+                  {i < steps.length - 1 && <span aria-hidden className="absolute bottom-0 top-5 start-[9px] w-px bg-border" />}
+                  <span className="tnum relative z-10 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border border-border bg-card text-[10px] font-semibold text-muted-foreground shadow-sm">
                     {i + 1}
                   </span>
-                  <span className="text-muted-foreground">{s}</span>
+                  <span className="pt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">{s}</span>
                 </li>
               ))}
             </ol>
@@ -739,7 +741,7 @@ function SourcesCard({
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 text-[14px] font-semibold">
             {connection.provider === "WHATSAPP" ? (
-              <MessageCircle className="h-4 w-4 text-[#1d7a6b] dark:text-[#5fd0bd]" aria-hidden />
+              <MessageCircle className="h-4 w-4 text-teal-strong" aria-hidden />
             ) : (
               <Send className="h-4 w-4 text-primary" aria-hidden />
             )}
@@ -756,7 +758,7 @@ function SourcesCard({
               {t("lastSync")}: {fmtTime(connection.lastSyncAt, lang)}
             </span>
           )}
-          <Button variant="outline" size="sm" className="h-8 gap-1.5 text-[12px]" disabled={syncing} onClick={() => void load(true)}>
+          <Button variant="outline" size="sm" className="press h-8 gap-1.5 text-[12px]" disabled={syncing} onClick={() => void load(true)}>
             {syncing ? <InlineSpinner className="h-3.5 w-3.5" /> : <RefreshCcw className="h-3.5 w-3.5" aria-hidden />}
             {syncing ? t("syncing") : t("syncChats")}
           </Button>
@@ -780,7 +782,7 @@ function SourcesCard({
             title={t("emptyTitle")}
             sub={connection.provider === "WHATSAPP" ? t("watchedEmptyWa") : t("watchedEmptyTg")}
             action={
-              <Button variant="outline" size="sm" className="h-8 gap-1.5 text-[12px]" onClick={() => void load(true)}>
+              <Button variant="outline" size="sm" className="press h-8 gap-1.5 text-[12px]" onClick={() => void load(true)}>
                 <RefreshCcw className="h-3.5 w-3.5" aria-hidden /> {t("syncChats")}
               </Button>
             }
@@ -803,11 +805,18 @@ function SourcesCard({
               <div className="max-h-96 overflow-y-auto -mx-1 px-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-transparent">
                 <ul className="divide-y divide-border">
                   {filtered.map((s) => (
-                    <li key={s.id} className="flex items-center gap-3 py-2.5">
+                    <li key={s.id} className="flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-muted/40">
                       <div className={`min-w-0 flex-1 ${s.enabled ? "" : "opacity-50"}`}>
                         <div className="flex items-center gap-2">
                           <p className="truncate text-[13px] font-medium">{s.name}</p>
-                          <Badge variant="outline" className="shrink-0 text-[10px] font-normal">
+                          <Badge
+                            variant="outline"
+                            className={`shrink-0 text-[10px] font-normal ${
+                              connection.provider === "WHATSAPP"
+                                ? "border-teal/25 bg-teal/10 text-teal-strong"
+                                : "border-blue/25 bg-blue/10 text-blue dark:text-[#7d9dff]"
+                            }`}
+                          >
                             {s.type === "GROUP" ? t("typeGroup") : t("typeDm")}
                           </Badge>
                         </div>
@@ -993,7 +1002,7 @@ export function ConnectionsView() {
         <section className="rounded-xl border border-border bg-card" aria-label={t("whatsapp")}>
           <div className="p-4">
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#36B7A0]/10 text-[#1d7a6b] dark:text-[#5fd0bd]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal/10 text-teal-strong">
                 <MessageCircle className="h-5 w-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
@@ -1032,7 +1041,7 @@ export function ConnectionsView() {
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <span tabIndex={0}>
-                        <Button size="sm" className="h-8 text-[12px] gap-1.5" disabled>
+                        <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled>
                           <Unlink className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
                         </Button>
                       </span>
@@ -1042,13 +1051,13 @@ export function ConnectionsView() {
                 </TooltipProvider>
               )}
               {!offlineBanner && (!wa || wa.status === "DISCONNECTED" || wa.status === "ERROR") && (
-                <Button size="sm" className="h-8 text-[12px] gap-1.5" disabled={busy} onClick={() => void connectWhatsApp()}>
+                <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled={busy} onClick={() => void connectWhatsApp()}>
                   {busy ? <InlineSpinner className="h-3.5 w-3.5" /> : <MessageCircle className="h-3.5 w-3.5" aria-hidden />}
                   {wa?.status === "ERROR" ? t("reconnect") : t("connect")}
                 </Button>
               )}
               {!offlineBanner && wa?.status === "LINKING" && (
-                <Button size="sm" variant="outline" className="h-8 text-[12px] gap-1.5" onClick={() => setWaDialogFor(wa.id)}>
+                <Button size="sm" variant="outline" className="press h-8 gap-1.5 text-[12px]" onClick={() => setWaDialogFor(wa.id)}>
                   <QrCode className="h-3.5 w-3.5" aria-hidden /> {t("continueLabel")}
                 </Button>
               )}
@@ -1056,7 +1065,7 @@ export function ConnectionsView() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-8 text-[12px] gap-1.5 text-destructive hover:text-destructive"
+                  className="press h-8 gap-1.5 text-[12px] text-destructive hover:text-destructive"
                   disabled={busy}
                   onClick={() => setConfirmFor(wa)}
                 >
@@ -1110,7 +1119,7 @@ export function ConnectionsView() {
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <span tabIndex={0}>
-                        <Button size="sm" className="h-8 text-[12px] gap-1.5" disabled>
+                        <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled>
                           <Unlink className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
                         </Button>
                       </span>
@@ -1120,7 +1129,7 @@ export function ConnectionsView() {
                 </TooltipProvider>
               )}
               {!offlineBanner && (!tg || tg.status !== "CONNECTED") && (
-                <Button size="sm" className="h-8 text-[12px] gap-1.5" disabled={busy} onClick={() => setTgDialogOpen(true)}>
+                <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled={busy} onClick={() => setTgDialogOpen(true)}>
                   <Send className="h-3.5 w-3.5" aria-hidden /> {tg?.status === "ERROR" ? t("reconnect") : t("connect")}
                 </Button>
               )}
@@ -1128,7 +1137,7 @@ export function ConnectionsView() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-8 text-[12px] gap-1.5 text-destructive hover:text-destructive"
+                  className="press h-8 gap-1.5 text-[12px] text-destructive hover:text-destructive"
                   disabled={busy}
                   onClick={() => setConfirmFor(tg)}
                 >

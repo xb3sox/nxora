@@ -1,10 +1,14 @@
 "use client";
 
 import * as React from "react";
+import { motion } from "framer-motion";
 import { useNexora } from "@/lib/store";
 import { makeT } from "@/lib/i18n";
 import { api, type Person, type CompanyRow, type IntroRow } from "@/lib/api-client";
-import { VisibilityBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, UserAvatar, KV, Segmented } from "../shared";
+import { SPRINGS, useMotionSafe } from "@/lib/motion";
+import { Stagger, StaggerItem, Shimmer } from "../motion-primitives";
+import { VisibilityBadge, ErrorState, EmptyState, SectionTitle, UserAvatar, KV, InlineSpinner, LoadingRows } from "../shared";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,9 +17,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, Plus, Search, Network as NetworkIcon, UserPlus, ArrowRight, Users as UsersIcon } from "lucide-react";
+import {
+  ArrowRight,
+  Building2,
+  MapPin,
+  Network as NetworkIcon,
+  Plus,
+  Search,
+  UserPlus,
+  Users as UsersIcon,
+  X,
+} from "lucide-react";
 
 interface PathResult {
   via: { id: string; name: string; title?: string | null; company?: { name: string } | null };
@@ -44,9 +57,159 @@ const INTRO_STATUS_LABELS: Record<string, { en: string; ar: string }> = {
   DECLINED: { en: "Declined", ar: "مرفوض" },
 };
 
+/* ---------- View-local bilingual strings ---------- */
+const EYEBROW: { en: string; ar: string } = { en: "Relationship graph", ar: "خريطة العلاقات" };
+const CONTACTS_COUNT: { en: string; ar: string } = { en: "contacts", ar: "جهة اتصال" };
+const CLEAR_SEARCH_ARIA: { en: string; ar: string } = { en: "Clear search", ar: "مسح البحث" };
+const FORM_IDENTITY: { en: string; ar: string } = { en: "Identity", ar: "الهوية" };
+const FORM_REACH: { en: string; ar: string } = { en: "Reach", ar: "التواصل" };
+const FORM_DETAILS: { en: string; ar: string } = { en: "Details", ar: "التفاصيل" };
+
 interface ContactDetail {
   relationships: Array<{ id: string; kind: string; strength: number; note?: string | null; from: { id: string; name: string } | null; to: { id: string; name: string } | null }>;
   paths: PathResult[];
+}
+
+/* ---------- Helpers ---------- */
+
+/** Deterministic hue fallback when no owner hue exists on the row. */
+function hueFromString(s: string): number {
+  let hash = 0;
+  for (let i = 0; i < s.length; i += 1) hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
+  return hash % 360;
+}
+
+/** Tags are stored as a JSON string array — parse defensively for display only. */
+function parseTags(raw: string | null | undefined): string[] {
+  try {
+    const parsed: unknown = JSON.parse(raw || "[]");
+    return Array.isArray(parsed) ? parsed.filter((tg): tg is string => typeof tg === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Logo-less company monogram tile. */
+function CompanyMonogram({ name }: { name: string }) {
+  const initials = name
+    .split(" ")
+    .map((p) => p[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+  return (
+    <span
+      aria-hidden
+      className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-muted to-muted/50 text-[12.5px] font-semibold text-muted-foreground ring-1 ring-inset ring-foreground/10"
+    >
+      {initials}
+    </span>
+  );
+}
+
+/** Tabs — sliding layoutId pill (spring), counts in tabular numerals, RTL-safe. */
+function NetworkTabs({
+  value,
+  onChange,
+  peopleCount,
+  companiesCount,
+}: {
+  value: "people" | "companies";
+  onChange: (v: "people" | "companies") => void;
+  peopleCount: number;
+  companiesCount: number;
+}) {
+  const { lang } = useNexora();
+  const t = makeT(lang);
+  const layoutId = React.useId();
+  const safe = useMotionSafe();
+  const options: Array<{ value: "people" | "companies"; label: string; icon: React.ComponentType<{ className?: string }>; count: number }> = [
+    { value: "people", label: t("people"), icon: UsersIcon, count: peopleCount },
+    { value: "companies", label: t("companies"), icon: Building2, count: companiesCount },
+  ];
+  return (
+    <div
+      role="tablist"
+      aria-label={t("network")}
+      className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-muted/50 p-1 nexora-scroll"
+    >
+      {options.map((opt) => {
+        const Icon = opt.icon;
+        const active = value === opt.value;
+        return (
+          <button
+            key={opt.value}
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(opt.value)}
+            className={`relative flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium transition-colors ${
+              active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {active &&
+              (safe ? (
+                <motion.span
+                  layoutId={layoutId}
+                  className="absolute inset-0 rounded-lg bg-card shadow-sm ring-1 ring-border"
+                  transition={{ type: "spring", stiffness: SPRINGS.soft.stiffness, damping: SPRINGS.soft.damping }}
+                />
+              ) : (
+                <span className="absolute inset-0 rounded-lg bg-card shadow-sm ring-1 ring-border" />
+              ))}
+            <span className="relative z-10 flex items-center gap-1.5">
+              <Icon className={`size-3.5 ${active ? "text-primary" : "opacity-70"}`} aria-hidden />
+              {opt.label}
+            </span>
+            <span className={`relative z-10 tnum text-[11px] ${active ? "text-primary" : "text-muted-foreground/70"}`}>
+              {opt.count}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Shimmer skeleton shaped like the active tab's content. */
+function NetworkSkeleton({ tab }: { tab: "people" | "companies" }) {
+  if (tab === "companies") {
+    return (
+      <div role="status" aria-label="Loading" aria-busy="true" className="grid gap-3 sm:grid-cols-2">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="surface-card rounded-xl bg-card p-4" style={{ opacity: 1 - i * 0.12 }}>
+            <div className="flex items-center gap-3">
+              <Shimmer className="size-10 rounded-xl" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Shimmer className="h-3 w-1/2 rounded-full" />
+                <Shimmer className="h-3 w-2/3 rounded-full" />
+              </div>
+            </div>
+            <div className="mt-3 space-y-2">
+              <Shimmer className="h-3 w-3/4 rounded-full" />
+              <Shimmer className="h-3 w-1/2 rounded-full" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div role="status" aria-label="Loading" aria-busy="true" className="space-y-2">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <div key={i} className="surface-card rounded-xl bg-card p-3.5" style={{ opacity: 1 - i * 0.12 }}>
+          <div className="flex items-center gap-3">
+            <Shimmer className="size-10 rounded-full" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Shimmer className="h-3 w-1/3 rounded-full" />
+              <Shimmer className="h-3 w-2/3 rounded-full" />
+            </div>
+            <Shimmer className="h-5 w-14 rounded-full" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function NetworkView() {
@@ -148,154 +311,215 @@ export function NetworkView() {
   return (
     <div className="p-4 md:p-6 max-w-[900px]">
       <SectionTitle
+        eyebrow={EYEBROW[lang]}
         title={t("network")}
         sub={t("networkSub")}
         action={
-          <Button size="sm" className="h-8 gap-1.5 text-[12.5px]" onClick={() => setDialogOpen(true)}>
-            <Plus className="h-3.5 w-3.5" /> {t("addContact")}
+          <Button size="sm" className="press h-8 gap-1.5 text-[12.5px]" onClick={() => setDialogOpen(true)}>
+            <Plus className="h-3.5 w-3.5" aria-hidden /> {t("addContact")}
           </Button>
         }
       />
 
-      <div className="mt-4 flex items-center gap-2 flex-wrap">
-        <Segmented
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "people", label: t("people"), icon: UsersIcon },
-            { value: "companies", label: t("companies"), icon: Building2 },
-          ]}
-        />
+      {/* Toolbar: tabs + people search */}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <NetworkTabs value={tab} onChange={setTab} peopleCount={contacts?.length ?? 0} companiesCount={companies?.length ?? 0} />
         {tab === "people" && (
-          <div className="relative flex-1 min-w-[160px]">
-            <Search className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="h-9 ps-8 text-[13px]" />
+          <div className="relative min-w-[180px] flex-1">
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={t("search")}
+              aria-label={t("search")}
+              className="h-9 pe-8 ps-9 text-[13px] focus-visible:border-primary/45 focus-visible:ring-primary/20"
+            />
+            {q && (
+              <button
+                onClick={() => setQ("")}
+                className="press absolute end-2 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                aria-label={CLEAR_SEARCH_ARIA[lang]}
+              >
+                <X className="size-3" aria-hidden />
+              </button>
+            )}
           </div>
         )}
       </div>
 
       {error && <div className="mt-4"><ErrorState message={error} onRetry={load} retryLabel={t("retry")} /></div>}
-      {loading && <div className="mt-4"><LoadingRows rows={5} /></div>}
+      {loading && <div className="mt-4"><NetworkSkeleton tab={tab} /></div>}
 
       {tab === "people" && !loading && !error && (
         <>
           {visibleContacts.length === 0 ? (
             <div className="mt-4">
               <EmptyState icon={UsersIcon} title={t("emptyTitle")} sub={t("networkEmptySub")}
-                action={<Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" /> {t("addContact")}</Button>} />
+                action={<Button size="sm" variant="outline" className="press" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" aria-hidden /> {t("addContact")}</Button>} />
             </div>
           ) : (
-            <div className="mt-4 rounded-lg border border-border bg-card divide-y divide-border overflow-hidden">
+            <Stagger as="ul" className="mt-4 space-y-2">
               {visibleContacts.map((c) => {
                 const mine = c.ownerId === user?.id;
+                const tags = parseTags(c.tags);
                 return (
-                  <button key={c.id} onClick={() => openDetail(c)} className="w-full flex items-center gap-3 px-3.5 py-3 text-start hover:bg-muted/50 transition-colors">
-                    <UserAvatar name={c.name} hue={mine ? (c.owner?.hue ?? 220) : 160} size={34} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13.5px] font-medium truncate">
-                        {c.name}
-                        {!mine && <span className="ms-2 text-[10.5px] text-muted-foreground font-normal">· {c.owner?.name}</span>}
-                      </p>
-                      <p className="text-[12px] text-muted-foreground truncate mt-0.5">
-                        {c.title ?? "—"}{c.company ? ` · ${c.company.name}` : ""}{c.city ? ` · ${c.city}` : ""}
-                      </p>
-                    </div>
-                    <VisibilityBadge visibility={c.visibility} label={t(c.visibility === "PRIVATE" ? "private" : "shared")} />
-                  </button>
+                  <StaggerItem as="li" key={c.id}>
+                    <button
+                      onClick={() => openDetail(c)}
+                      aria-label={`${c.name}${c.title ? ` — ${c.title}` : ""}`}
+                      className="group surface-card surface-card-hover flex w-full items-center gap-3 rounded-xl bg-card p-3.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    >
+                      <UserAvatar name={c.name} hue={c.owner?.hue ?? hueFromString(c.name)} size={40} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline gap-2">
+                          <p className="truncate text-[13.5px] font-semibold tracking-tight">{c.name}</p>
+                          {!mine && c.owner && (
+                            <span className="truncate text-[10.5px] text-muted-foreground">· {c.owner.name}</span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 truncate text-[12px] text-muted-foreground">{c.title ?? "—"}</p>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                          {c.company && (
+                            <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground ring-1 ring-inset ring-foreground/10">
+                              <Building2 className="me-1 size-2.5" aria-hidden />
+                              {c.company.name}
+                            </span>
+                          )}
+                          {c.city && (
+                            <span className="inline-flex items-center gap-1 text-[10.5px] text-muted-foreground">
+                              <MapPin className="size-2.5" aria-hidden /> {c.city}
+                            </span>
+                          )}
+                          {tags.slice(0, 2).map((tg) => (
+                            <span key={tg} className="rounded-full border border-border/80 bg-background/60 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                              {tg}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <VisibilityBadge visibility={c.visibility} label={t(c.visibility === "PRIVATE" ? "private" : "shared")} />
+                    </button>
+                  </StaggerItem>
                 );
               })}
-            </div>
+            </Stagger>
           )}
 
           {intros.length > 0 && (
-            <div className="mt-5">
-              <h3 className="text-[12px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">{t("introRequests")}</h3>
-              <div className="rounded-lg border border-border bg-card divide-y divide-border overflow-hidden">
+            <div className="mt-6">
+              <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("introRequests")}</p>
+              <Stagger as="ul" className="space-y-2">
                 {intros.map((it) => (
-                  <div key={it.id} className="flex items-center gap-3 px-3.5 py-2.5">
-                    <ArrowRight className="h-3.5 w-3.5 text-primary" />
-                    <p className="text-[12.5px] flex-1 min-w-0 truncate">
-                      <span className="font-medium">{it.target?.name}</span> {t("viaLabel")} <span className="font-medium">{it.via?.name}</span>
-                    </p>
-                    <Badge variant="outline" className="text-[10.5px]">{INTRO_STATUS_LABELS[it.status]?.[lang] ?? it.status}</Badge>
-                  </div>
+                  <StaggerItem as="li" key={it.id}>
+                    <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5">
+                      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/10 text-primary" aria-hidden>
+                        <ArrowRight className="size-3 rtl:-scale-x-100" />
+                      </span>
+                      <p className="min-w-0 flex-1 truncate text-[12.5px]">
+                        <span className="font-medium">{it.target?.name}</span> <span className="text-muted-foreground">{t("viaLabel")}</span>{" "}
+                        <span className="font-medium">{it.via?.name}</span>
+                      </p>
+                      <Badge variant="outline" className="shrink-0 text-[10.5px]">{INTRO_STATUS_LABELS[it.status]?.[lang] ?? it.status}</Badge>
+                    </div>
+                  </StaggerItem>
                 ))}
-              </div>
+              </Stagger>
             </div>
           )}
         </>
       )}
 
       {tab === "companies" && !loading && !error && (
-        <div className="mt-4 grid sm:grid-cols-2 gap-3">
+        <Stagger as="div" className="mt-4 grid gap-3 sm:grid-cols-2">
           {(companies ?? []).map((co) => (
-            <div key={co.id} className="rounded-lg border border-border bg-card p-4">
-              <div className="flex items-center gap-2.5">
-                <div className="rounded-md bg-muted p-2"><Building2 className="h-4 w-4 text-muted-foreground" /></div>
-                <div className="min-w-0">
-                  <p className="text-[13.5px] font-medium truncate">{co.name}</p>
-                  <p className="text-[12px] text-muted-foreground truncate">{co.industry ?? "—"} · {co.location ?? "—"}</p>
+            <StaggerItem key={co.id} className="h-full">
+              <div className="surface-card flex h-full flex-col rounded-xl bg-card p-4">
+                <div className="flex items-center gap-3">
+                  <CompanyMonogram name={co.name} />
+                  <div className="min-w-0">
+                    <p className="truncate text-[13.5px] font-semibold tracking-tight">{co.name}</p>
+                    <p className="truncate text-[12px] text-muted-foreground">{co.industry ?? "—"}{co.location ? ` · ${co.location}` : ""}</p>
+                  </div>
+                </div>
+                {co.contacts.length > 0 && (
+                  <div className="mt-3 space-y-1">
+                    {co.contacts.slice(0, 3).map((c) => (
+                      <p key={c.id} className="flex items-center gap-1.5 truncate text-[12px] text-muted-foreground">
+                        <span className="size-1 shrink-0 rounded-full bg-muted-foreground/40" aria-hidden />
+                        {c.name}
+                      </p>
+                    ))}
+                    {co.contacts.length > 3 && (
+                      <p className="tnum ps-2.5 text-[11px] text-muted-foreground">+{co.contacts.length - 3} {t("moreContacts")}</p>
+                    )}
+                  </div>
+                )}
+                <div className="mt-auto pt-3">
+                  <div className="hairline" />
+                  <div className="mt-2.5 flex items-center gap-1.5">
+                    <span className="tnum text-[11.5px] font-medium text-foreground/80">
+                      {co.contacts.length} {CONTACTS_COUNT[lang]}
+                    </span>
+                    <span className="ms-auto flex items-center gap-1.5">
+                      <VisibilityBadge visibility={co.visibility} label={t(co.visibility === "PRIVATE" ? "private" : "shared")} />
+                      {co.owner && <span className="text-[11px] text-muted-foreground">· {co.owner.name}</span>}
+                    </span>
+                  </div>
                 </div>
               </div>
-              {co.contacts.length > 0 && (
-                <div className="mt-3 space-y-1">
-                  {co.contacts.slice(0, 3).map((c) => (
-                    <p key={c.id} className="text-[12px] text-muted-foreground truncate">· {c.name}</p>
-                  ))}
-                  {co.contacts.length > 3 && <p className="text-[11px] text-muted-foreground font-tnum">+{co.contacts.length - 3} {t("moreContacts")}</p>}
-                </div>
-              )}
-              <div className="mt-2.5 flex items-center gap-1.5">
-                <VisibilityBadge visibility={co.visibility} label={t(co.visibility === "PRIVATE" ? "private" : "shared")} />
-                {co.owner && <span className="text-[11px] text-muted-foreground">· {co.owner.name}</span>}
-              </div>
-            </div>
+            </StaggerItem>
           ))}
-          {(companies ?? []).length === 0 && <EmptyState icon={Building2} title={t("emptyTitle")} sub={t("companiesEmptySub")} />}
-        </div>
+          {(companies ?? []).length === 0 && (
+            <div className="sm:col-span-2">
+              <EmptyState icon={Building2} title={t("emptyTitle")} sub={t("companiesEmptySub")} />
+            </div>
+          )}
+        </Stagger>
       )}
 
       {/* Contact detail */}
       <Sheet open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
-        <SheetContent className="w-full sm:max-w-lg overflow-y-auto nexora-scroll p-0" side={lang === "ar" ? "left" : "right"}>
+        <SheetContent className="w-full overflow-y-auto p-0 nexora-scroll sm:max-w-lg" side={lang === "ar" ? "left" : "right"}>
           {selected && (
-            <div className="p-5 space-y-5">
-              <SheetHeader className="p-0 space-y-2">
+            <div className="p-5">
+              <SheetHeader className="space-y-3 p-0">
                 <div className="flex items-center gap-3">
-                  <UserAvatar name={selected.name} hue={selected.owner?.hue ?? 220} size={42} />
-                  <div>
-                    <SheetTitle className="text-[16px]">{selected.name}</SheetTitle>
-                    <p className="text-[12.5px] text-muted-foreground">{selected.title ?? "—"}{selected.company ? ` · ${selected.company.name}` : ""}</p>
+                  <UserAvatar name={selected.name} hue={selected.owner?.hue ?? hueFromString(selected.name)} size={42} />
+                  <div className="min-w-0">
+                    <SheetTitle className="text-[16px] leading-snug tracking-display">{selected.name}</SheetTitle>
+                    <p className="mt-0.5 text-[12.5px] text-muted-foreground">{selected.title ?? "—"}{selected.company ? ` · ${selected.company.name}` : ""}</p>
                   </div>
                 </div>
               </SheetHeader>
 
               {selected.ownerId !== user?.id && selected.owner && (
-                <p className="text-[12px] text-muted-foreground">{t("owner")}: {selected.owner.name}</p>
+                <p className="mt-3 text-[12px] text-muted-foreground">{t("owner")}: {selected.owner.name}</p>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
-                <KV label={t("email")}>{selected.email ?? "—"}</KV>
-                <KV label={t("phone")}><span className="font-tnum">{selected.phone ?? "—"}</span></KV>
+              <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
+                <KV label={t("email")}><span className="break-all">{selected.email ?? "—"}</span></KV>
+                <KV label={t("phone")}><span className="tnum">{selected.phone ?? "—"}</span></KV>
                 <KV label={t("city")}>{selected.city ?? "—"}</KV>
                 <KV label={t("tags")}>
                   <div className="flex flex-wrap gap-1">
-                    {JSON.parse(selected.tags || "[]").map((tg: string) => (
+                    {parseTags(selected.tags).map((tg) => (
                       <Badge key={tg} variant="outline" className="text-[10.5px]">{tg}</Badge>
                     ))}
-                    {JSON.parse(selected.tags || "[]").length === 0 && "—"}
+                    {parseTags(selected.tags).length === 0 && "—"}
                   </div>
                 </KV>
               </div>
 
               {selected.notes !== undefined && selected.ownerId === user?.id && (
-                <KV label={t("notes")}>
-                  <p className="text-[13px] text-foreground/90 leading-relaxed">{selected.notes ?? "—"}</p>
-                </KV>
+                <div className="mt-4">
+                  <KV label={t("notes")}>
+                    <p className="text-[13px] leading-relaxed text-foreground/90">{selected.notes ?? "—"}</p>
+                  </KV>
+                </div>
               )}
 
               {selected.ownerId === user?.id && (
-                <div className="flex items-center justify-between rounded-lg border border-border p-3">
+                <div className="mt-4 flex items-center justify-between rounded-xl border border-border p-3">
                   <div>
                     <p className="text-[13px] font-medium">{t("visibility")}</p>
                     <p className="text-[11.5px] text-muted-foreground">{selected.visibility === "SHARED" ? t("partnerSeesToo") : t("onlyYouSee")}</p>
@@ -305,8 +529,8 @@ export function NetworkView() {
               )}
 
               {/* Relationships */}
-              <div>
-                <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground font-medium mb-2">{t("relationships")}</p>
+              <div className="mt-5">
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("relationships")}</p>
                 {detailLoading ? (
                   <LoadingRows rows={2} />
                 ) : detail && detail.relationships.length > 0 ? (
@@ -315,15 +539,15 @@ export function NetworkView() {
                       const other = r.from?.id === selected.id ? r.to : r.from;
                       if (!other) return null;
                       return (
-                        <div key={r.id} className="flex items-center gap-2.5 rounded-md border border-border px-2.5 py-2">
+                        <div key={r.id} className="flex items-center gap-2.5 rounded-xl border border-border px-3 py-2">
                           <UserAvatar name={other.name} size={22} />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-[12.5px] font-medium truncate">{other.name}</p>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[12.5px] font-medium">{other.name}</p>
                             <p className="text-[11px] text-muted-foreground">{RELATIONSHIP_KINDS[r.kind]?.[lang] ?? r.kind}</p>
                           </div>
                           <div className="flex gap-0.5" aria-label={`${t("strengthLabel")} ${r.strength}/5`}>
                             {Array.from({ length: 5 }).map((_, i) => (
-                              <span key={i} className={`h-1.5 w-1.5 rounded-full ${i < r.strength ? "bg-primary" : "bg-border"}`} />
+                              <span key={i} className={`size-1.5 rounded-full ${i < r.strength ? "bg-primary" : "bg-border"}`} />
                             ))}
                           </div>
                         </div>
@@ -337,29 +561,29 @@ export function NetworkView() {
 
               {/* Relationship paths */}
               {detail && detail.paths.length > 0 && (
-                <div>
-                  <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground font-medium mb-2">{t("whoCanIntroduce")}</p>
+                <div className="mt-5">
+                  <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("whoCanIntroduce")}</p>
                   <div className="space-y-1.5">
                     {detail.paths.map((p, idx) => (
-                      <div key={idx} className="flex items-center gap-2.5 rounded-md border border-border px-2.5 py-2">
-                        <NetworkIcon className="h-3.5 w-3.5 text-teal shrink-0" style={{ color: "var(--teal)" }} />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-[12.5px] font-medium truncate">
+                      <div key={idx} className="flex items-center gap-2.5 rounded-xl border border-border px-3 py-2">
+                        <NetworkIcon className="size-3.5 shrink-0" style={{ color: "var(--teal)" }} aria-hidden />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[12.5px] font-medium">
                             {p.via.name}
                             {p.via2 && <span className="text-muted-foreground"> → {p.via2.name}</span>}
                           </p>
-                          <p className="text-[11px] text-muted-foreground truncate">
+                          <p className="truncate text-[11px] text-muted-foreground">
                             {p.hops === 1 ? t("directConnection") : t("twoHops")}{p.note ? ` · ${p.note}` : ""}
                           </p>
                         </div>
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-7 text-[11.5px] gap-1"
+                          className="press h-7 shrink-0 gap-1 text-[11.5px]"
                           disabled={requesting}
                           onClick={() => requestIntro(selected, p.via.id)}
                         >
-                          <UserPlus className="h-3 w-3" /> {t("requestIntro")}
+                          <UserPlus className="h-3 w-3" aria-hidden /> {t("requestIntro")}
                         </Button>
                       </div>
                     ))}
@@ -376,22 +600,37 @@ export function NetworkView() {
   );
 }
 
+/** Form section eyebrow — hairline-underlined uppercase micro-header. */
+function FormSection({ eyebrow, children }: { eyebrow: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <p className="border-b border-border/70 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>
+      <div className="mt-3 space-y-3">{children}</div>
+    </section>
+  );
+}
+
 function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (v: boolean) => void; onCreated: () => void }) {
   const { lang, user } = useNexora();
   const t = makeT(lang);
   const { toast } = useToast();
   const [saving, setSaving] = React.useState(false);
+  const [nameError, setNameError] = React.useState(false);
   const [form, setForm] = React.useState({ name: "", title: "", email: "", phone: "", city: "", companyId: "", notes: "", tags: "", visibility: "PRIVATE", language: "EN" });
   const [companies, setCompanies] = React.useState<CompanyRow[]>([]);
 
   React.useEffect(() => {
-    if (open) api<{ companies: CompanyRow[] }>("/api/companies").then((d) => setCompanies(d.companies)).catch(() => {});
+    if (open) {
+      setNameError(false);
+      api<{ companies: CompanyRow[] }>("/api/companies").then((d) => setCompanies(d.companies)).catch(() => {});
+    }
   }, [open]);
 
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   const submit = async () => {
     if (!form.name.trim()) {
+      setNameError(true);
       toast({ title: t("errorTitle"), description: t("nameRequired"), variant: "destructive" });
       return;
     }
@@ -412,49 +651,64 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
     }
   };
 
+  const fieldGlow = "focus-visible:border-primary/45 focus-visible:ring-primary/20";
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto nexora-scroll">
+      <DialogContent className="max-h-[90vh] overflow-y-auto nexora-scroll sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-[15px]">{t("addContact")}</DialogTitle>
+          <DialogTitle className="text-[15px] tracking-display">{t("addContact")}</DialogTitle>
           <DialogDescription className="text-[12.5px]">{t("nameOnlyHint")}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-3.5">
-          <div className="space-y-1.5">
-            <Label className="text-[12px]">{t("name")} *</Label>
-            <Input value={form.name} onChange={(e) => set("name")(e.target.value)} className="h-9 text-[13px]" dir="auto" />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-5">
+          <FormSection eyebrow={FORM_IDENTITY[lang]}>
             <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("jobTitle")}</Label>
-              <Input value={form.title} onChange={(e) => set("title")(e.target.value)} className="h-9 text-[13px]" dir="auto" />
+              <Label className="text-[12px]">{t("name")} *</Label>
+              <Input
+                value={form.name}
+                onChange={(e) => { setNameError(false); set("name")(e.target.value); }}
+                className={`h-9 text-[13px] ${fieldGlow}`}
+                aria-invalid={nameError || undefined}
+                dir="auto"
+              />
+              {nameError && <p className="text-[11.5px] text-destructive">{t("nameRequired")}</p>}
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("company")}</Label>
-              <Select value={form.companyId || "none"} onValueChange={(v) => set("companyId")(v === "none" ? "" : v)}>
-                <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">—</SelectItem>
-                  {companies.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[12px]">{t("jobTitle")}</Label>
+                <Input value={form.title} onChange={(e) => set("title")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} dir="auto" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[12px]">{t("company")}</Label>
+                <Select value={form.companyId || "none"} onValueChange={(v) => set("companyId")(v === "none" ? "" : v)}>
+                  <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">—</SelectItem>
+                    {companies.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("email")}</Label>
-              <Input type="email" value={form.email} onChange={(e) => set("email")(e.target.value)} className="h-9 text-[13px]" />
+          </FormSection>
+
+          <FormSection eyebrow={FORM_REACH[lang]}>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[12px]">{t("email")}</Label>
+                <Input type="email" value={form.email} onChange={(e) => set("email")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[12px]">{t("phone")}</Label>
+                <Input value={form.phone} onChange={(e) => set("phone")(e.target.value)} className={`h-9 tnum text-[13px] ${fieldGlow}`} />
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("phone")}</Label>
-              <Input value={form.phone} onChange={(e) => set("phone")(e.target.value)} className="h-9 text-[13px] font-tnum" />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-[12px]">{t("city")}</Label>
-              <Input value={form.city} onChange={(e) => set("city")(e.target.value)} className="h-9 text-[13px]" />
+              <Input value={form.city} onChange={(e) => set("city")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} />
             </div>
+          </FormSection>
+
+          <FormSection eyebrow={FORM_DETAILS[lang]}>
             <div className="space-y-1.5">
               <Label className="text-[12px]">{t("visibility")}</Label>
               <Select value={form.visibility} onValueChange={set("visibility")}>
@@ -465,18 +719,21 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
                 </SelectContent>
               </Select>
             </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-[12px]">{t("tags")}</Label>
-            <Input value={form.tags} onChange={(e) => set("tags")(e.target.value)} className="h-9 text-[13px]" placeholder="logistics, key-account" />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-[12px]">{t("notes")}</Label>
-            <Textarea value={form.notes} onChange={(e) => set("notes")(e.target.value)} rows={2} className="text-[13px]" />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
-            <Button size="sm" onClick={submit} disabled={saving}>{saving ? t("loading") : t("create")}</Button>
+            <div className="space-y-1.5">
+              <Label className="text-[12px]">{t("tags")}</Label>
+              <Input value={form.tags} onChange={(e) => set("tags")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} placeholder="logistics, key-account" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[12px]">{t("notes")}</Label>
+              <Textarea value={form.notes} onChange={(e) => set("notes")(e.target.value)} rows={2} className={`text-[13px] ${fieldGlow}`} />
+            </div>
+          </FormSection>
+
+          <div className="flex justify-end gap-2 pt-1">
+            <Button variant="ghost" size="sm" className="press" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
+            <Button size="sm" className="press gap-1.5" onClick={submit} disabled={saving}>
+              {saving ? <><InlineSpinner className="h-3.5 w-3.5" /> {t("loading")}</> : t("create")}
+            </Button>
           </div>
         </div>
       </DialogContent>

@@ -666,7 +666,9 @@ export async function runVerification(
             commit: fp.hash.slice(0, 7),
             environment: "dev",
             reference: res.reference ?? null,
-            scopeKeys: JSON.stringify([]),
+            // Inherit the milestone's scope keys — otherwise reconcile() can
+            // never stale probe evidence when watched sources change.
+            scopeKeys: milestone.scopeKeys,
             status: "CURRENT",
             recordedAt: new Date(),
           },
@@ -751,11 +753,20 @@ export async function reconcile(productId: string): Promise<ReconcileResult> {
       include: { milestone: true },
     });
     for (const ev of evidences) {
+      // Scope match unions the evidence's own scopeKeys with the milestone's —
+      // the seed (and reconciliation contract) stores scopes at both levels;
+      // matching only one level leaves verified milestones blind to code drift.
       let scopes: string[] = [];
       try {
         scopes = JSON.parse(ev.scopeKeys) as string[];
       } catch {
         scopes = [];
+      }
+      try {
+        const mScopes = JSON.parse(ev.milestone.scopeKeys) as string[];
+        for (const s of mScopes) if (!scopes.includes(s)) scopes.push(s);
+      } catch {
+        // milestone scopeKeys unparseable — evidence-level scopes still apply
       }
       const hit = scopes.some((s) => changed.some((c) => c === s || c.startsWith(s) || s.endsWith(c)));
       if (!hit) continue;

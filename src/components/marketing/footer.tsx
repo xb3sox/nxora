@@ -3,9 +3,11 @@
 import Link from "next/link";
 
 import { Separator } from "@/components/ui/separator";
+import { cn } from "cn";
 
+import { LangToggle } from "./nav";
 import { Logo } from "./logo";
-import { copy, type Bi } from "./copy";
+import { ACCESS_MAILTO, copy, type Bi } from "./copy";
 import { useLang } from "./lang";
 
 const PRODUCT_LINKS: readonly { label: Bi; href: string }[] = [
@@ -16,41 +18,50 @@ const PRODUCT_LINKS: readonly { label: Bi; href: string }[] = [
   { label: copy.navFaq, href: "#faq" },
 ];
 
-const REQUEST_ACCESS_HREF =
-  "mailto:basem@nexora.sa?cc=ibrahem@nexora.sa&subject=NEXORA%20access%20request";
-
 const APP_LINKS: readonly { label: Bi; href: string }[] = [
   { label: copy.navCta, href: "/app" },
-  { label: copy.footerRequestAccess, href: REQUEST_ACCESS_HREF },
+  { label: copy.footerRequestAccess, href: ACCESS_MAILTO },
 ];
 
 /**
  * FOOTER — mt-auto inside the min-h-screen flex-col page wrapper keeps it
  * pinned to the bottom on short viewports and pushed naturally on long ones.
  * Only real destinations are linked: on-page anchors, /app, and the partners'
- * contact inbox for access requests.
- * The "English · العربية" signature is a hardcoded, language-neutral mark.
+ * contact inbox for access requests. Bottom bar mirrors the language toggle
+ * and keeps the hardcoded, language-neutral "English · العربية" signature.
  */
 export function Footer() {
-  const { lang } = useLang();
+  const { lang, isAr } = useLang();
   const year = new Date().getFullYear();
 
   return (
     <footer className="mt-auto border-t border-border bg-muted/30">
-      <div className="mx-auto w-full max-w-6xl px-4 pt-14 pb-8 sm:px-6 md:px-8">
+      <div className="mx-auto w-full max-w-6xl px-4 pt-14 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 md:px-8">
         <div className="grid grid-cols-2 gap-10 md:grid-cols-[1.5fr_1fr_1fr]">
           <div className="col-span-2 flex flex-col gap-3 md:col-span-1">
             <Logo />
-            <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
+            <p
+              className={cn(
+                "max-w-xs text-sm leading-relaxed text-muted-foreground",
+                isAr && "font-arabic"
+              )}
+            >
               {copy.footerTagline[lang]}
             </p>
-            <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
+            <p
+              className={cn(
+                "max-w-xs text-xs leading-relaxed text-muted-foreground",
+                isAr && "font-arabic"
+              )}
+            >
               {copy.footerBilingual[lang]}
             </p>
           </div>
 
           <nav aria-label={copy.footerProduct[lang]}>
-            <h3 className="text-sm font-semibold text-foreground">
+            <h3
+              className={cn("text-sm font-semibold text-foreground", isAr && "font-arabic")}
+            >
               {copy.footerProduct[lang]}
             </h3>
             <ul className="mt-4 flex flex-col gap-1">
@@ -58,7 +69,10 @@ export function Footer() {
                 <li key={link.href}>
                   <a
                     href={link.href}
-                    className="flex min-h-9 items-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className={cn(
+                      "flex min-h-9 items-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+                      isAr && "font-arabic"
+                    )}
                   >
                     {link.label[lang]}
                   </a>
@@ -68,7 +82,9 @@ export function Footer() {
           </nav>
 
           <nav aria-label={copy.footerApp[lang]}>
-            <h3 className="text-sm font-semibold text-foreground">
+            <h3
+              className={cn("text-sm font-semibold text-foreground", isAr && "font-arabic")}
+            >
               {copy.footerApp[lang]}
             </h3>
             <ul className="mt-4 flex flex-col gap-1">
@@ -76,14 +92,22 @@ export function Footer() {
                 <li key={link.label.en}>
                   <Link
                     href={link.href}
-                    className="flex min-h-9 items-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className={cn(
+                      "flex min-h-9 items-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+                      isAr && "font-arabic"
+                    )}
                   >
                     {link.label[lang]}
                   </Link>
                 </li>
               ))}
             </ul>
-            <p className="mt-3 max-w-[26ch] text-xs leading-relaxed text-muted-foreground">
+            <p
+              className={cn(
+                "mt-3 max-w-[26ch] text-xs leading-relaxed text-muted-foreground",
+                isAr && "font-arabic"
+              )}
+            >
               {copy.footerAccessNote[lang]}
             </p>
           </nav>
@@ -91,13 +115,16 @@ export function Footer() {
 
         <Separator className="mt-12" />
 
-        <div className="flex flex-col items-start justify-between gap-3 pt-6 sm:flex-row sm:items-center">
-          <p className="text-[11px] text-muted-foreground">
+        <div className="flex flex-col items-start justify-between gap-4 pt-6 sm:flex-row sm:items-center">
+          <p
+            className={cn("text-[11px] text-muted-foreground", isAr && "font-arabic")}
+          >
             © {year} {copy.footerLegal[lang]}
           </p>
-          <p className="text-[11px] text-muted-foreground">
-            English · العربية
-          </p>
+          <div className="flex items-center gap-3">
+            <LangToggle compact />
+            <p className="text-[11px] text-muted-foreground">English · العربية</p>
+          </div>
         </div>
       </div>
     </footer>

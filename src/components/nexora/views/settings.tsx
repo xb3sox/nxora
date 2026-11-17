@@ -1,18 +1,21 @@
 "use client";
 
 import * as React from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useNexora } from "@/lib/store";
-import { makeT, langMeta } from "@/lib/i18n";
+import { makeT, langMeta, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
-import { SectionTitle, UserAvatar, LoadingRows, InlineSpinner } from "../shared";
+import { cn } from "@/lib/utils";
+import { SPRINGS, useMotionSafe } from "@/lib/motion";
+import { SectionTitle, UserAvatar, LoadingRows, InlineSpinner, Segmented } from "../shared";
+import { Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTheme } from "next-themes";
 import { useToast } from "@/hooks/use-toast";
-import { User, Moon, Languages, ScrollText, Database, PenLine, Webhook, Mic, FileText, MessageSquare, Mail, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert } from "lucide-react";
+import { User, Moon, Sun, Monitor, Languages, ScrollText, Database, PenLine, Webhook, Mic, FileText, MessageSquare, Mail, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert, Check } from "lucide-react";
 
 interface AuditEntry {
   id: string;
@@ -23,6 +26,82 @@ interface AuditEntry {
   meta: string;
   createdAt: string;
   user: { id: string; name: string; hue: number };
+}
+
+/* ---------------- local bilingual strings (view-scoped) ---------------- */
+
+const L = {
+  eyebrowProfile: { en: "Profile", ar: "الملف الشخصي" },
+  eyebrowPreferences: { en: "Preferences", ar: "التفضيلات" },
+  eyebrowIntegrations: { en: "Integrations", ar: "التكاملات" },
+  eyebrowData: { en: "Data & governance", ar: "البيانات والحوكمة" },
+  eyebrowAudit: { en: "Governance", ar: "الحوكمة" },
+  themeSystem: { en: "System", ar: "النظام" },
+  copyEmail: { en: "Copy email", ar: "نسخ البريد الإلكتروني" },
+  copiedCheck: { en: "Copied", ar: "تم النسخ" },
+  title: { en: "Title", ar: "المسمى" },
+} as const;
+
+function lt(map: (typeof L)[keyof typeof L], lang: Lang): string {
+  return map[lang];
+}
+
+/* ---------------- copy-to-clipboard with check-icon morph (1.2s revert) ---------------- */
+
+function CopyMorphButton({ value, label, className }: { value: string; label: string; className?: string }) {
+  const { lang } = useNexora();
+  const safe = useMotionSafe();
+  const [copied, setCopied] = React.useState(false);
+  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(false), 1200);
+    } catch {
+      /* clipboard unavailable — inline affordance stays quiet */
+    }
+  };
+
+  const icon = copied ? <Check className="h-3.5 w-3.5 text-teal-strong" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />;
+
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      aria-label={copied ? lt(L.copiedCheck, lang) : label}
+      title={copied ? lt(L.copiedCheck, lang) : label}
+      className={cn(
+        "press grid size-7 shrink-0 place-items-center rounded-md border border-border bg-background/60 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+        className
+      )}
+    >
+      {safe ? (
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={copied ? "check" : "copy"}
+            initial={{ scale: 0.5, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.5, opacity: 0 }}
+            transition={{ type: "spring", stiffness: SPRINGS.snappy.stiffness, damping: SPRINGS.snappy.damping }}
+            className="grid place-items-center"
+          >
+            {icon}
+          </motion.span>
+        </AnimatePresence>
+      ) : (
+        icon
+      )}
+    </button>
+  );
 }
 
 /* ================= Integrations (zero-manual-work ingestion) ================= */
@@ -91,30 +170,30 @@ function IntegrationsSection() {
   ];
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4" aria-label={t("integrations")}>
-      <SectionTitle title={t("integrations")} sub={t("integrationsSub")} />
+    <section className="surface-card rounded-xl bg-card p-4" aria-label={t("integrations")}>
+      <SectionTitle eyebrow={lt(L.eyebrowIntegrations, lang)} title={t("integrations")} sub={t("integrationsSub")} />
 
       {/* Channel status grid */}
       <div className="mt-4 grid sm:grid-cols-2 gap-2.5">
         {channels.map((ch) => {
           const Icon = ch.icon;
           return (
-            <div key={ch.name} className="min-w-0 flex items-start gap-2.5 rounded-lg border border-border bg-background/40 p-3">
+            <div key={ch.name} className="min-w-0 flex items-start gap-2.5 rounded-lg border border-border bg-background/40 p-3 transition-colors hover:border-foreground/15">
               <div className="rounded-md bg-muted p-1.5 shrink-0">
                 <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <p className="text-[13px] font-medium truncate">{ch.name}</p>
+                  <p className="truncate text-[13px] font-medium">{ch.name}</p>
                   <Badge
                     variant="outline"
-                    className={`ms-auto shrink-0 text-[10px] gap-1 ${ch.active ? "bg-[#36B7A0]/10 text-[#1d7a6b] border-[#36B7A0]/25 dark:text-[#5fd0bd]" : "bg-muted text-muted-foreground border-border"}`}
+                    className={`ms-auto shrink-0 gap-1 text-[10px] ${ch.active ? "border-teal/25 bg-teal/10 text-teal-strong" : "border-border bg-muted text-muted-foreground"}`}
                   >
                     {ch.active ? <CheckCircle2 className="h-3 w-3" aria-hidden /> : <CircleAlert className="h-3 w-3" aria-hidden />}
                     {ch.active ? t("channelActive") : t("channelSetupRequired")}
                   </Badge>
                 </div>
-                <p className="text-[11.5px] text-muted-foreground mt-1 leading-relaxed">{ch.desc}</p>
+                <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{ch.desc}</p>
               </div>
             </div>
           );
@@ -126,19 +205,19 @@ function IntegrationsSection() {
         <div className="flex items-center gap-2">
           <Webhook className="h-4 w-4 text-primary" aria-hidden />
           <p className="text-[13px] font-medium">{t("webhookUrl")}</p>
-          <Badge variant="outline" className="text-[10px] font-mono">POST</Badge>
+          <Badge variant="outline" className="font-mono text-[10px]">POST</Badge>
         </div>
         {loading ? (
           <div className="mt-3"><LoadingRows rows={1} /></div>
         ) : token ? (
           <>
             <div className="mt-3 flex items-center gap-2">
-              <code className="flex-1 min-w-0 truncate rounded-md bg-muted/70 border border-border px-2.5 py-1.5 text-[11.5px] font-mono" dir="ltr">
+              <code className="min-w-0 flex-1 truncate rounded-md border border-border bg-muted/70 px-2.5 py-1.5 font-mono text-[11.5px]" dir="ltr">
                 POST /api/integrations/webhook?token=••••••••••••
               </code>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" onClick={() => copy(webhookUrl, t("webhookUrl"))} aria-label={t("copy")}>
+                  <Button variant="outline" size="icon" className="press h-8 w-8 shrink-0" onClick={() => copy(webhookUrl, t("webhookUrl"))} aria-label={t("copy")}>
                     <Copy className="h-3.5 w-3.5" />
                   </Button>
                 </TooltipTrigger>
@@ -146,23 +225,23 @@ function IntegrationsSection() {
               </Tooltip>
             </div>
             <div className="mt-2.5 flex items-center gap-2">
-              <p className="text-[12px] text-muted-foreground shrink-0">{t("webhookTokenLabel")}:</p>
-              <code className="flex-1 min-w-0 truncate rounded-md bg-muted/70 border border-border px-2.5 py-1.5 text-[11.5px] font-mono" dir="ltr">
+              <p className="shrink-0 text-[12px] text-muted-foreground">{t("webhookTokenLabel")}:</p>
+              <code className="min-w-0 flex-1 truncate rounded-md border border-border bg-muted/70 px-2.5 py-1.5 font-mono text-[11.5px]" dir="ltr">
                 {revealed ? token : `${token.slice(0, 8)}${"•".repeat(20)}`}
               </code>
-              <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => setRevealed((r) => !r)} aria-label={revealed ? t("hide") : t("reveal")}>
+              <Button variant="ghost" size="icon" className="press h-8 w-8 shrink-0" onClick={() => setRevealed((r) => !r)} aria-label={revealed ? t("hide") : t("reveal")}>
                 {revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               </Button>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-8 gap-1.5 text-[12px] shrink-0" disabled={rotating}>
+                  <Button variant="outline" size="sm" className="press h-8 shrink-0 gap-1.5 text-[12px]" disabled={rotating}>
                     {rotating ? <InlineSpinner className="h-3.5 w-3.5" /> : <RefreshCcw className="h-3.5 w-3.5" />}
                     {t("rotate")}
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle className="text-[15px]">{t("rotateConfirmTitle")}</AlertDialogTitle>
+                    <AlertDialogTitle className="tracking-display text-[15px]">{t("rotateConfirmTitle")}</AlertDialogTitle>
                     <AlertDialogDescription className="text-[12.5px]">{t("rotateConfirmBody")}</AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
@@ -175,14 +254,14 @@ function IntegrationsSection() {
 
             {/* Recipe */}
             <div className="mt-3">
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground font-medium">{t("webhookRecipeTitle")}</p>
-                <Button variant="ghost" size="sm" className="h-7 gap-1 text-[11.5px]" onClick={() => copy(recipe, "curl")}>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <p className="font-medium uppercase tracking-wide text-[11.5px] text-muted-foreground">{t("webhookRecipeTitle")}</p>
+                <Button variant="ghost" size="sm" className="press h-7 gap-1 text-[11.5px]" onClick={() => copy(recipe, "curl")}>
                   <Copy className="h-3 w-3" /> {t("copy")}
                 </Button>
               </div>
-              <pre className="rounded-md bg-muted/70 border border-border p-3 text-[11px] font-mono leading-relaxed overflow-x-auto nexora-scroll" dir="ltr">{recipe}</pre>
-              <p className="text-[11px] text-muted-foreground mt-2 leading-relaxed">
+              <pre className="nexora-scroll overflow-x-auto rounded-md border border-border bg-muted/70 p-3 font-mono text-[11px] leading-relaxed" dir="ltr">{recipe}</pre>
+              <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
                 {t("automationNote")}
               </p>
             </div>
@@ -215,118 +294,149 @@ export function SettingsView() {
   }, []);
 
   return (
-    <div className="p-4 md:p-6 max-w-[900px] space-y-6">
+    <Stagger as="div" className="space-y-6 p-4 md:p-6 max-w-[900px]" step={0.05}>
       {/* Profile & session */}
-      <section className="rounded-xl border border-border bg-card p-4">
-        <SectionTitle title={t("session")} />
-        <div className="mt-4 flex items-center gap-3">
-          {user && <UserAvatar name={user.name} hue={user.hue} size={40} />}
-          <div className="flex-1 min-w-0">
-            <p className="text-[14px] font-medium">{user?.name}</p>
-            <p className="text-[12px] text-muted-foreground">{user?.email} · {user?.title}</p>
+      <StaggerItem as="div">
+        <section className="surface-card rounded-xl bg-card p-4" aria-label={t("session")}>
+          <SectionTitle eyebrow={lt(L.eyebrowProfile, lang)} title={t("session")} />
+          <div className="mt-4 flex items-center gap-3.5">
+            {user && (
+              <span className="rounded-full ring-2 ring-card">
+                <UserAvatar name={user.name} hue={user.hue} size={44} />
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="tracking-display truncate text-[14.5px] font-semibold">{user?.name}</p>
+              <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] text-muted-foreground">
+                <span className="truncate">{user?.email}</span>
+                {user?.email && <CopyMorphButton value={user.email} label={lt(L.copyEmail, lang)} />}
+              </p>
+              {user?.title && (
+                <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
+                  {lt(L.title, lang)}: {user.title}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
-        <div className="mt-4 flex items-center gap-2 flex-wrap">
-          <User className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className="text-[12px] text-muted-foreground">{t("switchPartner")}:</span>
-          {partners.map((p) => (
-            <Button
-              key={p.id}
-              variant={p.id === user?.id ? "secondary" : "outline"}
-              size="sm"
-              className="h-7 text-[12px]"
-              disabled={p.id === user?.id}
-              onClick={async () => {
-                const d = await api<{ user: never }>("/api/session", { method: "POST", json: { userId: p.id } });
-                setSession(d.user, partners);
-                toast({ title: t("switchPartner"), description: p.name });
-                window.dispatchEvent(new Event("nexora:refresh"));
-              }}
-            >
-              <UserAvatar name={p.name} hue={p.hue} size={16} /> {p.name}
-            </Button>
-          ))}
-        </div>
-      </section>
+          <div className="mt-4 flex items-center gap-2 flex-wrap">
+            <User className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+            <span className="text-[12px] text-muted-foreground">{t("switchPartner")}:</span>
+            {partners.map((p) => (
+              <Button
+                key={p.id}
+                variant={p.id === user?.id ? "secondary" : "outline"}
+                size="sm"
+                className="press h-7 text-[12px]"
+                disabled={p.id === user?.id}
+                onClick={async () => {
+                  const d = await api<{ user: never }>("/api/session", { method: "POST", json: { userId: p.id } });
+                  setSession(d.user, partners);
+                  toast({ title: t("switchPartner"), description: p.name });
+                  window.dispatchEvent(new Event("nexora:refresh"));
+                }}
+              >
+                <UserAvatar name={p.name} hue={p.hue} size={16} /> {p.name}
+              </Button>
+            ))}
+          </div>
+        </section>
+      </StaggerItem>
 
-      {/* Appearance & language */}
-      <section className="rounded-xl border border-border bg-card p-4">
-        <SectionTitle title={t("appearance")} />
-        <div className="mt-4 grid sm:grid-cols-2 gap-4">
-          <div className="flex items-center gap-3">
-            <Moon className="h-4 w-4 text-muted-foreground" />
-            <div className="flex-1">
-              <p className="text-[13px] font-medium">{t("theme")}</p>
-              <p className="text-[11.5px] text-muted-foreground">{t("themeDarkHint")}</p>
+      {/* Appearance & language — segmented controls with layoutId pill */}
+      <StaggerItem as="div">
+        <section className="surface-card rounded-xl bg-card p-4" aria-label={t("appearance")}>
+          <SectionTitle eyebrow={lt(L.eyebrowPreferences, lang)} title={t("appearance")} />
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="flex items-center gap-3">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted" aria-hidden>
+                <Moon className="h-4 w-4 text-muted-foreground" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-medium">{t("theme")}</p>
+                <p className="text-[11.5px] text-muted-foreground">{t("themeDarkHint")}</p>
+              </div>
+              <Segmented
+                value={(theme ?? "system") as "light" | "dark" | "system"}
+                onChange={(v) => setTheme(v)}
+                options={[
+                  { value: "light", label: t("themeLight"), icon: Sun },
+                  { value: "dark", label: t("themeDark"), icon: Moon },
+                  { value: "system", label: lt(L.themeSystem, lang), icon: Monitor },
+                ]}
+              />
             </div>
-            <Select value={theme} onValueChange={(v) => setTheme(v)}>
-              <SelectTrigger className="h-8 w-[100px] text-[12px]"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="light">{t("themeLight")}</SelectItem>
-                <SelectItem value="dark">{t("themeDark")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-center gap-3">
-            <Languages className="h-4 w-4 text-muted-foreground" />
-            <div className="flex-1">
-              <p className="text-[13px] font-medium">{t("language")}</p>
-              <p className="text-[11.5px] text-muted-foreground">{t("languageDirectionNote")}</p>
+            <div className="flex items-center gap-3">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted" aria-hidden>
+                <Languages className="h-4 w-4 text-muted-foreground" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-medium">{t("language")}</p>
+                <p className="text-[11.5px] text-muted-foreground">{t("languageDirectionNote")}</p>
+              </div>
+              <Segmented
+                value={lang}
+                onChange={(v) => setLang(v as Lang)}
+                options={[
+                  { value: "en", label: langMeta.en.label },
+                  { value: "ar", label: langMeta.ar.label },
+                ]}
+              />
             </div>
-            <Select value={lang} onValueChange={(v) => setLang(v as "en" | "ar")}>
-              <SelectTrigger className="h-8 w-[100px] text-[12px]"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="en">{langMeta.en.label}</SelectItem>
-                <SelectItem value="ar">{langMeta.ar.label}</SelectItem>
-              </SelectContent>
-            </Select>
           </div>
-        </div>
-      </section>
+        </section>
+      </StaggerItem>
 
       {/* Integrations — feed the pipeline from anywhere */}
-      <IntegrationsSection />
+      <StaggerItem as="div">
+        <IntegrationsSection />
+      </StaggerItem>
 
       {/* Data policies */}
-      <section className="rounded-xl border border-border bg-card p-4">
-        <SectionTitle title={t("dataPolicies")} />
-        <div className="mt-3 flex gap-2.5 rounded-md bg-muted/60 border border-border px-3 py-2.5">
-          <Database className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-          <p className="text-[12.5px] text-muted-foreground leading-relaxed">{t("retentionNote")}</p>
-        </div>
-        <ul className="mt-3 space-y-1.5 text-[12.5px] text-muted-foreground list-disc ps-5">
-          <li>{t("policyPrivateRecords")}</li>
-          <li>{t("policyLedgerAppendOnly")}</li>
-          <li>{t("policyAiUnverified")}</li>
-          <li>{t("policyAuditTrail")}</li>
-        </ul>
-      </section>
+      <StaggerItem as="div">
+        <section className="surface-card rounded-xl bg-card p-4" aria-label={t("dataPolicies")}>
+          <SectionTitle eyebrow={lt(L.eyebrowData, lang)} title={t("dataPolicies")} />
+          <div className="mt-3 flex gap-2.5 rounded-md border border-border bg-muted/60 px-3 py-2.5">
+            <Database className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+            <p className="text-[12.5px] leading-relaxed text-muted-foreground">{t("retentionNote")}</p>
+          </div>
+          <ul className="mt-3 list-disc space-y-1.5 ps-5 text-[12.5px] text-muted-foreground">
+            <li>{t("policyPrivateRecords")}</li>
+            <li>{t("policyLedgerAppendOnly")}</li>
+            <li>{t("policyAiUnverified")}</li>
+            <li>{t("policyAuditTrail")}</li>
+          </ul>
+        </section>
+      </StaggerItem>
 
       {/* Audit trail */}
-      <section className="rounded-xl border border-border bg-card p-4">
-        <SectionTitle title={t("auditTrail")} sub={t("auditSub")} />
-        <div className="mt-4 max-h-72 overflow-y-auto nexora-scroll rounded-md border border-border divide-y divide-border">
-          {loading && <div className="p-3"><LoadingRows rows={4} /></div>}
-          {entries?.length === 0 && !loading && !auditError && (
-            <p className="text-[12.5px] text-muted-foreground text-center py-6">{t("noAuditEntries")}</p>
-          )}
-          {auditError && !loading && (
-            <p role="alert" className="text-[12.5px] text-destructive text-center py-6">{t("auditFetchFailed")}</p>
-          )}
-          {entries?.slice(0, 50).map((e) => (
-            <div key={e.id} className="flex items-center gap-2.5 px-3 py-2">
-              <ScrollText className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-              <UserAvatar name={e.user.name} hue={e.user.hue} size={18} />
-              <span className="text-[12.5px] font-medium">{e.user.name.split(" ")[0]}</span>
-              <span className="text-[12.5px] text-muted-foreground font-mono">{e.action}</span>
-              <span className="text-[11px] text-muted-foreground/70 truncate flex-1">{e.entity}</span>
-              <span className="text-[11px] text-muted-foreground font-tnum shrink-0">
-                {new Date(e.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "short", timeStyle: "short" })}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
-    </div>
+      <StaggerItem as="div">
+        <section className="surface-card rounded-xl bg-card p-4" aria-label={t("auditTrail")}>
+          <SectionTitle eyebrow={lt(L.eyebrowAudit, lang)} title={t("auditTrail")} sub={t("auditSub")} />
+          <div className="nexora-scroll mt-4 max-h-72 overflow-y-auto rounded-md border border-border">
+            {loading && <div className="p-3"><LoadingRows rows={4} /></div>}
+            {entries?.length === 0 && !loading && !auditError && (
+              <p className="py-6 text-center text-[12.5px] text-muted-foreground">{t("noAuditEntries")}</p>
+            )}
+            {auditError && !loading && (
+              <p role="alert" className="py-6 text-center text-[12.5px] text-destructive">{t("auditFetchFailed")}</p>
+            )}
+            <ul className="divide-y divide-border">
+              {entries?.slice(0, 50).map((e) => (
+                <li key={e.id} className="flex items-center gap-2.5 px-3 py-2 transition-colors hover:bg-muted/40">
+                  <ScrollText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                  <UserAvatar name={e.user.name} hue={e.user.hue} size={18} />
+                  <span className="text-[12.5px] font-medium">{e.user.name.split(" ")[0]}</span>
+                  <Badge variant="outline" className="shrink-0 font-mono text-[10px] text-muted-foreground">{e.action}</Badge>
+                  <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground/70">{e.entity}</span>
+                  <time dateTime={e.createdAt} className="tnum shrink-0 text-[11px] text-muted-foreground">
+                    {new Date(e.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "short", timeStyle: "short" })}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      </StaggerItem>
+    </Stagger>
   );
 }
