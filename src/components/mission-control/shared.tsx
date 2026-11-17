@@ -181,7 +181,7 @@ export function SegmentedBar({
   const segments: { n: number; cls: string; title: string }[] = [
     { n: verified, cls: "bg-emerald-500", title: `Verified: ${verified}` },
     { n: implemented, cls: "bg-amber-500", title: `Implemented, unverified: ${implemented}` },
-    { n: progressing, cls: "bg-primary", title: `In progress: ${progressing}` },
+    { n: progressing, cls: "bg-muted-foreground/80", title: `In progress: ${progressing}` },
     { n: blocked, cls: "bg-red-500", title: `Blocked: ${blocked}` },
     { n: unknown, cls: "bg-border", title: `Unknown/not started: ${unknown}` },
   ];

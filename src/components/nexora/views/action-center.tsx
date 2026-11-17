@@ -20,7 +20,7 @@ import { Plus, ListChecks, CircleDashed, CheckCircle2, CheckSquare, Check, Clock
 /* ---------------- local bilingual strings (view-scoped) ---------------- */
 
 const L = {
-  headerEyebrow: { en: "Follow-through", ar: "المتابعة والإنجاز" },
+  headerEyebrow: { en: "Tasks & follow-ups", ar: "المهام والمتابعات" },
   doneWord: { en: "done", ar: "منجزة" },
   tasksWord: { en: "tasks", ar: "مهام" },
   completedRatio: { en: "Completion", ar: "الإنجاز" },
@@ -214,13 +214,13 @@ export function ActionCenterView() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
-      <header className="flex items-end justify-between gap-4 border-b border-border/70 pb-4">
+      <header className="flex items-start justify-between gap-4 border-b border-border/70 pb-4">
         <div className="min-w-0">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">{lt(L.headerEyebrow, lang)}</p>
           <h1 className=" tracking-tight mt-1.5 text-[28px] font-semibold leading-[1.05]">{t("actionCenter")}</h1>
           <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{t("followUps")}</p>
         </div>
-        <Button size="sm" className="press h-8 shrink-0 gap-1.5 text-[12.5px]" onClick={() => setDialogOpen(true)}>
+        <Button size="sm" className="press mt-1 h-8 shrink-0 gap-1.5 text-[12.5px]" onClick={() => setDialogOpen(true)}>
           <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newTask")}
         </Button>
       </header>

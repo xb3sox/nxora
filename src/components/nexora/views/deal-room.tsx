@@ -45,7 +45,7 @@ const LEDGER_TONES: Record<string, { chip: string; amount?: string }> = {
 /* ---------------- local bilingual strings (view-scoped) ---------------- */
 
 const L = {
-  bandEyebrow: { en: "Portfolio settlement", ar: "محفظة التسويات" },
+  bandEyebrow: { en: "Deal portfolio", ar: "محفظة الصفقات" },
   bandHint: {
     en: "Live commission positions across your deal portfolio.",
     ar: "مواقف العمولات الحية عبر محفظة صفقاتك.",
@@ -217,7 +217,7 @@ export function DealRoomView() {
     <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
       {/* Settlement band — the Deal Room header with flat KPI tiles */}
       <header>
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">{lt(L.bandEyebrow, lang)}</p>
             <h1 className="mt-1.5 text-[28px] font-semibold leading-[1.05] tracking-tight text-foreground">{t("dealRoom")}</h1>
@@ -225,7 +225,7 @@ export function DealRoomView() {
           </div>
           <Button
             size="sm"
-            className="press h-8 shrink-0 gap-1.5 text-[12.5px]"
+            className="press mt-1 h-8 shrink-0 gap-1.5 text-[12.5px]"
             onClick={() => setDialogOpen(true)}
           >
             <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newDeal")}
@@ -250,7 +250,7 @@ export function DealRoomView() {
                 {loading ? (
                   <span aria-hidden className="shimmer mt-2 block h-6 w-16 rounded-md" />
                 ) : (
-                  <p className="tnum mt-2 text-[24px] font-semibold leading-none text-foreground">
+                  <p className="tnum mt-2 text-[22px] font-semibold leading-none text-foreground">
                     <CountUp value={tile.value} locale={lang === "ar" ? "ar-SA" : "en-US"} />
                   </p>
                 )}
@@ -324,12 +324,12 @@ export function DealRoomView() {
                       <HeroMoney
                         cents={d.valueCents}
                         currency={d.currency}
-                        className="mt-1.5 text-[26px] text-foreground"
+                        className="mt-1.5 text-[22px] text-foreground"
                       />
                     </div>
                     {/* participants avatar stack */}
                     {d.participants.length > 0 && (
-                      <div className="flex shrink-0 items-center -space-x-2" aria-label={`${lt(L.participants, lang)}: ${d.participants.map((p) => p.user.name).join(", ")}`}>
+                      <div className="flex shrink-0 items-center -space-x-2 rtl:space-x-reverse" aria-label={`${lt(L.participants, lang)}: ${d.participants.map((p) => p.user.name).join(", ")}`}>
                         {d.participants.slice(0, 4).map((p) => (
                           <span key={p.userId} className="rounded-full ring-2 ring-card">
                             <UserAvatar name={p.user.name} hue={p.user.hue} size={24} />

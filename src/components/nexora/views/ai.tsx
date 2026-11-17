@@ -19,7 +19,7 @@ interface Turn {
 /* ---------------- local bilingual strings (view-scoped) ---------------- */
 
 const L = {
-  heroEyebrow: { en: "Quiet intelligence", ar: "ذكاء هادئ" },
+  heroEyebrow: { en: "AI assistant", ar: "المساعد الذكي" },
   standingBy: { en: "Standing by", ar: "جاهز" },
   thinking: { en: "Thinking…", ar: "يفكّر…" },
   capNetworkTitle: { en: "Map and match", ar: "الخرائط والمطابقة" },
@@ -199,7 +199,7 @@ export function AiView() {
   ];
 
   return (
-    <div className="flex flex-col h-[calc(100vh-7.5rem)] w-full max-w-4xl mx-auto p-4 md:p-6">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col p-4 md:p-6">
       <div className="flex items-center gap-4">
         <span
           className="grid size-11 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground ring-1 ring-inset ring-border"
@@ -230,7 +230,7 @@ export function AiView() {
           {history.length === 0 && (
           /* Quiet onboarding card — vertically centered in the transcript area */
           <div className="flex h-full min-h-[420px] items-center justify-center p-4">
-            <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-5">
+            <div className="w-full max-w-xl">
               <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{lt(L.capabilities, lang)}</p>
               <p className="mt-2.5 text-[13px] leading-relaxed text-muted-foreground">{t("aiIntro")}</p>
               <Stagger as="ul" className="mt-4 grid gap-2 sm:grid-cols-3">

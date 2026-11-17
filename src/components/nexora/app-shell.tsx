@@ -130,8 +130,8 @@ export function NexoraApp() {
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="min-h-screen flex flex-col bg-background">
-        <div className="flex flex-1">
+      <div className="flex h-dvh flex-col overflow-hidden bg-background">
+        <div className="flex min-h-0 flex-1">
           <Sidebar />
           <MainColumn>
             {view === "command" && <CommandCenterView />}
@@ -162,7 +162,7 @@ function Sidebar() {
   return (
     <aside
       data-testid="sidebar"
-      className="relative hidden md:flex md:w-[64px] lg:w-[232px] md:sticky md:top-0 md:h-screen shrink-0 flex-col border-e border-sidebar-border bg-sidebar text-sidebar-foreground"
+      className="relative hidden md:flex md:w-[64px] lg:w-[232px] shrink-0 flex-col border-e border-sidebar-border bg-sidebar text-sidebar-foreground"
     >
       <div className="flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4 lg:px-5">
         <NexoraMark className="h-7 w-7 shrink-0" />
@@ -259,11 +259,14 @@ function MainColumn({ children }: { children: React.ReactNode }) {
   const t = makeT(lang);
   const current = NAV_FLAT.find((n) => n.key === view);
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <TopBar title={current?.label[lang] ?? ""} />
       <MobileNav />
-      <main className="min-w-0 flex-1" aria-label={t("commandCenter")}>
-        <PageFade viewKey={view}>{children}</PageFade>
+      <main className="app-scroll min-h-0 min-w-0 flex-1 overflow-y-auto pb-24 md:pb-20" aria-label={t("commandCenter")}>
+        {/* The chat view fills the viewport height; other views scroll naturally. */}
+        <PageFade viewKey={view} className={view === "ai" ? "h-full min-h-0" : undefined}>
+          {children}
+        </PageFade>
       </main>
     </div>
   );
@@ -274,6 +277,13 @@ function MainColumn({ children }: { children: React.ReactNode }) {
 function MobileNav() {
   const { lang, view, setView } = useNexora();
   const safe = useMotionSafe();
+  const activeRef = React.useRef<HTMLButtonElement | null>(null);
+
+  // Keep the active pill visible in the horizontal scroller (no cut-off edges).
+  React.useEffect(() => {
+    activeRef.current?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [view]);
+
   return (
     <div className="sticky top-14 z-10 overflow-x-auto nexora-scroll border-b border-border/80 bg-card/75 backdrop-blur-md md:hidden">
       <div className="flex w-max gap-1.5 px-3 py-2">
@@ -283,6 +293,7 @@ function MobileNav() {
           return (
             <button
               key={item.key}
+              ref={active ? activeRef : undefined}
               onClick={() => setView(item.key)}
               aria-current={active ? "page" : undefined}
               className={cn(
@@ -962,7 +973,7 @@ function StickyFooter() {
   const builtFor: { en: string; ar: string } = { en: "Built for two partners", ar: "مبني لشريكين" };
   const tagline: { en: string; ar: string } = { en: "Connections. Intelligence. Opportunity.", ar: "الاتصال الذي يصنع الفرص" };
   return (
-    <footer className="mt-auto border-t border-border/80 bg-card/60">
+    <footer className="mt-auto shrink-0 border-t border-border/80 bg-card/60">
       <div className="flex h-10 items-center justify-between gap-4 px-4 pb-[env(safe-area-inset-bottom)] md:px-6">
         <div className="flex min-w-0 items-center gap-2">
           <NexoraMark className="h-4 w-4 shrink-0" />

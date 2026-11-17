@@ -214,7 +214,7 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
                   <p className="text-[12.5px] leading-relaxed text-muted-foreground">
                     {prod.name} — {prod.tagline}
                   </p>
-                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground/80">
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
                     {/* WHERE ARE WE, answered in the first line */}
                     <span className="font-medium text-foreground/80">
                       verified <span className="tabular-nums">{detail.dimensions.verification.percent}%</span>
@@ -416,7 +416,7 @@ function NextActionCard({
             <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" /> external
           </span>
         )}
-        <span className="ml-auto text-[10px] font-tnum tabular-nums text-muted-foreground">impact {action.impactScore}</span>
+        <span className="ms-auto text-[10px] font-tnum tabular-nums text-muted-foreground">impact {action.impactScore}</span>
       </div>
       <h4 className="pt-2 text-[13.5px] font-semibold leading-snug">{action.title}</h4>
       <p className="pt-1 text-[11.5px] italic leading-relaxed text-muted-foreground">{action.whyNow}</p>
@@ -582,7 +582,7 @@ function BlockerList({
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-muted-foreground">
                     <span>Owner: <span className="font-medium text-foreground/80">{b.ownerName}</span></span>
                     {b.milestoneName && <span>Milestone: <span className="font-medium text-foreground/80">{b.milestoneName}</span></span>}
-                    <span className="ml-auto flex gap-1.5">
+                    <span className="ms-auto flex gap-1.5">
                       {b.status === "OPEN" && !b.externalDependency && (
                         <Button size="sm" variant="outline" className="h-6 rounded px-2 text-[10.5px]" disabled={busy != null} onClick={() => onUpdate(b, "IN_PROGRESS")}>
                           {busy === b.key ? <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
@@ -785,7 +785,7 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
                   )}>{e.result}</span>
                   <span className="text-[11px] font-medium">{e.title}</span>
                   {e.status === "OUTDATED" && <span className="rounded bg-muted px-1 py-px text-[9px] font-semibold uppercase text-muted-foreground ring-1 ring-border">stale</span>}
-                  <span className="ml-auto text-[9.5px] text-muted-foreground/70">{e.environment} · {timeAgo(e.recordedAt)}{e.commit ? ` · ${e.commit}` : ""}</span>
+                  <span className="ms-auto text-[9.5px] text-muted-foreground/70">{e.environment} · {timeAgo(e.recordedAt)}{e.commit ? ` · ${e.commit}` : ""}</span>
                 </div>
                 <p className="pt-0.5 text-[10.5px] leading-relaxed text-muted-foreground">{e.whatWasChecked}</p>
                 {e.reference && <p className="pt-0.5 font-mono text-[9.5px] text-muted-foreground/70">{e.reference}</p>}

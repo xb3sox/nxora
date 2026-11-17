@@ -129,11 +129,7 @@
   }
   html {
     @apply font-sans;
-    scrollbar-width: thin;
     scrollbar-color: color-mix(in oklab, var(--foreground) 18%, transparent) transparent;
-    /* Reserve the vertical scrollbar gutter so opening a dropdown, select or
-       dialog never shifts the layout horizontally (the reported "page jump"). */
-    scrollbar-gutter: stable;
   }
   ::-webkit-scrollbar {
     width: 8px;
@@ -189,6 +185,16 @@
   .nexora-scroll {
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
+  }
+  /* The app shell's main scroll container. The gutter is always reserved so
+     switching between short and tall views never shifts the content column,
+     and dialogs/dropdowns can't shift it either (the window itself never
+     scrolls — the body scroll-lock has nothing to compensate). */
+  .app-scroll {
+    scrollbar-width: thin;
+    scrollbar-gutter: stable;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 18%, transparent) transparent;
+    overscroll-behavior: contain;
   }
   .nexora-scroll::-webkit-scrollbar {
     width: 6px;

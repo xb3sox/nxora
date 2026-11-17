@@ -452,14 +452,6 @@ export function InboxView() {
               </div>
             )}
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="press h-8 shrink-0 gap-1.5 text-[12.5px]"
-            onClick={() => useNexora.getState().setCapture(true)}
-          >
-            <PenLine className="h-3.5 w-3.5" aria-hidden /> {t("quickCapture")}
-          </Button>
         </div>
         <div className="hairline mt-4" />
       </header>
