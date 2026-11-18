@@ -9,8 +9,119 @@ import { formatMoney } from "@/lib/money";
 import { useNexora } from "@/lib/store";
 import { SPRINGS, useMotionSafe } from "@/lib/motion";
 import { CountUp, ProgressRing, Shimmer } from "./motion-primitives";
-import { AlertTriangle, Inbox as InboxIcon, Loader2, RotateCcw } from "lucide-react";
+import {
+  AlertTriangle, Bot, FileText, Inbox as InboxIcon, Loader2, Mail, Mic,
+  RotateCcw, Send, MessageCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+
+/* =====================================================================
+   CHANNEL SYSTEM — single source of truth for capture channels.
+   Every view (Inbox rows, Command Center captures, Quick Capture) renders
+   channels through this map: one icon, one label, one accent per channel.
+   ===================================================================== */
+
+export type ChannelKey = "MANUAL" | "WHATSAPP" | "TELEGRAM" | "VOICE" | "EMAIL" | "DOCUMENT";
+
+interface ChannelSpec {
+  icon: React.ComponentType<{ className?: string }>;
+  label: { en: string; ar: string };
+  /** Row accent bar + tile tint (token-based, light/dark safe). */
+  accent: string;
+  tile: string;
+  text: string;
+}
+
+const CHANNELS: Record<ChannelKey, ChannelSpec> = {
+  WHATSAPP: {
+    icon: MessageCircle,
+    label: { en: "WhatsApp", ar: "واتساب" },
+    accent: "bg-emerald-600",
+    tile: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
+    text: "text-emerald-700 dark:text-emerald-400",
+  },
+  TELEGRAM: {
+    icon: Send,
+    label: { en: "Telegram", ar: "تيليجرام" },
+    accent: "bg-sky-600",
+    tile: "bg-sky-600/10 text-sky-700 dark:text-sky-400",
+    text: "text-sky-700 dark:text-sky-400",
+  },
+  VOICE: {
+    icon: Mic,
+    label: { en: "Voice note", ar: "رسالة صوتية" },
+    accent: "bg-amber-500",
+    tile: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+    text: "text-amber-700 dark:text-amber-400",
+  },
+  EMAIL: {
+    icon: Mail,
+    label: { en: "Email", ar: "بريد إلكتروني" },
+    accent: "bg-violet-500",
+    tile: "bg-violet-500/10 text-violet-700 dark:text-violet-400",
+    text: "text-violet-700 dark:text-violet-400",
+  },
+  DOCUMENT: {
+    icon: FileText,
+    label: { en: "Document", ar: "مستند" },
+    accent: "bg-primary",
+    tile: "bg-primary/10 text-primary",
+    text: "text-primary",
+  },
+  MANUAL: {
+    icon: Bot,
+    label: { en: "Manual", ar: "إدخال يدوي" },
+    accent: "bg-muted-foreground/50",
+    tile: "bg-muted text-muted-foreground",
+    text: "text-muted-foreground",
+  },
+};
+
+export function channelSpec(channel: string): ChannelSpec {
+  return CHANNELS[channel as ChannelKey] ?? CHANNELS.MANUAL;
+}
+
+/** Channel tile — the single visual identity per channel (icon + tint). */
+export function ChannelTile({ channel, size = 32, className }: { channel: string; size?: number; className?: string }) {
+  const spec = channelSpec(channel);
+  const Icon = spec.icon;
+  return (
+    <span
+      aria-hidden
+      style={{ width: size, height: size }}
+      className={cn("grid shrink-0 place-items-center rounded-lg", spec.tile, className)}
+    >
+      <Icon className="h-4 w-4" />
+    </span>
+  );
+}
+
+/* =====================================================================
+   Time + identity helpers — one implementation, one set of thresholds.
+   ===================================================================== */
+
+/** Deterministic avatar hue from a name (0–359). */
+export function hueFromString(name: string): number {
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) % 360;
+  return hash;
+}
+
+/**
+ * Relative time, locale-aware, consistent thresholds everywhere:
+ * moments → minutes → hours → days → full date after 30 days.
+ */
+export function relativeTime(date: string | Date, lang: "en" | "ar"): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  const diff = Date.now() - d.getTime();
+  const rtf = new Intl.RelativeTimeFormat(lang === "ar" ? "ar-SA" : "en", { numeric: "auto" });
+  const min = 60_000, hour = 3_600_000, day = 86_400_000;
+  if (diff < min) return lang === "ar" ? "الآن" : "just now";
+  if (diff < hour) return rtf.format(-Math.floor(diff / min), "minute");
+  if (diff < day) return rtf.format(-Math.floor(diff / hour), "hour");
+  if (diff < 30 * day) return rtf.format(-Math.floor(diff / day), "day");
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar-SA" : "en", { day: "numeric", month: "short", year: "numeric" }).format(d);
+}
 
 /* ---------- Money (tabular numerals, hierarchical currency styling) ---------- */
 export function Money({ cents, currency, className }: { cents: number; currency?: string; className?: string }) {
@@ -73,6 +184,8 @@ const statusStyles: Record<string, string> = {
   VERIFIED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
   DISPUTED: "bg-destructive/10 text-destructive border-destructive/20",
   OUTDATED: "bg-muted text-muted-foreground border-border",
+  ACCEPTED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
+  DISMISSED: "bg-muted text-muted-foreground border-border",
 };
 
 const priorityStyles: Record<string, string> = {
@@ -172,12 +285,6 @@ export function PriorityBadge({ priority, className }: { priority: string; class
   );
 }
 
-/** Bilingual label for any workflow enum — for filters, titles and lists. */
-export function useEnumLabels() {
-  const { lang } = useNexora();
-  return (map: Record<string, { en: string; ar: string }>, value: string) => map[value]?.[lang] ?? value;
-}
-
 export { statusLabels, priorityLabels };
 
 export function VisibilityBadge({ visibility, label }: { visibility: "PRIVATE" | "SHARED" | string; label: string }) {
@@ -204,10 +311,12 @@ export function OriginBadge({ origin, label }: { origin: string; label: string }
   );
 }
 
-/* ---------- Score ring for matches (spring-drawn, mono tabular number) ---------- */
+/* ---------- Score ring for matches (spring-drawn, token colors) ---------- */
 export function ScoreRing({ score, size = 52 }: { score: number; size?: number }) {
   const { lang } = useNexora();
-  const color = score >= 70 ? "#059669" : score >= 45 ? "#d97706" : "var(--muted-foreground)";
+  // Semantic match tones defined in globals.css (--match-strong/-medium/-weak);
+  // no raw hex values in component code.
+  const color = score >= 70 ? "var(--match-strong)" : score >= 45 ? "var(--match-medium)" : "var(--match-weak)";
   return (
     <ProgressRing
       value={score}
@@ -220,6 +329,35 @@ export function ScoreRing({ score, size = 52 }: { score: number; size?: number }
         {score}
       </span>
     </ProgressRing>
+  );
+}
+
+/* =====================================================================
+   Page header — the ONE standard view header (eyebrow + title + sub + action).
+   Views render this instead of hand-rolled h1 blocks.
+   ===================================================================== */
+export function ViewHeader({
+  eyebrow,
+  title,
+  sub,
+  action,
+}: {
+  eyebrow?: string;
+  title: string;
+  sub?: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <header className="animate-fade-in flex flex-wrap items-end justify-between gap-3 pb-1 pt-2">
+      <div className="min-w-0">
+        {eyebrow && (
+          <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>
+        )}
+        <h1 className="truncate text-[22px] font-semibold tracking-tight">{title}</h1>
+        {sub && <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">{sub}</p>}
+      </div>
+      {action != null && <div className="shrink-0">{action}</div>}
+    </header>
   );
 }
 
@@ -238,17 +376,12 @@ export function SectionTitle({
   className?: string;
 }) {
   return (
-    <div className={cn("border-b border-border/70 pb-3", className)}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          {eyebrow && (
-            <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>
-          )}
-          <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
-          {sub && <p className="mt-0.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{sub}</p>}
-        </div>
-        {action != null && <div className="shrink-0">{action}</div>}
+    <div className={cn("flex items-center justify-between gap-3", className)}>
+      <div className="min-w-0">
+        <h2 className="text-[14.5px] font-semibold tracking-tight">{title}</h2>
+        {sub && <p className="mt-0.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{sub}</p>}
       </div>
+      {action != null && <div className="shrink-0">{action}</div>}
     </div>
   );
 }
@@ -324,24 +457,15 @@ export function ErrorState({
 }
 
 /* ---------- Stat tile ---------- */
-const TILE_TONES = ["blue", "teal", "amber"] as const;
-type TileTone = "blue" | "teal" | "amber" | "violet";
+type TileTone = "neutral" | "positive" | "attention" | "contrast";
 
 /** Flat, light tinted chips — standard status-chip pattern, no gradients. */
 const tileIconTones: Record<TileTone, string> = {
-  blue: "bg-primary/10 text-primary",
-  teal: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
-  amber: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
-  violet: "bg-secondary text-secondary-foreground ring-1 ring-inset ring-foreground/10",
+  neutral: "bg-primary/10 text-primary",
+  positive: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
+  attention: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  contrast: "bg-secondary text-secondary-foreground ring-1 ring-inset ring-foreground/10",
 };
-
-/** Deterministic tone from the label. */
-function tileToneFor(label: string, tone?: TileTone): TileTone {
-  if (tone) return tone;
-  let hash = 0;
-  for (let i = 0; i < label.length; i += 1) hash = (hash * 31 + label.charCodeAt(i)) >>> 0;
-  return TILE_TONES[hash % TILE_TONES.length];
-}
 
 export function StatTile({
   label,
@@ -350,7 +474,7 @@ export function StatTile({
   onClick,
   icon: Icon,
   loading,
-  tone,
+  tone = "neutral",
   sparkline,
 }: {
   label: string;
@@ -359,31 +483,19 @@ export function StatTile({
   onClick?: () => void;
   icon?: React.ComponentType<{ className?: string }>;
   loading?: boolean;
-  /** Explicit brand tone for the icon chip; defaults to a hash of the label. */
+  /** Explicit semantic tone for the icon chip. */
   tone?: TileTone;
   /** Optional bottom slot (e.g. a tiny sparkline). */
   sparkline?: React.ReactNode;
 }) {
   const { lang } = useNexora();
-  const toneClasses = tileIconTones[tileToneFor(label, tone)];
-  return (
-    <button
-      onClick={onClick}
-      className={cn(
-        "group text-start rounded-xl border border-border bg-card p-4 transition-colors duration-150",
-        onClick &&
-          "cursor-pointer hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-      )}
-    >
+  const toneClasses = tileIconTones[tone];
+  const content = (
+    <>
       <div className="flex items-center justify-between gap-2">
         <p className="text-[12px] font-medium text-muted-foreground">{label}</p>
         {Icon && (
-          <span
-            className={cn(
-              "grid size-8 shrink-0 place-items-center rounded-lg",
-              toneClasses
-            )}
-          >
+          <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", toneClasses)}>
             <Icon className="h-3.5 w-3.5" aria-hidden />
           </span>
         )}
@@ -397,37 +509,81 @@ export function StatTile({
       )}
       {hint && <p className="mt-1 text-[11.5px] text-muted-foreground">{hint}</p>}
       {sparkline != null && <div className="mt-2">{sparkline}</div>}
+    </>
+  );
+  // A static tile renders as a div — never a focusable no-op button.
+  if (!onClick) {
+    return <div className="rounded-xl border border-border bg-card p-4">{content}</div>;
+  }
+  return (
+    <button
+      onClick={onClick}
+      className="group text-start rounded-xl border border-border bg-card p-4 transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+    >
+      {content}
     </button>
   );
 }
 
-/* ---------- Accessible segmented control (lightweight shadcn Tabs pattern) ---------- */
+/* ---------- Accessible segmented control (radiogroup semantics) ---------- */
 export function Segmented<T extends string>({
   value,
   onChange,
   options,
   className,
+  ariaLabel,
 }: {
   value: T;
   onChange: (v: T) => void;
-  options: Array<{ value: T; label: string; icon?: React.ComponentType<{ className?: string }> }>;
+  options: Array<{ value: T; label: string; icon?: React.ComponentType<{ className?: string }>; count?: number }>;
   className?: string;
+  ariaLabel?: string;
 }) {
   const layoutId = React.useId();
   const safe = useMotionSafe();
+  const refs = React.useRef<Array<HTMLButtonElement | null>>([]);
+
+  // Radiogroup keyboard model: arrows move in visual order (RTL-aware),
+  // Home/End jump to first/last. Selection follows focus.
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const delta = e.key === "ArrowDown" || (document.documentElement.dir === "rtl" ? e.key === "ArrowLeft" : e.key === "ArrowRight") ? 1
+      : e.key === "ArrowUp" || (document.documentElement.dir === "rtl" ? e.key === "ArrowRight" : e.key === "ArrowLeft") ? -1
+      : null;
+    let next: number | null = null;
+    if (delta !== null) {
+      e.preventDefault();
+      next = (options.findIndex((o) => o.value === value) + delta + options.length) % options.length;
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      next = 0;
+    } else if (e.key === "End") {
+      e.preventDefault();
+      next = options.length - 1;
+    }
+    if (next !== null) {
+      onChange(options[next].value);
+      refs.current[next]?.focus();
+    }
+  };
+
   return (
     <div
-      role="tablist"
+      role="radiogroup"
+      aria-label={ariaLabel}
+      onKeyDown={onKeyDown}
       className={cn("inline-flex items-center gap-0.5 rounded-lg border border-border bg-muted/60 p-0.5 max-w-full overflow-x-auto nexora-scroll", className)}
     >
-      {options.map((opt) => {
+      {options.map((opt, i) => {
         const Icon = opt.icon;
         const active = value === opt.value;
         return (
           <button
             key={opt.value}
-            role="tab"
-            aria-selected={active}
+            ref={(el) => { refs.current[i] = el; }}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            tabIndex={active ? 0 : -1}
             onClick={() => onChange(opt.value)}
             className={cn(
               "relative flex items-center gap-1.5 rounded-md px-3 h-7 text-[12.5px] font-medium transition-colors",
@@ -447,6 +603,11 @@ export function Segmented<T extends string>({
             <span className="relative z-10 flex items-center gap-1.5">
               {Icon && <Icon className={cn("h-3.5 w-3.5", active ? "text-primary" : "opacity-70")} aria-hidden />}
               {opt.label}
+              {opt.count !== undefined && (
+                <span className={cn("tnum rounded-full px-1.5 text-[10.5px] font-semibold", active ? "bg-primary/10 text-primary" : "bg-muted-foreground/10 text-muted-foreground")}>
+                  {opt.count}
+                </span>
+              )}
             </span>
           </button>
         );

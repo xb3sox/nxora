@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireUser, canSee, orgPartnerIds, handleError } from '@/lib/session'
+import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { recomputeMatches } from '@/lib/match-service'
 import { scoreOpposites, nextAction, type Criterion } from '@/lib/matching'
 
 /**
@@ -9,7 +10,8 @@ import { scoreOpposites, nextAction, type Criterion } from '@/lib/matching'
  * Rules operate on structured fields only. Every match is explainable:
  * score, matched criteria, missing information and a recommended next action.
  * Never presented as a confirmed business fact — status stays SUGGESTED.
- * Engine implementation lives in src/lib/matching.ts (shared with /api/dashboard).
+ * Engine implementation lives in src/lib/matching.ts (shared with /api/dashboard);
+ * persistence + refresh logic in src/lib/match-service.ts.
  */
 
 /** GET /api/matches — compute (and persist) explainable matches across visible OPEN opportunities. */
@@ -17,6 +19,8 @@ export async function GET(req: NextRequest) {
   try {
     const user = await requireUser(req)
     const partners = await orgPartnerIds()
+
+    await recomputeMatches(user.id)
 
     const opps = (await db.opportunity.findMany({
       where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
@@ -44,33 +48,27 @@ export async function GET(req: NextRequest) {
     }
     results.sort((x, y) => y.score - x.score)
 
-    // Persist suggestions (upsert, never overwrite user decisions)
-    for (const r of results.slice(0, 12)) {
-      const [aId, bId] = [r.a.id, r.b.id].sort()
-      const existing = await db.match.findUnique({
-        where: { opportunityAId_opportunityBId: { opportunityAId: aId, opportunityBId: bId } },
-      })
-      if (!existing || existing.status === 'SUGGESTED') {
-        await db.match.upsert({
-          where: { opportunityAId_opportunityBId: { opportunityAId: aId, opportunityBId: bId } },
-          create: { opportunityAId: aId, opportunityBId: bId, score: r.score, reasons: JSON.stringify(r.reasons), missing: JSON.stringify(r.missing) },
-          update: { score: r.score, reasons: JSON.stringify(r.reasons), missing: JSON.stringify(r.missing), computedAt: new Date() },
-        })
-      }
-    }
-
-    return NextResponse.json({ matches: results, engine: 'deterministic-rules-v1' })
+    return NextResponse.json({ matches: results.slice(0, 24), engine: 'deterministic-rules-v2' })
   } catch (e) { return handleError(e) }
 }
 
-/** POST /api/matches — record user decision on a suggested pair. */
+/** POST /api/matches — record user decision on a suggested pair (both opportunities must be visible). */
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
+    const partners = await orgPartnerIds()
     const { opportunityAId, opportunityBId, status } = await req.json()
     if (!['ACCEPTED', 'DISMISSED', 'SUGGESTED'].includes(status)) {
       return NextResponse.json({ error: 'Invalid status' }, { status: 400 })
     }
+    // Ownership boundary: a decision may only be recorded for pairs the user
+    // can actually see. Prevents blind state corruption on arbitrary ids.
+    const pair = await db.opportunity.findMany({
+      where: { id: { in: [opportunityAId, opportunityBId] } },
+    })
+    const visible = pair.filter(o => canSee(o, user.id, partners))
+    if (pair.length !== 2 || visible.length !== 2) throw new HttpError(404, 'Matched opportunities not found')
+
     const [aId, bId] = [opportunityAId, opportunityBId].sort()
     const match = await db.match.upsert({
       where: { opportunityAId_opportunityBId: { opportunityAId: aId, opportunityBId: bId } },

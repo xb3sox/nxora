@@ -105,3 +105,50 @@ Also fixed earlier in this session (context for completeness): session cookie no
 - Fixed in this pass: money fraction formatting (see SWOT); test capture removed afterwards (demo state pristine, 6 seeded inbox items remain).
 
 **Known remaining limitations (unchanged, documented):** automated test suite/CI (out of authorized scope in this environment), production build proof (sandbox restriction), human sign-offs for auth hardening and external credentials (WhatsApp Cloud API, ASR) — tracked in Mission Control blockers and docs/PROGRESS.md.
+
+## Session addendum — 2026-11-18 (world-class product transformation)
+
+**Method:** three parallel audit agents (core views / secondary views / API+data+security) + VLM visual critique of the running app, followed by root-cause fixes ranked P0→P2. Evidence screenshots: `tool-results/trans-01…14-*.png`.
+
+### P0 — Core value engine (was broken, now live)
+- **Matching engine dead path FIXED:** `GET /api/matches` was never called by anything; suggested matches came only from seed rows with a fabricated `score: 100`. New `src/lib/match-service.ts` (`recomputeMatches`) now runs on every opportunity create **and** update (`POST/PATCH /api/opportunities*`), prunes stale SUGGESTED rows (scoped to the user's visible pairs, user decisions never overwritten), and upserts honest engine scores. Fabricated seed rows replaced by real engine output (27 qualifying pairs for Ibrahem); verified end-to-end: opportunity created from an Inbox draft → 4 live engine matches persisted within the same request cycle.
+- **Category gate:** BUYER↔BUYER (and any non-complementary deal-side pair) can no longer surface as a "strong match" — structurally incompatible pairs are capped below the 40-point threshold.
+- **Match queue uncapped:** dashboard take 3→10, Command Center renders the whole queue (was `slice(0,4)` with a "Review matches" button that navigated to a view containing zero matches — match #5+ was unreachable in the entire app).
+- **Match decisions hardened:** optimistic accept/dismiss with revert + toast on failure (was an unhandled rejection), silent background refresh (was double-fetch + full-page skeleton), ownership check on `POST /api/matches` (was blind state corruption on arbitrary ids).
+- **Opportunity lifecycle actionable:** status transitions (owner-only Select in the detail sheet, Open→Matched→Negotiating→Won/Lost), edit dialog (prefilled PATCH), sort control (Recent/Budget/Priority), status legend is now a real filter, infinite-spinner bug on detail fetch failure fixed (ErrorState + retry).
+- **Inbox count bug FIXED:** "New" tab badge counted NEW+PROCESSING while the list filtered strict NEW (badge could say 5, list show 4). Filter now matches count; the triple counting layer (header sentence + tab badges + channel chips) collapsed to one.
+- **Capture→opportunity bridge (the product's core loop):** raw-JSON extraction panel replaced by a structured draft card (summary / person / opportunity signals / suggested follow-ups, confidence) with inline Verify/Dispute and **Create opportunity from draft** → prefilled New-opportunity dialog. Verified in-browser end-to-end.
+- **Cross-view record focus:** clicking a capture/deal/opportunity row on Command Center now opens THAT record's sheet in the target view (was: blind navigation to the parent list).
+
+### P0 — Security (fail-closed)
+- Session secret: production now refuses to run on the fallback secret (`NODE_ENV=production` + no `NEXORA_SESSION_SECRET` → hard error). Dev unchanged.
+- Evidence PATCH IDOR closed (subject-visibility check — the read model was filtered, the write model wasn't).
+- `POST /api/matches` ownership check (both opportunities must be visible to the decider).
+- Audit trail meta redaction (private record names/titles no longer cross the API).
+- Internal service token compare is constant-time (`connector-client.ts`).
+- User-impersonation switcher removed from the product UI (TopBar + Settings) — sign-in gate with the access code is the only entry point; the on-screen default-code hint is gone (dev access code for this deployment remains `nexora`, per docs).
+- Scaffold `/api` "Hello, world!" route deleted.
+
+### P1 — Simplify + IA
+- Navigation restructured: Workspace (Command Center, Inbox, Opportunities, Deals, Follow-ups) · Network (People, Channels) · Assistant (Nexora AI) · System (Settings). Renames kill the "Network group containing Network" trap; "Connections"→"Channels", "Action Center"→"Follow-ups", "Network"→"People".
+- **Evidence view removed** (a data-governance console unreadable to business users) — verification now lives at the point of extraction in the Inbox draft panel.
+- **Mission Control** (developer delivery tooling) no longer mounts in the product shell — opt-in via `NEXT_PUBLIC_MISSION_CONTROL=1`.
+- Settings: partner switcher and in-product curl docs removed; channel pointers unified to the Channels view.
+- Channels view: permanent onboarding explainer now collapsed by default; no forced network sync on every visit; single mode display per row; scrollbar utility unified.
+- Dead code removed: `useEnumLabels`, duplicate channel/status/category/visibility maps, duplicate `hueFromString`/relative-time implementations, hidden `data-user` QA span, dead `introMessage`/`language` form fields.
+
+### P1 — Design system + premium pass
+- One channel identity system (icon + label + tone) in `shared.tsx`, one relative-time helper, one `ViewHeader` standard used by every view (kills duplicated page titles — TopBar now keeps only an sr-only heading).
+- Raw hex colors eliminated from component code (`#059669`/`#d97706`/`#7d9dff`/`#8b5cf6` → semantic tokens incl. new `--match-strong/-medium/-weak` CSS vars, light+dark).
+- Segmented controls: misused tabs pattern → radiogroup semantics with RTL-aware arrow keys.
+- StatTile renders a div (not a focusable no-op button) when static; tone hash quirk removed.
+- Command Center redesigned around the audit + VLM critique: quiet header (was a 34px greeting dominating the page), 30px tabular KPI numerals, "Today's focus" match queue with max-4 criteria chips + overflow, inline-completable follow-ups (was read-only with fake affordance), currency-grouped commission totals (was summing SAR+USD into one "SAR" number), duplicate "Open Deal Room" CTAs and the fake static "AI insight" section removed.
+- Deal Room: split dialog shows live "Unassigned: X%" (was silently stranding commission under 100%), "Net posted"→"Net received", calmer card numerals, payment chips tokenized.
+- Bidi: `dir="auto"` on mixed-direction titles/content in RTL layouts.
+- VLM design rating: 6.5/10 → 7.5/10 (calm palette, clear hierarchy, score rings, honest queue cited as strengths).
+
+### P2 — Deferred honestly (unchanged)
+Automated test suite/CI (environment scope), production-build proof (sandbox), WhatsApp Cloud API + Arabic ASR credentials, persistent rate limiting, revocable sessions.
+
+### Verification (this session, in-browser)
+tsc + eslint clean · sign-in · Command Center KPIs + 8-match queue · match dismiss (optimistic + DB persisted `DISMISSED`, queue backfilled) · follow-up inline completion · capture row → Inbox sheet → structured draft (conf 88%) → Create-from-draft → prefilled dialog → saved + visible · live engine matches for the new opportunity (4× score 50) · status transition Open→Negotiating (persisted) · Settings clean · Channels renamed · deal card → settlement sheet · mobile 390px EN+RTL zero overflow · RTL Arabic mirrored · dark mode. E2E test data cleaned; demo state pristine (28 SUGGESTED + 1 ACCEPTED matches, all engine-computed).

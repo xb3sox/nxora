@@ -8,7 +8,7 @@ import { formatMoney, formatMajor } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { SPRINGS, staggerItems, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
-import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, UserAvatar } from "../shared";
+import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, UserAvatar, ViewHeader } from "../shared";
 import { CountUp, Reveal, Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,7 +36,7 @@ const LEDGER_LABELS: Record<string, { en: string; ar: string }> = {
 const LEDGER_TONES: Record<string, { chip: string; amount?: string }> = {
   EXPECTED: { chip: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25", amount: "text-amber-700 dark:text-amber-400" },
   EARNED: { chip: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25", amount: "text-emerald-700 dark:text-emerald-400" },
-  PAYMENT: { chip: "bg-primary/10 text-primary dark:text-[#7d9dff] border-primary/25", amount: undefined },
+  PAYMENT: { chip: "bg-sky-600/10 text-sky-700 dark:text-sky-400 border-sky-600/25", amount: undefined },
   ADJUSTMENT: { chip: "bg-muted text-muted-foreground border-border" },
   NOTE: { chip: "bg-muted text-muted-foreground border-border" },
   AGREEMENT: { chip: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25" },
@@ -50,12 +50,16 @@ const L = {
     en: "Live commission positions across your deal portfolio.",
     ar: "مواقف العمولات الحية عبر محفظة صفقاتك.",
   },
+  unassigned: { en: "Unassigned", ar: "غير مُخصَّصة" },
+  splitOverLimit: {
+    en: "Total exceeds 100% — reduce a share before saving.",
+    ar: "المجموع يتجاوز 100٪ — خفّض أحد الأنصبة قبل الحفظ.",
+  },
   activeDeals: { en: "Active deals", ar: "صفقات نشطة" },
   wonTile: { en: "Won", ar: "ناجحة" },
   settledTile: { en: "Settled", ar: "مسوّاة" },
   splitsTile: { en: "Commission splits", ar: "توزيع العمولات" },
   settlementDoc: { en: "Settlement statement", ar: "كشف التسوية" },
-  headerEyebrow: { en: "Commission ledger", ar: "سجل العمولات" },
   participants: { en: "Participants", ar: "المشاركون" },
   summary: { en: "Summary", ar: "الملخص" },
   ledger: { en: "Ledger", ar: "السجل" },
@@ -65,8 +69,8 @@ const L = {
   entriesLabel: { en: "Entries", ar: "القيود" },
   settledChip: { en: "Settled", ar: "مسوّاة" },
   openChip: { en: "Awaiting settlement", ar: "قيد التسوية" },
-  netPosted: { en: "Net posted", ar: "صافي المُقيَّد" },
-  netPostedHint: {
+  netReceived: { en: "Net received", ar: "صافي المُستلَم" },
+  netReceivedHint: {
     en: "Earned + payments − adjustments. Expected commissions are not included.",
     ar: "المكتسب + الدفعات − التسويات. لا تشمل العمولات المتوقعة.",
   },
@@ -115,9 +119,12 @@ function HeroMoney({ cents, currency, className }: { cents: number; currency: st
   return (
     <span className={cn("tnum inline-flex items-baseline gap-1.5", className)}>
       <span className="text-[0.5em] font-semibold tracking-wide text-muted-foreground">{symbol}</span>
+      {/* Portfolio cards render many money figures at once — skip the entrance
+          spring (the detail sheet's statement figures are static by design). */}
       <CountUp
         value={cents / 100}
         format={fmt}
+        immediate
         className=" text-[1.5em] font-semibold leading-none tracking-tight"
       />
     </span>
@@ -158,7 +165,7 @@ function LedgerTypeChip({ type, lang }: { type: LedgerRow["type"]; lang: "en" | 
 }
 
 export function DealRoomView() {
-  const { lang, user, setView } = useNexora();
+  const { lang, user, setView, focus, clearFocus } = useNexora();
   const t = makeT(lang);
   const [deals, setDeals] = React.useState<DealRow[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -200,6 +207,15 @@ export function DealRoomView() {
     }
   };
 
+  // Cross-view focus: Command Center (or search) can open THIS deal's sheet.
+  // Unknown ids are consumed silently — a stale focus never lingers.
+  React.useEffect(() => {
+    if (!focus || focus.kind !== "deal" || loading) return;
+    clearFocus();
+    const deal = (deals ?? []).find((d) => d.id === focus.id);
+    if (deal) void openDeal(deal);
+  }, [focus, deals, loading]);
+
   const dealList = deals ?? [];
 
   // Portfolio counts for the settlement band (count-based — never sums mixed currencies).
@@ -217,50 +233,48 @@ export function DealRoomView() {
   return (
     <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
       {/* Settlement band — the Deal Room header with flat KPI tiles */}
-      <header>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">{lt(L.bandEyebrow, lang)}</p>
-            <h1 className="mt-1.5 text-[28px] font-semibold leading-[1.05] tracking-tight text-foreground">{t("dealRoom")}</h1>
-            <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{lt(L.bandHint, lang)}</p>
-          </div>
+      <ViewHeader
+        eyebrow={lt(L.bandEyebrow, lang)}
+        title={t("dealRoom")}
+        sub={lt(L.bandHint, lang)}
+        action={
           <Button
             size="sm"
-            className="press mt-1 h-8 shrink-0 gap-1.5 text-[12.5px]"
+            className="press h-8 shrink-0 gap-1.5 text-[12.5px]"
             onClick={() => setDialogOpen(true)}
           >
             <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newDeal")}
           </Button>
-        </div>
+        }
+      />
 
-        {/* settlement tiles — count figures, currency-safe (Reveal for stagger) */}
-        <div className="mt-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-          {bandTiles.map((tile, i) => {
-            const TileIcon = tile.icon;
-            return (
-              <Reveal key={tile.label} className="group/tile rounded-xl border border-border bg-card p-3.5" delay={staggerItems(i, 0.05, 0.3)} y={10}>
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{tile.label}</p>
-                  <span
-                    aria-hidden
-                    className="grid size-6 shrink-0 place-items-center rounded-md bg-muted transition-colors duration-150 group-hover/tile:bg-accent"
-                  >
-                    <TileIcon className="h-3 w-3 text-muted-foreground" />
-                  </span>
-                </div>
-                {loading ? (
-                  <span aria-hidden className="shimmer mt-2 block h-6 w-16 rounded-md" />
-                ) : (
-                  <p className="tnum mt-2 text-[22px] font-semibold leading-none text-foreground">
-                    <CountUp value={tile.value} locale={lang === "ar" ? "ar-SA" : "en-US"} />
-                  </p>
-                )}
-              </Reveal>
-            );
-          })}
-        </div>
-        <div className="hairline mt-5" />
-      </header>
+      {/* settlement tiles — count figures, currency-safe (Reveal for stagger) */}
+      <div className="mt-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {bandTiles.map((tile, i) => {
+          const TileIcon = tile.icon;
+          return (
+            <Reveal key={tile.label} className="group/tile rounded-xl border border-border bg-card p-3.5" delay={staggerItems(i, 0.05, 0.3)} y={10}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{tile.label}</p>
+                <span
+                  aria-hidden
+                  className="grid size-6 shrink-0 place-items-center rounded-md bg-muted transition-colors duration-150 group-hover/tile:bg-accent"
+                >
+                  <TileIcon className="h-3 w-3 text-muted-foreground" />
+                </span>
+              </div>
+              {loading ? (
+                <span aria-hidden className="shimmer mt-2 block h-6 w-16 rounded-md" />
+              ) : (
+                <p className="tnum mt-2 text-[22px] font-semibold leading-none text-foreground">
+                  <CountUp value={tile.value} locale={lang === "ar" ? "ar-SA" : "en-US"} />
+                </p>
+              )}
+            </Reveal>
+          );
+        })}
+      </div>
+      <div className="hairline mt-5" />
 
       <div className="mt-5">
         {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} />}
@@ -592,7 +606,7 @@ function LedgerFooter({ ledger, currency, lang }: { ledger: LedgerRow[]; currenc
     <div className="border-t-2 border-foreground/20 bg-muted/40 px-3.5 py-2.5">
       {/* grand total under a classic double rule — heavy rule above, hairline pair below */}
       <div className="flex items-end justify-between gap-3 pb-2.5">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{lt(L.netPosted, lang)}</span>
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{lt(L.netReceived, lang)}</span>
         <span className=" tracking-tight tnum text-[17px] font-semibold leading-none">
           {safe ? (
             <motion.span
@@ -610,7 +624,7 @@ function LedgerFooter({ ledger, currency, lang }: { ledger: LedgerRow[]; currenc
       </div>
       <span aria-hidden className="block h-px w-full bg-foreground/20" />
       <span aria-hidden className="mt-[3px] block h-px w-full bg-foreground/10" />
-      <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground/80">{lt(L.netPostedHint, lang)}</p>
+      <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground/80">{lt(L.netReceivedHint, lang)}</p>
     </div>
   );
 }
@@ -746,12 +760,20 @@ function SplitDialog({ open, onOpenChange, deal, onDone }: { open: boolean; onOp
   );
   const [saving, setSaving] = React.useState(false);
   const total = splits.reduce((s, x) => s + Number(x.percent || 0), 0);
+  const unassigned = Math.max(0, 100 - total);
 
   const submit = async () => {
     setSaving(true);
     try {
       await api(`/api/deals/${deal.id}/ledger`, { method: "PUT", json: { splits } });
-      toast({ title: t("commissionAgreements"), description: `${t("splitSaved")} (${total}%)` });
+      // The remainder is part of the contract — say it out loud on partial saves.
+      toast({
+        title: t("commissionAgreements"),
+        description:
+          total < 100
+            ? `${t("splitSaved")} (${total}% · ${lt(L.unassigned, lang)} ${unassigned}%)`
+            : `${t("splitSaved")} (${total}%)`,
+      });
       onOpenChange(false);
       onDone();
     } catch (e) {
@@ -790,9 +812,20 @@ function SplitDialog({ open, onOpenChange, deal, onDone }: { open: boolean; onOp
           <p className={`tnum text-[12px] ${total > 100 ? "text-destructive" : "text-muted-foreground"}`}>
             {t("total")}: <span className="font-semibold">{total}%</span>
           </p>
+          {/* Live remainder — a partial split is valid, but never silent */}
+          {total < 100 && (
+            <p className="tnum text-[12px] text-amber-700 dark:text-amber-400" aria-live="polite">
+              {lt(L.unassigned, lang)}: <span className="font-semibold">{unassigned}%</span>
+            </p>
+          )}
+          {total > 100 && (
+            <p role="alert" className="text-[11.5px] text-destructive">
+              {lt(L.splitOverLimit, lang)}
+            </p>
+          )}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" className="press" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
-            <Button size="sm" className="press" onClick={submit} disabled={saving || total > 100}>{saving ? t("loading") : t("save")}</Button>
+            <Button size="sm" className="press" onClick={submit} disabled={saving || total > 100 || total <= 0}>{saving ? t("loading") : t("save")}</Button>
           </div>
         </div>
       </DialogContent>

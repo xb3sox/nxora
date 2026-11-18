@@ -7,7 +7,7 @@ import { makeT } from "@/lib/i18n";
 import { api, type Person, type CompanyRow, type IntroRow } from "@/lib/api-client";
 import { SPRINGS, useMotionSafe } from "@/lib/motion";
 import { Stagger, StaggerItem, Shimmer } from "../motion-primitives";
-import { VisibilityBadge, ErrorState, EmptyState, UserAvatar, KV, InlineSpinner, LoadingRows } from "../shared";
+import { VisibilityBadge, ErrorState, EmptyState, UserAvatar, KV, InlineSpinner, LoadingRows, ViewHeader } from "../shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -158,33 +158,6 @@ function CompanyMonogram({ name }: { name: string }) {
   );
 }
 
-/** Art-directed page header — editorial serif title (). */
-function ViewHeader({
-  eyebrow,
-  title,
-  sub,
-  action,
-}: {
-  eyebrow: string;
-  title: string;
-  sub?: string;
-  action?: React.ReactNode;
-}) {
-  return (
-    <header>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          {eyebrow && <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>}
-          <h2 className=" mt-1.5 text-[26px] font-medium leading-[1.08] tracking-tight md:text-[30px]">{title}</h2>
-          {sub && <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{sub}</p>}
-        </div>
-        {action != null && <div className="shrink-0 pt-2">{action}</div>}
-      </div>
-      <div className="hairline mt-4" />
-    </header>
-  );
-}
-
 /** Tabs — sliding layoutId pill (spring), counts in tabular numerals, RTL-safe. */
 function NetworkTabs({
   value,
@@ -304,7 +277,6 @@ export function NetworkView() {
   const [detail, setDetail] = React.useState<ContactDetail | null>(null);
   const [detailLoading, setDetailLoading] = React.useState(false);
   const [dialogOpen, setDialogOpen] = React.useState(false);
-  const [introMessage, setIntroMessage] = React.useState("");
   const [requesting, setRequesting] = React.useState(false);
 
   const load = React.useCallback(async () => {
@@ -366,10 +338,9 @@ export function NetworkView() {
     try {
       await api("/api/introductions", {
         method: "POST",
-        json: { targetContactId: p.id, viaContactId: viaId, message: introMessage || undefined },
+        json: { targetContactId: p.id, viaContactId: viaId },
       });
       toast({ title: t("requestIntro"), description: `${p.name} — ${t("viaConnection")}` });
-      setIntroMessage("");
       const it = await api<{ introductions: IntroRow[] }>("/api/introductions");
       setIntros(it.introductions);
     } catch (e) {
@@ -744,12 +715,12 @@ function FormSection({ eyebrow, children }: { eyebrow: string; children: React.R
 }
 
 function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (v: boolean) => void; onCreated: () => void }) {
-  const { lang, user } = useNexora();
+  const { lang } = useNexora();
   const t = makeT(lang);
   const { toast } = useToast();
   const [saving, setSaving] = React.useState(false);
   const [nameError, setNameError] = React.useState(false);
-  const [form, setForm] = React.useState({ name: "", title: "", email: "", phone: "", city: "", companyId: "", notes: "", tags: "", visibility: "PRIVATE", language: "EN" });
+  const [form, setForm] = React.useState({ name: "", title: "", email: "", phone: "", city: "", companyId: "", notes: "", tags: "", visibility: "PRIVATE" });
   const [companies, setCompanies] = React.useState<CompanyRow[]>([]);
 
   React.useEffect(() => {
@@ -775,7 +746,7 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
       });
       toast({ title: t("newContact"), description: form.name });
       onOpenChange(false);
-      setForm({ name: "", title: "", email: "", phone: "", city: "", companyId: "", notes: "", tags: "", visibility: "PRIVATE", language: "EN" });
+      setForm({ name: "", title: "", email: "", phone: "", city: "", companyId: "", notes: "", tags: "", visibility: "PRIVATE" });
       onCreated();
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });

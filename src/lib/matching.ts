@@ -14,6 +14,15 @@ export const CATEGORIES: Record<string, string> = {
   INTERMEDIARY: 'INTERMEDIARY',
 }
 
+/**
+ * Deal-side categories. Two opportunities whose categories are BOTH deal-side
+ * and NOT complementary (BUYER↔BUYER, SELLER↔INVESTOR, …) are structurally
+ * incompatible — no amount of aligned geography can turn two buyers into a
+ * deal. Such pairs are capped below the suggestion threshold instead of
+ * surfacing as "strong matches".
+ */
+const DEAL_SIDE = new Set(['BUYER', 'SELLER', 'INVESTOR', 'PARTNERSHIP'])
+
 export interface Criterion {
   name: string
   weight: number
@@ -96,7 +105,15 @@ export function scoreOpposites(a: Record<string, unknown>, b: Record<string, unk
     check('Requirements ↔ offer fit', 10, !!crossFit, 'Structured offer satisfies stated requirements', 'No direct requirement/offer keyword overlap yet')
   }
 
-  const score = Math.round((earned / possible) * 100)
+  let score = Math.round((earned / possible) * 100)
+
+  // Structural gate: two deal-side opportunities that are not complementary
+  // (BUYER↔BUYER, INVESTOR↔SELLER, …) can never become a deal. Cap the score
+  // below the 40-point suggestion threshold so they never surface as matches,
+  // no matter how well the other criteria align.
+  const bothDealSide = DEAL_SIDE.has(a.category as string) && DEAL_SIDE.has(b.category as string)
+  if (bothDealSide && !complementary) score = Math.min(score, 35)
+
   return { score, reasons, missing }
 }
 

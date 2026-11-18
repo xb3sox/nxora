@@ -7,7 +7,7 @@ import { makeT, langMeta, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { SPRINGS, useMotionSafe } from "@/lib/motion";
-import { UserAvatar, LoadingRows, InlineSpinner, Segmented } from "../shared";
+import { UserAvatar, LoadingRows, InlineSpinner, Segmented, ViewHeader } from "../shared";
 import { Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTheme } from "next-themes";
 import { useToast } from "@/hooks/use-toast";
-import { User, Moon, Sun, Monitor, Languages, ScrollText, Database, PenLine, Webhook, Mic, FileText, MessageSquare, Mail, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert, Check, ShieldCheck, Lock, Bot } from "lucide-react";
+import { User, Moon, Sun, Monitor, Languages, ScrollText, Database, PenLine, Webhook, Mic, FileText, MessageSquare, Mail, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert, Check, ShieldCheck, Lock, Bot, ArrowRight } from "lucide-react";
 
 interface AuditEntry {
   id: string;
@@ -23,7 +23,8 @@ interface AuditEntry {
   action: string;
   entity: string;
   entityId?: string | null;
-  meta: string;
+  /** The server redacts sensitive meta before it leaves — treat as opaque. */
+  meta?: unknown;
   createdAt: string;
   user: { id: string; name: string; hue: number };
 }
@@ -45,6 +46,10 @@ const L = {
   copyEmail: { en: "Copy email", ar: "نسخ البريد الإلكتروني" },
   copiedCheck: { en: "Copied", ar: "تم النسخ" },
   title: { en: "Title", ar: "المسمى" },
+  liveChannelsHint: {
+    en: "Live WhatsApp and Telegram channels are linked and managed in Channels.",
+    ar: "قنوات واتساب وتيليجرام المباشرة تُربط وتُدار من صفحة «القنوات».",
+  },
 } as const;
 
 function lt(map: (typeof L)[keyof typeof L], lang: Lang): string {
@@ -134,7 +139,7 @@ function SectionHead({ eyebrow, title, sub, index }: { eyebrow: string; title: s
 
 /* ================= Integrations (zero-manual-work ingestion) ================= */
 function IntegrationsSection() {
-  const { lang } = useNexora();
+  const { lang, setView } = useNexora();
   const t = makeT(lang);
   const { toast } = useToast();
   const [token, setToken] = React.useState<string | null>(null);
@@ -179,15 +184,6 @@ function IntegrationsSection() {
     }
   };
 
-  const recipe = token
-    ? `curl -X POST ${webhookUrl} \\\n  -H "Content-Type: application/json" \\\n  -d '{
-    "channel": "WHATSAPP",
-    "senderName": "Fahad Al-Ghamdi",
-    "content": "We can move 3 containers from Jeddah next week — rate SAR 4,200 / container",
-    "originalRef": "wa:msg:001"
-  }'`
-    : "";
-
   const channels: Array<{ icon: React.ComponentType<{ className?: string }>; name: string; desc: string; active: boolean; hint?: string }> = [
     { icon: PenLine, name: t("chManual"), desc: t("chManualDesc"), active: true },
     { icon: Webhook, name: t("chWebhook"), desc: t("chWebhookDesc"), active: !!token, hint: token ? undefined : t("setupRequired") },
@@ -226,6 +222,20 @@ function IntegrationsSection() {
             </div>
           );
         })}
+      </div>
+
+      {/* Live channel links — the Channels view owns linking, so point there by name */}
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2.5">
+        <p className="min-w-0 text-[11.5px] leading-relaxed text-muted-foreground">{lt(L.liveChannelsHint, lang)}</p>
+        <Button
+          variant="outline"
+          size="sm"
+          className="press h-7 shrink-0 gap-1.5 text-[11.5px]"
+          onClick={() => setView("channels")}
+        >
+          {t("channelsSection")}
+          <ArrowRight className="h-3 w-3 rtl:-scale-x-100" aria-hidden />
+        </Button>
       </div>
 
       {/* Webhook endpoint + token — the one technical anchor panel */}
@@ -280,19 +290,10 @@ function IntegrationsSection() {
               </AlertDialog>
             </div>
 
-            {/* Recipe */}
-            <div className="mt-3">
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <p className="font-medium uppercase tracking-wide text-[11.5px] text-muted-foreground">{t("webhookRecipeTitle")}</p>
-                <Button variant="ghost" size="sm" className="press h-7 gap-1 text-[11.5px]" onClick={() => copy(recipe, "curl")}>
-                  <Copy className="h-3 w-3" /> {t("copy")}
-                </Button>
-              </div>
-              <pre className="nexora-scroll overflow-x-auto rounded-md border border-border bg-muted/70 p-3 font-mono text-[11px] leading-relaxed" dir="ltr">{recipe}</pre>
-              <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-                {t("automationNote")}
-              </p>
-            </div>
+            {/* One-line automation hint — the URL and token above are the whole contract */}
+            <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+              {t("automationNote")}
+            </p>
           </>
         ) : (
           <p className="mt-3 text-[12.5px] text-muted-foreground">{tokenError ? t("tokenFetchFailed") : t("setupRequired")}</p>
@@ -303,10 +304,9 @@ function IntegrationsSection() {
 }
 
 export function SettingsView() {
-  const { lang, setLang, user, partners, setSession } = useNexora();
+  const { lang, setLang, user } = useNexora();
   const t = makeT(lang);
   const { theme, setTheme } = useTheme();
-  const { toast } = useToast();
   const [entries, setEntries] = React.useState<AuditEntry[] | null>(null);
   const [auditError, setAuditError] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
@@ -325,11 +325,11 @@ export function SettingsView() {
     <Stagger as="div" className="mx-auto w-full max-w-[1600px] p-4 md:p-6" step={0.05}>
       {/* Editorial page header */}
       <StaggerItem as="div">
-        <header className="border-b border-border/70 pb-4">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">{lt(L.eyebrowWorkspace, lang)}</p>
-          <h1 className=" tracking-tight mt-1.5 text-[28px] font-semibold leading-[1.05]">{t("settings")}</h1>
-          <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{lt(L.settingsSub, lang)}</p>
-        </header>
+        <ViewHeader
+          eyebrow={lt(L.eyebrowWorkspace, lang)}
+          title={t("settings")}
+          sub={lt(L.settingsSub, lang)}
+        />
       </StaggerItem>
 
       {/* Profile & session — hairline document section (section rhythm hangs on inner sections) */}
@@ -354,27 +354,6 @@ export function SettingsView() {
                 </p>
               )}
             </div>
-          </div>
-          <div className="mt-4 flex items-center gap-2 flex-wrap">
-            <User className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-            <span className="text-[12px] text-muted-foreground">{t("switchPartner")}:</span>
-            {partners.map((p) => (
-              <Button
-                key={p.id}
-                variant={p.id === user?.id ? "secondary" : "outline"}
-                size="sm"
-                className="press h-7 text-[12px]"
-                disabled={p.id === user?.id}
-                onClick={async () => {
-                  const d = await api<{ user: never }>("/api/session", { method: "POST", json: { userId: p.id } });
-                  setSession(d.user, partners);
-                  toast({ title: t("switchPartner"), description: p.name });
-                  window.dispatchEvent(new Event("nexora:refresh"));
-                }}
-              >
-                <UserAvatar name={p.name} hue={p.hue} size={16} /> {p.name}
-              </Button>
-            ))}
           </div>
         </section>
       </StaggerItem>

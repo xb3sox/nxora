@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'crypto'
 import { HttpError } from '@/lib/session'
 
 /**
@@ -14,10 +15,12 @@ function headers(extra?: Record<string, string>): Record<string, string> {
   return { 'x-internal-token': INTERNAL_TOKEN, ...(extra ?? {}) }
 }
 
-/** Internal-token check for routes that receive calls FROM the service. */
+/** Internal-token check for routes that receive calls FROM the service (constant-time). */
 export function assertInternalToken(req: Request): void {
-  const token = req.headers.get('x-internal-token')
-  if (!token || token !== INTERNAL_TOKEN) {
+  const token = req.headers.get('x-internal-token') ?? ''
+  const a = Buffer.from(token)
+  const b = Buffer.from(INTERNAL_TOKEN)
+  if (!token || a.length !== b.length || !timingSafeEqual(a, b)) {
     throw new HttpError(401, 'Invalid internal service token')
   }
 }

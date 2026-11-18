@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { recomputeMatches } from '@/lib/match-service'
 
 async function loadVisible(id: string, userId: string) {
   const partners = await orgPartnerIds()
@@ -59,6 +60,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     }
     const updated = await db.opportunity.update({ where: { id }, data })
     await audit(user.id, 'opportunity.update', 'Opportunity', id, { changed: Object.keys(data) })
+    // Structured fields feed the matching engine — refresh suggestions on change.
+    await recomputeMatches(user.id)
     return NextResponse.json({ opportunity: updated })
   } catch (e) { return handleError(e) }
 }

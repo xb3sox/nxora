@@ -23,7 +23,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
 import {
-  LayoutDashboard, Inbox, Target, Users, Share2, Handshake, CheckSquare, ShieldCheck, Sparkles, Settings,
+  LayoutDashboard, Inbox, Target, Users, MessagesSquare, Handshake, CheckSquare, Sparkles, Settings,
   Search, Plus, Bell, Languages, Moon, Sun, LogOut, Zap,
 } from "lucide-react";
 import { CommandCenterView } from "./views/command-center";
@@ -33,12 +33,17 @@ import { NetworkView } from "./views/network";
 import { ConnectionsView } from "./views/connections";
 import { DealRoomView } from "./views/deal-room";
 import { ActionCenterView } from "./views/action-center";
-import { EvidenceView } from "./views/evidence";
 import { AiView } from "./views/ai";
 import { SettingsView } from "./views/settings";
 import { MissionControl } from "@/components/mission-control";
 
-/* ================= Navigation model — grouped rail ================= */
+/* ================= Navigation model =================
+   IA principles:
+   - The four verbs of the core promise get top billing:
+     capture (Inbox), discover (Opportunities), close (Deals), remember (Follow-ups).
+   - "Network" is the trusted-relationship group: People you know +
+     Channels their conversations arrive on.
+   - Nothing internal (verification chain, delivery tooling) surfaces here. */
 
 interface NavItem {
   key: ViewKey;
@@ -54,28 +59,21 @@ const NAV_GROUPS: Array<{ id: string; label: { en: string; ar: string }; items: 
       { key: "command", icon: LayoutDashboard, label: { en: "Command Center", ar: "مركز القيادة" } },
       { key: "inbox", icon: Inbox, label: { en: "Inbox", ar: "صندوق الوارد" } },
       { key: "opportunities", icon: Target, label: { en: "Opportunities", ar: "الفرص" } },
+      { key: "deals", icon: Handshake, label: { en: "Deals", ar: "الصفقات" } },
+      { key: "actions", icon: CheckSquare, label: { en: "Follow-ups", ar: "المتابعات" } },
     ],
   },
   {
     id: "network",
     label: { en: "Network", ar: "الشبكة" },
     items: [
-      { key: "network", icon: Users, label: { en: "Network", ar: "الشبكة" } },
-      { key: "connections", icon: Share2, label: { en: "Connections", ar: "الاتصالات" } },
+      { key: "network", icon: Users, label: { en: "People", ar: "الأشخاص" } },
+      { key: "channels", icon: MessagesSquare, label: { en: "Channels", ar: "القنوات" } },
     ],
   },
   {
-    id: "business",
-    label: { en: "Business", ar: "الأعمال" },
-    items: [
-      { key: "deals", icon: Handshake, label: { en: "Deal Room", ar: "غرفة الصفقات" } },
-      { key: "actions", icon: CheckSquare, label: { en: "Action Center", ar: "مركز الإجراءات" } },
-      { key: "evidence", icon: ShieldCheck, label: { en: "Evidence", ar: "الأدلة" } },
-    ],
-  },
-  {
-    id: "intelligence",
-    label: { en: "Intelligence", ar: "الذكاء" },
+    id: "assist",
+    label: { en: "Assistant", ar: "المساعد" },
     items: [
       { key: "ai", icon: Sparkles, label: { en: "Nexora AI", ar: "نيكسورا الذكي" } },
     ],
@@ -138,17 +136,18 @@ export function NexoraApp() {
             {view === "inbox" && <InboxView />}
             {view === "opportunities" && <OpportunitiesView />}
             {view === "network" && <NetworkView />}
-            {view === "connections" && <ConnectionsView />}
+            {view === "channels" && <ConnectionsView />}
             {view === "deals" && <DealRoomView />}
             {view === "actions" && <ActionCenterView />}
-            {view === "evidence" && <EvidenceView />}
             {view === "ai" && <AiView />}
             {view === "settings" && <SettingsView />}
           </MainColumn>
         </div>
         <GlobalSearch />
         <QuickCaptureDialog />
-        <MissionControl />
+        {/* Mission Control is delivery tooling — opt-in via NEXT_PUBLIC_MISSION_CONTROL,
+            never part of the product surface. */}
+        {process.env.NEXT_PUBLIC_MISSION_CONTROL === "1" && <MissionControl />}
         <StickyFooter />
       </div>
     </TooltipProvider>
@@ -326,14 +325,12 @@ function MobileNav() {
 /* ================= Top bar ================= */
 
 function TopBar({ title }: { title: string }) {
-  const { user, lang, setLang, setCmdk, setCapture, partners, setSession, setView } = useNexora();
-  const { toast } = useToast();
+  const { user, lang, setLang, setCmdk, setCapture, setSession, setView } = useNexora();
   const { theme, setTheme } = useTheme();
   const t = makeT(lang);
   const safe = useMotionSafe();
   const [notifOpen, setNotifOpen] = React.useState(false);
   const [notifications, setNotifications] = React.useState<Array<{ kind: string; label: string; sub?: string }>>([]);
-  const unreadRef = React.useRef(0);
 
   React.useEffect(() => {
     let alive = true;
@@ -355,7 +352,6 @@ function TopBar({ title }: { title: string }) {
           }
         }
         setNotifications(items);
-        unreadRef.current = items.length;
       } catch {
         /* notifications are best-effort */
       }
@@ -365,21 +361,21 @@ function TopBar({ title }: { title: string }) {
     return () => { alive = false; clearInterval(timer); };
   }, [t]);
 
-  const switchPartner = async (id: string) => {
+  const signOut = async () => {
     try {
-      const d = await api<{ user: { id: string; email: string; name: string; title: string; hue: number }; token?: string }>("/api/session", { method: "POST", json: { userId: id } });
-      if (d.token) setSessionToken(d.token);
-      setSession(d.user, partners);
-      toast({ title: t("switchPartner"), description: d.user.name });
-    } catch (e) {
-      toast({ title: t("errorTitle"), description: String(e instanceof Error ? e.message : e), variant: "destructive" });
+      await api("/api/session", { method: "DELETE" });
+    } catch {
+      /* sign out is best-effort */
     }
+    clearSessionToken();
+    setSession(null, []);
   };
 
   return (
     <header className="glass sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 px-3 md:px-5">
+      {/* The visible page identity lives in each view's own header — the top
+          bar keeps only a screen-reader heading, so titles never render twice. */}
       <h1 className="sr-only">{title}</h1>
-      <p aria-hidden="true" className="hidden min-w-0 max-w-[42%] truncate text-[14.5px] font-semibold tracking-tight sm:block sm:max-w-none">{title}</p>
       <div className="flex-1" />
 
       <button
@@ -499,24 +495,10 @@ function TopBar({ title }: { title: string }) {
               <p className="text-[11.5px] font-normal text-muted-foreground">{user.email ?? ""}</p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {partners.filter((p) => p.id !== user.id).map((p) => (
-              <DropdownMenuItem key={p.id} onClick={() => switchPartner(p.id)}>
-                <UserAvatar name={p.name} hue={p.hue} size={20} />
-                <span className="text-[12.5px]">{t("switchPartner")} → {p.name}</span>
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setView("settings")}>
               <Settings className="h-3.5 w-3.5" /> {t("settings")}
             </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={async () => {
-                await api("/api/session", { method: "DELETE" }).catch(() => {});
-                clearSessionToken();
-                setSession(null, partners);
-              }}
-            >
+            <DropdownMenuItem variant="destructive" onClick={signOut}>
               <LogOut className="h-3.5 w-3.5" /> {t("signOut")}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -537,17 +519,8 @@ function SignInGate() {
   const [succeeded, setSucceeded] = React.useState<string | null>(null);
   const [code, setCode] = React.useState("");
   const [codeError, setCodeError] = React.useState(false);
-  const [defaultCodeHint, setDefaultCodeHint] = React.useState(false);
   const codeRef = React.useRef<HTMLInputElement>(null);
   const ar = lang === "ar";
-
-  // The anonymous roster omits emails; the API also tells us whether a custom
-  // access code is configured (only then do we show the default-code hint).
-  React.useEffect(() => {
-    api<{ accessCodeConfigured: boolean }>("/api/session")
-      .then((d) => setDefaultCodeHint(d.accessCodeConfigured === false))
-      .catch(() => {});
-  }, []);
 
   const signIn = async (p: { id: string; name: string }) => {
     if (signingIn || succeeded) return;
@@ -696,7 +669,6 @@ function SignInGate() {
                   autoComplete="current-password"
                   placeholder={ar ? "••••••••" : "Enter your access code"}
                   aria-invalid={codeError}
-                  aria-describedby={defaultCodeHint ? "access-code-hint" : undefined}
                   className={cn(
                     "w-full rounded-lg border bg-background px-3 py-2.5 text-[13px] text-foreground outline-none transition-colors duration-150 placeholder:text-muted-foreground/50",
                     codeError
@@ -708,13 +680,6 @@ function SignInGate() {
               {codeError && (
                 <p role="alert" className="mt-1.5 text-[11.5px] text-destructive">
                   {ar ? "رمز غير صحيح — حاول مرة أخرى." : "Incorrect code — try again."}
-                </p>
-              )}
-              {defaultCodeHint && !codeError && (
-                <p id="access-code-hint" className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
-                  {ar
-                    ? "الرمز الافتراضي: nexora — يمكن تغييره من إعدادات النشر."
-                    : "Default code: nexora — change it in your deployment settings."}
                 </p>
               )}
             </motion.div>

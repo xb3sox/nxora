@@ -6,10 +6,10 @@ const dict = {
   commandCenter: { en: "Command Center", ar: "مركز القيادة" },
   inbox: { en: "Inbox", ar: "صندوق الوارد" },
   opportunities: { en: "Opportunities", ar: "الفرص" },
-  network: { en: "Network", ar: "الشبكة" },
-  connections: { en: "Connections", ar: "الاتصالات" },
-  dealRoom: { en: "Deal Room", ar: "غرفة الصفقات" },
-  actionCenter: { en: "Action Center", ar: "مركز الإجراءات" },
+  network: { en: "People", ar: "الأشخاص" },
+  connections: { en: "Channels", ar: "القنوات" },
+  dealRoom: { en: "Deals", ar: "الصفقات" },
+  actionCenter: { en: "Follow-ups", ar: "المتابعات" },
   evidence: { en: "Evidence", ar: "الأدلة" },
   nexoraAI: { en: "Nexora AI", ar: "نيكسورا الذكي" },
   settings: { en: "Settings", ar: "الإعدادات" },
@@ -73,6 +73,27 @@ const dict = {
   matchedCriteria: { en: "Matched criteria", ar: "معايير متطابقة" },
   ofCriteria: { en: "of", ar: "من" },
   viewAllMatchesHint: { en: "Accepting a match links the two opportunities as MATCHED.", ar: "قبول المطابقة يربط الفرصتين كـ«مطابَقة»." },
+
+  // Command Center — focused redesign
+  ccFocus: { en: "Today's focus", ar: "تركيز اليوم" },
+  ccMatchesSub: { en: "The engine pairs complementary opportunities across your network. Accept to link both sides.", ar: "يقترن المحرك بين الفرص المتكاملة في شبكتك. اقبل لربط الطرفين." },
+  ccMatchesEmpty: { en: "No suggested matches right now. Capture more opportunities — the engine pairs them automatically.", ar: "لا مطابقات مقترحة الآن. التقط فرصًا أكثر — يقترنها المحرك تلقائيًا." },
+  ccMatchAccepted: { en: "Match accepted — both opportunities linked", ar: "تم قبول المطابقة — رُبطت الفرصتان" },
+  ccMatchDismissed: { en: "Match dismissed", ar: "تم تجاهل المطابقة" },
+  ccTaskDone: { en: "Follow-up completed", ar: "تمت المتابعة" },
+  ccTaskFailed: { en: "Could not update the follow-up", ar: "تعذر تحديث المتابعة" },
+  ccCommissionsByCurrency: { en: "My earned commissions", ar: "عمولاتي المكتسبة" },
+
+  // Inbox — AI draft review
+  inboxExtractedDraft: { en: "AI-extracted draft", ar: "مسودة مستخرجة بالذكاء" },
+  inboxDraftSub: { en: "Review before it becomes an opportunity. Nothing is created until you confirm.", ar: "راجع قبل أن تصبح فرصة. لا يُنشأ شيء قبل تأكيدك." },
+  inboxDraftSummary: { en: "Summary", ar: "الملخص" },
+  inboxDraftPerson: { en: "Person", ar: "الشخص" },
+  inboxDraftOpportunity: { en: "Opportunity signals", ar: "مؤشرات الفرصة" },
+  inboxDraftTasks: { en: "Suggested follow-ups", ar: "متابعات مقترحة" },
+  inboxCreateFromDraft: { en: "Create opportunity from draft", ar: "إنشاء فرصة من المسودة" },
+  inboxDraftConsumed: { en: "Draft loaded — review and save", ar: "حُمّلت المسودة — راجعها واحفظها" },
+  inboxDraftNoSignals: { en: "No opportunity signals found in this capture.", ar: "لا توجد مؤشرات فرصة في هذا الالتقاط." },
 
   // Network
   people: { en: "People", ar: "الأشخاص" },

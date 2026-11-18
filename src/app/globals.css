@@ -55,6 +55,12 @@
 
 :root {
   --radius: 0.625rem;
+  /* Semantic match tones (used by ScoreRing / confidence meters —
+     one place to tune, no raw hex in components). Emerald/amber-adjacent,
+     tuned for AA contrast in both themes. */
+  --match-strong: oklch(0.596 0.13 163);
+  --match-medium: oklch(0.666 0.16 58);
+  --match-weak: var(--muted-foreground);
   /* shadcn preset — radix-nova / stone */
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.147 0.004 49.25);
@@ -90,6 +96,9 @@
 }
 
 .dark {
+  --match-strong: oklch(0.76 0.16 163);
+  --match-medium: oklch(0.82 0.16 85);
+  --match-weak: var(--muted-foreground);
   --background: oklch(0.147 0.004 49.25);
   --foreground: oklch(0.985 0.001 106.423);
   --card: oklch(0.216 0.006 56.043);

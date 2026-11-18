@@ -39,10 +39,11 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { EmptyState, ErrorState, InlineSpinner, Segmented, StatTile } from "../shared";
+import { EmptyState, ErrorState, InlineSpinner, Segmented, StatTile, ViewHeader } from "../shared";
 import {
   ArrowRight,
   Check,
+  ChevronDown,
   Clock,
   Copy,
   Eye,
@@ -108,10 +109,10 @@ interface LinkStatusPayload {
 
 type T = ReturnType<typeof makeT>;
 
-/** View-scoped bilingual eyebrow for the editorial page header. */
-const connectionEyebrow: Record<Lang, string> = {
-  en: "Live channels",
-  ar: "القنوات المباشرة",
+/** View-scoped bilingual summary for the collapsible ingestion explainer. */
+const HOW_INGESTION: Record<Lang, string> = {
+  en: "How ingestion works",
+  ar: "كيف يعمل الالتقاط",
 };
 
 /** View-scoped bilingual copy for the three-step pipeline explainer. */
@@ -751,7 +752,9 @@ function SourcesCard({
   );
 
   React.useEffect(() => {
-    void load(true);
+    // Initial load reads the stored list only — a network sync happens when the
+    // user presses "Sync chats", not on every visit.
+    void load(false);
   }, [load]);
 
   // Live message-activity bumps straight from the connector service.
@@ -792,12 +795,6 @@ function SourcesCard({
   const filtered = (sources ?? []).filter(
     (s) => !trimmed || s.name.toLowerCase().includes(trimmed) || s.externalId.toLowerCase().includes(trimmed)
   );
-
-  const modeLabel: Record<SourceMode, string> = {
-    ALL: t("modeAll"),
-    MENTIONS: t("modeMentions"),
-    SUMMARY: t("modeSummary"),
-  };
 
   return (
     <section className="rounded-xl border border-border bg-card" aria-label={t("watchedTitle")}>
@@ -866,7 +863,7 @@ function SourcesCard({
             {filtered.length === 0 ? (
               <p className="py-6 text-center text-[12.5px] text-muted-foreground">{t("watchedEmptyFiltered")}</p>
             ) : (
-              <div className="max-h-96 overflow-y-auto -mx-1 px-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-transparent">
+              <div className="nexora-scroll max-h-96 overflow-y-auto -mx-1 px-1">
                 <ul className="divide-y divide-border">
                   {filtered.map((s) => (
                     <li key={s.id} className="flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-muted/40">
@@ -883,14 +880,15 @@ function SourcesCard({
                             className={`shrink-0 text-[10px] font-normal ${
  connection.provider === "WHATSAPP"
                                 ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
-                                : "border-primary/25 bg-primary/10 text-primary dark:text-[#7d9dff]"
+                                : "border-sky-600/25 bg-sky-600/10 text-sky-700 dark:text-sky-400"
                             }`}
                           >
                             {s.type === "GROUP" ? t("typeGroup") : t("typeDm")}
                           </Badge>
                         </div>
+                        {/* last-message time only — the ingestion mode lives in the Select */}
                         <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
-                          {t("lastMessage")}: {fmtTime(s.lastMessageAt, lang)} · {modeLabel[s.mode]}
+                          {t("lastMessage")}: {fmtTime(s.lastMessageAt, lang)}
                         </p>
                       </div>
                       <Select
@@ -1010,18 +1008,15 @@ export function ConnectionsView() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
-      <header className="flex items-start justify-between gap-4 border-b border-border/70 pb-4">
-        <div className="min-w-0">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">
-            {connectionEyebrow[lang]}
-          </p>
-          <h1 className=" tracking-tight mt-1.5 text-[28px] font-semibold leading-[1.05]">{t("connections")}</h1>
-          <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{t("channelsSub")}</p>
-        </div>
-        <Button variant="outline" size="sm" className="press mt-1 h-8 shrink-0 gap-1.5 text-[12px]" onClick={() => void load()}>
-          <RefreshCcw className="h-3.5 w-3.5" aria-hidden /> {t("refresh")}
-        </Button>
-      </header>
+      <ViewHeader
+        title={t("channelsSection")}
+        sub={t("channelsSub")}
+        action={
+          <Button variant="outline" size="sm" className="press h-8 shrink-0 gap-1.5 text-[12px]" onClick={() => void load()}>
+            <RefreshCcw className="h-3.5 w-3.5" aria-hidden /> {t("refresh")}
+          </Button>
+        }
+      />
 
       {serviceOffline && error && (
         <div className="mt-4">
@@ -1041,21 +1036,21 @@ export function ConnectionsView() {
           value={stats ? stats.connections : "—"}
           hint={stats ? `${connectedCount} ${t("connectedShort")}` : undefined}
           icon={Send}
-          tone="teal"
+          tone="positive"
           loading={loading || (!data && !error)}
         />
         <StatTile
           label={t("statWatched")}
           value={stats ? stats.watchedSources : "—"}
           icon={Search}
-          tone="blue"
+          tone="neutral"
           loading={loading || (!data && !error)}
         />
         <StatTile
           label={t("statIngested24h")}
           value={stats ? stats.ingested24h : "—"}
           icon={MessageCircle}
-          tone="amber"
+          tone="attention"
           loading={loading || (!data && !error)}
         />
         <StatTile
@@ -1063,7 +1058,7 @@ export function ConnectionsView() {
           value={stats ? stats.pipeline.pending : "—"}
           hint={stats ? (stats.pipeline.working ? t("processing") : t("pipelineIdle")) : undefined}
           icon={RefreshCcw}
-          tone="teal"
+          tone="positive"
           loading={loading || (!data && !error)}
           onClick={stats ? () => setView("inbox") : undefined}
         />
@@ -1188,7 +1183,7 @@ export function ConnectionsView() {
           />
           <div className="p-4">
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/25 dark:text-[#7d9dff]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sky-600/10 text-sky-700 dark:text-sky-400 ring-1 ring-inset ring-sky-600/25">
                 <Send className="h-5 w-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
@@ -1260,31 +1255,38 @@ export function ConnectionsView() {
         </section>
       </div>
 
-      {/* How ingestion works — the three-step pipeline, quiet and instructional */}
-      <div className="mt-7 mb-3 flex items-center gap-2.5">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          {lang === "ar" ? "كيف يعمل الالتقاط" : "How ingestion works"}
-        </h3>
-        <div className="hairline flex-1" aria-hidden />
-      </div>
-      <ol className="grid gap-3 md:grid-cols-3">
-        {PIPELINE_STEPS.map((step, i) => (
-          <li key={step.num} className="relative rounded-xl border border-border bg-card p-4">
-            <div className="flex items-center justify-between">
-              <span aria-hidden className="tnum font-mono text-[11px] font-semibold text-muted-foreground/70">
-                {step.num}
-              </span>
-              {i < PIPELINE_STEPS.length - 1 && (
-                <span aria-hidden className="hidden text-muted-foreground/40 md:block">
-                  <ArrowRight className="h-3.5 w-3.5 rtl:-scale-x-100" />
+      {/* How ingestion works — reference material, collapsed by default.
+          Native <details> keeps it keyboard-operable and out of the way. */}
+      <details className="group mt-7">
+        <summary className="flex cursor-pointer select-none list-none items-center gap-2.5 rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground transition-colors group-hover:text-foreground">
+            {HOW_INGESTION[lang]}
+          </span>
+          <span className="hairline flex-1" aria-hidden />
+          <ChevronDown
+            className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+            aria-hidden
+          />
+        </summary>
+        <ol className="mt-3 grid gap-3 md:grid-cols-3">
+          {PIPELINE_STEPS.map((step, i) => (
+            <li key={step.num} className="relative rounded-xl border border-border bg-card p-4">
+              <div className="flex items-center justify-between">
+                <span aria-hidden className="tnum font-mono text-[11px] font-semibold text-muted-foreground/70">
+                  {step.num}
                 </span>
-              )}
-            </div>
-            <p className="mt-2 text-[13px] font-medium text-foreground">{step.title[lang]}</p>
-            <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{step.desc[lang]}</p>
-          </li>
-        ))}
-      </ol>
+                {i < PIPELINE_STEPS.length - 1 && (
+                  <span aria-hidden className="hidden text-muted-foreground/40 md:block">
+                    <ArrowRight className="h-3.5 w-3.5 rtl:-scale-x-100" />
+                  </span>
+                )}
+              </div>
+              <p className="mt-2 text-[13px] font-medium text-foreground">{step.title[lang]}</p>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{step.desc[lang]}</p>
+            </li>
+          ))}
+        </ol>
+      </details>
 
       {/* Watched sources — one card per connected channel */}
       {connections

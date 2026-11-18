@@ -26,9 +26,13 @@ const SESSION_VERSION = 'v1'
 function sessionSecret(): string {
   const secret = process.env.NEXORA_SESSION_SECRET
   if (secret) return secret
-  // Private deployment fallback so the app works out of the box. Set
-  // NEXORA_SESSION_SECRET in production to invalidate any cookie minted
-  // before the secret was configured.
+  // Fail closed in production: a known fallback secret would let anyone who
+  // reads the source forge a valid session cookie for any user. Development
+  // keeps the out-of-the-box experience; production refuses to run without a
+  // configured secret.
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('NEXORA_SESSION_SECRET must be set in production — refusing to run with a fallback secret.')
+  }
   return 'nexora-session-fallback-secret'
 }
 

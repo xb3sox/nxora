@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
           owner: { select: { id: true, name: true, hue: true } },
         },
       }),
-      db.match.findMany({ where: { status: 'SUGGESTED' }, orderBy: { score: 'desc' }, take: 3 }),
+      db.match.findMany({ where: { status: 'SUGGESTED' }, orderBy: { score: 'desc' }, take: 10 }),
     ])
 
     // Hydrate raw match rows into the explainable shape the UI expects
@@ -96,10 +96,9 @@ export async function GET(req: NextRequest) {
     const counts = {
       openOpportunities: visibleOpps.filter(o => o.status === 'OPEN').length,
       pendingFollowUps: overdue.length + dueSoon.length,
-      // "New captures" counts unprocessed items; recentCaptures itself shows the
-      // latest captures regardless of processing state (auto-processing would
-      // otherwise empty the section immediately).
-      newInbox: inbox.filter(i => i.status === 'NEW').length,
+      // "New captures" counts unprocessed items (NEW + PROCESSING), matching
+      // the Inbox view's semantics exactly — one number, one meaning.
+      newInbox: inbox.filter(i => i.status === 'NEW' || i.status === 'PROCESSING').length,
       activeDeals: activeDeals.length,
       suggestedMatches: matches.length,
     }
@@ -112,8 +111,14 @@ export async function GET(req: NextRequest) {
       activeDeals,
       commissionSummary: {
         items: myCommissions,
-        totalCents: myCommissions.reduce((s, x) => s + x.myEarnedCents, 0),
-        currency: 'SAR',
+        // Currency-safe totals: never sum SAR + USD into one number. Grouped
+        // per currency; the dominant currency gets the hero display.
+        byCurrency: Object.entries(
+          myCommissions.reduce<Record<string, number>>((acc, x) => {
+            acc[x.currency] = (acc[x.currency] ?? 0) + x.myEarnedCents
+            return acc
+          }, {})
+        ).map(([currency, totalCents]) => ({ currency, totalCents })),
       },
       suggestedMatches,
     })

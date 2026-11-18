@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useNexora } from "@/lib/store";
+import { useNexora, type OpportunityDraft } from "@/lib/store";
 import { makeT, type Lang } from "@/lib/i18n";
 import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person } from "@/lib/api-client";
 import { formatMoney } from "@/lib/money";
@@ -16,6 +16,9 @@ import {
   KV,
   UserAvatar,
   InlineSpinner,
+  ViewHeader,
+  Segmented,
+  hueFromString,
   statusLabels,
   priorityLabels,
 } from "../shared";
@@ -30,8 +33,12 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowUpRight,
+  Banknote,
   CalendarClock,
+  Flag,
+  History,
   MapPin,
+  Pencil,
   Plus,
   Search,
   ShieldCheck,
@@ -43,6 +50,18 @@ import {
 const CATEGORIES = ["BUYER", "SELLER", "INVESTOR", "PARTNERSHIP", "INTERMEDIARY", "OTHER"] as const;
 const STATUSES = ["OPEN", "MATCHED", "NEGOTIATION", "WON", "LOST", "ARCHIVED"] as const;
 const PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"] as const;
+/** Owner-driven pipeline transitions (ARCHIVED stays a filter-only state). */
+const OWNER_STATUSES = ["OPEN", "MATCHED", "NEGOTIATION", "WON", "LOST"] as const;
+/** Priority ladder for the sort control: URGENT > HIGH > MEDIUM > LOW. */
+const PRIORITY_RANK: Record<string, number> = { URGENT: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+const CURRENCIES = ["SAR", "USD", "EUR", "AED", "KWD", "GBP"] as const;
+/** Blank create-form baseline — every submission restarts from here. */
+const BLANK_FORM = {
+  title: "", category: "BUYER", description: "", requirements: "", offer: "",
+  budget: "", currency: "SAR", location: "", timeline: "", priority: "MEDIUM",
+  visibility: "PRIVATE", contactId: "",
+};
+type OppSort = "RECENT" | "BUDGET" | "PRIORITY";
 
 /* ---------- View-local bilingual strings ---------- */
 const EYEBROW: { en: string; ar: string } = { en: "Deal flow", ar: "تدفّق الفرص" };
@@ -58,6 +77,19 @@ const FORM_BASICS: { en: string; ar: string } = { en: "Basics", ar: "الأسا�
 const FORM_STRUCTURE: { en: string; ar: string } = { en: "Structured details", ar: "تفاصيل منظَّمة" };
 const FORM_VALUE: { en: string; ar: string } = { en: "Value & timing", ar: "القيمة والتوقيت" };
 const FORM_LINKING: { en: string; ar: string } = { en: "Linking", ar: "الربط" };
+const EDIT: { en: string; ar: string } = { en: "Edit", ar: "تحرير" };
+const EDIT_TITLE: { en: string; ar: string } = { en: "Edit opportunity", ar: "تحرير الفرصة" };
+const EDIT_SUB: { en: string; ar: string } = { en: "Adjust the details — changes apply to the live record.", ar: "عدّل التفاصيل — تُطبَّق التغييرات على السجل مباشرة." };
+const CHANGES_SAVED: { en: string; ar: string } = { en: "Changes saved", ar: "تم حفظ التغييرات" };
+const STATUS_UPDATED: { en: string; ar: string } = { en: "Status updated", ar: "تم تحديث الحالة" };
+const PIPELINE_STATUS: { en: string; ar: string } = { en: "Pipeline status", ar: "حالة المسار" };
+const PIPELINE_FLOW: { en: string; ar: string } = { en: "Open, then Matched, Negotiation, Won or Lost", ar: "مفتوحة، ثم مطابَقة، فتفاوض، ثم ناجحة أو خاسرة" };
+const MATCH_REFRESH_HINT: { en: string; ar: string } = { en: "match suggestions refresh automatically", ar: "تتحدّث مقترحات المطابقة تلقائيًا" };
+const SORT_ARIA: { en: string; ar: string } = { en: "Sort opportunities", ar: "ترتيب الفرص" };
+const SORT_RECENT: { en: string; ar: string } = { en: "Recent", ar: "الأحدث" };
+const SORT_BUDGET: { en: string; ar: string } = { en: "Budget", ar: "الميزانية" };
+const SORT_PRIORITY: { en: string; ar: string } = { en: "Priority", ar: "الأولوية" };
+const FILTER_STATUS_ARIA: { en: string; ar: string } = { en: "Filter by status", ar: "تصفية حسب الحالة" };
 
 /** Category chip tone — token-based functional hues. */
 const CATEGORY_TONES: Record<string, string> = {
@@ -90,38 +122,9 @@ const STATUS_DOT: Record<string, string> = {
 
 /* ---------- Local building blocks ---------- */
 
-/** Deterministic hue for contact monograms (contacts carry no hue on the row). */
-function hueFromString(s: string): number {
-  let hash = 0;
-  for (let i = 0; i < s.length; i += 1) hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
-  return hash % 360;
-}
-
-/** Art-directed page header — editorial serif title (). */
-function ViewHeader({
-  eyebrow,
-  title,
-  sub,
-  action,
-}: {
-  eyebrow: string;
-  title: string;
-  sub?: string;
-  action?: React.ReactNode;
-}) {
-  return (
-    <header>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          {eyebrow && <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>}
-          <h2 className=" mt-1.5 text-[26px] font-medium leading-[1.08] tracking-tight md:text-[30px]">{title}</h2>
-          {sub && <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{sub}</p>}
-        </div>
-        {action != null && <div className="shrink-0 pt-2">{action}</div>}
-      </div>
-      <div className="hairline mt-4" />
-    </header>
-  );
+/** updatedAt, newest first — the list's default order. */
+function byUpdatedDesc(a: Opportunity, b: Opportunity): number {
+  return (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0);
 }
 
 function CategoryChip({ category, label }: { category: string; label: string }) {
@@ -179,7 +182,7 @@ function OppSkeleton() {
 }
 
 export function OpportunitiesView() {
-  const { lang, user } = useNexora();
+  const { lang, user, focus, clearFocus, oppDraft, clearOppDraft } = useNexora();
   const t = makeT(lang);
   const { toast } = useToast();
   const [opps, setOpps] = React.useState<Opportunity[] | null>(null);
@@ -188,9 +191,15 @@ export function OpportunitiesView() {
   const [q, setQ] = React.useState("");
   const [statusF, setStatusF] = React.useState("ALL");
   const [catF, setCatF] = React.useState("ALL");
+  const [sort, setSort] = React.useState<OppSort>("RECENT");
   const [selected, setSelected] = React.useState<Opportunity | null>(null);
   const [detail, setDetail] = React.useState<{ evidence: EvidenceRow[]; tasks: TaskRow[] } | null>(null);
+  const [detailError, setDetailError] = React.useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [editing, setEditing] = React.useState<Opportunity | null>(null);
+  const [prefill, setPrefill] = React.useState<OpportunityDraft | null>(null);
+  /** Monotonic token so a stale detail fetch can never paint the wrong sheet. */
+  const detailReq = React.useRef(0);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -212,16 +221,38 @@ export function OpportunitiesView() {
     return () => window.removeEventListener("nexora:refresh", onRefresh);
   }, [load]);
 
-  const openDetail = async (o: Opportunity) => {
+  const openDetail = React.useCallback(async (o: Opportunity) => {
+    const req = ++detailReq.current;
     setSelected(o);
     setDetail(null);
+    setDetailError(null);
     try {
       const d = await api<{ evidence: EvidenceRow[]; tasks: TaskRow[] }>(`/api/opportunities/${o.id}`);
+      if (detailReq.current !== req) return; // a newer open superseded this fetch
       setDetail({ evidence: d.evidence, tasks: d.tasks });
-    } catch {
-      /* detail loads best-effort */
+    } catch (e) {
+      if (detailReq.current !== req) return;
+      setDetailError(e instanceof Error ? e.message : String(e));
     }
-  };
+  }, []);
+
+  // Cross-view focus: Command Center (or search) can open THIS opportunity's sheet.
+  // Unknown ids are consumed silently — a stale focus never lingers.
+  React.useEffect(() => {
+    if (!focus || focus.kind !== "opportunity" || loading) return;
+    clearFocus();
+    const opp = (opps ?? []).find((o) => o.id === focus.id);
+    if (opp) void openDetail(opp);
+  }, [focus, opps, loading, clearFocus, openDetail]);
+
+  // Inbox bridge: an AI-extracted draft opens the create dialog prefilled.
+  React.useEffect(() => {
+    if (!oppDraft) return;
+    setEditing(null);
+    setPrefill(oppDraft);
+    setDialogOpen(true);
+    clearOppDraft();
+  }, [oppDraft, clearOppDraft]);
 
   const share = async (o: Opportunity, shared: boolean) => {
     try {
@@ -230,6 +261,27 @@ export function OpportunitiesView() {
       setSelected((s) => (s?.id === o.id ? { ...s, visibility: shared ? "SHARED" : "PRIVATE" } : s));
       toast({ title: shared ? t("shared") : t("private"), description: shared ? `${o.title} → ${t("partnerShort")}` : o.title });
     } catch (e) {
+      toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    }
+  };
+
+  /** Owner pipeline transition — optimistic on list + sheet, reverted on failure. */
+  const setStatus = async (o: Opportunity, status: string) => {
+    const prev = o.status;
+    if (status === prev) return;
+    setOpps((list) => list?.map((x) => (x.id === o.id ? { ...x, status } : x)) ?? null);
+    setSelected((s) => (s && s.id === o.id ? { ...s, status } : s));
+    try {
+      const d = await api<{ opportunity: Opportunity }>(`/api/opportunities/${o.id}`, { method: "PATCH", json: { status } });
+      if (d.opportunity) {
+        const saved = d.opportunity;
+        setOpps((list) => list?.map((x) => (x.id === o.id ? { ...x, ...saved } : x)) ?? null);
+        setSelected((s) => (s && s.id === o.id ? { ...s, ...saved } : s));
+      }
+      toast({ title: STATUS_UPDATED[lang], description: `${o.title} — ${statusLabels[status]?.[lang] ?? status}` });
+    } catch (e) {
+      setOpps((list) => list?.map((x) => (x.id === o.id ? { ...x, status: prev } : x)) ?? null);
+      setSelected((s) => (s && s.id === o.id ? { ...s, status: prev } : s));
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     }
   };
@@ -250,6 +302,29 @@ export function OpportunitiesView() {
   const singleCurrency = currencies.length === 1 ? currencies[0] : null;
   const totalCents = singleCurrency ? budgeted.reduce((sum, o) => sum + (o.budgetCents ?? 0), 0) : null;
 
+  /* Client-side sort — Recent (updatedAt desc) · Budget (desc, nulls last) · Priority (ladder then recency). */
+  const sorted =
+    sort === "BUDGET"
+      ? [...visible].sort((a, b) => (b.budgetCents ?? -1) - (a.budgetCents ?? -1) || byUpdatedDesc(a, b))
+      : sort === "PRIORITY"
+        ? [...visible].sort((a, b) => (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9) || byUpdatedDesc(a, b))
+        : [...visible].sort(byUpdatedDesc);
+
+  const selectedIsOwner = !!user && !!selected && (selected.ownerId === user.id || selected.owner?.id === user.id);
+
+  const openCreate = () => {
+    setEditing(null);
+    setPrefill(null);
+    setDialogOpen(true);
+  };
+  const handleDialog = (v: boolean) => {
+    setDialogOpen(v);
+    if (!v) {
+      setEditing(null);
+      setPrefill(null);
+    }
+  };
+
   return (
     <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
       <ViewHeader
@@ -257,7 +332,7 @@ export function OpportunitiesView() {
         title={t("opportunities")}
         sub={t("opportunitiesSub")}
         action={
-          <Button size="sm" className="press h-8 gap-1.5 text-[12.5px]" onClick={() => setDialogOpen(true)}>
+          <Button size="sm" className="press h-8 gap-1.5 text-[12.5px]" onClick={openCreate}>
             <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOpportunity")}
           </Button>
         }
@@ -298,6 +373,16 @@ export function OpportunitiesView() {
             {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{t(c.toLowerCase() as never)}</SelectItem>)}
           </SelectContent>
         </Select>
+        <Segmented
+          value={sort}
+          onChange={setSort}
+          ariaLabel={SORT_ARIA[lang]}
+          options={[
+            { value: "RECENT", label: SORT_RECENT[lang], icon: History },
+            { value: "BUDGET", label: SORT_BUDGET[lang], icon: Banknote },
+            { value: "PRIORITY", label: SORT_PRIORITY[lang], icon: Flag },
+          ]}
+        />
       </div>
 
       {/* Pipeline pulse — count, single-currency total and a status legend, all from visible data */}
@@ -317,16 +402,28 @@ export function OpportunitiesView() {
               <MoneyHero cents={totalCents} currency={singleCurrency} lang={lang} className="text-[15px]" />
             </p>
           )}
-          <span className="ms-auto flex flex-wrap items-center gap-x-3.5 gap-y-1">
+          <span className="ms-auto flex flex-wrap items-center gap-x-2 gap-y-1">
             {["OPEN", "MATCHED", "NEGOTIATION", "WON", "LOST"].map((s) => {
               const n = visible.filter((o) => o.status === s).length;
               if (n === 0) return null;
+              const active = statusF === s;
               return (
-                <span key={s} className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setStatusF(active ? "ALL" : s)}
+                  aria-pressed={active}
+                  aria-label={`${FILTER_STATUS_ARIA[lang]}: ${statusLabels[s]?.[lang] ?? s}`}
+                  className={`press inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${
+                    active
+                      ? "bg-primary/10 text-primary ring-1 ring-inset ring-primary/25"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                >
                   <span aria-hidden className={`size-1.5 rounded-full ring-2 ring-current/15 ${STATUS_DOT[s]}`} />
-                  <span className="tnum font-medium text-foreground/80">{n}</span>
+                  <span className={`tnum font-medium ${active ? "text-primary" : "text-foreground/80"}`}>{n}</span>
                   {statusLabels[s]?.[lang] ?? s}
-                </span>
+                </button>
               );
             })}
           </span>
@@ -358,13 +455,13 @@ export function OpportunitiesView() {
               icon={Target}
               title={t("emptyTitle")}
               sub={t("emptyOpportunities")}
-              action={<Button size="sm" variant="outline" className="press" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOpportunity")}</Button>}
+              action={<Button size="sm" variant="outline" className="press" onClick={openCreate}><Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOpportunity")}</Button>}
             />
           )
         )}
         {!loading && !error && visible.length > 0 && (
           <Stagger as="div" step={0.06} className="grid gap-3 sm:grid-cols-2">
-            {visible.map((o) => (
+            {sorted.map((o) => (
               <StaggerItem key={o.id} className="h-full">
                 <button
                   onClick={() => openDetail(o)}
@@ -456,7 +553,17 @@ export function OpportunitiesView() {
                   <CategoryChip category={selected.category} label={t(selected.category.toLowerCase() as never)} />
                   <PriorityBadge priority={selected.priority} />
                   <StatusBadge status={selected.status} />
-                  <span className="ms-auto">
+                  <span className="ms-auto flex items-center gap-1.5">
+                    {selectedIsOwner && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="press h-7 gap-1.5 px-2.5 text-[12px]"
+                        onClick={() => { setPrefill(null); setEditing(selected); setDialogOpen(true); }}
+                      >
+                        <Pencil className="size-3" aria-hidden /> {EDIT[lang]}
+                      </Button>
+                    )}
                     <VisibilityBadge visibility={selected.visibility} label={t(selected.visibility === "PRIVATE" ? "private" : "shared")} />
                   </span>
                 </div>
@@ -508,7 +615,26 @@ export function OpportunitiesView() {
                 )}
               </div>
 
-              {selected.ownerId === user?.id && (
+              {selectedIsOwner && (
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border p-3">
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-medium">{PIPELINE_STATUS[lang]}</p>
+                    <p className="text-[11.5px] text-muted-foreground">{PIPELINE_FLOW[lang]}</p>
+                  </div>
+                  <Select value={selected.status} onValueChange={(v) => setStatus(selected, v)}>
+                    <SelectTrigger className="h-8 w-[150px] shrink-0 text-[12.5px]" aria-label={t("status")}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(OWNER_STATUSES as readonly string[]).includes(selected.status)
+                        ? OWNER_STATUSES.map((s) => <SelectItem key={s} value={s}>{statusLabels[s]?.[lang] ?? s}</SelectItem>)
+                        : [selected.status, ...OWNER_STATUSES].map((s) => <SelectItem key={s} value={s}>{statusLabels[s]?.[lang] ?? s}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {selectedIsOwner && (
                 <div className="mt-4 flex items-center justify-between rounded-xl border border-border p-3">
                   <div>
                     <p className="text-[13px] font-medium">{t("shareWithPartner")}</p>
@@ -522,10 +648,21 @@ export function OpportunitiesView() {
                 </div>
               )}
 
-              {!detail && (
+              {!detail && !detailError && (
                 <p className="mt-5 flex items-center gap-2 text-[12.5px] text-muted-foreground" role="status">
                   <InlineSpinner className="h-3.5 w-3.5" /> {t("loading")}
                 </p>
+              )}
+
+              {detailError && (
+                <div className="mt-5">
+                  <ErrorState
+                    title={t("errorTitle")}
+                    message={detailError}
+                    retryLabel={t("retry")}
+                    onRetry={() => { if (selected) void openDetail(selected); }}
+                  />
+                </div>
               )}
 
               {detail && detail.evidence.length > 0 && (
@@ -570,7 +707,17 @@ export function OpportunitiesView() {
         </SheetContent>
       </Sheet>
 
-      <NewOpportunityDialog open={dialogOpen} onOpenChange={setDialogOpen} onCreated={() => { load(); }} />
+      <OpportunityFormDialog
+        open={dialogOpen}
+        onOpenChange={handleDialog}
+        editing={editing}
+        prefill={prefill}
+        onCreated={load}
+        onUpdated={(o) => {
+          setOpps((prev) => prev?.map((x) => (x.id === o.id ? { ...x, ...o } : x)) ?? null);
+          setSelected((s) => (s && s.id === o.id ? { ...s, ...o } : s));
+        }}
+      />
     </div>
   );
 }
@@ -585,44 +732,96 @@ function FormSection({ eyebrow, children }: { eyebrow: string; children: React.R
   );
 }
 
-function NewOpportunityDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (v: boolean) => void; onCreated: () => void }) {
-  const { lang, user } = useNexora();
+function OpportunityFormDialog({
+  open,
+  onOpenChange,
+  editing,
+  prefill,
+  onCreated,
+  onUpdated,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  /** Non-null → edit mode: prefills from this record and PATCHes on save. */
+  editing: Opportunity | null;
+  /** One-shot create prefill (Inbox AI-extracted draft). */
+  prefill: OpportunityDraft | null;
+  onCreated: () => void;
+  onUpdated: (o: Opportunity) => void;
+}) {
+  const { lang } = useNexora();
   const t = makeT(lang);
   const { toast } = useToast();
   const [saving, setSaving] = React.useState(false);
   const [titleError, setTitleError] = React.useState(false);
-  const [form, setForm] = React.useState({
-    title: "", category: "BUYER", description: "", requirements: "", offer: "",
-    budget: "", currency: "SAR", location: "", timeline: "", priority: "MEDIUM",
-    visibility: "PRIVATE", contactId: "",
-  });
+  const [form, setForm] = React.useState(BLANK_FORM);
   const [contacts, setContacts] = React.useState<Person[]>([]);
 
+  // Every open starts from a known state: edit prefill, draft prefill, or blank.
   React.useEffect(() => {
-    if (open) {
-      setTitleError(false);
-      api<{ contacts: Person[] }>("/api/contacts").then((d) => setContacts(d.contacts)).catch(() => {});
+    if (!open) return;
+    setTitleError(false);
+    if (editing) {
+      setForm({
+        title: editing.title,
+        category: (CATEGORIES as readonly string[]).includes(editing.category) ? editing.category : "BUYER",
+        description: editing.description ?? "",
+        requirements: editing.requirements ?? "",
+        offer: editing.offer ?? "",
+        budget: editing.budgetCents != null ? String(editing.budgetCents / 100) : "",
+        currency: editing.currency || "SAR",
+        location: editing.location ?? "",
+        timeline: editing.timeline ?? "",
+        priority: (PRIORITIES as readonly string[]).includes(editing.priority) ? editing.priority : "MEDIUM",
+        visibility: editing.visibility === "SHARED" ? "SHARED" : "PRIVATE",
+        contactId: editing.contactId ?? "",
+      });
+    } else if (prefill) {
+      setForm({
+        ...BLANK_FORM,
+        title: prefill.title ?? "",
+        category: prefill.category != null && (CATEGORIES as readonly string[]).includes(prefill.category) ? prefill.category : "BUYER",
+        description: prefill.description ?? "",
+        requirements: prefill.requirements ?? "",
+        offer: prefill.offer ?? "",
+        budget: prefill.budget ?? "",
+        currency: prefill.currency != null && (CURRENCIES as readonly string[]).includes(prefill.currency) ? prefill.currency : "SAR",
+        location: prefill.location ?? "",
+        timeline: prefill.timeline ?? "",
+      });
+    } else {
+      setForm(BLANK_FORM);
     }
-  }, [open]);
+    api<{ contacts: Person[] }>("/api/contacts").then((d) => setContacts(d.contacts)).catch(() => {});
+  }, [open, editing, prefill]);
 
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
+  // A record created elsewhere may carry a currency outside the standard set — keep it selectable.
+  const currencyOptions = (CURRENCIES as readonly string[]).includes(form.currency)
+    ? [...CURRENCIES]
+    : [form.currency, ...CURRENCIES];
+
   const submit = async () => {
     if (!form.title.trim()) {
-      setTitleError(true);
-      toast({ title: t("errorTitle"), description: t("titleRequired"), variant: "destructive" });
+      setTitleError(true); // inline hint only — one feedback channel, no duplicate toast
       return;
     }
     setSaving(true);
     try {
-      await api("/api/opportunities", {
-        method: "POST",
-        json: { ...form, budget: form.budget || null, contactId: form.contactId || null },
-      });
-      toast({ title: t("newOpportunity"), description: form.title });
-      onOpenChange(false);
-      setForm((f) => ({ ...f, title: "", description: "", requirements: "", offer: "", budget: "" }));
-      onCreated();
+      const payload = { ...form, budget: form.budget || null, contactId: form.contactId || null };
+      if (editing) {
+        const d = await api<{ opportunity: Opportunity }>(`/api/opportunities/${editing.id}`, { method: "PATCH", json: payload });
+        toast({ title: CHANGES_SAVED[lang], description: form.title });
+        onOpenChange(false);
+        onUpdated(d.opportunity ?? editing);
+      } else {
+        await api("/api/opportunities", { method: "POST", json: payload });
+        toast({ title: t("newOpportunity"), description: `${form.title} — ${MATCH_REFRESH_HINT[lang]}` });
+        onOpenChange(false);
+        setForm(BLANK_FORM); // full reset — nothing leaks into the next capture
+        onCreated();
+      }
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
@@ -636,8 +835,8 @@ function NewOpportunityDialog({ open, onOpenChange, onCreated }: { open: boolean
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto nexora-scroll sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-[15px] tracking-tight">{t("newOpportunity")}</DialogTitle>
-          <DialogDescription className="text-[12.5px]">{t("captureNote")}</DialogDescription>
+          <DialogTitle className="text-[15px] tracking-tight">{editing ? EDIT_TITLE[lang] : t("newOpportunity")}</DialogTitle>
+          <DialogDescription className="text-[12.5px]">{editing ? EDIT_SUB[lang] : t("captureNote")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-5">
           <FormSection eyebrow={FORM_BASICS[lang]}>
@@ -697,7 +896,7 @@ function NewOpportunityDialog({ open, onOpenChange, onCreated }: { open: boolean
                 <Label className="text-[12px]">{t("currency")}</Label>
                 <Select value={form.currency} onValueChange={set("currency")}>
                   <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
-                  <SelectContent>{["SAR", "USD", "EUR", "AED", "KWD", "GBP"].map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                  <SelectContent>{currencyOptions.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
@@ -739,7 +938,7 @@ function NewOpportunityDialog({ open, onOpenChange, onCreated }: { open: boolean
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="ghost" size="sm" className="press" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
             <Button size="sm" className="press gap-1.5" onClick={submit} disabled={saving}>
-              {saving ? <><InlineSpinner className="h-3.5 w-3.5" /> {t("loading")}</> : t("create")}
+              {saving ? <><InlineSpinner className="h-3.5 w-3.5" /> {t("loading")}</> : editing ? t("save") : t("create")}
             </Button>
           </div>
         </div>
