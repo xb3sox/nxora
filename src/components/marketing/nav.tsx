@@ -151,7 +151,7 @@ export function Nav() {
               side={isAr ? "left" : "right"}
               className="w-[19rem] gap-0"
             >
-              <SheetHeader className="border-b border-border/70">
+              <SheetHeader className="border-b border-border">
                 <SheetTitle className="flex items-center gap-2.5">
                   <LogoMark />
                   <span className="text-sm font-semibold tracking-[0.28em]">
@@ -175,7 +175,7 @@ export function Nav() {
                       <SheetClose asChild>
                         <a
                           href={link.href}
-                          className="flex min-h-11 items-center rounded-lg px-3 text-[15px] text-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                          className="flex min-h-11 items-center rounded-lg px-3 text-sm text-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
                         >
                           {copy[link.key][lang]}
                         </a>
@@ -209,7 +209,7 @@ export function Nav() {
               </nav>
               <p
                 className={cn(
-                  "mt-auto px-4 pb-6 text-[11px] text-muted-foreground",
+                  "mt-auto px-4 pb-6 text-xs text-muted-foreground",
                   isAr && "font-arabic"
                 )}
               >
@@ -233,7 +233,7 @@ export function LangToggle({ compact = false }: { compact?: boolean }) {
     <div
       role="group"
       aria-label={copy.languageSwitch[lang]}
-      className="flex h-10 items-center rounded-full border border-border bg-background/60 p-1 backdrop-blur"
+      className="flex h-10 items-center rounded-full border border-border bg-background p-1"
     >
       {(["en", "ar"] as const).map((value) => {
         const active = lang === value;

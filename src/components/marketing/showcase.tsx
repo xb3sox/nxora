@@ -22,12 +22,11 @@ export function Showcase() {
   const { lang, isAr } = useLang();
 
   return (
-    <section aria-labelledby="showcase-title" className="relative">
-      {/* Soft teal glow behind the strip (decorative, symmetric) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-1/4 -z-10 h-96 bg-[radial-gradient(ellipse_50%_50%_at_50%_50%,var(--foreground),transparent)] opacity-[0.03]"
-      />
+    <section
+      id="showcase"
+      aria-labelledby="showcase-title"
+      className="relative scroll-mt-24"
+    >
       <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 md:px-8 md:py-24">
         <SectionHeading
           id="showcase-title"
@@ -41,20 +40,20 @@ export function Showcase() {
         <ol className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-[1fr_auto_1fr] md:gap-6">
           {/* (a) What arrives — the voice note, kept as sent */}
           <Reveal as="li" delay={staggerCards(0)}>
-            <div className="group flex h-full flex-col gap-3 rounded-3xl bg-card p-5">
+            <div className="flex h-full flex-col gap-3 rounded-2xl bg-card p-5 sm:p-6">
               <div className="flex items-center justify-between gap-2">
                 <h3 className={cn("text-sm font-semibold text-foreground", isAr && "font-arabic")}>
                   {copy.showcaseCardATitle[lang]}
                 </h3>
                 <IllustrativeTag />
               </div>
-              <p className={cn("text-[13px] leading-relaxed text-muted-foreground", isAr && "font-arabic")}>
+              <p className={cn("text-sm leading-relaxed text-muted-foreground", isAr && "font-arabic")}>
                 {copy.showcaseCardADesc[lang]}
               </p>
               <div
                 role="img"
                 aria-label={`${copy.visChatGroup[lang]} · ${copy.visVoiceLabel[lang]} ${copy.visVoiceTime[lang]} — ${copy.aiUnderstood[lang]}`}
-                className="mt-auto flex flex-col gap-3 rounded-2xl border border-border/70 bg-background p-3.5"
+                className="mt-auto flex flex-col gap-3 rounded-2xl border border-border bg-background p-3.5"
               >
                 <div className="flex items-center gap-2">
                   <span
@@ -74,29 +73,28 @@ export function Showcase() {
             </div>
           </Reveal>
 
-          {/* Flow conduit: dashed hairline with a teal pulse riding through —
-              vertical on mobile, inline (logical) on desktop. Directional
-              pulse is top→bottom in both axes; the hairline itself is
-              direction-neutral. */}
+          {/* Flow conduit: dashed hairline with a static teal marker —
+              vertical on mobile, inline (logical) on desktop. No animation;
+              the hairline itself is direction-neutral. */}
           <li
             aria-hidden="true"
             className="relative flex items-center justify-center md:flex-col"
           >
             <div className="relative h-10 border-s border-dashed border-foreground/25 md:h-14">
-              <span className=" absolute left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-emerald-600" />
+              <span className="absolute left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-emerald-600" />
             </div>
           </li>
 
           {/* (b) What you get — the opportunity card */}
           <Reveal as="li" delay={staggerCards(1)}>
-            <div className="group flex h-full flex-col gap-3 rounded-3xl bg-card p-5">
+            <div className="flex h-full flex-col gap-3 rounded-2xl bg-card p-5 sm:p-6">
               <div className="flex items-center justify-between gap-2">
                 <h3 className={cn("text-sm font-semibold text-foreground", isAr && "font-arabic")}>
                   {copy.showcaseCardBTitle[lang]}
                 </h3>
                 <IllustrativeTag />
               </div>
-              <p className={cn("text-[13px] leading-relaxed text-muted-foreground", isAr && "font-arabic")}>
+              <p className={cn("text-sm leading-relaxed text-muted-foreground", isAr && "font-arabic")}>
                 {copy.showcaseCardBDesc[lang]}
               </p>
               <div
@@ -104,7 +102,7 @@ export function Showcase() {
                 aria-label={`${copy.visOppName[lang]} — ${copy.visBudget[lang]} ${copy.visBudgetValue[lang]}, ${copy.visTiming[lang]} ${copy.visTimingValue[lang]} · ${copy.visMatchLine[lang]}`}
                 className="mt-auto flex flex-col gap-3"
               >
-                <div className="rounded-2xl border border-border/70 bg-background p-3.5">
+                <div className="rounded-2xl border border-border bg-background p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span
                       className={cn("text-sm font-medium text-foreground", isAr && "font-arabic")}

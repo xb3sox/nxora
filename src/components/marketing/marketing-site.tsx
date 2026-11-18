@@ -2,7 +2,6 @@
 
 import { MotionConfig } from "framer-motion";
 
-import { CapabilityStats } from "./capability-stats";
 import { Faq } from "./faq";
 import { FeaturesBento } from "./features-bento";
 import { FinalCta } from "./final-cta";
@@ -11,9 +10,7 @@ import { Hero } from "./hero";
 import { HowItWorks } from "./how-it-works";
 import { Integrations } from "./integrations";
 import { Nav } from "./nav";
-import { Operators } from "./operators";
 import { Pricing } from "./pricing";
-import { PrinciplesStrip } from "./principles-strip";
 import { Showcase } from "./showcase";
 import { DayFlow } from "./day-flow";
 import { LangSync } from "./lang";
@@ -54,15 +51,14 @@ export function MarketingSite() {
       <div className="relative flex min-h-screen flex-col overflow-x-clip bg-background text-foreground">
         <Nav />
         <main id="main" className="flex-1">
+          {/* Tight premium narrative: proof → how → product → channels → price → FAQ.
+              Cut for focus (kept in repo): PrinciplesStrip, Operators, CapabilityStats. */}
           <Hero />
-          <PrinciplesStrip />
           <FeaturesBento />
           <HowItWorks />
           <Showcase />
           <Integrations />
-          <Operators />
           <DayFlow />
-          <CapabilityStats />
           <Pricing />
           <Faq />
           <FinalCta />

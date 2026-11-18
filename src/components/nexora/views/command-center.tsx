@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import {
   StatusBadge, PriorityBadge, LoadingRows, ErrorState, SectionTitle, ScoreRing, Money, EmptyState, UserAvatar,
-  channelSpec, ChannelTile, relativeTime,
+  InlineSpinner, ViewHeader, channelSpec, ChannelTile, relativeTime,
 } from "../shared";
 import { Stagger, StaggerItem, CountUp } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
@@ -113,7 +113,7 @@ export function CommandCenterView() {
   }).format(new Date());
 
   if (error) {
-    return <div className="p-4 md:p-10"><ErrorState message={error} onRetry={() => load()} retryLabel={t("retry")} /></div>;
+    return <div className="p-4 md:p-6"><ErrorState message={error} onRetry={() => load()} retryLabel={t("retry")} /></div>;
   }
 
   /* KPI band — the day's pulse, one number per business question. */
@@ -132,15 +132,14 @@ export function CommandCenterView() {
   const matchCount = data?.suggestedMatches.length ?? 0;
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-6 p-4 md:p-6">
-      {/* Header — quiet: date, small greeting. Numbers live in the KPI band. */}
-      <header className="animate-fade-in">
-        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground tnum">{dateLine}</p>
-        <h2 className="mt-1.5 text-[20px] font-semibold leading-tight tracking-tight md:text-[22px]">
-          {greeting}
-          {firstName ? (lang === "ar" ? `، ${firstName}` : `, ${firstName}`) : ""}
-        </h2>
-        <div className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
+    <div className="mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-6">
+      <ViewHeader
+        eyebrow={dateLine}
+        title={`${greeting}${firstName ? (lang === "ar" ? `، ${firstName}` : `, ${firstName}`) : ""}`}
+      />
+
+      {/* KPI band — the day's pulse, one number per business question. */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {kpis.map((k, i) => {
             const Icon = k.icon;
             const toneChip = k.tone === "attention"
@@ -171,7 +170,6 @@ export function CommandCenterView() {
             );
           })}
         </div>
-      </header>
 
       {/* Today's focus — the match queue. The core intelligent action. */}
       <section aria-label={t("suggestedMatches")} className="min-w-0 rounded-xl border border-border bg-card p-4 md:p-5">
@@ -524,10 +522,10 @@ function FollowUpList({
             <button
               onClick={() => complete(tk)}
               disabled={busyId === tk.id}
-              aria-label={`${t("ccTaskDone")} — ${tk.title}`}
+              aria-label={`${t("ccTaskMarkDone")} — ${tk.title}`}
               className="grid size-4.5 shrink-0 place-items-center rounded-[5px] border border-muted-foreground/40 transition-all hover:border-emerald-600 hover:bg-emerald-600/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
             >
-              {busyId === tk.id && <span className="size-2 animate-pulse rounded-full bg-primary" aria-hidden />}
+              {busyId === tk.id && <InlineSpinner className="h-3 w-3" />}
             </button>
             <span className={cn("min-w-0 flex-1 truncate text-[13px]", tk.dueAt && new Date(tk.dueAt).getTime() < Date.now() && "font-medium")}>
               {tk.title}
@@ -564,7 +562,7 @@ function PriorityRow({
           <PriorityBadge priority={opp.priority} />
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
-          <span className="rounded-full bg-muted px-2 py-0.5 font-medium">{t(CATEGORY_I18N[opp.category] ?? "other")}</span>
+          <span className="rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-medium">{t(CATEGORY_I18N[opp.category] ?? "other")}</span>
           {opp.location && <span className="truncate">{opp.location}</span>}
           {opp.contact && <span className="truncate">· {opp.contact.name}</span>}
           <span className="ms-auto shrink-0 tnum">{relativeTime(opp.updatedAt, lang)}</span>
@@ -590,12 +588,12 @@ function CaptureRow({ capture, lang, onOpen }: { capture: InboxRow; lang: Lang; 
   return (
     <button
       onClick={onOpen}
-      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 p-2.5 text-start transition-colors hover:border-border/80 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 p-3 text-start transition-colors hover:border-border/80 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <ChannelTile channel={capture.channel} size={34} />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <span className="truncate text-[13px] font-medium text-foreground">{capture.senderName}</span>
+          <span dir="auto" className="truncate text-[13.5px] font-medium text-foreground">{capture.senderName}</span>
           <span className={cn("shrink-0 text-[11px] font-medium", spec.text)}>{spec.label[lang]}</span>
           <span className="tnum ms-auto shrink-0 text-[11px] text-muted-foreground">{relativeTime(capture.receivedAt, lang)}</span>
         </div>
@@ -616,7 +614,7 @@ function DealCard({ deal, lang, onOpen }: { deal: DealRow; lang: Lang; onOpen: (
       className="press group flex w-full flex-col gap-2 rounded-xl border border-border bg-background/40 p-3.5 text-start transition-colors hover:border-border/80 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-[13px] font-medium text-foreground">{deal.title}</span>
+        <span dir="auto" className="min-w-0 truncate text-[13.5px] font-medium text-foreground">{deal.title}</span>
         <StatusBadge status={deal.status} />
       </div>
       <p className="text-[18px] font-semibold text-foreground">

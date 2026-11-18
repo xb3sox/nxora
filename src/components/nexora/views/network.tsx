@@ -1,13 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { motion } from "framer-motion";
 import { useNexora } from "@/lib/store";
 import { makeT } from "@/lib/i18n";
 import { api, type Person, type CompanyRow, type IntroRow } from "@/lib/api-client";
-import { SPRINGS, useMotionSafe } from "@/lib/motion";
-import { Stagger, StaggerItem, Shimmer } from "../motion-primitives";
-import { VisibilityBadge, ErrorState, EmptyState, UserAvatar, KV, InlineSpinner, LoadingRows, ViewHeader } from "../shared";
+import { Stagger, StaggerItem } from "../motion-primitives";
+import {
+  VisibilityBadge, ErrorState, EmptyState, UserAvatar, KV, InlineSpinner, LoadingRows, LoadingCards,
+  ViewHeader, Segmented, FormSection, hueFromString, relativeTime,
+} from "../shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -95,6 +96,13 @@ const EMPTY_SEARCH_SUB: { en: string; ar: string } = { en: "Try a different name
 const FORM_IDENTITY: { en: string; ar: string } = { en: "Identity", ar: "الهوية" };
 const FORM_REACH: { en: string; ar: string } = { en: "Reach", ar: "التواصل" };
 const FORM_DETAILS: { en: string; ar: string } = { en: "Details", ar: "التفاصيل" };
+/** Tags-input helper — commas are the separator, chips preview live as you type. */
+const TAGS_HINT: { en: string; ar: string } = { en: "Separate tags with commas", ar: "افصل الوسوم بفواصل" };
+/** Quiet legend for the 1–5 relationship-strength dots (1 = new · 5 = trusted). */
+const STRENGTH_LEGEND: { en: string; ar: string } = {
+  en: "Strength 1–5: 1 = new acquaintance · 5 = trusted",
+  ar: "القوة 1–5: 1 = معرفة جديدة · 5 = علاقة موثوقة",
+};
 
 interface ContactDetail {
   relationships: Array<{ id: string; kind: string; strength: number; note?: string | null; from: { id: string; name: string } | null; to: { id: string; name: string } | null }>;
@@ -102,31 +110,6 @@ interface ContactDetail {
 }
 
 /* ---------- Helpers ---------- */
-
-/** Deterministic hue fallback when no owner hue exists on the row. */
-function hueFromString(s: string): number {
-  let hash = 0;
-  for (let i = 0; i < s.length; i += 1) hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
-  return hash % 360;
-}
-
-/** Bilingual relative time — Intl.RelativeTimeFormat, Gregorian date fallback. */
-function RelativeTime({ date, lang }: { date: string; lang: "en" | "ar" }) {
-  const text = React.useMemo(() => {
-    const locale = lang === "ar" ? "ar-SA" : "en-US";
-    const then = new Date(date).getTime();
-    if (Number.isNaN(then)) return "—";
-    const diffMin = Math.round((Date.now() - then) / 60000);
-    const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-    if (Math.abs(diffMin) < 60) return rtf.format(-diffMin, "minute");
-    const diffH = Math.round(diffMin / 60);
-    if (Math.abs(diffH) < 24) return rtf.format(-diffH, "hour");
-    const diffD = Math.round(diffH / 24);
-    if (Math.abs(diffD) < 7) return rtf.format(-diffD, "day");
-    return new Date(date).toLocaleDateString(locale, { calendar: "gregory", month: "short", day: "numeric" });
-  }, [date, lang]);
-  return <span className="tnum">{text}</span>;
-}
 
 /** Tags are stored as a JSON string array — parse defensively for display only. */
 function parseTags(raw: string | null | undefined): string[] {
@@ -151,114 +134,10 @@ function CompanyMonogram({ name }: { name: string }) {
   return (
     <span
       aria-hidden
-      className={`grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-[12.5px] font-semibold ring-1 ring-inset ${tone}`}
+      className={`grid size-10 shrink-0 place-items-center rounded-xl text-[12.5px] font-semibold ring-1 ring-inset ${tone}`}
     >
       {initials}
     </span>
-  );
-}
-
-/** Tabs — sliding layoutId pill (spring), counts in tabular numerals, RTL-safe. */
-function NetworkTabs({
-  value,
-  onChange,
-  peopleCount,
-  companiesCount,
-}: {
-  value: "people" | "companies";
-  onChange: (v: "people" | "companies") => void;
-  peopleCount: number;
-  companiesCount: number;
-}) {
-  const { lang } = useNexora();
-  const t = makeT(lang);
-  const layoutId = React.useId();
-  const safe = useMotionSafe();
-  const options: Array<{ value: "people" | "companies"; label: string; icon: React.ComponentType<{ className?: string }>; count: number }> = [
-    { value: "people", label: t("people"), icon: UsersIcon, count: peopleCount },
-    { value: "companies", label: t("companies"), icon: Building2, count: companiesCount },
-  ];
-  return (
-    <div
-      role="tablist"
-      aria-label={t("network")}
-      className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-muted/50 p-1 nexora-scroll"
-    >
-      {options.map((opt) => {
-        const Icon = opt.icon;
-        const active = value === opt.value;
-        return (
-          <button
-            key={opt.value}
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(opt.value)}
-            className={`relative flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium transition-colors ${
- active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {active &&
-              (safe ? (
-                <motion.span
-                  layoutId={layoutId}
-                  className="absolute inset-0 rounded-lg bg-card ring-1 ring-border"
-                  transition={{ type: "spring", stiffness: SPRINGS.soft.stiffness, damping: SPRINGS.soft.damping }}
-                />
-              ) : (
-                <span className="absolute inset-0 rounded-lg bg-card ring-1 ring-border" />
-              ))}
-            <span className="relative z-10 flex items-center gap-1.5">
-              <Icon className={`size-3.5 ${active ? "text-primary" : "opacity-70"}`} aria-hidden />
-              {opt.label}
-            </span>
-            <span className={`relative z-10 tnum text-[11px] ${active ? "text-primary" : "text-muted-foreground/70"}`}>
-              {opt.count}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Shimmer skeleton shaped like the active tab's content. */
-function NetworkSkeleton({ tab }: { tab: "people" | "companies" }) {
-  if (tab === "companies") {
-    return (
-      <div role="status" aria-label="Loading" aria-busy="true" className="grid gap-3 sm:grid-cols-2">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className=" rounded-xl bg-card p-4" style={{ opacity: 1 - i * 0.12 }}>
-            <div className="flex items-center gap-3">
-              <Shimmer className="size-10 rounded-xl" />
-              <div className="min-w-0 flex-1 space-y-2">
-                <Shimmer className="h-3 w-1/2 rounded-full" />
-                <Shimmer className="h-3 w-2/3 rounded-full" />
-              </div>
-            </div>
-            <div className="mt-3 space-y-2">
-              <Shimmer className="h-3 w-3/4 rounded-full" />
-              <Shimmer className="h-3 w-1/2 rounded-full" />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-  return (
-    <div role="status" aria-label="Loading" aria-busy="true" className="space-y-2">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <div key={i} className=" rounded-xl bg-card p-3.5" style={{ opacity: 1 - i * 0.12 }}>
-          <div className="flex items-center gap-3">
-            <Shimmer className="size-10 rounded-full" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <Shimmer className="h-3 w-1/3 rounded-full" />
-              <Shimmer className="h-3 w-2/3 rounded-full" />
-            </div>
-            <Shimmer className="h-5 w-14 rounded-full" />
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -371,7 +250,15 @@ export function NetworkView() {
 
       {/* Toolbar: tabs + people search */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <NetworkTabs value={tab} onChange={setTab} peopleCount={contacts?.length ?? 0} companiesCount={companies?.length ?? 0} />
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          ariaLabel={t("network")}
+          options={[
+            { value: "people", label: t("people"), icon: UsersIcon, count: contacts?.length ?? 0 },
+            { value: "companies", label: t("companies"), icon: Building2, count: companies?.length ?? 0 },
+          ]}
+        />
         {tab === "people" && (
           <div className="relative min-w-[180px] flex-1">
             <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -396,30 +283,38 @@ export function NetworkView() {
       </div>
 
       {error && <div className="mt-4"><ErrorState message={error} onRetry={load} retryLabel={t("retry")} /></div>}
-      {loading && <div className="mt-4"><NetworkSkeleton tab={tab} /></div>}
+      {loading && (
+        <div className="mt-4">
+          {tab === "people" ? (
+            <LoadingCards className="grid grid-cols-1 gap-3 xl:grid-cols-2" count={6} />
+          ) : (
+            <LoadingCards className="grid gap-3 sm:grid-cols-2" count={4} />
+          )}
+        </div>
+      )}
 
       {tab === "people" && !loading && !error && (
         <>
           {visibleContacts.length === 0 ? (
             <div className="mt-4">
               {(contacts?.length ?? 0) > 0 ? (
-                <div className="animate-scale-in flex flex-col items-center rounded-xl border border-dashed border-border bg-card/60 px-6 py-10 text-center">
-                  <span aria-hidden className="mb-3 grid size-11 place-items-center rounded-full bg-muted/60 ring-1 ring-inset ring-border/60">
-                    <Search className="size-4 text-muted-foreground" />
-                  </span>
-                  <p className="text-[14px] font-medium">{EMPTY_SEARCH_TITLE[lang]}</p>
-                  <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-muted-foreground">{EMPTY_SEARCH_SUB[lang]}</p>
-                  <Button size="sm" variant="outline" className="press mt-4" onClick={() => setQ("")}>
-                    {CLEAR_SEARCH_ARIA[lang]}
-                  </Button>
-                </div>
+                <EmptyState
+                  icon={Search}
+                  title={EMPTY_SEARCH_TITLE[lang]}
+                  sub={EMPTY_SEARCH_SUB[lang]}
+                  action={
+                    <Button size="sm" variant="outline" className="press" onClick={() => setQ("")}>
+                      {CLEAR_SEARCH_ARIA[lang]}
+                    </Button>
+                  }
+                />
               ) : (
                 <EmptyState icon={UsersIcon} title={t("emptyTitle")} sub={t("networkEmptySub")}
                   action={<Button size="sm" variant="outline" className="press" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" aria-hidden /> {t("addContact")}</Button>} />
               )}
             </div>
           ) : (
-            <Stagger as="ul" className="mt-4 grid grid-cols-1 gap-2 xl:grid-cols-2">
+            <Stagger as="ul" className="mt-4 grid grid-cols-1 gap-3 xl:grid-cols-2">
               {visibleContacts.map((c) => {
                 const mine = c.ownerId === user?.id;
                 const tags = parseTags(c.tags);
@@ -433,7 +328,7 @@ export function NetworkView() {
                       <UserAvatar name={c.name} hue={c.owner?.hue ?? hueFromString(c.name)} size={40} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline gap-2">
-                          <p className="truncate text-[13.5px] font-semibold tracking-tight">{c.name}</p>
+                          <p dir="auto" className="truncate text-[13.5px] font-medium tracking-tight">{c.name}</p>
                           {!mine && c.owner && (
                             <span className="truncate text-[10.5px] text-muted-foreground">· {c.owner.name}</span>
                           )}
@@ -474,7 +369,7 @@ export function NetworkView() {
 
           {intros.length > 0 && (
             <div className="mt-6">
-              <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("introRequests")}</p>
+              <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("introRequests")}</p>
               <Stagger as="ul" className="space-y-2">
                 {intros.map((it) => (
                   <StaggerItem as="li" key={it.id}>
@@ -485,11 +380,11 @@ export function NetworkView() {
                         <ArrowRight className="size-3 rtl:-scale-x-100" />
                       </span>
                       <p className="min-w-0 flex-1 truncate text-[12.5px]">
-                        <span className="font-medium">{it.target?.name}</span> <span className="text-muted-foreground">{t("viaLabel")}</span>{" "}
-                        <span className="font-medium">{it.via?.name}</span>
+                        <span dir="auto" className="font-medium">{it.target?.name}</span> <span className="text-muted-foreground">{t("viaLabel")}</span>{" "}
+                        <span dir="auto" className="font-medium">{it.via?.name}</span>
                       </p>
-                      <span className="hidden shrink-0 text-[10.5px] text-muted-foreground sm:block">
-                        <RelativeTime date={it.createdAt} lang={lang} />
+                      <span className="tnum hidden shrink-0 text-[10.5px] text-muted-foreground sm:block">
+                        {relativeTime(it.createdAt, lang)}
                       </span>
                       <Badge
                         variant="outline"
@@ -622,6 +517,7 @@ export function NetworkView() {
                   <LoadingRows rows={2} />
                 ) : detail && detail.relationships.length > 0 ? (
                   <div className="space-y-1.5">
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">{STRENGTH_LEGEND[lang]}</p>
                     {detail.relationships.map((r) => {
                       const other = r.from?.id === selected.id ? r.to : r.from;
                       if (!other) return null;
@@ -629,7 +525,7 @@ export function NetworkView() {
                         <div key={r.id} className="flex items-center gap-2.5 rounded-xl border border-border px-3 py-2">
                           <UserAvatar name={other.name} size={22} />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[12.5px] font-medium">{other.name}</p>
+                            <p dir="auto" className="truncate text-[12.5px] font-medium">{other.name}</p>
                             <p className="text-[11px] text-muted-foreground">{RELATIONSHIP_KINDS[r.kind]?.[lang] ?? r.kind}</p>
                           </div>
                           <div className="flex gap-0.5" aria-label={`${t("strengthLabel")} ${r.strength}/5`}>
@@ -668,11 +564,11 @@ export function NetworkView() {
                         <NetworkIcon className="size-3.5 shrink-0 text-emerald-600" aria-hidden />
                         <div className="min-w-0 flex-1">
                           <p className="flex items-center gap-1 truncate text-[12.5px] font-medium">
-                            <span className="truncate">{p.via.name}</span>
+                            <span dir="auto" className="truncate">{p.via.name}</span>
                             {p.via2 && (
                               <>
                                 <ArrowRight className="size-3 shrink-0 text-muted-foreground/60 rtl:-scale-x-100" aria-hidden />
-                                <span className="truncate text-muted-foreground">{p.via2.name}</span>
+                                <span dir="auto" className="truncate text-muted-foreground">{p.via2.name}</span>
                               </>
                             )}
                           </p>
@@ -683,7 +579,7 @@ export function NetworkView() {
                         <Button
                           variant="outline"
                           size="sm"
-                          className="press h-7 shrink-0 gap-1 text-[11.5px]"
+                          className="press h-8 shrink-0 gap-1 text-[11.5px]"
                           disabled={requesting}
                           onClick={() => requestIntro(selected, p.via.id)}
                         >
@@ -704,16 +600,6 @@ export function NetworkView() {
   );
 }
 
-/** Form section eyebrow — hairline-underlined uppercase micro-header. */
-function FormSection({ eyebrow, children }: { eyebrow: string; children: React.ReactNode }) {
-  return (
-    <section>
-      <p className="border-b border-border/70 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>
-      <div className="mt-3 space-y-3">{children}</div>
-    </section>
-  );
-}
-
 function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (v: boolean) => void; onCreated: () => void }) {
   const { lang } = useNexora();
   const t = makeT(lang);
@@ -731,6 +617,9 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
   }, [open]);
 
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  /* Live chip preview — the exact same comma split the submit path uses. */
+  const tagPreview = form.tags.split(",").map((s) => s.trim()).filter(Boolean);
 
   const submit = async () => {
     if (!form.name.trim()) {
@@ -826,6 +715,16 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
             <div className="space-y-1.5">
               <Label className="text-[12px]">{t("tags")}</Label>
               <Input value={form.tags} onChange={(e) => set("tags")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} placeholder="logistics, key-account" />
+              <p className="text-[11px] text-muted-foreground">{TAGS_HINT[lang]}</p>
+              {tagPreview.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {tagPreview.map((tg, i) => (
+                    <span key={`${tg}-${i}`} className="rounded-full border border-border/80 bg-background/60 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                      {tg}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label className="text-[12px]">{t("notes")}</Label>

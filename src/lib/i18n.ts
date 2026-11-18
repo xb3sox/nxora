@@ -81,6 +81,7 @@ const dict = {
   ccMatchAccepted: { en: "Match accepted — both opportunities linked", ar: "تم قبول المطابقة — رُبطت الفرصتان" },
   ccMatchDismissed: { en: "Match dismissed", ar: "تم تجاهل المطابقة" },
   ccTaskDone: { en: "Follow-up completed", ar: "تمت المتابعة" },
+  ccTaskMarkDone: { en: "Mark follow-up complete", ar: "وضع علامة إتمام المتابعة" },
   ccTaskFailed: { en: "Could not update the follow-up", ar: "تعذر تحديث المتابعة" },
   ccCommissionsByCurrency: { en: "My earned commissions", ar: "عمولاتي المكتسبة" },
 

@@ -8,7 +8,7 @@ import { formatMoney, formatMajor } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { SPRINGS, staggerItems, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
-import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, UserAvatar, ViewHeader } from "../shared";
+import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, UserAvatar, ViewHeader, StatTile, hueFromString } from "../shared";
 import { CountUp, Reveal, Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Handshake, Link2, Users, TrendingUp, ArrowUpRight, CheckCircle2 } from "lucide-react";
+import { Plus, Handshake, Link2, Users, TrendingUp, ArrowUpRight, CheckCircle2, FileText } from "lucide-react";
 
 const ENTRY_TYPES = ["EXPECTED", "EARNED", "PAYMENT", "ADJUSTMENT", "NOTE"] as const;
 
@@ -36,7 +36,7 @@ const LEDGER_LABELS: Record<string, { en: string; ar: string }> = {
 const LEDGER_TONES: Record<string, { chip: string; amount?: string }> = {
   EXPECTED: { chip: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25", amount: "text-amber-700 dark:text-amber-400" },
   EARNED: { chip: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25", amount: "text-emerald-700 dark:text-emerald-400" },
-  PAYMENT: { chip: "bg-sky-600/10 text-sky-700 dark:text-sky-400 border-sky-600/25", amount: undefined },
+  PAYMENT: { chip: "bg-secondary text-secondary-foreground ring-1 ring-inset ring-foreground/10", amount: undefined },
   ADJUSTMENT: { chip: "bg-muted text-muted-foreground border-border" },
   NOTE: { chip: "bg-muted text-muted-foreground border-border" },
   AGREEMENT: { chip: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25" },
@@ -56,6 +56,10 @@ const L = {
     ar: "المجموع يتجاوز 100٪ — خفّض أحد الأنصبة قبل الحفظ.",
   },
   activeDeals: { en: "Active deals", ar: "صفقات نشطة" },
+  portfolioValue: { en: "Portfolio value", ar: "قيمة المحفظة" },
+  portfolioHint: { en: "active + won deals", ar: "النشطة والناجحة" },
+  collectedTile: { en: "Collected", ar: "المُحصَّلة" },
+  collectedHint: { en: "payments recorded", ar: "دفعات مسجّلة" },
   wonTile: { en: "Won", ar: "ناجحة" },
   settledTile: { en: "Settled", ar: "مسوّاة" },
   splitsTile: { en: "Commission splits", ar: "توزيع العمولات" },
@@ -80,13 +84,6 @@ const L = {
 
 function lt(map: (typeof L)[keyof typeof L], lang: "en" | "ar"): string {
   return map[lang];
-}
-
-/** Deterministic avatar hue for names that carry no hue (ledger actors). */
-function hueFor(name: string): number {
-  let h = 0;
-  for (let i = 0; i < name.length; i += 1) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return h % 360;
 }
 
 /** Status spine tint for deal cards (mirrors shared.tsx status semantics). */
@@ -127,22 +124,6 @@ function HeroMoney({ cents, currency, className }: { cents: number; currency: st
         immediate
         className=" text-[1.5em] font-semibold leading-none tracking-tight"
       />
-    </span>
-  );
-}
-
-/* ---------------- settlement document figures (hairline ledger, foreground voice) ---------------- */
-
-function StatementMoney({ cents, currency, className }: { cents: number; currency: string; className?: string }) {
-  const text = formatMoney(cents, currency).trim();
-  const match = /^(\P{Nd}+)([\s\S]*)$/u.exec(text);
-  if (!match) {
-    return <span className={cn("tnum", className)}>{text}</span>;
-  }
-  return (
-    <span className={cn("tnum inline-flex items-baseline gap-1", className)}>
-      <span className="text-[0.72em] font-medium text-muted-foreground">{match[1].trim()}</span>
-      <span className="font-semibold tracking-tight">{match[2].trim()}</span>
     </span>
   );
 }
@@ -218,17 +199,30 @@ export function DealRoomView() {
 
   const dealList = deals ?? [];
 
-  // Portfolio counts for the settlement band (count-based — never sums mixed currencies).
+  /* Money-first settlement band. A commission product's header must answer
+     "how much is at stake and how much has been collected" — counts alone
+     hide the business. Currency-grouped sums of stored values only (no
+     agreement-entitlement math here — that lives in the settlement statement
+     where each deal's basis is verified). Never sums mixed currencies. */
   const activeCount = dealList.filter((d) => d.status === "ACTIVE").length;
   const wonCount = dealList.filter((d) => d.status === "WON").length;
   const settledCount = dealList.filter((d) => d.status === "SETTLED").length;
   const splitsCount = dealList.reduce((sum, d) => sum + d.agreements.length, 0);
-  const bandTiles = [
-    { label: lt(L.activeDeals, lang), value: activeCount, icon: Handshake },
-    { label: lt(L.wonTile, lang), value: wonCount, icon: TrendingUp },
-    { label: lt(L.settledTile, lang), value: settledCount, icon: CheckCircle2 },
-    { label: lt(L.splitsTile, lang), value: splitsCount, icon: Users },
-  ];
+  const portfolioByCurrency = dealList
+    .filter((d) => d.status === "ACTIVE" || d.status === "WON")
+    .reduce<Record<string, number>>((acc, d) => {
+      acc[d.currency] = (acc[d.currency] ?? 0) + d.valueCents;
+      return acc;
+    }, {});
+  const collectedByCurrency = dealList
+    .flatMap((d) => d.ledger ?? [])
+    .filter((l) => l.type === "PAYMENT")
+    .reduce<Record<string, number>>((acc, l) => {
+      acc[l.currency] = (acc[l.currency] ?? 0) + l.amountCents;
+      return acc;
+    }, {});
+  const portfolioEntries = Object.entries(portfolioByCurrency);
+  const collectedEntries = Object.entries(collectedByCurrency);
 
   return (
     <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
@@ -248,36 +242,83 @@ export function DealRoomView() {
         }
       />
 
-      {/* settlement tiles — count figures, currency-safe (Reveal for stagger) */}
-      <div className="mt-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        {bandTiles.map((tile, i) => {
-          const TileIcon = tile.icon;
-          return (
-            <Reveal key={tile.label} className="group/tile rounded-xl border border-border bg-card p-3.5" delay={staggerItems(i, 0.05, 0.3)} y={10}>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{tile.label}</p>
-                <span
-                  aria-hidden
-                  className="grid size-6 shrink-0 place-items-center rounded-md bg-muted transition-colors duration-150 group-hover/tile:bg-accent"
-                >
-                  <TileIcon className="h-3 w-3 text-muted-foreground" />
-                </span>
-              </div>
-              {loading ? (
-                <span aria-hidden className="shimmer mt-2 block h-6 w-16 rounded-md" />
+      {/* settlement tiles — money first, counts second (currency-grouped, never mixed) */}
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {/* Portfolio value — the money at stake */}
+        <Reveal delay={staggerItems(0, 0.05, 0.3)} y={10}>
+          <StatTile
+            label={lt(L.portfolioValue, lang)}
+            icon={TrendingUp}
+            tone="neutral"
+            loading={loading}
+            hint={portfolioEntries.length > 0 ? `${activeCount + wonCount} ${lt(L.portfolioHint, lang)}` : undefined}
+            value={
+              portfolioEntries.length > 0 ? (
+                <>
+                  {portfolioEntries.map(([currency, cents]) => (
+                    <span key={currency} className="block">
+                      <Money cents={cents} currency={currency} />
+                    </span>
+                  ))}
+                </>
               ) : (
-                <p className="tnum mt-2 text-[22px] font-semibold leading-none text-foreground">
-                  <CountUp value={tile.value} locale={lang === "ar" ? "ar-SA" : "en-US"} />
-                </p>
-              )}
-            </Reveal>
-          );
-        })}
+                <span className="text-muted-foreground/60">—</span>
+              )
+            }
+          />
+        </Reveal>
+
+        {/* Collected — payments actually recorded */}
+        <Reveal delay={staggerItems(1, 0.05, 0.3)} y={10}>
+          <StatTile
+            label={lt(L.collectedTile, lang)}
+            icon={CheckCircle2}
+            tone="positive"
+            loading={loading}
+            hint={collectedEntries.length > 0 ? lt(L.collectedHint, lang) : undefined}
+            value={
+              collectedEntries.length > 0 ? (
+                <>
+                  {collectedEntries.map(([currency, cents]) => (
+                    <span key={currency} className="block text-emerald-700 dark:text-emerald-400">
+                      <Money cents={cents} currency={currency} />
+                    </span>
+                  ))}
+                </>
+              ) : (
+                <span className="text-muted-foreground/60">—</span>
+              )
+            }
+          />
+        </Reveal>
+
+        {/* Active deals — the working set */}
+        <Reveal delay={staggerItems(2, 0.05, 0.3)} y={10}>
+          <StatTile
+            label={lt(L.activeDeals, lang)}
+            icon={Handshake}
+            tone="neutral"
+            loading={loading}
+            hint={`${lt(L.wonTile, lang)} ${wonCount} · ${lt(L.settledTile, lang)} ${settledCount}`}
+            value={activeCount}
+          />
+        </Reveal>
+
+        {/* Commission splits */}
+        <Reveal delay={staggerItems(3, 0.05, 0.3)} y={10}>
+          <StatTile
+            label={lt(L.splitsTile, lang)}
+            icon={Users}
+            tone="contrast"
+            loading={loading}
+            value={splitsCount}
+          />
+        </Reveal>
       </div>
       <div className="hairline mt-5" />
 
       <div className="mt-5">
-        {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} />}
+        {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} title={t("errorTitle")} />}
         {loading && <LoadingRows rows={3} />}
         {!loading && !error && dealList.length === 0 && (
           <EmptyState
@@ -451,19 +492,19 @@ export function DealRoomView() {
                         <div className="px-2.5 pb-2 sm:pb-0">
                           <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("collected")}</p>
                           <p className=" tracking-tight mt-2 text-[21px] leading-none text-foreground">
-                            <StatementMoney cents={commission.collectedCents} currency={selected.currency} />
+                            <Money cents={commission.collectedCents} currency={selected.currency} />
                           </p>
                         </div>
                         <div className="px-2.5 py-2 sm:py-0">
                           <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("earned")}</p>
                           <p className=" tracking-tight mt-2 text-[21px] leading-none text-foreground">
-                            <StatementMoney cents={commission.earnedPoolCents} currency={selected.currency} />
+                            <Money cents={commission.earnedPoolCents} currency={selected.currency} />
                           </p>
                         </div>
                         <div className="px-2.5 pt-2 sm:pt-0">
                           <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("outstanding")}</p>
                           <p className=" tracking-tight mt-2 text-[21px] leading-none text-foreground">
-                            <StatementMoney
+                            <Money
                               cents={commission.outstandingCents}
                               currency={selected.currency}
                               className={commission.outstandingCents > 0 ? "text-amber-700 dark:text-amber-400" : undefined}
@@ -484,7 +525,7 @@ export function DealRoomView() {
                                 <span className="min-w-0 flex-1 truncate">{pu.user.name}</span>
                                 <span className="tnum shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">{pu.percent}%</span>
                                 <span className="w-[96px] shrink-0 text-end tracking-tight">
-                                  <StatementMoney cents={pu.entitledCents} currency={selected.currency} className="text-[12.5px]" />
+                                  <Money cents={pu.entitledCents} currency={selected.currency} className="text-[12.5px]" />
                                 </span>
                               </li>
                             ))}
@@ -534,7 +575,7 @@ export function DealRoomView() {
                 <SectionTitle eyebrow={lt(L.ledger, lang)} title={t("ledger")} sub={t("immutableNote")} className="pb-2.5" />
                 <div className="mt-3 overflow-hidden rounded-xl border border-border bg-card">
                   {(selected.ledger ?? []).length > 0 && (
-                    <div className="flex items-center justify-between border-b border-border/70 bg-muted/30 px-3.5 py-2">
+                    <div className="flex items-center justify-between border-b border-border/70 bg-muted/30 px-3 py-2">
                       <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{lt(L.entriesLabel, lang)}</span>
                       <span className="tnum text-[10.5px] font-medium text-muted-foreground">
                         {(selected.ledger ?? []).length} {lt(L.entriesWord, lang)}
@@ -546,7 +587,7 @@ export function DealRoomView() {
                       const tone = LEDGER_TONES[e.type];
                       const hasAmount = e.type !== "AGREEMENT" && e.type !== "NOTE";
                       return (
-                        <li key={e.id} className="flex items-start gap-3 px-3.5 py-3 transition-colors hover:bg-muted/40">
+                        <li key={e.id} className="flex items-start gap-3 px-3 py-2.5 transition-colors hover:bg-muted/40">
                           {/* statement line number — the ledger reads as a numbered financial document */}
                           <span aria-hidden className="tnum w-5 shrink-0 select-none self-start pt-0.5 text-end font-mono text-[10px] text-muted-foreground/50">
                             {String(idx + 1).padStart(2, "0")}
@@ -557,7 +598,7 @@ export function DealRoomView() {
                             <p className="mt-1 flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
                               {e.actor && (
                                 <span className="shrink-0">
-                                  <UserAvatar name={e.actor.name} hue={hueFor(e.actor.name)} size={15} />
+                                  <UserAvatar name={e.actor.name} hue={hueFromString(e.actor.name)} size={15} />
                                 </span>
                               )}
                               <time dateTime={e.createdAt} className="tnum truncate">
@@ -577,7 +618,7 @@ export function DealRoomView() {
                     })}
                   </ul>
                   {(selected.ledger ?? []).length === 0 && (
-                    <p className="py-6 text-center text-[12.5px] text-muted-foreground">{t("noEntries")}</p>
+                    <EmptyState compact icon={FileText} title={t("noEntries")} />
                   )}
                   {(selected.ledger ?? []).length > 0 && (
                     <LedgerFooter ledger={selected.ledger} currency={selected.currency} lang={lang} />
@@ -603,7 +644,7 @@ function LedgerFooter({ ledger, currency, lang }: { ledger: LedgerRow[]; currenc
     .filter((e) => e.currency === currency && e.type !== "EXPECTED" && e.type !== "NOTE" && e.type !== "AGREEMENT")
     .reduce((sum, e) => sum + (e.type === "ADJUSTMENT" ? -e.amountCents : e.amountCents), 0);
   return (
-    <div className="border-t-2 border-foreground/20 bg-muted/40 px-3.5 py-2.5">
+    <div className="border-t-2 border-foreground/20 bg-muted/40 px-3 py-2.5">
       {/* grand total under a classic double rule — heavy rule above, hairline pair below */}
       <div className="flex items-end justify-between gap-3 pb-2.5">
         <span className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{lt(L.netReceived, lang)}</span>

@@ -39,7 +39,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { EmptyState, ErrorState, InlineSpinner, Segmented, StatTile, ViewHeader } from "../shared";
+import { EmptyState, ErrorState, InlineSpinner, LoadingCards, LoadingRows, Segmented, StatTile, StatusBadge, ViewHeader } from "../shared";
 import {
   ArrowRight,
   Check,
@@ -48,6 +48,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  Link,
   MessageCircle,
   RefreshCcw,
   Search,
@@ -115,6 +116,24 @@ const HOW_INGESTION: Record<Lang, string> = {
   ar: "كيف يعمل الالتقاط",
 };
 
+/** Business-language stat labels — ingestion jargon stays in the engine room. */
+const STAT_CAPTURED_24H: Record<Lang, string> = {
+  en: "Captured · 24h",
+  ar: "الملتقط خلال 24 ساعة",
+};
+const STAT_AUTO_PROCESSING: Record<Lang, string> = {
+  en: "Auto-processing",
+  ar: "المعالجة الآلية",
+};
+const STAT_AUTO_WORKING: Record<Lang, string> = {
+  en: "Processing captures…",
+  ar: "جارٍ معالجة الالتقاطات…",
+};
+const STAT_AUTO_IDLE: Record<Lang, string> = {
+  en: "Up to date",
+  ar: "محدَّث",
+};
+
 /** View-scoped bilingual copy for the three-step pipeline explainer. */
 const PIPELINE_STEPS: Array<{ num: string; title: Record<Lang, string>; desc: Record<Lang, string> }> = [
   {
@@ -158,39 +177,11 @@ function fmtTime(value: string | null | undefined, lang: Lang): string {
   });
 }
 
-/* ============================ status pill ============================ */
-
-function StatusPill({ status, t }: { status: LinkStatus; t: T }) {
-  const label: Record<LinkStatus, string> = {
-    DISCONNECTED: t("statusDisconnected"),
-    LINKING: t("statusLinking"),
-    CONNECTED: t("statusConnected"),
-    ERROR: t("statusError"),
-  };
-  const style: Record<LinkStatus, string> = {
-    DISCONNECTED: "bg-muted text-muted-foreground border-border",
-    LINKING: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
-    CONNECTED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
-    ERROR: "bg-destructive/10 text-destructive border-destructive/25",
-  };
-  return (
-    <Badge variant="outline" className={`text-[11px] font-medium gap-1.5 ${style[status]}`}>
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${
- status === "CONNECTED"
-            ? "bg-emerald-600"
-            : status === "LINKING"
-              ? "bg-amber-500 motion-safe:animate-pulse"
-              : status === "ERROR"
-                ? "bg-destructive"
-                : "bg-muted-foreground/50"
-        }`}
-        aria-hidden
-      />
-      {label[status]}
-    </Badge>
-  );
-}
+/** View-scoped bilingual eyebrow for the page header. */
+const VIEW_EYEBROW: Record<Lang, string> = {
+  en: "Channels & connectors",
+  ar: "القنوات والموصلات",
+};
 
 /* ============================ WhatsApp link dialog ============================ */
 
@@ -198,14 +189,12 @@ function WaLinkDialog({
   connectionId,
   open,
   t,
-  lang,
   onClose,
   onConnected,
 }: {
   connectionId: string;
   open: boolean;
   t: T;
-  lang: Lang;
   onClose: () => void;
   onConnected: () => void;
 }) {
@@ -395,6 +384,7 @@ function WaLinkDialog({
               value={mode}
               onChange={(v) => setMode(v)}
               className="mx-auto"
+              ariaLabel={t("waLinkTitle")}
               options={[
                 { value: "qr" as const, label: t("waQrTab"), icon: QrCode },
                 { value: "phone" as const, label: t("waPhoneTab"), icon: Smartphone },
@@ -409,9 +399,8 @@ function WaLinkDialog({
 
             {mode === "qr" ? (
               <div className="flex flex-col items-center gap-3">
-                {/* QR plate with scanner viewfinder ticks — static glow only, never motion near a scannable code */}
+                {/* QR plate with scanner viewfinder ticks — static, never motion near a scannable code */}
                 <div className="relative">
-                  <span aria-hidden className="absolute inset-5 rounded-full bg-emerald-600/10 blur-2xl" />
                   <span aria-hidden className="absolute -left-2 -top-2 h-5 w-5 rounded-tl-lg border-l-2 border-t-2 border-emerald-600/60" />
                   <span aria-hidden className="absolute -right-2 -top-2 h-5 w-5 rounded-tr-lg border-r-2 border-t-2 border-emerald-600/60" />
                   <span aria-hidden className="absolute -bottom-2 -left-2 h-5 w-5 rounded-bl-lg border-b-2 border-l-2 border-emerald-600/60" />
@@ -830,11 +819,7 @@ function SourcesCard({
 
       <div className="p-4">
         {loading ? (
-          <div className="space-y-2" role="status">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-12 w-full rounded-lg" style={{ opacity: 1 - i * 0.15 }} />
-            ))}
-          </div>
+          <LoadingRows rows={4} />
         ) : error ? (
           <ErrorState title={t("errorTitle")} message={error} onRetry={() => void load(false)} retryLabel={t("retry")} />
         ) : (sources ?? []).length === 0 ? (
@@ -861,12 +846,12 @@ function SourcesCard({
               />
             </div>
             {filtered.length === 0 ? (
-              <p className="py-6 text-center text-[12.5px] text-muted-foreground">{t("watchedEmptyFiltered")}</p>
+              <EmptyState compact icon={Search} title={t("watchedEmptyFiltered")} />
             ) : (
               <div className="nexora-scroll max-h-96 overflow-y-auto -mx-1 px-1">
                 <ul className="divide-y divide-border">
                   {filtered.map((s) => (
-                    <li key={s.id} className="flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-muted/40">
+                    <li key={s.id} className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/40">
                       {/* watch-state dot — teal while the source feeds the pipeline */}
                       <span
                         aria-hidden
@@ -880,7 +865,7 @@ function SourcesCard({
                             className={`shrink-0 text-[10px] font-normal ${
  connection.provider === "WHATSAPP"
                                 ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
-                                : "border-sky-600/25 bg-sky-600/10 text-sky-700 dark:text-sky-400"
+                                : "border-sky-600/25 bg-sky-600/10 text-sky-700 dark:text-sky-400" // Brand exception: Telegram identity color (sky) — documented palette exception.
                             }`}
                           >
                             {s.type === "GROUP" ? t("typeGroup") : t("typeDm")}
@@ -1009,10 +994,11 @@ export function ConnectionsView() {
   return (
     <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
       <ViewHeader
+        eyebrow={VIEW_EYEBROW[lang]}
         title={t("channelsSection")}
         sub={t("channelsSub")}
         action={
-          <Button variant="outline" size="sm" className="press h-8 shrink-0 gap-1.5 text-[12px]" onClick={() => void load()}>
+          <Button variant="outline" size="sm" className="press h-8 shrink-0 gap-1.5 text-[12.5px]" onClick={() => void load()}>
             <RefreshCcw className="h-3.5 w-3.5" aria-hidden /> {t("refresh")}
           </Button>
         }
@@ -1025,7 +1011,7 @@ export function ConnectionsView() {
       )}
       {!serviceOffline && error && (
         <div className="mt-4">
-          <ErrorState message={error} onRetry={() => void load()} retryLabel={t("retry")} />
+          <ErrorState title={t("errorTitle")} message={error} onRetry={() => void load()} retryLabel={t("retry")} />
         </div>
       )}
 
@@ -1047,16 +1033,16 @@ export function ConnectionsView() {
           loading={loading || (!data && !error)}
         />
         <StatTile
-          label={t("statIngested24h")}
+          label={STAT_CAPTURED_24H[lang]}
           value={stats ? stats.ingested24h : "—"}
           icon={MessageCircle}
           tone="attention"
           loading={loading || (!data && !error)}
         />
         <StatTile
-          label={t("statPipeline")}
+          label={STAT_AUTO_PROCESSING[lang]}
           value={stats ? stats.pipeline.pending : "—"}
-          hint={stats ? (stats.pipeline.working ? t("processing") : t("pipelineIdle")) : undefined}
+          hint={stats ? (stats.pipeline.working ? STAT_AUTO_WORKING[lang] : STAT_AUTO_IDLE[lang]) : undefined}
           icon={RefreshCcw}
           tone="positive"
           loading={loading || (!data && !error)}
@@ -1082,7 +1068,7 @@ export function ConnectionsView() {
           <span
             aria-hidden
             className={cn(
-              "absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-emerald-600/55 via-emerald-600/20 to-transparent transition-opacity duration-300",
+              "absolute inset-x-0 top-0 h-[2px] bg-emerald-600/40 transition-opacity duration-300",
               wa?.status === "CONNECTED" ? "opacity-100" : "opacity-40"
             )}
           />
@@ -1094,7 +1080,7 @@ export function ConnectionsView() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-[14px] font-semibold">{t("whatsapp")}</h4>
-                  {wa && <StatusPill status={wa.status} t={t} />}
+                  {wa && <StatusBadge status={wa.status} />}
                 </div>
                 <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">{t("chWhatsappDesc")}</p>
               </div>
@@ -1129,9 +1115,9 @@ export function ConnectionsView() {
                 <TooltipProvider delayDuration={200}>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <span tabIndex={0}>
+                      <span title={t("serviceOfflineTitle")}>
                         <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled>
-                          <Unlink className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
+                          <Link className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
                         </Button>
                       </span>
                     </TooltipTrigger>
@@ -1141,7 +1127,7 @@ export function ConnectionsView() {
               )}
               {!offlineBanner && (!wa || wa.status === "DISCONNECTED" || wa.status === "ERROR") && (
                 <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled={busy} onClick={() => void connectWhatsApp()}>
-                  {busy ? <InlineSpinner className="h-3.5 w-3.5" /> : <MessageCircle className="h-3.5 w-3.5" aria-hidden />}
+                  {busy ? <InlineSpinner className="h-3.5 w-3.5" /> : <Link className="h-3.5 w-3.5" aria-hidden />}
                   {wa?.status === "ERROR" ? t("reconnect") : t("connect")}
                 </Button>
               )}
@@ -1177,19 +1163,20 @@ export function ConnectionsView() {
           <span
             aria-hidden
             className={cn(
-              "absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-primary/55 via-primary/20 to-transparent transition-opacity duration-300",
+              "absolute inset-x-0 top-0 h-[2px] bg-primary/40 transition-opacity duration-300",
               tg?.status === "CONNECTED" ? "opacity-100" : "opacity-40"
             )}
           />
           <div className="p-4">
             <div className="flex items-start gap-3">
+              {/* Brand exception: Telegram identity color (sky) — documented palette exception. */}
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sky-600/10 text-sky-700 dark:text-sky-400 ring-1 ring-inset ring-sky-600/25">
                 <Send className="h-5 w-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-[14px] font-semibold">{t("telegram")}</h4>
-                  {tg && <StatusPill status={tg.status} t={t} />}
+                  {tg && <StatusBadge status={tg.status} />}
                 </div>
                 <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">{t("chTelegramDesc")}</p>
               </div>
@@ -1224,9 +1211,9 @@ export function ConnectionsView() {
                 <TooltipProvider delayDuration={200}>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <span tabIndex={0}>
+                      <span title={t("serviceOfflineTitle")}>
                         <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled>
-                          <Unlink className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
+                          <Link className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
                         </Button>
                       </span>
                     </TooltipTrigger>
@@ -1236,7 +1223,7 @@ export function ConnectionsView() {
               )}
               {!offlineBanner && (!tg || tg.status !== "CONNECTED") && (
                 <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled={busy} onClick={() => setTgDialogOpen(true)}>
-                  <Send className="h-3.5 w-3.5" aria-hidden /> {tg?.status === "ERROR" ? t("reconnect") : t("connect")}
+                  <Link className="h-3.5 w-3.5" aria-hidden /> {tg?.status === "ERROR" ? t("reconnect") : t("connect")}
                 </Button>
               )}
               {(tg?.status === "CONNECTED" || tg?.status === "LINKING" || tg?.status === "ERROR") && (
@@ -1298,12 +1285,7 @@ export function ConnectionsView() {
         ))}
 
       {/* Loading */}
-      {loading && !data && (
-        <div className="mt-6 space-y-3" role="status">
-          <Skeleton className="h-36 w-full rounded-xl" />
-          <Skeleton className="h-36 w-full rounded-xl" />
-        </div>
-      )}
+      {loading && !data && <LoadingCards count={2} className="mt-6 grid gap-4 lg:grid-cols-2" />}
 
       {/* Disconnect confirmation */}
       <AlertDialog open={confirmFor !== null} onOpenChange={(v) => (!v ? setConfirmFor(null) : undefined)}>
@@ -1333,7 +1315,6 @@ export function ConnectionsView() {
           connectionId={waDialogFor}
           open
           t={t}
-          lang={lang}
           onClose={() => setWaDialogFor(null)}
           onConnected={() => void load()}
         />

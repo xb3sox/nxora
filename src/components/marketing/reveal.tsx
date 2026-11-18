@@ -17,7 +17,7 @@ import { DISTANCES, DURATIONS_S, EASINGS, useMotionSafe } from "@/lib/motion";
  * 1. Server HTML / first client paint: the element is fully VISIBLE (no
  *    hiding style is ever emitted before hydration — `initial={false}`).
  * 2. After hydration (pre-paint layout effect) only elements that are fully
- *    outside the viewport may dim to a translucent rest state (opacity 0.4,
+ *    outside the viewport may dim to a translucent rest state (opacity 0.6,
  *    y +Npx). Never invisible — even a capture taken mid-hydration shows
  *    every section's content.
  * 3. The reveal fires when the IntersectionObserver reports in-view (once),
@@ -63,7 +63,7 @@ type Phase = "idle" | "armed" | "done";
 const REVEAL_DEADLINE_MS = 1100;
 
 /** Translucent rest state — dimmed, never invisible. */
-const REST_OPACITY = 0.4;
+const REST_OPACITY = 0.6;
 const SHOWN_STATE = { opacity: 1, y: 0 };
 
 function overlapsViewport(el: HTMLElement): boolean {

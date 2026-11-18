@@ -57,9 +57,11 @@ const CHANNELS: Record<ChannelKey, ChannelSpec> = {
   EMAIL: {
     icon: Mail,
     label: { en: "Email", ar: "بريد إلكتروني" },
-    accent: "bg-violet-500",
-    tile: "bg-violet-500/10 text-violet-700 dark:text-violet-400",
-    text: "text-violet-700 dark:text-violet-400",
+    // Neutral chip — palette is stone + emerald + amber + brand; email needs
+    // no hue of its own (the Mail icon carries the identity).
+    accent: "bg-secondary",
+    tile: "bg-secondary text-secondary-foreground ring-1 ring-inset ring-foreground/10",
+    text: "text-secondary-foreground",
   },
   DOCUMENT: {
     icon: FileText,
@@ -186,6 +188,11 @@ const statusStyles: Record<string, string> = {
   OUTDATED: "bg-muted text-muted-foreground border-border",
   ACCEPTED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
   DISMISSED: "bg-muted text-muted-foreground border-border",
+  /* Connector lifecycle (connections view) — same visual grammar. */
+  CONNECTED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
+  LINKING: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
+  DISCONNECTED: "bg-muted text-muted-foreground border-border",
+  ERROR: "bg-destructive/10 text-destructive border-destructive/25",
 };
 
 const priorityStyles: Record<string, string> = {
@@ -196,7 +203,7 @@ const priorityStyles: Record<string, string> = {
 };
 
 /** Status dot + tinted halo — consistent across light/dark. */
-const statusDots: Record<string, { dot: string; halo: string }> = {
+const statusDots: Record<string, { dot: string; halo: string; pulse?: boolean }> = {
   OPEN: { dot: "bg-primary", halo: "ring-primary/25" },
   MATCHED: { dot: "bg-emerald-600", halo: "ring-emerald-600/25" },
   NEGOTIATION: { dot: "bg-amber-500", halo: "ring-amber-500/25" },
@@ -206,7 +213,7 @@ const statusDots: Record<string, { dot: string; halo: string }> = {
   ARCHIVED: { dot: "bg-muted-foreground/60", halo: "ring-muted-foreground/15" },
   ACTIVE: { dot: "bg-primary", halo: "ring-primary/25" },
   NEW: { dot: "bg-primary", halo: "ring-primary/25" },
-  PROCESSING: { dot: "bg-primary", halo: "ring-primary/25" },
+  PROCESSING: { dot: "bg-primary", halo: "ring-primary/25", pulse: true },
   PROCESSED: { dot: "bg-emerald-600", halo: "ring-emerald-600/25" },
   DONE: { dot: "bg-emerald-600", halo: "ring-emerald-600/25" },
   SUGGESTED: { dot: "bg-amber-500", halo: "ring-amber-500/25" },
@@ -216,6 +223,10 @@ const statusDots: Record<string, { dot: string; halo: string }> = {
   OUTDATED: { dot: "bg-muted-foreground/60", halo: "ring-muted-foreground/15" },
   ACCEPTED: { dot: "bg-emerald-600", halo: "ring-emerald-600/25" },
   DISMISSED: { dot: "bg-muted-foreground/60", halo: "ring-muted-foreground/15" },
+  CONNECTED: { dot: "bg-emerald-600", halo: "ring-emerald-600/25" },
+  LINKING: { dot: "bg-amber-500", halo: "ring-amber-500/25", pulse: true },
+  DISCONNECTED: { dot: "bg-muted-foreground/60", halo: "ring-muted-foreground/15" },
+  ERROR: { dot: "bg-destructive", halo: "ring-destructive/25" },
 };
 
 const priorityDots: Record<string, { dot: string; halo: string }> = {
@@ -246,6 +257,10 @@ const statusLabels: Record<string, { en: string; ar: string }> = {
   OUTDATED: { en: "Outdated", ar: "متجاوزة" },
   ACCEPTED: { en: "Accepted", ar: "مقبولة" },
   DISMISSED: { en: "Dismissed", ar: "متجاهلة" },
+  CONNECTED: { en: "Connected", ar: "مُتصل" },
+  LINKING: { en: "Linking", ar: "جارٍ الربط" },
+  DISCONNECTED: { en: "Disconnected", ar: "غير متصل" },
+  ERROR: { en: "Error", ar: "خطأ" },
 };
 
 const priorityLabels: Record<string, { en: string; ar: string }> = {
@@ -264,7 +279,17 @@ export function StatusBadge({ status, className }: { status: string; className?:
       variant="outline"
       className={cn("text-[11px] font-medium gap-1.5", statusStyles[status] ?? "", className)}
     >
-      {dot && <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full ring-2", dot.dot, dot.halo)} />}
+      {dot && (
+        <span
+          aria-hidden
+          className={cn(
+            "size-1.5 shrink-0 rounded-full ring-2",
+            dot.dot,
+            dot.halo,
+            dot.pulse && "motion-safe:animate-pulse"
+          )}
+        />
+      )}
       {label}
     </Badge>
   );
@@ -285,7 +310,7 @@ export function PriorityBadge({ priority, className }: { priority: string; class
   );
 }
 
-export { statusLabels, priorityLabels };
+export { statusLabels, priorityLabels, statusDots };
 
 export function VisibilityBadge({ visibility, label }: { visibility: "PRIVATE" | "SHARED" | string; label: string }) {
   const isPrivate = visibility === "PRIVATE";
@@ -341,11 +366,14 @@ export function ViewHeader({
   title,
   sub,
   action,
+  status,
 }: {
   eyebrow?: string;
   title: string;
   sub?: string;
   action?: React.ReactNode;
+  /** Live status chip (e.g. AI session state) — sits before the action. */
+  status?: React.ReactNode;
 }) {
   return (
     <header className="animate-fade-in flex flex-wrap items-end justify-between gap-3 pb-1 pt-2">
@@ -356,7 +384,12 @@ export function ViewHeader({
         <h1 className="truncate text-[22px] font-semibold tracking-tight">{title}</h1>
         {sub && <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">{sub}</p>}
       </div>
-      {action != null && <div className="shrink-0">{action}</div>}
+      {(status != null || action != null) && (
+        <div className="flex shrink-0 items-center gap-2">
+          {status}
+          {action != null && action}
+        </div>
+      )}
     </header>
   );
 }
@@ -388,10 +421,29 @@ export function SectionTitle({
 
 /* ---------- States ---------- */
 export function LoadingRows({ rows = 4 }: { rows?: number }) {
+  const { lang } = useNexora();
   return (
-    <div className="space-y-2.5" role="status" aria-label="Loading" aria-busy="true">
+    <div className="space-y-2.5" role="status" aria-label={lang === "ar" ? "جارٍ التحميل" : "Loading"} aria-busy="true">
       {Array.from({ length: rows }).map((_, i) => (
         <Shimmer key={i} className="h-14 w-full rounded-lg" style={{ opacity: 1 - i * 0.13 }} />
+      ))}
+    </div>
+  );
+}
+
+/** Card-grid loading state — pass the view's own grid classes via className. */
+export function LoadingCards({
+  count = 4,
+  className = "grid gap-3 sm:grid-cols-2",
+}: {
+  count?: number;
+  className?: string;
+}) {
+  const { lang } = useNexora();
+  return (
+    <div className={className} role="status" aria-label={lang === "ar" ? "جارٍ التحميل" : "Loading"} aria-busy="true">
+      {Array.from({ length: count }).map((_, i) => (
+        <Shimmer key={i} className="h-28 w-full rounded-xl" style={{ opacity: 1 - i * 0.09 }} />
       ))}
     </div>
   );
@@ -406,19 +458,30 @@ export function EmptyState({
   sub,
   action,
   icon: Icon,
+  compact,
 }: {
   title: string;
   sub?: string;
   action?: React.ReactNode;
   icon?: React.ComponentType<{ className?: string }>;
+  /** Compact tier for inline slots (filtered lists, sub-panels). */
+  compact?: boolean;
 }) {
   const DisplayIcon = Icon ?? InboxIcon;
   return (
-    <div className="animate-fade-in flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/60 px-6 py-12 text-center">
-      <div className="mb-3 grid size-12 place-items-center rounded-full bg-muted" aria-hidden>
-        <DisplayIcon className="h-5 w-5 text-muted-foreground" />
+    <div
+      className={cn(
+        "animate-fade-in flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/60 px-6 text-center",
+        compact ? "py-6" : "py-12"
+      )}
+    >
+      <div
+        className={cn("grid place-items-center rounded-full bg-muted text-muted-foreground", compact ? "mb-2 size-9" : "mb-3 size-12")}
+        aria-hidden
+      >
+        <DisplayIcon className={compact ? "h-4 w-4" : "h-5 w-5"} />
       </div>
-      <p className="text-[14px] font-medium">{title}</p>
+      <p className={cn("font-medium", compact ? "text-[13px]" : "text-[14px]")}>{title}</p>
       {sub && <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-muted-foreground">{sub}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -623,5 +686,15 @@ export function KV({ label, children, className }: { label: string; children: Re
       <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
       <div className="text-[13.5px]">{children}</div>
     </div>
+  );
+}
+
+/* ---------- Form section eyebrow — hairline-underlined micro-header ---------- */
+export function FormSection({ eyebrow, children }: { eyebrow: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <p className="border-b border-border pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>
+      <div className="mt-3 space-y-3">{children}</div>
+    </section>
   );
 }

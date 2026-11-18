@@ -7,7 +7,7 @@ import { makeT, langMeta, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { SPRINGS, useMotionSafe } from "@/lib/motion";
-import { UserAvatar, LoadingRows, InlineSpinner, Segmented, ViewHeader } from "../shared";
+import { UserAvatar, LoadingRows, InlineSpinner, Segmented, ViewHeader, SectionTitle, EmptyState } from "../shared";
 import { Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTheme } from "next-themes";
 import { useToast } from "@/hooks/use-toast";
-import { User, Moon, Sun, Monitor, Languages, ScrollText, Database, PenLine, Webhook, Mic, FileText, MessageSquare, Mail, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert, Check, ShieldCheck, Lock, Bot, ArrowRight } from "lucide-react";
+import { Moon, Sun, Monitor, Languages, ScrollText, Database, PenLine, Webhook, Mic, FileText, MessageSquare, Mail, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert, Check, ShieldCheck, Lock, Bot, ArrowRight } from "lucide-react";
 
 interface AuditEntry {
   id: string;
@@ -37,11 +37,6 @@ const L = {
     en: "Session, preferences, integrations and governance.",
     ar: "الجلسة والتفضيلات والتكاملات والحوكمة.",
   },
-  eyebrowProfile: { en: "Profile", ar: "الملف الشخصي" },
-  eyebrowPreferences: { en: "Preferences", ar: "التفضيلات" },
-  eyebrowIntegrations: { en: "Integrations", ar: "التكاملات" },
-  eyebrowData: { en: "Data & governance", ar: "البيانات والحوكمة" },
-  eyebrowAudit: { en: "Governance", ar: "الحوكمة" },
   themeSystem: { en: "System", ar: "النظام" },
   copyEmail: { en: "Copy email", ar: "نسخ البريد الإلكتروني" },
   copiedCheck: { en: "Copied", ar: "تم النسخ" },
@@ -50,17 +45,67 @@ const L = {
     en: "Live WhatsApp and Telegram channels are linked and managed in Channels.",
     ar: "قنوات واتساب وتيليجرام المباشرة تُربط وتُدار من صفحة «القنوات».",
   },
+  goToChannels: { en: "Go to Channels", ar: "الانتقال إلى القنوات" },
 } as const;
 
 function lt(map: (typeof L)[keyof typeof L], lang: Lang): string {
   return map[lang];
 }
 
-/** Governance voice for audit verbs: teal for writes-in, amber for changes, red for removals. */
+/** Human, bilingual labels for every audit action the API emits — raw enums never reach the UI when we know the verb. */
+const AUDIT_ACTION_LABELS: Record<string, Record<Lang, string>> = {
+  "opportunity.create": { en: "Created opportunity", ar: "أنشأ فرصة" },
+  "opportunity.update": { en: "Updated opportunity", ar: "حدّث فرصة" },
+  "opportunity.delete": { en: "Deleted opportunity", ar: "حذف فرصة" },
+  "opportunity.share": { en: "Shared opportunity", ar: "شارك فرصة" },
+  "opportunity.unshare": { en: "Made opportunity private", ar: "جعل الفرصة خاصة" },
+  "match.accepted": { en: "Accepted match", ar: "قبل مطابقة" },
+  "match.dismissed": { en: "Dismissed match", ar: "استبعد مطابقة" },
+  "evidence.create": { en: "Added evidence", ar: "أضاف دليلًا" },
+  "evidence.verify": { en: "Verified evidence", ar: "وثّق دليلًا" },
+  "evidence.delete": { en: "Deleted evidence", ar: "حذف دليلًا" },
+  "inbox.capture": { en: "Captured item", ar: "التقط عنصرًا" },
+  "inbox.extract": { en: "Extracted evidence", ar: "استخرج دليلًا" },
+  "inbox.status": { en: "Updated capture", ar: "حدّث التقاطًا" },
+  "inbox.delete": { en: "Deleted capture", ar: "حذف التقاطًا" },
+  "session.signin": { en: "Signed in", ar: "سجّل الدخول" },
+  "task.create": { en: "Created task", ar: "أنشأ مهمة" },
+  "task.update": { en: "Updated task", ar: "حدّث مهمة" },
+  "task.delete": { en: "Deleted task", ar: "حذف مهمة" },
+  "deal.create": { en: "Created deal", ar: "أنشأ صفقة" },
+  "deal.update": { en: "Updated deal", ar: "حدّث صفقة" },
+  "deal.delete": { en: "Deleted deal", ar: "حذف صفقة" },
+  "ledger.append": { en: "Added ledger entry", ar: "أضاف قيدًا إلى السجل" },
+  "agreement.set": { en: "Set commission split", ar: "حدّد تقسيم العمولة" },
+  "contact.create": { en: "Created contact", ar: "أنشأ جهة اتصال" },
+  "contact.update": { en: "Updated contact", ar: "حدّث جهة اتصال" },
+  "contact.delete": { en: "Deleted contact", ar: "حذف جهة اتصال" },
+  "company.create": { en: "Created company", ar: "أنشأ شركة" },
+  "introduction.request": { en: "Requested introduction", ar: "طلب تعريفًا" },
+  "introduction.update": { en: "Updated introduction", ar: "حدّث طلب تعريف" },
+  "connections.link": { en: "Linked channel", ar: "ربط قناة" },
+  "connections.disconnect": { en: "Disconnected channel", ar: "فصل قناة" },
+  "ai.query": { en: "Asked Nexora AI", ar: "سأل المساعد الذكي" },
+  "integrations.token.provisioned": { en: "Issued integration token", ar: "أصدر رمز التكامل" },
+  "integrations.token.rotated": { en: "Rotated integration token", ar: "جدّد رمز التكامل" },
+};
+
+/** Governance voice for audit verbs: emerald for writes-in, amber for changes, red for removals. */
 function auditActionTone(action: string): string {
-  if (/^(DELETE|REMOVE|WIPE)/.test(action)) return "border-destructive/25 bg-destructive/10 text-destructive";
-  if (/^(CREATE|ADD|POST|APPEND|LINK)/.test(action)) return "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400";
-  if (/^(UPDATE|PATCH|SET|ROTATE|SWITCH)/.test(action)) return "border-amber-500/30 bg-amber-500/[0.09] text-amber-700 dark:text-amber-400";
+  // Actions are "entity.verb" — classify on the trailing verb (suffix match),
+  // with a prefix fallback for any legacy "VERB entity" rows.
+  if (/\.(DELETE|REMOVE|WIPE|DISCONNECT)$/i.test(action) || /^(DELETE|REMOVE|WIPE)/i.test(action)) {
+    return "border-destructive/25 bg-destructive/10 text-destructive";
+  }
+  if (/\.(CREATE|ADD|POST|APPEND|LINK|PROVISIONED)$/i.test(action) || /^(CREATE|ADD|POST|APPEND|LINK)/i.test(action)) {
+    return "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400";
+  }
+  if (
+    /\.(UPDATE|PATCH|SET|ROTATE|SWITCH|SHARE|UNSHARE|VERIFY|EXTRACT|STATUS|REQUEST|ACCEPTED|DISMISSED)$/i.test(action) ||
+    /^(UPDATE|PATCH|SET|ROTATE|SWITCH)/i.test(action)
+  ) {
+    return "border-amber-500/30 bg-amber-500/[0.09] text-amber-700 dark:text-amber-400";
+  }
   return "border-border bg-muted text-muted-foreground";
 }
 
@@ -122,21 +167,6 @@ function CopyMorphButton({ value, label, className }: { value: string; label: st
   );
 }
 
-/* ---------------- section head — numbered settings document typography ---------------- */
-
-function SectionHead({ eyebrow, title, sub, index }: { eyebrow: string; title: string; sub?: string; index?: string }) {
-  return (
-    <div>
-      <p className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-        {index && <span aria-hidden className="tnum font-mono text-[9.5px] font-medium text-muted-foreground/60">{index}</span>}
-        {eyebrow}
-      </p>
-      <h2 className="tracking-tight mt-1.5 text-[17px] font-semibold leading-snug">{title}</h2>
-      {sub && <p className="mt-1 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{sub}</p>}
-    </div>
-  );
-}
-
 /* ================= Integrations (zero-manual-work ingestion) ================= */
 function IntegrationsSection() {
   const { lang, setView } = useNexora();
@@ -184,18 +214,18 @@ function IntegrationsSection() {
     }
   };
 
-  const channels: Array<{ icon: React.ComponentType<{ className?: string }>; name: string; desc: string; active: boolean; hint?: string }> = [
+  const channels: Array<{ icon: React.ComponentType<{ className?: string }>; name: string; desc: string; active: boolean; hint?: string; channelsCta?: boolean }> = [
     { icon: PenLine, name: t("chManual"), desc: t("chManualDesc"), active: true },
     { icon: Webhook, name: t("chWebhook"), desc: t("chWebhookDesc"), active: !!token, hint: token ? undefined : t("setupRequired") },
     { icon: Mic, name: t("chVoice"), desc: t("chVoiceDesc"), active: true },
     { icon: FileText, name: t("chDocument"), desc: t("chDocumentDesc"), active: true },
-    { icon: MessageSquare, name: t("chWhatsappDirect"), desc: t("chWhatsappDirectDesc"), active: false },
-    { icon: Mail, name: t("chEmailDirect"), desc: t("chEmailDirectDesc"), active: false },
+    { icon: MessageSquare, name: t("chWhatsappDirect"), desc: t("chWhatsappDirectDesc"), active: false, channelsCta: true },
+    { icon: Mail, name: t("chEmailDirect"), desc: t("chEmailDirectDesc"), active: false, channelsCta: true },
   ];
 
   return (
     <section aria-label={t("integrations")} className="mt-7 border-b border-border/70 pb-7">
-      <SectionHead index="03" eyebrow={lt(L.eyebrowIntegrations, lang)} title={t("integrations")} sub={t("integrationsSub")} />
+      <SectionTitle title={t("integrations")} sub={t("integrationsSub")} />
 
       {/* Channel status grid */}
       <div className="mt-4 grid sm:grid-cols-2 gap-2.5">
@@ -218,6 +248,17 @@ function IntegrationsSection() {
                   </Badge>
                 </div>
                 <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{ch.desc}</p>
+                {ch.channelsCta && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="press -ms-2 mt-1 h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                    onClick={() => setView("channels")}
+                  >
+                    {lt(L.goToChannels, lang)}
+                    <ArrowRight className="h-3 w-3 rtl:-scale-x-100" aria-hidden />
+                  </Button>
+                )}
               </div>
             </div>
           );
@@ -335,7 +376,7 @@ export function SettingsView() {
       {/* Profile & session — hairline document section (section rhythm hangs on inner sections) */}
       <StaggerItem as="div">
         <section aria-label={t("session")} className="mt-7 border-b border-border/70 pb-7">
-          <SectionHead index="01" eyebrow={lt(L.eyebrowProfile, lang)} title={t("session")} />
+          <SectionTitle title={t("session")} />
           <div className="mt-4 flex items-center gap-3.5">
             {user && (
               <span className="rounded-full ring-2 ring-card">
@@ -361,7 +402,7 @@ export function SettingsView() {
       {/* Appearance & language — segmented controls with layoutId pill */}
       <StaggerItem as="div">
         <section aria-label={t("appearance")} className="mt-7 border-b border-border/70 pb-7">
-          <SectionHead index="02" eyebrow={lt(L.eyebrowPreferences, lang)} title={t("appearance")} />
+          <SectionTitle title={t("appearance")} />
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div className="flex items-center gap-3">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted" aria-hidden>
@@ -374,6 +415,7 @@ export function SettingsView() {
               <Segmented
                 value={(theme ?? "system") as "light" | "dark" | "system"}
                 onChange={(v) => setTheme(v)}
+                ariaLabel={t("theme")}
                 options={[
                   { value: "light", label: t("themeLight"), icon: Sun },
                   { value: "dark", label: t("themeDark"), icon: Moon },
@@ -392,6 +434,7 @@ export function SettingsView() {
               <Segmented
                 value={lang}
                 onChange={(v) => setLang(v as Lang)}
+                ariaLabel={t("language")}
                 options={[
                   { value: "en", label: langMeta.en.label },
                   { value: "ar", label: langMeta.ar.label },
@@ -410,7 +453,7 @@ export function SettingsView() {
       {/* Data policies */}
       <StaggerItem as="div">
         <section aria-label={t("dataPolicies")} className="mt-7 border-b border-border/70 pb-7">
-          <SectionHead index="04" eyebrow={lt(L.eyebrowData, lang)} title={t("dataPolicies")} />
+          <SectionTitle title={t("dataPolicies")} />
           <div className="mt-4 flex gap-2.5 rounded-md border border-border bg-muted/60 px-3 py-2.5">
             <Database className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             <p className="text-[12.5px] leading-relaxed text-muted-foreground">{t("retentionNote")}</p>
@@ -433,22 +476,24 @@ export function SettingsView() {
       {/* Audit trail */}
       <StaggerItem as="div">
         <section aria-label={t("auditTrail")} className="mt-7">
-          <SectionHead index="05" eyebrow={lt(L.eyebrowAudit, lang)} title={t("auditTrail")} sub={t("auditSub")} />
+          <SectionTitle title={t("auditTrail")} sub={t("auditSub")} />
           <div className="nexora-scroll mt-4 max-h-72 overflow-y-auto rounded-md border border-border">
             {loading && <div className="p-3"><LoadingRows rows={4} /></div>}
             {entries?.length === 0 && !loading && !auditError && (
-              <p className="py-6 text-center text-[12.5px] text-muted-foreground">{t("noAuditEntries")}</p>
+              <EmptyState compact icon={ScrollText} title={t("noAuditEntries")} />
             )}
             {auditError && !loading && (
               <p role="alert" className="py-6 text-center text-[12.5px] text-destructive">{t("auditFetchFailed")}</p>
             )}
             <ul className="divide-y divide-border/70">
               {entries?.slice(0, 50).map((e) => (
-                <li key={e.id} className="flex items-center gap-2.5 px-3 py-2 transition-colors hover:bg-muted/40">
+                <li key={e.id} className="flex items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-muted/40">
                   <ScrollText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
                   <UserAvatar name={e.user.name} hue={e.user.hue} size={18} />
                   <span className="text-[12.5px] font-medium">{e.user.name.split(" ")[0]}</span>
-                  <Badge variant="outline" className={cn("shrink-0 font-mono text-[10px]", auditActionTone(e.action))}>{e.action}</Badge>
+                  <Badge variant="outline" className={cn("shrink-0 text-[10.5px]", auditActionTone(e.action))}>
+                    {AUDIT_ACTION_LABELS[e.action]?.[lang] ?? e.action}
+                  </Badge>
                   {/* governance log voice — entities read as machine refs, never prose */}
                   <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted-foreground/70" dir="ltr">
                     {e.entity}

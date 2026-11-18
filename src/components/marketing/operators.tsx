@@ -48,7 +48,6 @@ export function Operators() {
           eyebrow={copy.operatorsEyebrow[lang]}
           title={copy.operatorsTitle[lang]}
           description={copy.operatorsDesc[lang]}
-          display
           className="pb-12"
         />
 
@@ -57,17 +56,7 @@ export function Operators() {
             const Icon = OPERATOR_ICONS[operator.icon];
             return (
               <Reveal key={operator.title.en} delay={staggerCards(index)}>
-                <Card className=" relative h-full overflow-hidden rounded-3xl">
-                  {/* Persona accent rule — dealmaker teal / builder blue */}
-                  <div
-                    aria-hidden="true"
-                    className={cn(
-                      "absolute inset-x-0 top-0 h-px bg-gradient-to-r to-transparent rtl:bg-gradient-to-l",
-                      operator.icon === "dealmaker"
-                        ? "from-emerald-600/60"
-                        : "from-primary/60"
-                    )}
-                  />
+                <Card className="relative h-full overflow-hidden rounded-2xl">
                   <CardHeader>
                     <div className="flex items-center gap-3">
                       <span
@@ -89,7 +78,7 @@ export function Operators() {
                           {operator.title[lang]}
                         </CardTitle>
                         <CardDescription
-                          className={cn("text-[13px]", isAr && "font-arabic")}
+                          className={cn("text-sm", isAr && "font-arabic")}
                         >
                           {operator.tagline[lang]}
                         </CardDescription>
@@ -116,7 +105,7 @@ export function Operators() {
                       ))}
                     </ul>
                     {operator.icon === "dealmaker" ? (
-                      <div className="mt-3 flex items-center gap-3 rounded-xl border border-border/70 bg-background p-3">
+                      <div className="mt-3 flex items-center gap-3 rounded-xl border border-border bg-background p-3">
                         <VoiceWaveform className="flex-1" />
                         <span
                           className={cn(microClass(isAr), "shrink-0 text-foreground/70")}
@@ -125,7 +114,7 @@ export function Operators() {
                         </span>
                       </div>
                     ) : (
-                      <div className="mt-3 flex items-center gap-3 rounded-xl border border-border/70 bg-background p-3">
+                      <div className="mt-3 flex items-center gap-3 rounded-xl border border-border bg-background p-3">
                         <ShieldCheck
                           aria-hidden="true"
                           className="size-4 shrink-0 text-emerald-700 dark:text-emerald-400"

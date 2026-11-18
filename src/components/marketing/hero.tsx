@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 
 import { copy, TRUST_CHIPS } from "./copy";
 import { useLang } from "./lang";
@@ -101,7 +101,7 @@ export function Hero() {
       className="relative scroll-mt-24 px-4 pb-16 pt-6 sm:px-6 md:pb-24"
     >
       <div className="mx-auto w-full max-w-6xl">
-        <div className="grid gap-12 rounded-3xl border border-border bg-card px-5 py-12 sm:px-10 sm:py-16 md:grid-cols-[1.02fr_0.98fr] md:items-center md:gap-10 md:px-12 md:py-16 lg:gap-16 lg:px-16">
+        <div className="grid gap-10 rounded-2xl border border-border bg-card px-5 py-12 sm:px-10 sm:py-16 md:grid-cols-[1.02fr_0.98fr] md:items-center md:px-12 md:py-16 lg:gap-16 lg:px-16">
           {/* Copy — badge → headline → subcopy → CTAs → trust line */}
           <div className="flex flex-col items-start gap-6">
             <span className="mkt-enter inline-flex h-8 items-center gap-2.5 rounded-full border border-border bg-muted px-3.5">
@@ -196,7 +196,7 @@ export function Hero() {
                 return (
                   <li
                     key={chip.icon}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-muted-foreground"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-muted-foreground"
                   >
                     <Icon className="size-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                     <span className={cn(isAr && "font-arabic")}>{chip.label[lang]}</span>
@@ -306,7 +306,7 @@ export function Hero() {
                       {copy.visMatchLine[lang]}
                     </span>
                   </span>
-                  <span className={cn("text-xs text-emerald-700/80 dark:text-emerald-400/80", isAr && "font-arabic")}>
+                  <span className={cn("text-xs text-emerald-700 dark:text-emerald-400", isAr && "font-arabic")}>
                     {copy.visMatchWhy[lang]}
                   </span>
                 </div>

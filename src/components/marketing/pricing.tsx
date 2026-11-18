@@ -39,19 +39,19 @@ export function Pricing() {
       <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 md:px-8 md:py-24">
         <SectionHeading
           id="pricing-title"
-          index={8}
+          index={6}
           eyebrow={copy.pricingEyebrow[lang]}
           title={copy.pricingTitle[lang]}
           description={copy.pricingDesc[lang]}
           className="pb-12"
         />
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-6">
           {TIERS.map((tier, index) => (
             <Reveal key={tier.id} delay={staggerCards(index)} className="h-full">
               <Card
                 className={cn(
-                  "h-full rounded-3xl",
+                  "h-full rounded-2xl",
                   tier.featured
                     ? "border-emerald-600/40"
                     : ""
@@ -81,7 +81,7 @@ export function Pricing() {
                     ) : null}
                   </div>
                   <CardDescription
-                    className={cn("text-[13px] leading-relaxed", isAr && "font-arabic")}
+                    className={cn("text-sm leading-relaxed", isAr && "font-arabic")}
                   >
                     {tier.desc[lang]}
                   </CardDescription>
@@ -102,7 +102,7 @@ export function Pricing() {
                         />
                         <span
                           className={cn(
-                            "text-[13px] leading-relaxed text-muted-foreground",
+                            "text-sm leading-relaxed text-muted-foreground",
                             isAr && "font-arabic"
                           )}
                         >

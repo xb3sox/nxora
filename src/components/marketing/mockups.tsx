@@ -76,7 +76,7 @@ export function MockupHeader({
 }) {
   const { isAr } = useLang();
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-3">
+    <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
       <div className="flex items-center gap-3">
         <span className="flex items-center gap-1.5" aria-hidden="true">
           <span className="size-2 rounded-full bg-border" />
@@ -99,7 +99,7 @@ export function MockupHeader({
   );
 }
 
-/** Animated voice-note waveform — CSS bars, clamped under reduced-motion. */
+/** Static voice-note waveform — plain CSS bars, no animation. */
 export function VoiceWaveform({ className }: { className?: string }) {
   const bars = [10, 16, 7, 13, 18, 9, 15, 11, 6, 14, 17, 8, 12, 16, 9, 13];
   return (
@@ -111,10 +111,7 @@ export function VoiceWaveform({ className }: { className?: string }) {
             "w-[3px] origin-center rounded-full",
             index >= 4 && index <= 7 ? "bg-emerald-600/70" : "bg-foreground/25"
           )}
-          style={{
-            height: `${height}px`,
-            animationDelay: `${(index % 8) * 0.12}s`,
-          }}
+          style={{ height: `${height}px` }}
         />
       ))}
     </span>
@@ -122,7 +119,7 @@ export function VoiceWaveform({ className }: { className?: string }) {
 }
 
 /**
- * WhatsApp-style chat bubble: voice note with live waveform and its
+ * WhatsApp-style chat bubble: voice note with its static waveform and
  * transcript. The transcript is shown in the language of the sample
  * conversation (Arabic — the network's real language), and stays
  * right-to-left even on the English page, as it would in WhatsApp.
@@ -135,7 +132,7 @@ export function VoiceNoteBubble({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "flex flex-col gap-2 rounded-2xl rounded-ss-sm border border-border/70 bg-muted/60 p-3",
+        "flex flex-col gap-2 rounded-2xl rounded-ss-sm border border-border bg-muted/60 p-3",
         className
       )}
     >
@@ -177,7 +174,7 @@ export function StatTile({
 }) {
   const { isAr } = useLang();
   return (
-    <div className="flex flex-col gap-1.5 rounded-xl border border-border/70 bg-background p-3">
+    <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-background p-3">
       <span
         className={cn(
           "flex items-center gap-1.5 text-muted-foreground [&_svg]:size-3",

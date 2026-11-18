@@ -44,13 +44,13 @@ export function Faq() {
           <Accordion
             type="single"
             collapsible
-            className=" w-full rounded-2xl bg-card px-5 sm:px-6"
+            className="w-full rounded-2xl bg-card px-5 sm:px-6"
           >
             {FAQ_ITEMS.map((item, index) => (
               <AccordionItem key={item.question.en} value={`faq-${index}`}>
                 <AccordionTrigger
                   className={cn(
-                    "min-h-11 py-4 text-start text-[15px] font-medium hover:no-underline",
+                    "min-h-11 py-4 text-start text-sm font-medium hover:no-underline",
                     isAr && "font-arabic"
                   )}
                 >

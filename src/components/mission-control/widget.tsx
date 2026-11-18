@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { useNexora } from "@/lib/store";
 import { Radar } from "lucide-react";
 import { timeAgo } from "./shared";
 import type { OverviewPayload } from "./types";
@@ -21,6 +22,7 @@ export function MissionControlWidget({
   overview: OverviewPayload | null;
   onOpen: () => void;
 }) {
+  const lang = useNexora((s) => s.lang);
   if (!overview) return null;
 
   const { product, dimensions, blockers, gates, needsReview } = overview;
@@ -40,7 +42,7 @@ export function MissionControlWidget({
     `verified ${verification}%`,
     `gates ${gates.passed}/${gates.mandatoryTotal}${needsReview ? " · review" : ""}`,
     critical > 0 ? `${critical} critical blockers` : "no critical blockers",
-    ...(product.lastReconciledAt ? [`updated ${timeAgo(product.lastReconciledAt)}`] : []),
+    ...(product.lastReconciledAt ? [`updated ${timeAgo(product.lastReconciledAt, lang)}`] : []),
   ].join(" · ");
 
   const R = 15;

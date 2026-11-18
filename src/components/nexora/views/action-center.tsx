@@ -15,22 +15,31 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, ListChecks, CircleDashed, CheckCircle2, CheckSquare, Check, Clock, CalendarX, Link2 } from "lucide-react";
+import { Plus, ListChecks, CircleDashed, CheckCircle2, CheckSquare, Check, Clock, CalendarX, Link2, Pencil, Trash2 } from "lucide-react";
 
 /* ---------------- local bilingual strings (view-scoped) ---------------- */
 
 const L = {
   headerEyebrow: { en: "Tasks & follow-ups", ar: "المهام والمتابعات" },
+  headerSub: { en: "Follow-ups keep the network moving.", ar: "المتابعات تُبقي الشبكة في حركة دائمة." },
   doneWord: { en: "done", ar: "منجزة" },
   tasksWord: { en: "tasks", ar: "مهام" },
   completedRatio: { en: "Completion", ar: "الإنجاز" },
   allCaughtUp: { en: "All caught up — nothing open.", ar: "لا مهام مفتوحة — كل شيء منجز." },
   overdueChip: { en: "Overdue", ar: "متأخرة" },
-  dueSoonChip: { en: "Due soon", ar: "تستحق قريبًا" },
+  filterLabel: { en: "Filter tasks", ar: "تصفية المهام" },
+  rhythmLabel: { en: "Open tasks by due time", ar: "المهام المفتوحة حسب موعد الاستحقاق" },
   rhythmAria: {
     en: "Open tasks by due rhythm: overdue, due soon, and no due date.",
     ar: "المهام المفتوحة حسب موعد الاستحقاق: متأخرة، تستحق قريبًا، وبلا موعد.",
   },
+  editTask: { en: "Edit follow-up", ar: "تعديل المتابعة" },
+  editTaskDesc: { en: "Update the title, due date or priority.", ar: "حدّث العنوان أو تاريخ الاستحقاق أو الأولوية." },
+  saveChanges: { en: "Save changes", ar: "حفظ التغييرات" },
+  taskUpdated: { en: "Follow-up updated", ar: "تم تحديث المتابعة" },
+  taskDeleted: { en: "Follow-up deleted", ar: "تم حذف المتابعة" },
+  deleteTask: { en: "Delete", ar: "حذف" },
+  confirmDelete: { en: "Confirm delete", ar: "تأكيد الحذف" },
 } as const;
 
 function lt(map: (typeof L)[keyof typeof L], lang: "en" | "ar"): string {
@@ -135,6 +144,7 @@ export function ActionCenterView() {
   const [loading, setLoading] = React.useState(true);
   const [filter, setFilter] = React.useState<"ALL" | "OPEN" | "DONE">("ALL");
   const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [editing, setEditing] = React.useState<TaskRow | null>(null);
   const [title, setTitle] = React.useState("");
   const [dueAt, setDueAt] = React.useState("");
   const [priority, setPriority] = React.useState("MEDIUM");
@@ -189,6 +199,51 @@ export function ActionCenterView() {
     }
   };
 
+  /* ---------------- edit + delete (owner/assignee) ---------------- */
+
+  const openEdit = (tk: TaskRow) => {
+    setEditing(tk);
+    setTitle(tk.title);
+    setPriority(tk.priority);
+    setDueAt(tk.dueAt ? tk.dueAt.slice(0, 10) : "");
+    setDialogOpen(true);
+  };
+
+  const saveEdit = async () => {
+    if (!editing || !title.trim()) return;
+    setSaving(true);
+    try {
+      await api(`/api/tasks/${editing.id}`, {
+        method: "PATCH",
+        json: { title: title.trim(), priority, dueAt: dueAt || null },
+      });
+      toast({ title: lt(L.taskUpdated, lang), description: title });
+      setDialogOpen(false);
+      setEditing(null);
+      setTitle("");
+      setDueAt("");
+      setPriority("MEDIUM");
+      load();
+    } catch (e) {
+      toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const removeTask = async (tk: TaskRow) => {
+    // Optimistic removal — restored by load() on failure.
+    setTasks((prev) => prev?.filter((x) => x.id !== tk.id) ?? null);
+    try {
+      await api(`/api/tasks/${tk.id}`, { method: "DELETE" });
+      toast({ title: lt(L.taskDeleted, lang), description: tk.title });
+      load();
+    } catch (e) {
+      toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+      load();
+    }
+  };
+
   const now = Date.now();
   const all = tasks ?? [];
   const doneAll = all.filter((tk) => tk.status === "DONE").length;
@@ -217,7 +272,7 @@ export function ActionCenterView() {
       <ViewHeader
         eyebrow={lt(L.headerEyebrow, lang)}
         title={t("actionCenter")}
-        sub={t("followUps")}
+        sub={lt(L.headerSub, lang)}
         action={
           <Button size="sm" className="press h-8 shrink-0 gap-1.5 text-[12.5px]" onClick={() => setDialogOpen(true)}>
             <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newTask")}
@@ -227,7 +282,7 @@ export function ActionCenterView() {
 
       {/* Completion ratio + due-time rhythm — computed from the loaded task list only */}
       {!loading && !error && all.length > 0 && (
-        <div className="mt-4 rounded-xl border border-border bg-card px-4 py-3.5">
+        <div className="mt-4 rounded-xl border border-border bg-card p-4">
           <div className="flex items-center gap-4">
             <ProgressRing
               value={ratio}
@@ -249,6 +304,7 @@ export function ActionCenterView() {
 
           {openAll.length > 0 && (
             <div className="mt-3.5 border-t border-border/70 pt-3">
+              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{lt(L.rhythmLabel, lang)}</p>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label={lt(L.rhythmAria, lang)}>
                 <div className="flex h-full">
                   {rhythmSegments.map((s, i) => {
@@ -294,6 +350,7 @@ export function ActionCenterView() {
         <Segmented
           value={filter}
           onChange={(v) => setFilter(v)}
+          ariaLabel={lt(L.filterLabel, lang)}
           options={[
             { value: "ALL", label: t("all"), icon: ListChecks },
             { value: "OPEN", label: t("openStatus"), icon: CircleDashed },
@@ -303,15 +360,15 @@ export function ActionCenterView() {
       </div>
 
       <div className="mt-5 space-y-6">
-        {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} />}
+        {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} title={t("errorTitle")} />}
         {loading && <LoadingRows rows={5} />}
 
         {!loading && !error && (
           <>
-            <TaskGroup title={t("overdue")} tone="destructive" tasks={overdue} now={now} onToggle={toggle} />
-            <TaskGroup title={t("dueSoon")} tone="warn" tasks={dueSoon} now={now} onToggle={toggle} />
-            <TaskGroup title={t("noDueDate")} tasks={later} now={now} onToggle={toggle} />
-            {filter !== "OPEN" && <TaskGroup title={t("completed")} tasks={done} now={now} onToggle={toggle} muted />}
+            <TaskGroup title={t("overdue")} tone="destructive" tasks={overdue} now={now} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} />
+            <TaskGroup title={t("dueSoon")} tone="warn" tasks={dueSoon} now={now} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} />
+            <TaskGroup title={t("noDueDate")} tasks={later} now={now} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} />
+            {filter !== "OPEN" && <TaskGroup title={t("completed")} tasks={done} now={now} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} muted />}
             {visible.length === 0 && (
               <EmptyState
                 icon={CheckSquare}
@@ -324,11 +381,19 @@ export function ActionCenterView() {
         )}
       </div>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <Dialog open={dialogOpen} onOpenChange={(open) => {
+        setDialogOpen(open);
+        if (!open) {
+          setEditing(null);
+          setTitle("");
+          setDueAt("");
+          setPriority("MEDIUM");
+        }
+      }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="tracking-tight text-[15px]">{t("newTask")}</DialogTitle>
-            <DialogDescription className="text-[12.5px]">{t("followUpsNote")}</DialogDescription>
+            <DialogTitle className="tracking-tight text-[15px]">{editing ? lt(L.editTask, lang) : t("newTask")}</DialogTitle>
+            <DialogDescription className="text-[12.5px]">{editing ? lt(L.editTaskDesc, lang) : t("followUpsNote")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3.5">
             <div className="space-y-1.5">
@@ -354,7 +419,7 @@ export function ActionCenterView() {
             </div>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="sm" className="press" onClick={() => setDialogOpen(false)}>{t("cancel")}</Button>
-              <Button size="sm" className="press" onClick={create} disabled={saving}>{saving ? t("loading") : t("create")}</Button>
+              <Button size="sm" className="press" onClick={editing ? saveEdit : create} disabled={saving}>{saving ? t("loading") : editing ? lt(L.saveChanges, lang) : t("create")}</Button>
             </div>
           </div>
         </DialogContent>
@@ -363,11 +428,13 @@ export function ActionCenterView() {
   );
 }
 
-function TaskGroup({ title, tasks, now, onToggle, tone, muted }: {
+function TaskGroup({ title, tasks, now, onToggle, onEdit, onDelete, tone, muted }: {
   title: string;
   tasks: TaskRow[];
   now: number;
   onToggle: (t: TaskRow) => void;
+  onEdit: (t: TaskRow) => void;
+  onDelete: (t: TaskRow) => void;
   tone?: "destructive" | "warn";
   muted?: boolean;
 }) {
@@ -391,9 +458,7 @@ function TaskGroup({ title, tasks, now, onToggle, tone, muted }: {
           )}
         />
         <h3
-          className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${
- tone === "destructive" ? "text-destructive" : tone === "warn" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"
-          }`}
+          className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground"
         >
           {title} <span className="tnum">({tasks.length})</span>
         </h3>
@@ -408,7 +473,7 @@ function TaskGroup({ title, tasks, now, onToggle, tone, muted }: {
             <StaggerItem key={tk.id} as="li">
               <div
                 className={cn(
-                  "group/row relative flex items-center gap-3 py-2.5 pe-3.5 ps-4 transition-colors duration-200 hover:bg-muted/50",
+                  "group/row relative flex items-center gap-3 px-3 py-2.5 transition-colors duration-200 hover:bg-muted/50",
                   muted && "bg-muted/25"
                 )}
               >
@@ -428,6 +493,7 @@ function TaskGroup({ title, tasks, now, onToggle, tone, muted }: {
                 )}
                 <TaskCheckbox checked={isDone} onToggle={() => onToggle(tk)} label={tk.title} />
                 <p
+                  dir="auto"
                   className={cn(
                     "relative min-w-0 flex-1 truncate text-[13.5px] transition-colors duration-200",
                     isDone
@@ -449,19 +515,67 @@ function TaskGroup({ title, tasks, now, onToggle, tone, muted }: {
                     />
                   )}
                 </p>
+                {/* Row actions — edit + delete, revealed on hover/focus, keyboard operable */}
+                <span className="flex shrink-0 items-center gap-0.5 transition-opacity sm:opacity-0 sm:group-hover/row:opacity-100 sm:group-focus-within/row:opacity-100">
+                  <button
+                    type="button"
+                    onClick={() => onEdit(tk)}
+                    aria-label={`${lt(L.editTask, lang)} — ${tk.title}`}
+                    className="press grid size-7 place-items-center rounded-md text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                  <DeleteButton onDelete={() => onDelete(tk)} taskTitle={tk.title} lang={lang} />
+                </span>
                 {related && (
                   <span className="hidden shrink-0 items-center gap-1 rounded-full border border-border bg-background/60 px-2 py-0.5 text-[10.5px] text-muted-foreground sm:inline-flex">
                     <Link2 className="h-3 w-3 shrink-0" aria-hidden />
                     {related}
                   </span>
                 )}
-                <PriorityBadge priority={tk.priority} className={isDone ? "opacity-50" : undefined} />
-                <DueChip task={tk} now={now} lang={lang} />
+                {/* Completed rows drop priority/due metadata — history stays quiet. */}
+                {!isDone && <PriorityBadge priority={tk.priority} />}
+                {!isDone && <DueChip task={tk} now={now} lang={lang} />}
               </div>
             </StaggerItem>
           );
         })}
       </Stagger>
     </section>
+  );
+}
+
+/** Two-click delete: first click arms the destructive intent, second click
+ *  confirms. Blur/timeout disarms. Keyboard: Enter behaves like click. */
+function DeleteButton({ onDelete, taskTitle, lang }: { onDelete: () => void; taskTitle: string; lang: "en" | "ar" }) {
+  const [armed, setArmed] = React.useState(false);
+  React.useEffect(() => {
+    if (!armed) return;
+    const t = window.setTimeout(() => setArmed(false), 3000);
+    return () => window.clearTimeout(t);
+  }, [armed]);
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (armed) {
+          setArmed(false);
+          onDelete();
+        } else {
+          setArmed(true);
+        }
+      }}
+      onBlur={() => setArmed(false)}
+      aria-label={armed ? `${lt(L.confirmDelete, lang)} — ${taskTitle}` : `${lt(L.deleteTask, lang)} — ${taskTitle}`}
+      className={cn(
+        "press grid size-7 place-items-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        armed
+          ? "bg-destructive/10 text-destructive ring-1 ring-destructive/30"
+          : "text-muted-foreground/70 hover:bg-muted hover:text-foreground"
+      )}
+    >
+      <Trash2 className="h-3.5 w-3.5" aria-hidden />
+    </button>
   );
 }

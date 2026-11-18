@@ -140,8 +140,7 @@ export function CapabilityStats() {
           eyebrow={copy.statsEyebrow[lang]}
           title={copy.statsTitle[lang]}
           description={copy.statsDesc[lang]}
-          display
-          className="pb-14"
+          className="pb-12"
         />
 
         {/* Editorial fact band: each column opens with a hairline + serif
@@ -151,7 +150,7 @@ export function CapabilityStats() {
             <Reveal
               key={stat.label.en}
               delay={staggerCards(index)}
-              className="flex flex-col gap-3 lg:border-s lg:border-border/70 lg:ps-6 lg:first:border-s-0 lg:first:ps-0"
+              className="flex flex-col gap-3 lg:border-s lg:border-border lg:ps-6 lg:first:border-s-0 lg:first:ps-0"
               as="li"
             >
               <span aria-hidden="true" className="hairline w-8" />

@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { api } from "@/lib/api-client";
 import { useNexora } from "@/lib/store";
 import { langMeta } from "@/lib/i18n";
+import type { Lang } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -18,12 +19,13 @@ import {
   ChevronDown, ChevronRight, RefreshCcw, ShieldCheck, Radar, Loader2,
   TriangleAlert, ExternalLink, Lock, History, Zap, CircleCheck, CircleDot, CirclePlay,
 } from "lucide-react";
+import { EmptyState, ErrorState, LoadingRows } from "@/components/nexora/shared";
 import {
   MILESTONE_STATUS_META, GATE_STATUS_META, CRITICALITY_META,
-  SegmentedBar, SectionHeading, ProbeChip, timeAgo, milestoneStatusIcon,
+  SegmentedBar, SectionHeading, ProbeChip, timeAgo, milestoneStatusIcon, resultLabel,
 } from "./shared";
 import { MC_REFRESH_EVENT, useMissionControlDetail } from "./use-mission-control";
-import type { DetailPayload, MilestoneDetail, AreaDetail, BlockerDetail, VerifyResponse, ReconcileResponse } from "./types";
+import type { DetailPayload, MilestoneDetail, AreaDetail, BlockerDetail, VerifyResponse, ReconcileResponse, ProductStatus } from "./types";
 
 /**
  * Expandable region — smooth height transition via the grid-template-rows
@@ -198,12 +200,12 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
         data-testid="mc-panel"
       >
         <SheetHeader className="shrink-0 border-b border-border bg-card/60 px-5 pb-4 pt-4">
-          <SheetTitle className="flex items-center gap-2.5 text-left">
+          <SheetTitle className="flex items-center gap-2.5 text-start">
             <Radar className="h-4 w-4 text-foreground/60" aria-hidden="true" />
-            <span className="text-[14px] font-semibold tracking-[0.16em]">MISSION CONTROL</span>
+            <span className="text-[14.5px] font-semibold tracking-[0.08em]">MISSION CONTROL</span>
             {prod && (
               <Badge variant="outline" className={cn("ms-auto me-7 shrink-0 rounded-full text-[10.5px] font-medium", statusChipClass(prod.status))}>
-                {prod.status === "PRODUCTION_READY" ? "Production ready" : prod.status === "AWAITING_APPROVAL" ? "Awaiting approval" : "Not production ready"}
+                {productStatusLabel(prod.status, lang)}
               </Badge>
             )}
           </SheetTitle>
@@ -211,7 +213,7 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
             <div className="space-y-2 pt-1">
               {prod && detail && (
                 <>
-                  <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+                  <p className="text-[12.5px] leading-relaxed text-muted-foreground" dir="auto">
                     {prod.name} — {prod.tagline}
                   </p>
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
@@ -224,7 +226,7 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
                     <span className="text-border">·</span>
                     <span>code <code className="rounded bg-muted px-1 font-mono text-[10px]">{prod.codeVersion ?? "—"}</code></span>
                     <span className="text-border">·</span>
-                    <span>reconciled {timeAgo(prod.lastReconciledAt)}</span>
+                    <span>reconciled {timeAgo(prod.lastReconciledAt, lang)}</span>
                     {detail.auditDrift ? (
                       <>
                         <span className="text-border">·</span>
@@ -237,12 +239,12 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
             </div>
           </SheetDescription>
           <div className="flex items-center gap-2 pt-1">
-            <Button size="sm" variant="outline" className="h-7 gap-1.5 rounded-md text-[11.5px]" onClick={runVerify} disabled={verifying}>
-              {verifying ? <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <ShieldCheck className="h-3 w-3" aria-hidden="true" />}
+            <Button size="sm" variant="outline" className="press h-8 gap-1.5 rounded-md text-[12px]" onClick={runVerify} disabled={verifying}>
+              {verifying ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" /> : <ShieldCheck className="h-3 w-3" aria-hidden="true" />}
               Run verification
             </Button>
-            <Button size="sm" variant="ghost" className="h-7 gap-1.5 rounded-md text-[11.5px]" onClick={runReconcile} disabled={reconciling}>
-              {reconciling ? <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <RefreshCcw className="h-3 w-3" aria-hidden="true" />}
+            <Button size="sm" variant="ghost" className="press h-8 gap-1.5 rounded-md text-[12px]" onClick={runReconcile} disabled={reconciling}>
+              {reconciling ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" /> : <RefreshCcw className="h-3 w-3" aria-hidden="true" />}
               Reconcile
             </Button>
           </div>
@@ -251,16 +253,11 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
         <div className="nexora-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div className="space-y-6 px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4">
             {loading && !detail && (
-              <div className="flex items-center justify-center py-16 text-muted-foreground">
-                <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                <span className="sr-only">Loading Mission Control</span>
+              <div className="pt-2">
+                <LoadingRows rows={6} />
               </div>
             )}
-            {error && !detail && (
-              <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-4 text-[12.5px] text-red-600" role="alert">
-                {error}
-              </div>
-            )}
+            {error && !detail && <ErrorState message={error} onRetry={refresh} retryLabel="Retry" />}
             {detail && (
               <>
                 {detail.auditDrift > 0 && (
@@ -304,7 +301,7 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
 
                 {/* 4 — WHAT'S NEXT */}
                 <section className="space-y-3">
-                  <SectionHeading right={<span className="text-[10px] text-muted-foreground">one action · highest impact</span>}>
+                  <SectionHeading right={<span className="text-[10.5px] text-muted-foreground">one action · highest impact</span>}>
                     What&apos;s next
                   </SectionHeading>
                   <NextActionCard
@@ -346,11 +343,13 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
               value={approveNote}
               onChange={(e) => setApproveNote(e.target.value)}
               placeholder="Optional note — e.g. approved for private deployment v1.0"
+              aria-label="Approval note (optional)"
+              dir="auto"
               className="h-9 text-[13px]"
             />
             <DialogFooter>
               <Button variant="ghost" size="sm" onClick={() => setApproveOpen(false)}>Cancel</Button>
-              <Button size="sm" onClick={approveRelease} disabled={!readyToApprove}>
+              <Button size="sm" className="press" onClick={approveRelease} disabled={!readyToApprove}>
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 Approve release
               </Button>
@@ -370,6 +369,12 @@ function statusChipClass(status: string) {
   return "text-muted-foreground border-foreground/25";
 }
 
+function productStatusLabel(status: ProductStatus, lang: Lang): string {
+  if (status === "PRODUCTION_READY") return lang === "ar" ? "جاهز للإنتاج" : "Production ready";
+  if (status === "AWAITING_APPROVAL") return lang === "ar" ? "بانتظار الموافقة" : "Awaiting approval";
+  return lang === "ar" ? "غير جاهز للإنتاج" : "Not production ready";
+}
+
 /* ================= next best action ================= */
 
 function NextActionCard({
@@ -383,9 +388,10 @@ function NextActionCard({
   busy: boolean;
   onStatus: (b: BlockerDetail, status: string) => void;
 }) {
+  const { lang } = useNexora();
   if (!action) {
     return (
-      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-[12.5px] text-emerald-700 dark:text-emerald-300">
+      <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-[12.5px] text-emerald-700 dark:text-emerald-300" dir="auto">
         No open blockers. Next: verify all mandatory release gates hold.
       </div>
     );
@@ -404,7 +410,7 @@ function NextActionCard({
       <div className="flex flex-wrap items-center gap-2">
         <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide", crit?.chip)}>
           <span className={cn("h-1.5 w-1.5 rounded-full", crit?.dot)} aria-hidden="true" />
-          {crit?.label}
+          {crit?.label[lang]}
         </span>
         {action.blocksProduction && (
           <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-600 ring-1 ring-red-500/25">
@@ -416,18 +422,18 @@ function NextActionCard({
             <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" /> external
           </span>
         )}
-        <span className="ms-auto text-[10px] font-tnum tabular-nums text-muted-foreground">impact {action.impactScore}</span>
+        <span className="ms-auto text-[10px] tabular-nums text-muted-foreground">impact {action.impactScore}</span>
       </div>
-      <h4 className="pt-2 text-[13.5px] font-semibold leading-snug">{action.title}</h4>
-      <p className="pt-1 text-[11.5px] italic leading-relaxed text-muted-foreground">{action.whyNow}</p>
+      <h4 className="pt-2 text-[14.5px] font-semibold leading-snug" dir="auto">{action.title}</h4>
+      <p className="pt-1 text-[11.5px] italic leading-relaxed text-muted-foreground" dir="auto">{action.whyNow}</p>
       <div className="mt-3 space-y-1.5 rounded-lg bg-muted/60 p-3">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Recommended resolution</p>
-        <p className="text-[12.5px] leading-relaxed">{action.recommendedResolution}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Recommended resolution</p>
+        <p className="text-[12.5px] leading-relaxed" dir="auto">{action.recommendedResolution}</p>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Button
           size="sm"
-          className="h-8 min-w-[44px] gap-1.5 rounded-lg text-[12px]"
+          className="press h-8 min-w-[44px] gap-1.5 rounded-lg text-[12px]"
           onClick={() => record && onStatus(record, primary)}
           disabled={busy || !record}
         >
@@ -514,9 +520,9 @@ function Legend({ color, label, value }: { color: string; label: string; value: 
 function Metric({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div className="rounded-lg bg-muted/60 p-2.5">
-      <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
       <p className="text-[16px] font-semibold tabular-nums leading-tight">{value}</p>
-      <p className="text-[9.5px] leading-tight text-muted-foreground/70">{hint}</p>
+      <p className="text-[10px] leading-tight text-muted-foreground/70">{hint}</p>
     </div>
   );
 }
@@ -536,6 +542,7 @@ function BlockerList({
   onToggle: (k: string) => void;
   onUpdate: (b: BlockerDetail, status: string) => void;
 }) {
+  const { lang } = useNexora();
   const active = blockers.filter((b) => b.status === "OPEN" || b.status === "IN_PROGRESS");
   const settled = blockers.filter((b) => b.status === "RESOLVED" || b.status === "WAIVED");
   if (active.length === 0) {
@@ -552,45 +559,45 @@ function BlockerList({
                 type="button"
                 onClick={() => onToggle(b.key)}
                 aria-expanded={isOpen}
-                className="flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50 motion-reduce:transition-none"
+                className="flex w-full items-start gap-2.5 px-3 py-2.5 text-start transition-colors hover:bg-muted/50 motion-reduce:transition-none"
               >
                 <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", crit?.dot)} aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-1.5">
-                    <span className={cn("rounded px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide", crit?.chip)}>{crit?.label}</span>
-                    <span className="text-[9.5px] font-medium text-muted-foreground tabular-nums">impact {b.impactScore}</span>
+                    <span className={cn("rounded px-1.5 py-px text-[10px] font-bold uppercase tracking-wide", crit?.chip)}>{crit?.label[lang]}</span>
+                    <span className="text-[10px] font-medium text-muted-foreground tabular-nums">impact {b.impactScore}</span>
                     {b.blocksProduction && (
-                      <span className="rounded bg-red-500/10 px-1.5 py-px text-[9.5px] font-semibold text-red-600 ring-1 ring-red-500/25">blocks production</span>
+                      <span className="rounded bg-red-500/10 px-1.5 py-px text-[10px] font-semibold text-red-600 ring-1 ring-red-500/25">blocks production</span>
                     )}
-                    {b.externalDependency && <span className="text-[9.5px] text-muted-foreground">· external</span>}
+                    {b.externalDependency && <span className="text-[10px] text-muted-foreground">· external</span>}
                   </span>
-                  <span className="block pt-0.5 text-[12.5px] font-medium leading-snug">{b.title}</span>
+                  <span className="block pt-0.5 text-[13.5px] font-medium leading-snug" dir="auto">{b.title}</span>
                 </span>
                 {isOpen ? <ChevronDown className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
               </button>
               <Expandable open={isOpen}>
-                <div className="space-y-2.5 border-t border-border/70 px-3.5 py-3">
-                  <p className="text-[12px] leading-relaxed text-muted-foreground">{b.detail}</p>
+                <div className="space-y-2.5 border-t border-border/70 px-3 py-3">
+                  <p className="text-[12px] leading-relaxed text-muted-foreground" dir="auto">{b.detail}</p>
                   <div className="space-y-1.5 rounded-lg bg-muted/60 p-2.5">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Business impact</p>
-                    <p className="text-[11.5px] leading-relaxed">{b.businessImpact}</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Business impact</p>
+                    <p className="text-[11.5px] leading-relaxed" dir="auto">{b.businessImpact}</p>
                   </div>
                   <div className="space-y-1.5 rounded-lg bg-muted/60 p-2.5">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Recommended resolution</p>
-                    <p className="text-[11.5px] leading-relaxed">{b.recommendedResolution}</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Recommended resolution</p>
+                    <p className="text-[11.5px] leading-relaxed" dir="auto">{b.recommendedResolution}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-muted-foreground">
                     <span>Owner: <span className="font-medium text-foreground/80">{b.ownerName}</span></span>
                     {b.milestoneName && <span>Milestone: <span className="font-medium text-foreground/80">{b.milestoneName}</span></span>}
                     <span className="ms-auto flex gap-1.5">
                       {b.status === "OPEN" && !b.externalDependency && (
-                        <Button size="sm" variant="outline" className="h-6 rounded px-2 text-[10.5px]" disabled={busy != null} onClick={() => onUpdate(b, "IN_PROGRESS")}>
-                          {busy === b.key ? <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
+                        <Button size="sm" variant="outline" className="press h-7 rounded px-2 text-[11px]" disabled={busy != null} onClick={() => onUpdate(b, "IN_PROGRESS")}>
+                          {busy === b.key ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" /> : null}
                           Start work
                         </Button>
                       )}
-                      <Button size="sm" variant="outline" className="h-6 rounded px-2 text-[10.5px] text-emerald-600" disabled={busy != null} onClick={() => onUpdate(b, "RESOLVED")}>
-                        {busy === b.key ? <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
+                      <Button size="sm" variant="outline" className="press h-7 rounded px-2 text-[11px] text-emerald-600" disabled={busy != null} onClick={() => onUpdate(b, "RESOLVED")}>
+                        {busy === b.key ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" /> : null}
                         Mark resolved
                       </Button>
                     </span>
@@ -640,11 +647,11 @@ function RoadmapList({
               type="button"
               onClick={() => onToggleArea(area.key)}
               aria-expanded={isOpen}
-              className="w-full px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50 motion-reduce:transition-none"
+              className="w-full px-3 py-2.5 text-start transition-colors hover:bg-muted/50 motion-reduce:transition-none"
             >
               <div className="flex items-center gap-2">
                 {isOpen ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-                <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">{area.name}</span>
+                <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium" dir="auto">{area.name}</span>
                 <span className="shrink-0 text-[10.5px] text-muted-foreground tabular-nums">{verified}/{ms.filter((m) => m.status !== "NOT_APPLICABLE").length} verified</span>
               </div>
               <div className="flex items-center gap-2 ps-[22px] pt-1.5">
@@ -653,8 +660,8 @@ function RoadmapList({
               </div>
             </button>
             <Expandable open={isOpen}>
-              <div className="border-t border-border/70 px-2 py-1.5">
-                <p className="px-2 pb-1.5 pt-1 text-[10.5px] leading-relaxed text-muted-foreground">{area.description}</p>
+              <div className="border-t border-border/70 py-1.5">
+                <p className="px-3 pb-1.5 pt-1 text-[10.5px] leading-relaxed text-muted-foreground" dir="auto">{area.description}</p>
                 <div className="space-y-0.5">
                   {ms.map((m) => (
                     <MilestoneRow
@@ -675,6 +682,7 @@ function RoadmapList({
 }
 
 function MilestoneRow({ milestone: m, expanded, onToggle }: { milestone: MilestoneDetail; expanded: boolean; onToggle: () => void }) {
+  const { lang } = useNexora();
   const meta = MILESTONE_STATUS_META[m.status];
   const doneTasks = m.tasks.filter((t) => t.status === "DONE").length;
   return (
@@ -683,11 +691,11 @@ function MilestoneRow({ milestone: m, expanded, onToggle }: { milestone: Milesto
         type="button"
         onClick={onToggle}
         aria-expanded={expanded}
-        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted/50 motion-reduce:transition-none"
+        className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-start transition-colors hover:bg-muted/50 motion-reduce:transition-none"
       >
         <span className="shrink-0" aria-hidden="true">{milestoneStatusIcon(m.status, "h-3.5 w-3.5")}</span>
-        <span className="sr-only">{meta?.label ?? m.status}</span>
-        <span className={cn("min-w-0 flex-1 truncate text-[12px]", m.status === "NOT_APPLICABLE" ? "text-muted-foreground/60 line-through decoration-muted-foreground/40" : "font-medium")}>
+        <span className="sr-only">{meta?.label[lang] ?? m.status}</span>
+        <span className={cn("min-w-0 flex-1 truncate text-[13.5px]", m.status === "NOT_APPLICABLE" ? "text-muted-foreground/60 line-through decoration-muted-foreground/40" : "font-medium")} dir="auto">
           {m.name}
         </span>
         <span className="hidden shrink-0 text-[10px] text-muted-foreground sm:block">{m.ownerType === "HUMAN" ? "human" : m.ownerType === "JOINT" ? "joint" : "agent"}</span>
@@ -704,16 +712,17 @@ function MilestoneRow({ milestone: m, expanded, onToggle }: { milestone: Milesto
 }
 
 function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
+  const { lang } = useNexora();
   const meta = MILESTONE_STATUS_META[m.status];
   return (
-    <div className="me-1 ms-3 space-y-3 border-s border-border/70 pb-3 pe-3 pt-1 ps-3.5">
+    <div className="me-1 ms-3 space-y-3 border-s border-border/70 pb-3 pe-3 pt-1 ps-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={cn("rounded px-1.5 py-px text-[10px] font-semibold", meta?.chip)}>{meta?.label}</span>
+        <span className={cn("rounded px-1.5 py-px text-[10px] font-semibold", meta?.chip)}>{meta?.label[lang]}</span>
         <span className="text-[10px] text-muted-foreground">weight {m.weight}</span>
         <span className="text-[10px] text-muted-foreground">owner: {m.ownerName}</span>
       </div>
 
-      <p className="text-[11.5px] leading-relaxed text-muted-foreground">{m.objective}</p>
+      <p className="text-[11.5px] leading-relaxed text-muted-foreground" dir="auto">{m.objective}</p>
 
       {m.remainingWork && (
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-2.5 py-2 text-[11.5px] leading-relaxed text-amber-700 dark:text-amber-300">
@@ -723,10 +732,10 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
 
       {m.acceptanceCriteria.length > 0 && (
         <div>
-          <p className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Acceptance criteria</p>
+          <p className="pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Acceptance criteria</p>
           <ul className="space-y-0.5">
             {m.acceptanceCriteria.map((ac, i) => (
-              <li key={i} className="flex items-start gap-1.5 text-[11.5px] leading-relaxed">
+              <li key={i} className="flex items-start gap-1.5 text-[11.5px] leading-relaxed" dir="auto">
                 <CircleDot className="mt-1 h-2.5 w-2.5 shrink-0 text-muted-foreground/60" aria-hidden="true" />
                 {ac}
               </li>
@@ -737,7 +746,7 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
 
       {m.tasks.length > 0 && (
         <div>
-          <p className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Tasks</p>
+          <p className="pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Tasks</p>
           <ul className="space-y-0.5">
             {m.tasks.map((t, i) => (
               <li key={i} className="flex items-center gap-1.5 text-[11.5px]">
@@ -745,9 +754,9 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
                   "h-1.5 w-1.5 shrink-0 rounded-full",
                   t.status === "DONE" ? "bg-emerald-500" : t.status === "IN_PROGRESS" ? "bg-primary" : t.status === "BLOCKED" ? "bg-red-500" : "bg-border"
                 )} aria-hidden="true" />
-                <span className={cn(t.status === "DONE" ? "text-muted-foreground" : "")}>{t.title}</span>
-                {t.status === "NOT_STARTED" && <span className="text-[9.5px] text-muted-foreground/60">· not started</span>}
-                {t.status === "BLOCKED" && <span className="text-[9.5px] text-red-500">· blocked</span>}
+                <span className={cn(t.status === "DONE" ? "text-muted-foreground" : "")} dir="auto">{t.title}</span>
+                {t.status === "NOT_STARTED" && <span className="text-[10px] text-muted-foreground/60">· not started</span>}
+                {t.status === "BLOCKED" && <span className="text-[10px] text-red-500">· blocked</span>}
               </li>
             ))}
           </ul>
@@ -756,7 +765,7 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
 
       {m.dependencies.length > 0 && (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Depends on:</span>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Depends on:</span>
           {m.dependencies.map((d) => (
             <code key={d} className="rounded bg-muted px-1 py-px font-mono text-[10px] text-muted-foreground">{d}</code>
           ))}
@@ -765,7 +774,7 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
 
       {m.blockers.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-red-500">Blockers:</span>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-red-500">Blockers:</span>
           {m.blockers.map((b) => (
             <span key={b.key} className="rounded bg-red-500/10 px-1.5 py-px text-[10px] font-medium text-red-600 ring-1 ring-red-500/25">{b.title}</span>
           ))}
@@ -774,21 +783,21 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
 
       {m.evidence.length > 0 && (
         <div>
-          <p className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Evidence</p>
+          <p className="pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Evidence</p>
           <div className="space-y-1.5">
             {m.evidence.map((e, i) => (
               <div key={i} className={cn("rounded-lg border px-2.5 py-2", e.status === "OUTDATED" ? "border-dashed border-muted-foreground/40 bg-muted/30 opacity-75" : "border-border/70 bg-muted/40")}>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className={cn(
-                    "rounded px-1 py-px text-[9px] font-bold uppercase tracking-wide",
+                    "rounded px-1 py-px text-[10px] font-bold uppercase tracking-wide",
                     e.result === "PASS" ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : e.result === "FAIL" ? "bg-red-500/10 text-red-600" : "bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                  )}>{e.result}</span>
-                  <span className="text-[11px] font-medium">{e.title}</span>
-                  {e.status === "OUTDATED" && <span className="rounded bg-muted px-1 py-px text-[9px] font-semibold uppercase text-muted-foreground ring-1 ring-border">stale</span>}
-                  <span className="ms-auto text-[9.5px] text-muted-foreground/70">{e.environment} · {timeAgo(e.recordedAt)}{e.commit ? ` · ${e.commit}` : ""}</span>
+                  )}>{resultLabel(e.result, lang)}</span>
+                  <span className="text-[11px] font-medium" dir="auto">{e.title}</span>
+                  {e.status === "OUTDATED" && <span className="rounded bg-muted px-1 py-px text-[10px] font-semibold uppercase text-muted-foreground ring-1 ring-border">stale</span>}
+                  <span className="ms-auto text-[10px] text-muted-foreground/70">{e.environment} · {timeAgo(e.recordedAt, lang)}{e.commit ? ` · ${e.commit}` : ""}</span>
                 </div>
                 <p className="pt-0.5 text-[10.5px] leading-relaxed text-muted-foreground">{e.whatWasChecked}</p>
-                {e.reference && <p className="pt-0.5 font-mono text-[9.5px] text-muted-foreground/70">{e.reference}</p>}
+                {e.reference && <p className="pt-0.5 font-mono text-[10px] text-muted-foreground/70">{e.reference}</p>}
               </div>
             ))}
           </div>
@@ -797,16 +806,16 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
 
       {m.verifications.length > 0 && (
         <div>
-          <p className="pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Independent verifications</p>
+          <p className="pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Independent verifications</p>
           <div className="space-y-1">
             {m.verifications.map((v, i) => (
               <div key={i} className="flex items-start gap-1.5 text-[11px] leading-relaxed">
                 <ProbeChip result={v.result} />
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1" dir="auto">
                   <span className="font-mono text-[10px] text-muted-foreground">{v.probeKey}</span> — {v.whatWasChecked}
                   {v.detail && <span className="block text-[10px] text-muted-foreground/70">{v.detail}</span>}
                 </span>
-                <span className="shrink-0 text-[9.5px] text-muted-foreground/60">{timeAgo(v.createdAt)}</span>
+                <span className="shrink-0 text-[10px] text-muted-foreground/60">{timeAgo(v.createdAt, lang)}</span>
               </div>
             ))}
           </div>
@@ -815,13 +824,13 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
 
       {m.history.length > 0 && (
         <div>
-          <p className="flex items-center gap-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="flex items-center gap-1 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             <History className="h-3 w-3" aria-hidden="true" /> Status history
           </p>
           <div className="space-y-0.5">
             {m.history.map((h, i) => (
               <p key={i} className="text-[10.5px] leading-relaxed text-muted-foreground">
-                <span className="font-medium text-foreground/75">{shortStatus(h.toStatus)}</span> ← {shortStatus(h.fromStatus)} · {h.reason} <span className="text-muted-foreground/60">({h.actor}, {timeAgo(h.createdAt)})</span>
+                <span className="font-medium text-foreground/75">{shortStatus(h.toStatus, lang)}</span> ← {shortStatus(h.fromStatus, lang)} · {h.reason} <span className="text-muted-foreground/60">({h.actor}, {timeAgo(h.createdAt, lang)})</span>
               </p>
             ))}
           </div>
@@ -831,8 +840,8 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
   );
 }
 
-function shortStatus(s: string) {
-  return MILESTONE_STATUS_META[s as keyof typeof MILESTONE_STATUS_META]?.label ?? s;
+function shortStatus(s: string, lang: Lang) {
+  return MILESTONE_STATUS_META[s as keyof typeof MILESTONE_STATUS_META]?.label[lang] ?? s;
 }
 
 /* ================= gates ================= */
@@ -846,6 +855,7 @@ function GatesSection({
   readyToApprove: boolean;
   onApprove: () => void;
 }) {
+  const { lang } = useNexora();
   const approvalGate = detail.gates.find((g) => g.requiresHumanApproval);
   const approved = approvalGate?.approvedAt != null;
   const unmet = detail.gates.filter((g) => g.mandatory && g.status !== "PASS" && g.status !== "NOT_APPLICABLE" && !g.requiresHumanApproval);
@@ -853,7 +863,7 @@ function GatesSection({
   return (
     <div className="space-y-2">
       {!approved && unmet.length > 0 && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/5 px-3.5 py-3">
+        <div className="rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-3">
           <p className="flex items-center gap-1.5 text-[12px] font-semibold text-red-700 dark:text-red-300">
             <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Not production ready — {unmet.length} mandatory gate{unmet.length === 1 ? "" : "s"} unmet
           </p>
@@ -867,21 +877,21 @@ function GatesSection({
           const meta = GATE_STATUS_META[g.status];
           const Icon = meta?.icon ?? ShieldCheck;
           return (
-            <div key={g.key} className={cn("flex items-start gap-2.5 px-3.5 py-2.5", i > 0 && "border-t border-border/60")}>
+            <div key={g.key} className={cn("flex items-start gap-2.5 px-3 py-2.5", i > 0 && "border-t border-border/60")}>
               <Icon className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", meta?.text)} aria-hidden="true" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[12px] font-medium">{g.name}</span>
-                  {!g.mandatory && <span className="text-[9.5px] text-muted-foreground">optional</span>}
-                  {g.requiresHumanApproval && <span className="rounded bg-secondary px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide text-secondary-foreground ring-1 ring-foreground/15">human</span>}
+                  <span className="text-[13.5px] font-medium" dir="auto">{g.name}</span>
+                  {!g.mandatory && <span className="text-[10px] text-muted-foreground">optional</span>}
+                  {g.requiresHumanApproval && <span className="rounded bg-secondary px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-secondary-foreground ring-1 ring-foreground/15">human</span>}
                 </div>
                 <p className="text-[10.5px] leading-relaxed text-muted-foreground">{g.description}</p>
                 {g.note && <p className="pt-0.5 text-[10.5px] leading-relaxed text-muted-foreground/80">{g.note}</p>}
                 {g.approvedBy && (
-                  <p className="pt-0.5 text-[10.5px] font-medium text-emerald-600">Approved by {g.approvedBy} · {timeAgo(g.approvedAt)}</p>
+                  <p className="pt-0.5 text-[10.5px] font-medium text-emerald-600">Approved by {g.approvedBy} · {timeAgo(g.approvedAt, lang)}</p>
                 )}
               </div>
-              <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold", meta?.chip)}>{meta?.label}</span>
+              <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold", meta?.chip)}>{meta?.label[lang]}</span>
             </div>
           );
         })}
@@ -889,14 +899,14 @@ function GatesSection({
 
       {approvalGate && (
         approved ? (
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/5 px-3.5 py-3 text-[12px] text-emerald-700 dark:text-emerald-300">
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/5 px-3 py-3 text-[12px] text-emerald-700 dark:text-emerald-300">
             <CircleCheck className="h-4 w-4" aria-hidden="true" />
-            Release approved by <strong>{approvalGate.approvedBy}</strong> · {timeAgo(approvalGate.approvedAt)}
+            Release approved by <strong>{approvalGate.approvedBy}</strong> · {timeAgo(approvalGate.approvedAt, lang)}
           </div>
         ) : (
           <Button
             size="sm"
-            className="h-8 w-full gap-1.5 rounded-lg text-[12px]"
+            className="press h-8 w-full gap-1.5 rounded-lg text-[12px]"
             onClick={onApprove}
             disabled={!readyToApprove}
             title={readyToApprove ? "Record the human release approval" : "Locked until all mandatory gates PASS"}
@@ -923,18 +933,21 @@ const KIND_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
 };
 
 function ActivityList({ items }: { items: DetailPayload["activity"] }) {
-  if (items.length === 0) return <p className="text-[11.5px] text-muted-foreground">No activity yet.</p>;
+  const { lang } = useNexora();
+  if (items.length === 0) {
+    return <EmptyState compact title={lang === "ar" ? "لا يوجد نشاط بعد" : "No activity yet"} />;
+  }
   return (
-    <div className="rounded-xl border bg-card px-3.5 py-2">
+    <div className="rounded-xl border bg-card px-3 py-2">
       {items.slice(0, 15).map((a, i) => {
         const Icon = KIND_ICON[a.kind] ?? History;
         return (
-          <div key={i} className={cn("flex items-start gap-2.5 py-2", i > 0 && "border-t border-border/50")}>
+          <div key={i} className={cn("flex items-start gap-2.5 py-2.5", i > 0 && "border-t border-border/50")}>
             <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <p className="text-[11.5px] font-medium leading-snug">{a.title}</p>
-              {a.detail && <p className="text-[10.5px] leading-relaxed text-muted-foreground">{a.detail}</p>}
-              <p className="text-[9.5px] text-muted-foreground/70">{a.actor} · {timeAgo(a.createdAt)}</p>
+              <p className="text-[13.5px] font-medium leading-snug" dir="auto">{a.title}</p>
+              {a.detail && <p className="text-[10.5px] leading-relaxed text-muted-foreground" dir="auto">{a.detail}</p>}
+              <p className="text-[10px] text-muted-foreground/70">{a.actor} · {timeAgo(a.createdAt, lang)}</p>
             </div>
           </div>
         );

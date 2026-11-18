@@ -10,10 +10,10 @@ const NexoraApp = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="min-h-screen flex items-center justify-center bg-[#F4F6FA] dark:bg-[#0c1422]">
+      <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-11 w-11 rounded-lg bg-[#386BFF] animate-pulse" />
-          <p className="text-[12px] text-[#64748B] tracking-[0.22em] font-medium">NEXORA</p>
+          <div className="h-11 w-11 motion-safe:animate-pulse rounded-lg bg-primary" />
+          <p className="text-[12px] text-muted-foreground tracking-[0.22em] font-medium">NEXORA</p>
         </div>
       </div>
     ),

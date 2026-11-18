@@ -31,10 +31,8 @@ const STEP_TINTS = [
 /**
  * HOW IT WORKS (#how-it-works) — three numbered steps with big mono
  * numerals (01/02/03, .tnum), hairline connectors and tinted icon tiles.
- * On md+ a connector line runs behind the numerals with a single teal
- * pulse; the nx-ride-x keyframes animate `left: 0%→100%`, which is
- * direction-agnostic, and globals.css clamps the animation under
- * prefers-reduced-motion.
+ * On md+ a connector line runs behind the numerals, punctuated by a single
+ * static teal marker (purely decorative, no animation).
  */
 export function HowItWorks() {
   const { lang, isAr } = useLang();
@@ -52,11 +50,11 @@ export function HowItWorks() {
           eyebrow={copy.howEyebrow[lang]}
           title={copy.howTitle[lang]}
           description={copy.howDesc[lang]}
-          className="pb-14"
+          className="pb-12"
         />
 
         <div className="relative">
-          {/* Connector line + traveling pulse (md+ only, decorative). It runs
+          {/* Connector line + static marker (md+ only, decorative). It runs
               behind the step numerals — each numeral paints itself opaque
               (bg-background) so the line reads as one continuous flow from
               01 through 03. */}
@@ -64,10 +62,10 @@ export function HowItWorks() {
             aria-hidden="true"
             className="absolute inset-x-[10%] top-6 hidden h-px bg-border md:block"
           >
-            <span className=" absolute top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-emerald-600" />
+            <span className="absolute top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-emerald-600" />
           </div>
 
-          <ol className="grid grid-cols-1 gap-10 sm:grid-cols-3 md:gap-6">
+          <ol className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-6">
             {STEPS.map((step, index) => {
               const Icon = STEP_ICONS[step.icon];
               return (
@@ -83,7 +81,7 @@ export function HowItWorks() {
                     </div>
                     <span
                       className={cn(
-                        "mt-1 flex size-12 items-center justify-center rounded-2xl border [&_svg]:size-5",
+                        "mt-1 flex size-10 items-center justify-center rounded-xl border [&_svg]:size-4.5",
                         STEP_TINTS[index]
                       )}
                     >

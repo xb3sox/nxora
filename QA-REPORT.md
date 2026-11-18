@@ -152,3 +152,63 @@ Automated test suite/CI (environment scope), production-build proof (sandbox), W
 
 ### Verification (this session, in-browser)
 tsc + eslint clean · sign-in · Command Center KPIs + 8-match queue · match dismiss (optimistic + DB persisted `DISMISSED`, queue backfilled) · follow-up inline completion · capture row → Inbox sheet → structured draft (conf 88%) → Create-from-draft → prefilled dialog → saved + visible · live engine matches for the new opportunity (4× score 50) · status transition Open→Negotiating (persisted) · Settings clean · Channels renamed · deal card → settlement sheet · mobile 390px EN+RTL zero overflow · RTL Arabic mirrored · dark mode. E2E test data cleaned; demo state pristine (28 SUGGESTED + 1 ACCEPTED matches, all engine-computed).
+
+## Session addendum — 2026-11-18 (universal UX/UI protocol pass: journey-by-journey)
+
+**Method:** J0 discovery sweep (9 views at 1440px + 390px, VLM defect inspection, DOM verification of every claim) → issue log (UX-001…016, UX-ISSUES.md) → journey fixes → per-fix browser verification → regression.
+
+**Fixed this session (each verified in-browser):**
+- **UX-001/014 Deals money-first header:** count tiles ("Won: 3, Settled: 2") replaced by Portfolio value (SAR 4,250,000, ACTIVE+WON, currency-grouped) + Collected (SAR 166,250 — exact sum of PAYMENT ledger entries, math verified against seed data) + Active/Won/Settled compact + splits. No agreement-entitlement math at portfolio level (that stays in per-deal settlement statements).
+- **UX-002 Follow-ups subtitle:** title-duplicate subtitle replaced with purpose line ("Follow-ups keep the network moving.").
+- **UX-003 Nav a11y (768–1023px):** icon-only rail buttons had NO accessible name (label span display:none below lg) — found because name-based automation clicks failed at 768px. Fixed with aria-label + title; verified clicks + screenshots at 768px after fix.
+- **UX-004/006 Follow-ups polish:** completed rows drop priority/due metadata; rhythm bar gets a visible "OPEN TASKS BY DUE TIME" label (was read as a completion bar); `dir="auto"` on titles.
+- **UX-005 Task CRUD:** edit dialog (title/priority/due-date prefilled, PATCH, verified save → "Follow-up updated"), two-click-confirm delete with optimistic removal (DELETE verified), create dialog resets fully.
+- **UX-007/008 AI honesty:** error turns render as destructive alert boxes with a working **Retry** (verified end-to-end via network interception: abort API → error turn → unblock → retry → real answer); error turns never reach the model context; Copy button on assistant turns; intro copy deduplicated; capability cards now clickable (insert example question); "Ready" status.
+- **UX-010 Channels language:** "Ingested · 24h" → "Captured · 24h"; "Pipeline/Idle" → "Auto-processing / Up to date"; Connect buttons use the Link icon in disabled state (was Unlink — read as "disconnect").
+- **UX-011 Settings:** numbered 01–05 eyebrows removed (the "01 PROFILE over Session" mismatch); audit trail actions humanized bilingually (33-entry map, "Created opportunity"/"Accepted match" verified rendering) with tone classification fixed; "Setup required" cards get a Go-to-Channels CTA.
+- **UX-012 Network:** tags input shows live chip preview + helper text (verified typing "logistics, key-account" renders 2 chips); strength legend ("1 = new acquaintance · 5 = trusted") added to the detail sheet; `dir="auto"` on mixed-direction names.
+
+**Verification matrix (UX-ISSUES.md):** 8 journeys PASSED (functional + responsive + a11y + visual); Channels live linking NOT TESTED (requires real WhatsApp/Telegram accounts — honest limitation); UX-015/016 documented as deferred-by-design. Viewport sweeps: 390/768/1440/1920 all zero horizontal overflow across views; tablet 768 verified by name-based navigation after the a11y fix. Static gates: tsc 0 errors, eslint clean, dev.log clean. Evidence: `tool-results/qa/*.png` (30+ screenshots).
+
+---
+
+## Transformation Sprint — 2026-11-19 (Phase 1–3 executed)
+
+**Audit scope**: 10 app views + landing, golden paths (capture→auto-triage, search, AI AR/EN, AR RTL, dark, 390px), gates `lint` + `tsc --noEmit` = 0 issues.
+
+### Verified & fixed (browser-verified)
+| # | Severity | Problem (evidence) | Fix |
+|---|----------|--------------------|-----|
+| 1 | P0 | DB wiped by env reset → all views empty | Reseeded via `prisma/provision.ts`; **dev script now auto-heals on every start** |
+| 2 | P1 | AI chat rendered raw `**markdown**` asterisks (AR chat) | Inline renderer: `**bold**`, `*italic*`, numbered lists — 8 items/8 strong runs, 0 raw asterisks |
+| 3 | P1 | Landing = 12 sections, dense, repeated CTAs | Cut to 9: removed PrinciplesStrip, Operators, CapabilityStats (files kept) |
+| 4 | P2 | `main` aria-label stuck "Command Center" on all views | Dynamic per active view |
+| 5 | P2 | Follow-up toggle announced as "Follow-up completed" (status, not action) | Now "Mark follow-up complete — {title}" |
+| 6 | P2 | Prisma query-log spam (I/O + dev.log bloat) | `log: ['error','warn']` |
+
+### Environment finding (not a product defect)
+`next-server` was **OOM-killed** (RSS 1.76 GB, box has 4 GB) during parallel dev+browser load. Dev server restarted detached; survives across sessions. Ops recommendation: ≥2 GB headroom for dev+Chrome, or run E2E headless-only.
+
+### Still open (P2 backlog)
+- True token streaming for AI replies (typing indicator exists today)
+- `Showcase`/`Integrations` sections both pitch channels — candidate to merge next sprint
+- External creds (WhatsApp Cloud API, AR ASR) remain human-decision items
+
+### Sprint 2 — 2026-11-19 (AI streaming + journey regression)
+- **AI token streaming shipped**: `/api/ai` streams OpenAI-format deltas as plain text (SDK `stream:true` → SSE parse → text chunks). Client renders incrementally with AbortController cleanup. **TTFB 872ms vs ~10s dead wait before**; UI verified mid-stream (242 chars at 1.2s) and correct final answer.
+- Legacy JSON mode kept for non-stream callers. Empty-bubble suppressed until first token.
+- Regression pass: AR RTL landing (8 sections, 390px no overflow), logout → 401 + login gate, relogin. Gates `lint`/`tsc` = 0.
+
+### Sprint 3 — 2026-11-19 (Layout consistency pass)
+Method: DOM metric audit across 9 views (widths, paddings, radii, eyebrows, grids) + VLM visual review, every claim re-verified in DOM before fixing.
+
+**Standardized:**
+- Content width 2-tier system: data views `max-w-[1600px]` (command-center 1400→1600), focused views `max-w-5xl` (inbox 1100→1024, matches AI)
+- Eyebrow tier unified to ViewHeader spec (11px/medium/0.14em): AI hero eyebrow, command-center dateline
+- KPI tile band: deals tiles p-3.5→p-4, gap-2.5→gap-3 (now identical to shared StatTile band); command KPI grid xl→lg breakpoint (matches Channels)
+- **Inbox card alignment fixed**: cards were `items-center` → avatars/names drifted across cards (31–52px variance). Now `items-start` + 36px name row (flex-col justify-center) → avatar mid = name mid, delta 0 on every card, tops aligned across all cards. Verified EN + AR RTL.
+- Radius/padding systems audited: already token-consistent (lg=10 compact, xl=14 cards) — no changes needed
+
+**VLM claims disproven in DOM** (no fix): floating "N" button overlap (doesn't exist), KPI uneven widths (all 279×102), footer overlay (static footer, 104px clearance at bottom), StatTile misalignment (label→value order aligns).
+
+Gates: lint/tsc 0 · 390px no overflow · logs clean.

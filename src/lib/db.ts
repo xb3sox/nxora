@@ -35,7 +35,7 @@ function resolveDatasourceUrl(): string | undefined {
 function createClient(): PrismaClient {
   const datasourceUrl = resolveDatasourceUrl()
   return new PrismaClient({
-    log: ['query'],
+    log: ['error', 'warn'],
     ...(datasourceUrl ? { datasourceUrl } : {}),
   })
 }

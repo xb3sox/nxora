@@ -29,16 +29,16 @@ const CHANNEL_ICONS: Record<IntegrationItem["icon"], LucideIcon> = {
 
 /**
  * Channel tint system — WhatsApp teal, Telegram blue, Voice amber,
- * Documents neutral, Email/Cloud muted. Icon tiles float gently (4px,
- * staggered); reduced-motion turns the float off entirely.
+ * Documents neutral, Email/Cloud muted. Tiles are static: a tinted
+ * square, no float or animation.
  */
-const CHANNEL_TINTS: Record<IntegrationItem["icon"], { tile: string; glow: string }> = {
-  whatsapp: { tile: "border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400", glow: "bg-emerald-600/10" },
-  telegram: { tile: "border-primary/30 bg-primary/10 text-primary", glow: "bg-primary/10" },
-  voice: { tile: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400", glow: "bg-amber-500/10" },
-  docs: { tile: "border-border bg-secondary text-secondary-foreground", glow: "bg-secondary" },
-  email: { tile: "border-border/70 bg-background text-muted-foreground", glow: "bg-foreground/5" },
-  cloud: { tile: "border-border/70 bg-background text-muted-foreground", glow: "bg-foreground/5" },
+const CHANNEL_TINTS: Record<IntegrationItem["icon"], string> = {
+  whatsapp: "border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
+  telegram: "border-primary/30 bg-primary/10 text-primary",
+  voice: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  docs: "border-border bg-secondary text-secondary-foreground",
+  email: "border-border bg-background text-muted-foreground",
+  cloud: "border-border bg-background text-muted-foreground",
 };
 
 /** Honest channel statuses — chip + dot styling per state (copy stays in copy.ts). */
@@ -110,21 +110,13 @@ export function Integrations() {
             const tint = CHANNEL_TINTS[item.icon];
             return (
               <Reveal key={item.name.en} as="li" delay={staggerCards(index % 3)}>
-                <div className="group relative flex h-full flex-col gap-4 overflow-hidden rounded-2xl bg-card p-5">
-                  <div
-                    aria-hidden="true"
-                    className={cn(
-                      "pointer-events-none absolute -top-16 start-1/2 h-32 w-56 -translate-x-1/2 rounded-full opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-100",
-                      tint.glow
-                    )}
-                  />
+                <div className="relative flex h-full flex-col gap-4 overflow-hidden rounded-2xl bg-card p-5 sm:p-6">
                   <div className="relative flex items-center justify-between gap-2">
                     <span
                       className={cn(
-                        " flex size-10 shrink-0 items-center justify-center rounded-xl border [&_svg]:size-4.5",
-                        tint.tile
+                        "flex size-10 shrink-0 items-center justify-center rounded-xl border [&_svg]:size-4.5",
+                        tint
                       )}
-                      style={{ animationDelay: `${(index % 3) * 0.45}s` }}
                     >
                       <Icon aria-hidden="true" />
                     </span>
@@ -138,7 +130,7 @@ export function Integrations() {
                     </h3>
                     <p
                       className={cn(
-                        "text-[13px] leading-relaxed text-muted-foreground",
+                        "text-sm leading-relaxed text-muted-foreground",
                         isAr && "font-arabic"
                       )}
                     >

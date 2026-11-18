@@ -66,14 +66,15 @@ export function DayFlow() {
 
   return (
     <section
+      id="day-flow"
       aria-labelledby="day-title"
-      className="relative border-y border-border bg-muted/30"
+      className="relative scroll-mt-24 border-y border-border bg-muted/30"
     >
       <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 md:px-8 md:py-24">
         <div className="flex flex-wrap items-end justify-between gap-4 pb-12">
           <SectionHeading
             id="day-title"
-            index={6}
+            index={5}
             eyebrow={copy.dayEyebrow[lang]}
             title={copy.dayTitle[lang]}
             description={copy.dayDesc[lang]}
@@ -90,7 +91,9 @@ export function DayFlow() {
         </div>
 
         <div className="md:grid md:grid-cols-[13rem_1fr] md:gap-12">
-          {/* Sticky rail (desktop) — current moment + scroll progress hairline */}
+          {/* Sticky rail (desktop) — current moment + scroll progress hairline.
+              aria-hidden because it visually duplicates the per-event times
+              and step order already read out in the timeline below. */}
           <aside aria-hidden="true" className="hidden md:block">
             <div className="sticky top-28 flex flex-col gap-3">
               {motionSafe ? (
@@ -152,7 +155,7 @@ export function DayFlow() {
                   {/* Node on the rail */}
                   <span
                     className={cn(
-                      "absolute start-6 top-0 z-10 flex size-11 items-center justify-center rounded-2xl border [&_svg]:size-5",
+                      "absolute start-[1.625rem] top-0 z-10 flex size-10 items-center justify-center rounded-xl border [&_svg]:size-4.5",
                       "md:relative md:inset-auto md:col-start-2 md:row-start-1 md:mx-0 md:mt-1 md:flex md:justify-self-center md:self-start",
                       isMatch
                         ? "border-emerald-600/40 bg-emerald-600/5 text-emerald-700 dark:text-emerald-400"
@@ -173,10 +176,10 @@ export function DayFlow() {
                   >
                     <div
                       className={cn(
-                        "rounded-2xl p-4 sm:p-5",
+                        "rounded-2xl p-5 sm:p-6",
                         isMatch
                           ? "border border-emerald-600/40 bg-emerald-600/5"
-                          : " bg-card"
+                          : "bg-card"
                       )}
                     >
                       <div className="flex items-center gap-3">
@@ -187,7 +190,7 @@ export function DayFlow() {
                       </div>
                       <p
                         className={cn(
-                          "mt-2.5 text-sm leading-relaxed text-foreground md:text-[15px]",
+                          "mt-2.5 text-sm leading-relaxed text-foreground",
                           isAr && "font-arabic"
                         )}
                       >

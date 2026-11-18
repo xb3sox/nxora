@@ -50,9 +50,9 @@ export function PrinciplesStrip() {
   const { lang, isAr } = useLang();
 
   return (
-    <section aria-label="NEXORA" className="relative">
+    <section aria-label="Working principles" className="relative">
       <div className="mx-auto w-full max-w-6xl px-4 pb-4 sm:px-6 md:px-8">
-        <ul className="grid grid-cols-1 gap-8 border-t border-border/70 pt-9 sm:grid-cols-2 sm:gap-x-10 lg:grid-cols-4 lg:gap-x-0 lg:gap-y-0">
+        <ul className="grid grid-cols-1 gap-8 border-t border-border pt-9 sm:grid-cols-2 sm:gap-x-10 lg:grid-cols-4 lg:gap-x-0 lg:gap-y-0">
           {PRINCIPLES.map((principle, index) => (
             <Reveal
               key={principle.title.en}
@@ -69,8 +69,9 @@ export function PrinciplesStrip() {
             >
               <div className="flex items-center gap-3">
                 <span
+                  aria-hidden="true"
                   className={cn(
-                    "tnum font-mono text-[11px] font-medium text-muted-foreground/70 transition-colors duration-300 group-hover:text-emerald-700 dark:text-emerald-400"
+                    "tnum font-mono text-[11px] font-medium text-muted-foreground transition-colors duration-300 group-hover:text-emerald-700 dark:text-emerald-400"
                   )}
                 >
                   {PRINCIPLE_NUMBERS[index]}
@@ -95,7 +96,7 @@ export function PrinciplesStrip() {
               </h3>
               <p
                 className={cn(
-                  "text-[13px] leading-relaxed text-muted-foreground",
+                  "text-sm leading-relaxed text-muted-foreground",
                   isAr && "font-arabic"
                 )}
               >

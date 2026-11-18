@@ -117,13 +117,13 @@ export function Footer() {
 
         <div className="flex flex-col items-start justify-between gap-4 pt-6 sm:flex-row sm:items-center">
           <p
-            className={cn("text-[11px] text-muted-foreground", isAr && "font-arabic")}
+            className={cn("text-xs text-muted-foreground", isAr && "font-arabic")}
           >
             © {year} {copy.footerLegal[lang]}
           </p>
           <div className="flex items-center gap-3">
             <LangToggle compact />
-            <p className="text-[11px] text-muted-foreground">English · العربية</p>
+            <p className="text-xs text-muted-foreground">English · العربية</p>
           </div>
         </div>
       </div>

@@ -5,7 +5,8 @@ import { useNexora, type OpportunityDraft } from "@/lib/store";
 import { makeT, type Lang } from "@/lib/i18n";
 import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person } from "@/lib/api-client";
 import { formatMoney } from "@/lib/money";
-import { Reveal, Stagger, StaggerItem, Shimmer, CountUp } from "../motion-primitives";
+import { cn } from "@/lib/utils";
+import { Reveal, Stagger, StaggerItem, CountUp } from "../motion-primitives";
 import {
   StatusBadge,
   PriorityBadge,
@@ -18,8 +19,11 @@ import {
   InlineSpinner,
   ViewHeader,
   Segmented,
+  LoadingCards,
+  FormSection,
   hueFromString,
   statusLabels,
+  statusDots,
   priorityLabels,
 } from "../shared";
 import { Button } from "@/components/ui/button";
@@ -111,15 +115,6 @@ const CATEGORY_BAR: Record<string, string> = {
   OTHER: "bg-muted-foreground/40",
 };
 
-/** Pipeline legend dot per status (mirrors shared statusDots). */
-const STATUS_DOT: Record<string, string> = {
-  OPEN: "bg-primary",
-  MATCHED: "bg-emerald-600",
-  NEGOTIATION: "bg-amber-500",
-  WON: "bg-emerald-600",
-  LOST: "bg-destructive",
-};
-
 /* ---------- Local building blocks ---------- */
 
 /** updatedAt, newest first — the list's default order. */
@@ -155,29 +150,6 @@ function MoneyHero({
       format={(n) => formatMoney(Math.round(n), currency, lang === "ar" ? "ar" : "en")}
       className={`font-mono font-semibold tracking-tight text-foreground ${className}`}
     />
-  );
-}
-
-/** Card-shaped shimmer skeleton matching the grid. */
-function OppSkeleton() {
-  return (
-    <div role="status" aria-label="Loading" aria-busy="true" className="grid gap-3 sm:grid-cols-2">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className=" rounded-xl bg-card p-4" style={{ opacity: 1 - i * 0.12 }}>
-          <div className="flex items-center gap-2">
-            <Shimmer className="h-5 w-20 rounded-full" />
-            <Shimmer className="ms-auto h-5 w-14 rounded-full" />
-          </div>
-          <Shimmer className="mt-3 h-4 w-3/4 rounded-full" />
-          <Shimmer className="mt-2 h-3 w-full rounded-full" />
-          <Shimmer className="mt-1.5 h-3 w-2/3 rounded-full" />
-          <div className="mt-4 flex items-center gap-2">
-            <Shimmer className="size-6 rounded-full" />
-            <Shimmer className="ms-auto h-5 w-16 rounded-full" />
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -414,14 +386,22 @@ export function OpportunitiesView() {
                   onClick={() => setStatusF(active ? "ALL" : s)}
                   aria-pressed={active}
                   aria-label={`${FILTER_STATUS_ARIA[lang]}: ${statusLabels[s]?.[lang] ?? s}`}
-                  className={`press inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${
+                  className={cn(
+                    "press inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                     active
                       ? "bg-primary/10 text-primary ring-1 ring-inset ring-primary/25"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  }`}
+                  )}
                 >
-                  <span aria-hidden className={`size-1.5 rounded-full ring-2 ring-current/15 ${STATUS_DOT[s]}`} />
-                  <span className={`tnum font-medium ${active ? "text-primary" : "text-foreground/80"}`}>{n}</span>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "size-1.5 rounded-full ring-2",
+                      statusDots[s]?.dot ?? "bg-muted-foreground/60",
+                      statusDots[s]?.halo ?? "ring-muted-foreground/15"
+                    )}
+                  />
+                  <span className={cn("tnum font-medium", active ? "text-primary" : "text-foreground/80")}>{n}</span>
                   {statusLabels[s]?.[lang] ?? s}
                 </button>
               );
@@ -432,24 +412,24 @@ export function OpportunitiesView() {
 
       <div className="mt-3">
         {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} />}
-        {loading && <OppSkeleton />}
+        {loading && <LoadingCards className="grid gap-3 sm:grid-cols-2" />}
         {!loading && !error && visible.length === 0 && (
           (opps?.length ?? 0) > 0 ? (
-            <div className="animate-scale-in flex flex-col items-center rounded-xl border border-dashed border-border bg-card/60 px-6 py-10 text-center">
-              <span aria-hidden className="mb-3 grid size-11 place-items-center rounded-full bg-muted/60 ring-1 ring-inset ring-border/60">
-                <Search className="size-4 text-muted-foreground" />
-              </span>
-              <p className="text-[14px] font-medium">{EMPTY_FILTER_TITLE[lang]}</p>
-              <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-muted-foreground">{EMPTY_FILTER_SUB[lang]}</p>
-              <Button
-                size="sm"
-                variant="outline"
-                className="press mt-4"
-                onClick={() => { setQ(""); setStatusF("ALL"); setCatF("ALL"); }}
-              >
-                {CLEAR_FILTERS[lang]}
-              </Button>
-            </div>
+            <EmptyState
+              icon={Search}
+              title={EMPTY_FILTER_TITLE[lang]}
+              sub={EMPTY_FILTER_SUB[lang]}
+              action={
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="press"
+                  onClick={() => { setQ(""); setStatusF("ALL"); setCatF("ALL"); }}
+                >
+                  {CLEAR_FILTERS[lang]}
+                </Button>
+              }
+            />
           ) : (
             <EmptyState
               icon={Target}
@@ -471,9 +451,10 @@ export function OpportunitiesView() {
                   {/* Category accent — always-on rhythm, blooms on hover */}
                   <span
                     aria-hidden
-                    className={`absolute inset-y-3 start-0 w-[3px] rounded-full transition-opacity duration-200 group-hover:opacity-100 opacity-25 ${
- CATEGORY_BAR[o.category] ?? CATEGORY_BAR.OTHER
- }`}
+                    className={cn(
+                      "absolute inset-y-3 start-0 w-[3px] rounded-full transition-opacity duration-200 group-hover:opacity-100 opacity-25",
+                      CATEGORY_BAR[o.category] ?? CATEGORY_BAR.OTHER
+                    )}
                   />
                   <div className="flex items-center gap-1.5">
                     <CategoryChip category={o.category} label={t(o.category.toLowerCase() as never)} />
@@ -482,7 +463,7 @@ export function OpportunitiesView() {
                       <PriorityBadge priority={o.priority} />
                     </span>
                   </div>
-                  <h3 className="mt-2.5 line-clamp-2 text-[14.5px] font-semibold leading-snug tracking-tight">{o.title}</h3>
+                  <h3 dir="auto" className="mt-2.5 line-clamp-2 text-[14.5px] font-semibold leading-snug tracking-tight">{o.title}</h3>
                   {o.description && (
                     <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-muted-foreground">{o.description}</p>
                   )}
@@ -548,7 +529,7 @@ export function OpportunitiesView() {
         <SheetContent className="w-full overflow-y-auto p-0 nexora-scroll sm:max-w-lg" side={lang === "ar" ? "left" : "right"}>
           {selected && (
             <div className="p-5">
-              <SheetHeader className="space-y-2.5 p-0">
+              <SheetHeader className="space-y-3 p-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <CategoryChip category={selected.category} label={t(selected.category.toLowerCase() as never)} />
                   <PriorityBadge priority={selected.priority} />
@@ -558,7 +539,7 @@ export function OpportunitiesView() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="press h-7 gap-1.5 px-2.5 text-[12px]"
+                        className="press h-8 gap-1.5 px-2.5 text-[12px]"
                         onClick={() => { setPrefill(null); setEditing(selected); setDialogOpen(true); }}
                       >
                         <Pencil className="size-3" aria-hidden /> {EDIT[lang]}
@@ -567,7 +548,7 @@ export function OpportunitiesView() {
                     <VisibilityBadge visibility={selected.visibility} label={t(selected.visibility === "PRIVATE" ? "private" : "shared")} />
                   </span>
                 </div>
-                <SheetTitle className=" text-[17.5px] leading-snug tracking-tight">{selected.title}</SheetTitle>
+                <SheetTitle className="text-[17px] leading-snug tracking-tight">{selected.title}</SheetTitle>
                 {selected.owner && (
                   <div className="flex items-center gap-2">
                     <UserAvatar name={selected.owner.name} hue={selected.owner.hue} size={24} />
@@ -672,9 +653,10 @@ export function OpportunitiesView() {
                     {detail.evidence.map((ev) => (
                       <div
                         key={ev.id}
-                        className={`rounded-xl border border-border p-3 ${
- ev.origin === "AI_EXTRACTED" ? "border-s-2 border-s-primary/50" : "border-s-2 border-s-foreground/15"
-                        }`}
+                        className={cn(
+                          "rounded-xl border border-border p-3",
+                          ev.origin === "AI_EXTRACTED" ? "border-s-2 border-s-primary/50" : "border-s-2 border-s-foreground/15"
+                        )}
                       >
                         <div className="mb-1 flex items-center gap-1.5 flex-wrap">
                           <OriginBadge origin={ev.origin} label={ev.origin === "AI_EXTRACTED" ? t("aiExtracted") : t("userProvided")} />
@@ -719,16 +701,6 @@ export function OpportunitiesView() {
         }}
       />
     </div>
-  );
-}
-
-/** Form section eyebrow — hairline-underlined uppercase micro-header. */
-function FormSection({ eyebrow, children }: { eyebrow: string; children: React.ReactNode }) {
-  return (
-    <section>
-      <p className="border-b border-border/70 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>
-      <div className="mt-3 space-y-3">{children}</div>
-    </section>
   );
 }
 
@@ -887,7 +859,7 @@ function OpportunityFormDialog({
           </FormSection>
 
           <FormSection eyebrow={FORM_VALUE[lang]}>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <Label className="text-[12px]">{t("budget")}</Label>
                 <Input type="number" min="0" value={form.budget} onChange={(e) => set("budget")(e.target.value)} className={`h-9 tnum text-[13px] ${fieldGlow}`} aria-label={t("budget")} placeholder="0" />

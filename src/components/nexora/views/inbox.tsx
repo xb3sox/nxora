@@ -8,14 +8,14 @@ import { cn } from "@/lib/utils";
 import { Stagger, StaggerItem, Shimmer } from "../motion-primitives";
 import {
   StatusBadge, ErrorState, EmptyState, OriginBadge, InlineSpinner, UserAvatar,
-  ViewHeader, channelSpec, ChannelTile, relativeTime, hueFromString, statusLabels,
+  ViewHeader, Segmented, LoadingRows, channelSpec, ChannelTile, relativeTime, hueFromString, statusLabels,
 } from "../shared";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Archive, AudioLines, Bot, CheckCheck, FileText, Inbox as InboxIcon, ShieldCheck,
+  Archive, AudioLines, Bot, CheckCheck, FileText, Inbox as InboxIcon, Search, ShieldCheck,
   ShieldX, Sparkles, Upload,
 } from "lucide-react";
 
@@ -256,7 +256,7 @@ export function InboxView() {
   }));
 
   return (
-    <div className="mx-auto w-full max-w-[1100px] p-4 md:p-6">
+    <div className="mx-auto w-full max-w-5xl p-4 md:p-6">
       <ViewHeader
         eyebrow={t("autoPipeline")}
         title={t("inbox")}
@@ -304,12 +304,17 @@ export function InboxView() {
 
       {/* Status tabs — the one counting layer (counts match the list exactly) */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <SegmentedTabs value={filter} onChange={setFilter} options={filterTabs} lang={lang} />
+        <Segmented
+          value={filter}
+          onChange={setFilter}
+          options={filterTabs}
+          ariaLabel={lang === "ar" ? "تصفية حسب الحالة" : "Filter by status"}
+        />
       </div>
 
       <div className="mt-4">
         {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} />}
-        {loading && <InboxSkeleton />}
+        {loading && <LoadingRows rows={5} />}
         {!loading && !error && visible.length === 0 && (items == null || items.length === 0) && (
           <EmptyState
             icon={InboxIcon}
@@ -324,14 +329,16 @@ export function InboxView() {
           />
         )}
         {!loading && !error && visible.length === 0 && items != null && items.length > 0 && (
-          <div className="animate-scale-in flex flex-col items-center rounded-xl border border-dashed border-border bg-card/60 px-6 py-10 text-center">
-            <InboxIcon className="mb-3 h-6 w-6 text-muted-foreground" aria-hidden />
-            <p className="text-[14px] font-medium">{EMPTY_FILTER_TITLE[lang]}</p>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">{EMPTY_FILTER_SUB(items.length)[lang]}</p>
-            <Button size="sm" variant="outline" className="press mt-4" onClick={() => setFilter("ALL")}>
-              {t("all")}
-            </Button>
-          </div>
+          <EmptyState
+            icon={Search}
+            title={EMPTY_FILTER_TITLE[lang]}
+            sub={EMPTY_FILTER_SUB(items.length)[lang]}
+            action={
+              <Button size="sm" variant="outline" className="press" onClick={() => setFilter("ALL")}>
+                {t("all")}
+              </Button>
+            }
+          />
         )}
         {!loading && !error && visible.length > 0 && (
           <Stagger as="ul" className="space-y-2">
@@ -340,13 +347,18 @@ export function InboxView() {
               const spec = channelSpec(item.channel);
               return (
                 <StaggerItem as="li" key={item.id}>
-                  <div className={`group relative rounded-xl border border-border bg-card transition-colors hover:bg-accent/50 ${open ? "bg-primary/[0.02] ring-1 ring-inset ring-primary/40" : ""}`}>
+                  <div className={cn(
+                    "group relative rounded-xl border border-border bg-card transition-colors hover:bg-accent/50",
+                    open && "bg-primary/[0.02] ring-1 ring-inset ring-primary/40"
+                  )}>
                     <button
                       onClick={() => void openItem(item)}
                       className="absolute inset-0 z-10 rounded-xl text-start focus-visible:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
                       aria-label={`${lang === "ar" ? "فتح الالتقاط من" : "Open capture from"} ${item.senderName}`}
                     />
-                    <div className="flex items-center gap-3 p-3.5">
+                    {/* Top-aligned: the name line anchors to the avatar's top edge, so
+                        names and avatars line up across cards regardless of preview length. */}
+                    <div className="flex items-start gap-3 p-3.5">
                       <span className="relative shrink-0">
                         <UserAvatar name={item.senderName} hue={hueFromString(item.senderName)} size={36} />
                         {item.status === "NEW" && (
@@ -354,15 +366,20 @@ export function InboxView() {
                         )}
                       </span>
                       <div className="min-w-0 flex-1">
+                        <div className="flex min-h-9 flex-col justify-center">
                         <div className="flex items-baseline gap-2">
-                          <p className="truncate text-[13.5px] font-semibold tracking-tight">{item.senderName}</p>
+                          <p dir="auto" className="truncate text-[13.5px] font-medium tracking-tight">{item.senderName}</p>
                           <span className={cn("hidden shrink-0 text-[11px] font-medium sm:block", spec.text)}>{spec.label[lang]}</span>
                           <span className="ms-auto shrink-0 text-[11px] text-muted-foreground">
                             {relativeTime(item.receivedAt, lang)}
                           </span>
                         </div>
-                        {item.subject && <p className="mt-0.5 truncate text-[12.5px] font-medium">{item.subject}</p>}
-                        <p className={`mt-0.5 line-clamp-2 text-[12.5px] leading-relaxed ${item.status === "NEW" ? "text-foreground/80" : "text-muted-foreground"}`}>{item.content}</p>
+                        </div>
+                        {item.subject && <p dir="auto" className="mt-0.5 truncate text-[12.5px] font-medium">{item.subject}</p>}
+                        <p dir="auto" className={cn(
+                          "mt-0.5 line-clamp-2 text-[12.5px] leading-relaxed",
+                          item.status === "NEW" ? "text-foreground/80" : "text-muted-foreground"
+                        )}>{item.content}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-1.5">
                           {item.status === "PROCESSING" ? (
                             <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
@@ -473,48 +490,6 @@ export function InboxView() {
           )}
         </SheetContent>
       </Sheet>
-    </div>
-  );
-}
-
-/* ---------- Status tabs (radiogroup semantics, counts that match the list) ---------- */
-
-function SegmentedTabs({
-  value,
-  onChange,
-  options,
-  lang,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  options: Array<{ value: string; label: string; count: number }>;
-  lang: Lang;
-}) {
-  const ariaLabel = lang === "ar" ? "تصفية حسب الحالة" : "Filter by status";
-  return (
-    <div
-      role="radiogroup"
-      aria-label={ariaLabel}
-      className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-muted/50 p-1 nexora-scroll"
-    >
-      {options.map((opt) => {
-        const active = value === opt.value;
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            onClick={() => onChange(opt.value)}
-            className={`relative flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium transition-colors ${
-              active ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <span>{opt.label}</span>
-            <span className={`tnum text-[11px] ${active ? "text-primary" : "text-muted-foreground/70"}`}>{opt.count}</span>
-          </button>
-        );
-      })}
     </div>
   );
 }
@@ -684,27 +659,6 @@ function DraftPanel({
         </Button>
       </div>
       <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{t("aiConfidenceNotVerification")}</p>
-    </div>
-  );
-}
-
-/* ---------- Skeleton ---------- */
-
-function InboxSkeleton() {
-  return (
-    <div role="status" aria-label="Loading" aria-busy="true" className="space-y-2.5">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <div key={i} className="rounded-xl bg-card p-3.5" style={{ opacity: 1 - i * 0.12 }}>
-          <div className="flex items-center gap-3">
-            <Shimmer className="size-9 rounded-full" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <Shimmer className="h-3 w-1/3 rounded-full" />
-              <Shimmer className="h-3 w-2/3 rounded-full" />
-            </div>
-            <Shimmer className="size-9 rounded-xl" />
-          </div>
-        </div>
-      ))}
     </div>
   );
 }

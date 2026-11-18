@@ -7,7 +7,7 @@ import { makeT, langMeta } from "@/lib/i18n";
 import { api, setSessionToken, clearSessionToken, type Person, type Opportunity, type DealRow, type InboxRow, type TaskRow } from "@/lib/api-client";
 import { DURATIONS_S, EASINGS, SPRINGS, springTransition, staggerItems, useMotionSafe } from "@/lib/motion";
 import { NexoraMark } from "./logo";
-import { UserAvatar, StatusBadge, PriorityBadge } from "./shared";
+import { InlineSpinner, UserAvatar, StatusBadge, PriorityBadge } from "./shared";
 import { PageFade } from "./motion-primitives";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -21,7 +21,7 @@ import { CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, Com
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import {
   LayoutDashboard, Inbox, Target, Users, MessagesSquare, Handshake, CheckSquare, Sparkles, Settings,
   Search, Plus, Bell, Languages, Moon, Sun, LogOut, Zap,
@@ -191,7 +191,7 @@ function Sidebar() {
           </div>
         ))}
       </nav>
-      <div className="border-t border-sidebar-border px-3 py-3 lg:px-4">
+      <div className="border-t border-sidebar-border px-4 py-3 lg:px-5">
         {user && (
           <div className="flex items-center justify-center gap-2.5 lg:justify-start">
             <UserAvatar name={user.name} hue={user.hue} size={30} />
@@ -223,6 +223,10 @@ function NavButton({
     <button
       onClick={onSelect}
       aria-current={active ? "page" : undefined}
+      // Accessible name survives icon-only rail mode (md–lg, where the label
+      // span is display:none and contributes nothing to the accessible name).
+      aria-label={item.label[lang]}
+      title={item.label[lang]}
       className={cn(
         "group relative flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
         active
@@ -259,9 +263,9 @@ function MainColumn({ children }: { children: React.ReactNode }) {
   const current = NAV_FLAT.find((n) => n.key === view);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <TopBar title={current?.label[lang] ?? ""} />
+      <TopBar />
       <MobileNav />
-      <main className="app-scroll min-h-0 min-w-0 flex-1 overflow-y-auto pb-24 md:pb-20" aria-label={t("commandCenter")}>
+      <main className="app-scroll min-h-0 min-w-0 flex-1 overflow-y-auto pb-24 md:pb-20" aria-label={current?.label[lang] ?? t("commandCenter")}>
         {/* The chat view fills the viewport height; other views scroll naturally. */}
         <PageFade viewKey={view} className={view === "ai" ? "h-full min-h-0" : undefined}>
           {children}
@@ -284,7 +288,7 @@ function MobileNav() {
   }, [view]);
 
   return (
-    <div className="sticky top-14 z-10 overflow-x-auto nexora-scroll border-b border-border/80 bg-card/75 backdrop-blur-md md:hidden">
+    <div className="overflow-x-auto nexora-scroll border-b border-border/80 bg-card/75 backdrop-blur-md md:hidden">
       <div className="flex w-max gap-1.5 px-3 py-2">
         {NAV_FLAT.map((item) => {
           const Icon = item.icon;
@@ -324,7 +328,13 @@ function MobileNav() {
 
 /* ================= Top bar ================= */
 
-function TopBar({ title }: { title: string }) {
+/** Apple platforms use ⌘K; everything else shows Ctrl K. Client-only app,
+ *  so reading navigator at module scope is hydration-safe. */
+const isApple =
+  typeof navigator !== "undefined" &&
+  /Mac|iPhone|iPad/.test(navigator.userAgent || navigator.platform || "");
+
+function TopBar() {
   const { user, lang, setLang, setCmdk, setCapture, setSession, setView } = useNexora();
   const { theme, setTheme } = useTheme();
   const t = makeT(lang);
@@ -373,19 +383,16 @@ function TopBar({ title }: { title: string }) {
 
   return (
     <header className="glass sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 px-3 md:px-5">
-      {/* The visible page identity lives in each view's own header — the top
-          bar keeps only a screen-reader heading, so titles never render twice. */}
-      <h1 className="sr-only">{title}</h1>
       <div className="flex-1" />
 
       <button
         onClick={() => setCmdk(true)}
-        className="group hidden h-9 min-w-0 items-center gap-2 rounded-lg border border-border bg-background/60 px-3 text-[12.5px] text-muted-foreground transition-all duration-200 hover:border-primary/40 hover:bg-background hover:ring-[3px] hover:ring-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:flex sm:max-w-[260px] sm:flex-1"
+        className="group hidden h-9 min-w-0 items-center gap-2 rounded-lg border border-border bg-background/60 px-3 text-[12.5px] text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:flex sm:max-w-[260px] sm:flex-1"
         aria-label={t("search")}
       >
-        <Search className="h-3.5 w-3.5 transition-colors group-hover:text-primary" aria-hidden />
+        <Search className="h-3.5 w-3.5" aria-hidden />
         <span className="truncate">{t("searchPlaceholder")}</span>
-        <kbd className="ms-auto rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium font-tnum">⌘K</kbd>
+        <kbd className="ms-auto rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium font-tnum">{isApple ? "⌘K" : "Ctrl K"}</kbd>
       </button>
       <Button variant="ghost" size="icon" className="h-9 w-9 sm:hidden" onClick={() => setCmdk(true)} aria-label={t("search")}>
         <Search className="h-4 w-4" />
@@ -404,12 +411,6 @@ function TopBar({ title }: { title: string }) {
       <DropdownMenu open={notifOpen} onOpenChange={setNotifOpen}>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon" className="relative h-9 w-9" aria-label={t("notifications")}>
-            {notifications.length > 0 && (
-              <span
-                aria-hidden
-                className="absolute -end-0.5 -top-0.5 hidden h-4 w-4 rounded-full ring-2 ring-primary/30 motion-safe:animate-pulse sm:block"
-              />
-            )}
             <Bell className="h-4 w-4" aria-hidden />
             {notifications.length > 0 && (
               <span
@@ -428,7 +429,11 @@ function TopBar({ title }: { title: string }) {
             <p className="px-3 py-6 text-center text-[12.5px] text-muted-foreground">{t("allClear")}</p>
           )}
           {notifications.slice(0, 8).map((n, i) => (
-            <DropdownMenuItem key={i} className="flex-col items-start gap-0.5 py-2.5">
+            <DropdownMenuItem
+              key={i}
+              className="flex-col items-start gap-0.5 py-2.5"
+              onSelect={() => setView("inbox")}
+            >
               <span className="w-full truncate text-[12.5px] font-medium">{n.label}</span>
               {n.sub && <span className="w-full truncate text-[11.5px] text-muted-foreground">{n.sub}</span>}
             </DropdownMenuItem>
@@ -441,7 +446,7 @@ function TopBar({ title }: { title: string }) {
           <button
             onClick={() => setLang(lang === "en" ? "ar" : "en")}
             aria-label={t("language")}
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/60 px-2.5 text-[11.5px] font-semibold text-muted-foreground transition-colors duration-200 hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/60 px-2.5 text-[11.5px] font-semibold text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             <Languages className="h-3.5 w-3.5" aria-hidden />
             <span>{lang === "en" ? "عربي" : "EN"}</span>
@@ -517,6 +522,7 @@ function SignInGate() {
   const shake = useAnimation();
   const [signingIn, setSigningIn] = React.useState<string | null>(null);
   const [succeeded, setSucceeded] = React.useState<string | null>(null);
+  const [selectedPartner, setSelectedPartner] = React.useState<string | null>(null);
   const [code, setCode] = React.useState("");
   const [codeError, setCodeError] = React.useState(false);
   const codeRef = React.useRef<HTMLInputElement>(null);
@@ -580,7 +586,7 @@ function SignInGate() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center gap-3">
-          <div className="rounded-2xl border border-border bg-card p-3">
+          <div className="rounded-xl border border-border bg-card p-3">
             <NexoraMark className="h-11 w-11" />
           </div>
           <motion.div {...enter(0.1)} className="text-center">
@@ -591,7 +597,7 @@ function SignInGate() {
         </div>
         <motion.div
           {...enter(0.22)}
-          className="rounded-2xl border border-border bg-card p-5"
+          className="rounded-xl border border-border bg-card p-5"
         >
           <p className="mb-3 text-[12.5px] font-medium text-muted-foreground">
             {ar ? "تسجيل الدخول كشريك" : "Sign in as a partner"}
@@ -607,6 +613,7 @@ function SignInGate() {
                 >
                   <button
                     onClick={() => signIn(p)}
+                    onFocus={() => setSelectedPartner(p.id)}
                     disabled={!!signingIn || succeeded !== null}
                     className={cn(
                       "group flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-start transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60",
@@ -631,7 +638,7 @@ function SignInGate() {
                         <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                       </motion.span>
                     ) : busy ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden />
+                      <InlineSpinner className="text-muted-foreground motion-reduce:animate-none" />
                     ) : (
                       <span
                         aria-hidden
@@ -664,7 +671,13 @@ function SignInGate() {
                   type="password"
                   value={code}
                   onChange={(e) => { setCode(e.target.value); setCodeError(false); }}
-                  onKeyDown={(e) => { if (e.key === "Enter" && partners[0]) signIn(partners[0]); }}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    // Sign in the partner the user focused (or hovered into the
+                    // code field from); fall back to the first partner.
+                    const target = partners.find((p) => p.id === selectedPartner) ?? partners[0];
+                    if (target) signIn(target);
+                  }}
                   dir="ltr"
                   autoComplete="current-password"
                   placeholder={ar ? "••••••••" : "Enter your access code"}
@@ -755,11 +768,11 @@ function GlobalSearch() {
 
   return (
     <Dialog open={cmdkOpen} onOpenChange={setCmdk}>
-      <DialogHeader className="sr-only">
-        <DialogTitle>{t("search")}</DialogTitle>
-        <DialogDescription>{t("searchDialogDescription")}</DialogDescription>
-      </DialogHeader>
       <DialogContent className="overflow-hidden p-0 top-[22%] translate-y-0 sm:max-w-xl" showCloseButton={false}>
+        <DialogHeader className="sr-only">
+          <DialogTitle>{t("search")}</DialogTitle>
+          <DialogDescription>{t("searchDialogDescription")}</DialogDescription>
+        </DialogHeader>
         <CommandRoot shouldFilter={false} className="[&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-item]]:px-2">
           <CommandInput placeholder={t("searchPlaceholder")} value={q} onValueChange={setQ} />
           <CommandList className="nexora-scroll max-h-[380px]">
@@ -870,7 +883,7 @@ function QuickCaptureDialog() {
           originalRef: originalRef.trim() || undefined,
         },
       });
-      toast({ title: t("quickCapture"), description: t("recentCaptures") + " ✓" });
+      toast({ title: t("quickCapture"), description: t("recentCaptures") });
       setCapture(false);
       setChannel("MANUAL");
       setSenderName("");
@@ -920,8 +933,8 @@ function QuickCaptureDialog() {
             <Input value={originalRef} onChange={(e) => setOriginalRef(e.target.value)} placeholder="wa:msg:… / doc:…" className="h-9 text-[12.5px] font-mono" />
           </div>
           <div className="flex justify-end gap-2 pt-1">
-            <Button variant="ghost" size="sm" onClick={() => setCapture(false)}>{t("cancel")}</Button>
-            <Button size="sm" onClick={submit} disabled={saving}>
+            <Button variant="ghost" size="sm" className="press" onClick={() => setCapture(false)}>{t("cancel")}</Button>
+            <Button size="sm" className="press" onClick={submit} disabled={saving}>
               {saving ? t("loading") : t("create")}
             </Button>
           </div>

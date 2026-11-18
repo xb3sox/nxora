@@ -13,6 +13,10 @@ import ZAI from 'z-ai-web-dev-sdk'
  *     distinguishing facts from inference. Never fabricates missing information.
  *  3. No consequential external actions are taken autonomously.
  *  4. Confidential private records of the other partner never reach the provider.
+ *
+ * Response modes:
+ *  - body.stream === true → token stream (text/plain; the client renders incrementally)
+ *  - otherwise            → JSON { answer } (backward compatible)
  */
 
 interface ChatTurn { role: 'user' | 'assistant'; content: string }
@@ -67,6 +71,8 @@ export async function POST(req: NextRequest) {
       '- Reply in the language of the user message (Arabic or English). Be concise and structured.',
     ].join('\n')
 
+    await audit(user.id, 'ai.query', 'NexoraAI', undefined, { chars: message.length })
+
     const zai = await ZAI.create()
     const completion = await zai.chat.completions.create({
       messages: [
@@ -79,10 +85,72 @@ export async function POST(req: NextRequest) {
         ...history,
         { role: 'user', content: message },
       ],
+      ...(body?.stream === true ? { stream: true } : {}),
     })
 
-    const answer = completion.choices[0]?.message?.content ?? 'I could not process that. Please try again.'
-    await audit(user.id, 'ai.query', 'NexoraAI', undefined, { chars: message.length })
-    return NextResponse.json({ answer })
+    // ---- Non-streaming (legacy) mode ----
+    if (body?.stream !== true) {
+      const answer =
+        completion && 'choices' in completion
+          ? (completion.choices?.[0]?.message?.content ?? 'I could not process that. Please try again.')
+          : 'I could not process that. Please try again.'
+      return NextResponse.json({ answer })
+    }
+
+    // ---- Streaming mode: the SDK resolves to the raw SSE body —
+    //      parse OpenAI-format deltas and re-emit plain text chunks. ----
+    const upstream = completion as unknown as ReadableStream<Uint8Array>
+    if (!(upstream && typeof upstream.getReader === 'function')) {
+      return NextResponse.json({ error: 'Stream unavailable' }, { status: 502 })
+    }
+
+    const decoder = new TextDecoder()
+    const encoder = new TextEncoder()
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const reader = upstream.getReader()
+        let buffer = ''
+        let emitted = false
+        try {
+          for (;;) {
+            const { done, value } = await reader.read()
+            if (done) break
+            buffer += decoder.decode(value, { stream: true })
+            const lines = buffer.split('\n')
+            buffer = lines.pop() ?? ''
+            for (const raw of lines) {
+              const line = raw.trim()
+              if (!line.startsWith('data:')) continue
+              const payload = line.slice(5).trim()
+              if (!payload || payload === '[DONE]') continue
+              try {
+                const chunk = JSON.parse(payload)
+                const delta: string | undefined =
+                  chunk?.choices?.[0]?.delta?.content ?? chunk?.choices?.[0]?.message?.content
+                if (delta) {
+                  controller.enqueue(encoder.encode(delta))
+                  emitted = true
+                }
+              } catch {
+                // Partial JSON line — the remainder arrives with the next read.
+              }
+            }
+          }
+          if (!emitted) controller.enqueue(encoder.encode('I could not process that. Please try again.'))
+          controller.close()
+        } catch {
+          // Mid-stream failure — close with whatever streamed; client keeps partial answer.
+          try { controller.close() } catch { /* already closed */ }
+        }
+      },
+    })
+
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        'X-Accel-Buffering': 'no',
+      },
+    })
   } catch (e) { return handleError(e) }
 }
