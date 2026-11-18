@@ -12,16 +12,23 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
   GBP: '£',
 }
 
-export function formatMoney(cents: number, currency = 'SAR', locale = 'en'): string {
-  const major = cents / 100
-  const symbol = CURRENCY_SYMBOLS[currency] ?? currency
-  // Whole amounts stay clean (4,250,000); fractional amounts always carry a
-  // consistent two-digit fraction (26,562.50) — never a lone halala digit.
-  const hasFraction = Math.round(cents) % 100 !== 0
-  const formatted = major.toLocaleString(locale === 'ar' ? 'ar-SA' : 'en-US', {
+/**
+ * Format a major-unit amount (SAR 4250.00, not halalas). Whole amounts stay
+ * clean (4,250,000); fractional amounts always carry a consistent two-digit
+ * fraction (26,562.50) — never a lone halala digit. Shared by static money
+ * rendering AND animated CountUp frames (intermediate spring values included).
+ */
+export function formatMajor(major: number, locale = 'en'): string {
+  const hasFraction = Math.round(major * 100) % 100 !== 0
+  return major.toLocaleString(locale === 'ar' ? 'ar-SA' : 'en-US', {
     minimumFractionDigits: hasFraction ? 2 : 0,
     maximumFractionDigits: 2,
   })
+}
+
+export function formatMoney(cents: number, currency = 'SAR', locale = 'en'): string {
+  const symbol = CURRENCY_SYMBOLS[currency] ?? currency
+  const formatted = formatMajor(cents / 100, locale)
   if (symbol.length > 1) return `${symbol} ${formatted}`
   return `${symbol}${formatted}`
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { ensureSeeded } from '@/lib/bootstrap'
 import {
   SESSION_COOKIE, SESSION_HEADER, signSessionCookie, verifyAccessCode, verifySessionCookie,
   hasInternalToken, getSessionUser, rateLimitSignIn, clientIp, accessCodeConfigured,
@@ -13,6 +14,9 @@ import { audit } from '@/lib/audit'
  * authenticated session (the settings screen needs them).
  */
 export async function GET(req: NextRequest) {
+  // Dev self-heal: a restored/clone environment can present an empty database
+  // (git-ignored); the first session request provisions it before serving.
+  await ensureSeeded()
   // Cookie first (normal case); falls back to the x-nexora-session header so
   // sign-in keeps working inside embedded preview contexts that block cookies.
   const uid = verifySessionCookie(

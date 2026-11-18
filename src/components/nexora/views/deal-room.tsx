@@ -4,7 +4,7 @@ import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT } from "@/lib/i18n";
 import { api, type DealRow, type LedgerRow } from "@/lib/api-client";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, formatMajor } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { SPRINGS, staggerItems, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
@@ -106,9 +106,10 @@ const CARD_SPINE: Record<string, string> = {
 function HeroMoney({ cents, currency, className }: { cents: number; currency: string; className?: string }) {
   const { lang } = useNexora();
   const symbol = formatMoney(0, currency, "en").replace("0", "").trim() || currency;
+  // Animated frames route through the shared fraction rule (formatMajor) so
+  // spring interpolation never renders a lone halala digit (e.g. 4,248,620.1).
   const fmt = React.useCallback(
-    (n: number) =>
-      n.toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 }),
+    (n: number) => formatMajor(n, lang === "ar" ? "ar" : "en"),
     [lang]
   );
   return (

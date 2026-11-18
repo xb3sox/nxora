@@ -51,3 +51,16 @@ RESOLVED 2026-11-15: repository hygiene (`.env` + runtime DB untracked, scaffold
 - RESOLVED 2026-11-15: the 3 pre-existing `tsc` errors in `examples/websocket/*` and `skills/image-edit/` no longer affect the type gate — scaffold folders are excluded from `tsconfig.json` as non-product artifacts; `bunx tsc --noEmit` is clean repo-wide.
 - `next.config.ts` previously set `typescript.ignoreBuildErrors: true` — REMOVED 2026-11-15; type safety is now enforced both by the `bunx tsc --noEmit` gate (AGENTS.md Section 7) and by the production build itself.
 - ~~Scaffold endpoint `GET /api` returns a hello-world placeholder~~ — removed 2026-11-15.
+
+## Incident record — 2026-11-18: empty database after environment restore (FIXED + self-healing)
+
+**FACTS (observed):** the sandbox restored from a clean snapshot; git-ignored artifacts were regenerated: `.env` reduced to `DATABASE_URL`, `db/custom.db` recreated schema-only (0 rows in all 28 tables). Result: partner roster empty, sign-in impossible (404 on every partner id), all views empty.
+
+**ROOT CAUSE:** DB + .env are intentionally untracked; nothing re-seeds them outside `bun run build` (provision.ts), and dev-mode boots never provision.
+
+**FIXED:**
+1. Database restored via the project's own idempotent provisioner (`bun prisma/provision.ts`) — 2 partners (pinned ids), 14 companies / 29 contacts / 12 opportunities / 14 inbox / 2 deals / MC baseline (11 areas, 44 milestones, 11 gates, 8 blockers).
+2. Recurrence turned into a constraint: new dev-only self-heal `src/lib/bootstrap.ts` (`ensureSeeded()`), wired into `GET /api/session` (the app's first API call). Empty or unreadable DB → runs the idempotent provisioner inline (single-flight). Healthy DB costs one COUNT. Production deliberately excluded (build-time provisioning already covers fresh deploys; runtime auto-seeding could mask real data loss).
+3. Money formatting constraint extended to animated frames: fraction rule extracted to `formatMajor()` in `src/lib/money.ts` (single source of truth) and Deal Room `HeroMoney` now routes spring-interpolated frames through it — mid-animation values always show a consistent two-digit fraction; whole finals stay clean.
+
+**TESTED / INDEPENDENTLY VERIFIED (browser + API):** sign-in 200; all 15 GET API routes 200; Command Center / Deal Room / MC panel render live data; CountUp frames verified visually (before: `4,248,620.1` → after: `4,249,992.46`); failure simulation re-run end-to-end (DB file deleted → boot clean in ~0.6s, first session request self-heals in ~8s, warm requests 15ms, zero Edge-runtime warnings after removing the instrumentation-based variant). `bunx tsc --noEmit` + `bun run lint` PASS; dev.log clean; `/api/health` 200.
