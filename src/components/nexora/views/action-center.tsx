@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT } from "@/lib/i18n";
+import { makeT, localDigits } from "@/lib/i18n";
 import { api, type TaskRow } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { DURATIONS_S, EASINGS, useMotionSafe } from "@/lib/motion";
@@ -254,14 +254,14 @@ export function ActionCenterView() {
               size={42}
               strokeWidth={4}
               color={overdueAll.length > 0 ? "var(--match-medium)" : "var(--match-strong)"}
-              label={`${doneAll} / ${all.length} — ${ratio}%`}
+              label={localDigits(lang, `${doneAll} / ${all.length} — ${ratio}%`)}
             >
-              <CountUp value={ratio} format={(n) => `${Math.round(n)}%`} className="text-[10.5px] font-semibold" />
+              <CountUp value={ratio} format={(n) => localDigits(lang, `${Math.round(n)}%`)} className="text-[10.5px] font-semibold" />
             </ProgressRing>
             <div className="min-w-0">
               <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{lt(L.completedRatio, lang)}</p>
               <p className="tnum mt-0.5 text-[14.5px] font-semibold">
-                {doneAll} {lang === "ar" ? "من" : "of"} {all.length} {lt(L.tasksWord, lang)} {lt(L.doneWord, lang)}
+                {localDigits(lang, doneAll)} {lang === "ar" ? "من" : "of"} {localDigits(lang, all.length)} {lt(L.tasksWord, lang)} {lt(L.doneWord, lang)}
               </p>
               {openAll.length === 0 && <p className="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-400">{lt(L.allCaughtUp, lang)}</p>}
             </div>
@@ -310,7 +310,7 @@ export function ActionCenterView() {
                         s.count === 0 ? "font-normal text-muted-foreground/60" : "font-semibold text-foreground/70"
                       )}
                     >
-                      {s.count}
+                      {localDigits(lang, s.count)}
                     </span>
                   </span>
                 ))}
@@ -438,7 +438,7 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
         <h3
           className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground"
         >
-          {title} {!hideCount && <span className="tnum">({tasks.length})</span>}
+          {title} {!hideCount && <span className="tnum">({localDigits(lang, tasks.length)})</span>}
         </h3>
         <div className="hairline flex-1" aria-hidden />
       </div>

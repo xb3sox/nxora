@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT } from "@/lib/i18n";
+import { makeT, localDigits } from "@/lib/i18n";
 import { api, type DealRow, type LedgerRow } from "@/lib/api-client";
 import { formatMoney, formatMajor } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -409,10 +409,10 @@ export function DealRoomView() {
                       {d.agreements.length > 0 && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2 py-0.5 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400">
                           <Handshake className="h-3 w-3" aria-hidden />
-                          <span className="tnum">{d.agreements.length}</span>
+                          <span className="tnum">{localDigits(lang, d.agreements.length)}</span>
                           {lt(L.agreementsShort, lang)}
                           <span className="tnum text-emerald-700/80 dark:text-emerald-400/80">
-                            · {d.agreements.slice(0, 3).map((a) => `${a.percent}%`).join(" / ")}
+                            · {localDigits(lang, d.agreements.slice(0, 3).map((a) => `${a.percent}%`).join(" / "))}
                             {d.agreements.length > 3 ? " …" : ""}
                           </span>
                         </span>
@@ -540,7 +540,7 @@ export function DealRoomView() {
               {/* Agreements */}
               {selected.agreements.length > 0 && (
                 <section aria-label={t("commissionAgreements")}>
-                  <SectionTitle eyebrow={t("commissionAgreements")} title={`${selected.agreements.length} ${lt(L.agreementsShort, lang)}`} className="pb-2.5" />
+                  <SectionTitle eyebrow={t("commissionAgreements")} title={`${localDigits(lang, selected.agreements.length)} ${lt(L.agreementsShort, lang)}`} className="pb-2.5" />
                   <ul className="mt-3 flex flex-wrap gap-1.5">
                     {selected.agreements.map((a) => (
                       <li
@@ -566,7 +566,7 @@ export function DealRoomView() {
                     <div className="flex items-center justify-between border-b border-border bg-muted/40 px-3 py-2">
                       <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{lt(L.entriesLabel, lang)}</span>
                       <span className="tnum text-[10.5px] font-medium text-muted-foreground">
-                        {(selected.ledger ?? []).length} {lt(L.entriesWord, lang)}
+                        {localDigits(lang, (selected.ledger ?? []).length)} {lt(L.entriesWord, lang)}
                       </span>
                     </div>
                   )}

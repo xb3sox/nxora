@@ -12,7 +12,7 @@ Security posture for a private two-partner deployment, proportionate to deployme
 | Service authentication | Internal service token (`x-internal-token`, constant-time compare) lets the connector service sign in as the connection owner for ingestion routes |
 | Rate limiting (sign-in) | 10 attempts / 5 min / IP → **429** (in-memory, per-process) |
 | Roster privacy | Anonymous `GET /api/session` returns partners **without emails**; emails revealed only to an authenticated session |
-| Production secret discipline | `NODE_ENV=production` without `NEXORA_SESSION_SECRET` → hard error (never runs on the fallback secret) |
+| Production secret discipline | `NODE_ENV=production` without `NEXORA_SESSION_SECRET`, `NEXORA_ACCESS_CODE`, or `NEXT_INTERNAL_SERVICE_TOKEN` → hard error (app and connector service refuse to boot; never run on fallback/default credentials) |
 | Server-side resolution | Every API route calls `requireUser()`; the UI alone never grants access. Sign-in audited (`session.signin`) |
 | No password auth | Deliberate — trusted two-partner deployment (D12). Revisit before any wider rollout |
 

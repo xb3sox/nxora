@@ -49,4 +49,4 @@ Next.js 16 (App Router, two routes) · TypeScript 5 (strict) · React 19 · Tail
 
 ## Repo layout
 
-`src/app` (routes + API) · `src/components/nexora` (product) · `src/components/marketing` (public site) · `src/components/mission-control` (opt-in dev tooling, `NEXT_PUBLIC_MISSION_CONTROL=1`) · `src/lib` · `prisma` (schema, seeds, provisioner) · `mini-services/connector-service` (independent Bun project) · `scripts` (backup, MC tools). Package name is being renamed to `nexora`.
+`src/app` (routes + API) · `src/components/nexora` (product) · `src/components/marketing` (public site) · `src/components/mission-control` (opt-in dev tooling, `NEXT_PUBLIC_MISSION_CONTROL=1`) · `src/lib` · `prisma` (schema, seeds, provisioner) · `mini-services/connector-service` (independent Bun project) · `scripts` (backup, MC tools).

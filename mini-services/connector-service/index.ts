@@ -128,7 +128,9 @@ function authOk(req: IncomingMessage): boolean {
  * the service (REST body, URL path, socket events).
  */
 function safeConnectionId(id: string): string | null {
-  if (!id || id.includes('/') || id.includes('\\') || id.includes('..') || id.includes('\0')) return null
+  // Strict allowlist: connectionIds are generated tokens ([A-Za-z0-9_-]).
+  // Blocks traversal, separators, and degenerate ids like "." outright.
+  if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) return null
   return id
 }
 
