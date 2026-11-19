@@ -1,84 +1,105 @@
 # NEXORA — Decision Log
 
-Numbered, ADR-style. Statuses: ACCEPTED (in force), SUPERSEDED (replaced), PROPOSED (awaiting approval). Consequential changes to these decisions require human approval (AGENTS.md Section 6).
+Numbered, ADR-style. Statuses: ACCEPTED (in force), SUPERSEDED (replaced by a later decision), REVERTED (implemented then rolled back), PROPOSED (awaiting approval). Consequential changes to these decisions require human approval (AGENTS.md Section 6).
 
 ---
 
 ## D1 — Keep the Next.js stack; reject Frappe CRM adoption
 
 - **Status**: ACCEPTED
-- **Context**: The mandate asked to evaluate Frappe CRM, EspoCRM and Twenty against NEXORA requirements (record-level permissions, WhatsApp integration, flexibility, operations). The repository already provided a Next.js 16 + TypeScript + Prisma/SQLite + Tailwind/shadcn stack, and the sandbox runs this stack (single Node service, SQLite, port 3000 behind a gateway).
+- **Context**: The mandate asked to evaluate Frappe CRM, EspoCRM and Twenty against NEXORA requirements (record-level permissions, WhatsApp integration, flexibility, operations). The repository already provided a Next.js 16 + TypeScript + Prisma/SQLite + Tailwind/shadcn stack, and the sandbox runs this stack.
 - **Decision**: Preserve and extend the existing Next.js application. Do not adopt Frappe/Python as a second runtime.
-- **Rationale**: A two-partner deployment does not justify operating a separate Python/Frappe stack and its maintenance surface; record-level PRIVATE/SHARED permission enforcement is fully controllable in the existing API layer; the sandbox environment supports the existing stack natively. The mandate itself instructed: "If the existing repository already provides a suitable architecture, preserve it unless evidence justifies a change."
-- **Consequences**: Custom implementation of CRM features (permissions, matching, ledger) remains NEXORA's responsibility; no Frappe ecosystem plugins. Multi-org growth will raise the bar on auth/permissions (see D3 revisit condition).
-- **When to revisit**: If operational capacity for self-built CRM features becomes a bottleneck, or multi-org/multi-user scale demands battle-tested auth and workflow tooling.
+- **Rationale**: A two-partner deployment does not justify operating a separate Python/Frappe stack; record-level PRIVATE/SHARED permission enforcement is fully contable in the existing API layer.
+- **When to revisit**: If self-built CRM features become a bottleneck, or multi-org scale demands battle-tested auth/workflow tooling.
 
 ## D2 — Single-page client-side navigation under '/'
 
-- **Status**: ACCEPTED
-- **Context**: The sandbox exposes exactly one page route; the gateway serves the app on '/'.
-- **Decision**: The entire UI is one client-rendered app at `/` (`src/app/page.tsx`, client-only dynamic import). Module navigation is Zustand state (`setView`), not URL routes; API endpoints live under `/api/*`.
-- **Rationale**: Environment constraint (only '/' page route allowed); also removes hydration mismatch issues for session/dir/theme by rendering client-side.
-- **Consequences**: No deep links or URL sharing per module; browser back button does not drive module navigation; view state persists via `nexora-prefs`. If the environment constraint lifts, URL-based routing should be reconsidered.
+- **Status**: SUPERSEDED by D11 (two routes since 2026-11-16: marketing at `/`, product at `/app`)
+- **Decision was**: one client-rendered app at `/`, module navigation as Zustand state, no URL routes.
+- **Why superseded**: the product needed a public, crawlable marketing face; the app moved to `/app` (still one client-rendered shell with Zustand view switching).
 
 ## D3 — Cookie session instead of NextAuth/password auth
 
-- **Status**: ACCEPTED
-- **Context**: Two named partners in one trusted organization; sign-in UX requires simply choosing a partner.
-- **Decision**: `POST /api/session` sets an httpOnly `nexora_uid` cookie (SameSite=Lax, 30 days) with the user id. No passwords, no OAuth, no third-party auth library (next-auth is installed but unused).
-- **Rationale**: Minimal surface for a two-partner trusted deployment; all authorization still enforced server-side per request.
-- **Consequences**: No protection against anyone with network access choosing a partner id; acceptable only while deployment is private and trusted. Documented in docs/SECURITY.md as a limitation.
-- **Revisit**: Multi-org, external users, or public exposure → password/OAuth, rate limiting, CSRF tokens.
+- **Status**: SUPERSEDED by D12 (access-code challenge + HMAC-signed cookie since 2026-11-16)
+- **Decision was**: bare httpOnly `nexora_uid` cookie with the raw user id, no credential.
+- **Why superseded**: the unsigned cookie and credential-free sign-in were cosmetic security; D12 keeps the passwordless UX but adds a real challenge and a signed token.
 
 ## D4 — Integer minor units for money
 
 - **Status**: ACCEPTED
-- **Context**: Commission math must be decimal-safe; mandate requires decimal-safe calculations and explicit currencies.
-- **Decision**: All monetary values stored as integer minor units (halalas for SAR, cents otherwise): `budgetCents`, `valueCents`, `amountCents`. Percentage entitlement computed with `percentOf(amountCents, percent) = floor(amountCents × percent / 100)`. API boundaries convert major-unit inputs with `Math.round(v × 100)`.
-- **Rationale**: Eliminates float drift; percentages remain exact integers; SAR halala precision matches regional conventions.
-- **Consequences**: Display always divides by 100 (`formatMoney`); any new money field must be `Int` cents (AGENTS.md R2).
+- **Decision**: All monetary values stored as integer minor units (halalas for SAR, cents otherwise): `budgetCents`, `valueCents`, `amountCents`. Percentage entitlement via `percentOf(amountCents, percent) = floor(amountCents × percent / 100)`. API boundaries convert with `Math.round(v × 100)`.
+- **Rationale**: Eliminates float drift; SAR halala precision matches regional conventions.
+- **Consequences**: Display always divides by 100 (`formatMoney`/`formatMajor` in `src/lib/money.ts`); any new money field must be `Int` cents (AGENTS.md R2).
 
 ## D5 — Append-only financial ledger
 
 - **Status**: ACCEPTED
-- **Context**: Mandate: immutable historical financial transactions; never silently overwrite financial history.
-- **Decision**: `LedgerEntry` rows are created only (POST on `/api/deals/[id]/ledger`); no update/delete endpoints; agreement changes append AGREEMENT rows; commission state is recomputed from ledger sums at read time; deal DELETE is blocked with 409 while ledger history exists (>1 entry).
-- **Rationale**: Financial integrity and auditability; disputes and corrections become new ADJUSTMENT entries, preserving the full story.
-- **Consequences**: Corrections require appending offsetting entries; no destructive edits possible; deletion of a deal with history is impossible by design.
+- **Decision**: `LedgerEntry` rows are created only; no update/delete endpoints; agreement changes append AGREEMENT rows; commission state recomputed from ledger sums at read time; deal DELETE blocked with 409 while ledger history exists.
+- **Rationale**: Financial integrity and auditability; corrections become offsetting entries.
 
 ## D6 — Deterministic matching before semantic/AI matching
 
 - **Status**: ACCEPTED
-- **Context**: Mandate: start with deterministic rules on structured data; introduce semantic/AI matching only when measurable value justifies it.
-- **Decision**: The Connections engine is rule-based: 7 weighted criteria (category 25, budget 15, currency 10, location 15, timeline 10, both-active 15, requirements↔offer fit 10), threshold ≥ 40, explainable reasons/missing/next action. No embeddings or LLM scoring in the match path.
-- **Rationale**: Measurable value first; every match auditable and reproducible; avoids presenting AI guesses as business facts.
-- **Consequences**: Matching quality depends on structured field completeness (missing data is explicitly reported back to encourage enrichment); semantic matching remains a future enhancement gated on demonstrated need.
+- **Decision**: Rule-based engine: 7 weighted criteria (category 25, budget 15, currency 10, location 15, timeline 10, both-active 15, requirements↔offer fit 10), threshold ≥ 40, explainable reasons/missing/next action. No embeddings or LLM scoring in the match path. Engine lives in `src/lib/matching.ts`; persistence/refresh in `src/lib/match-service.ts` (recomputes on opportunity POST/PATCH).
+- **Consequences**: Match quality depends on structured-field completeness; missing data is reported back to encourage enrichment. Semantic matching stays gated on demonstrated need.
 
 ## D7 — AI evidence starts UNVERIFIED
 
 - **Status**: ACCEPTED
-- **Context**: Mandate: "AI confidence is not verification."
-- **Decision**: All AI-extracted information is stored as Evidence with `origin: AI_EXTRACTED`, `status: UNVERIFIED`; the assistant never marks anything verified; verification (VERIFIED/DISPUTED/OUTDATED) is a human action recorded with reviewer and date; AI confidence is stored but informational only.
-- **Consequences**: Users must review AI output before treating it as fact; UI communicates this in copy ("AI confidence is not verification. A human must confirm.").
+- **Decision**: All AI-extracted information is stored as Evidence with `origin: AI_EXTRACTED`, `status: UNVERIFIED`; verification (VERIFIED/DISPUTED/OUTDATED) is a human action recorded with reviewer and date; AI confidence is stored but informational only.
+- **Consequences**: UI copy communicates "AI confidence is not verification. A human must confirm." Verification happens in the Inbox structured-draft panel.
 
 ## D8 — Zustand persist for preferences
 
 - **Status**: ACCEPTED
-- **Context**: Need to remember language, theme and last view without a server round-trip.
-- **Decision**: Zustand store with `persist` middleware under key `nexora-prefs`, `partialize` limited to `lang`, `theme`, `view`. Session user is never persisted — it is re-fetched from `/api/session`.
-- **Rationale**: Small dependency already in stack; avoids cookies/localStorage plumbing for session truth (server remains authoritative).
-- **Consequences**: Stale view keys are tolerated (default 'command'); clearing browser storage resets preferences only.
+- **Decision**: Zustand store with `persist` under key `nexora-prefs`, `partialize` limited to `lang`, `theme`, `view`. Session is never persisted — re-fetched from `/api/session`.
 
-## D9 — Consolidate PRODUCT_SPEC into PROJECT.md
+## D9 — Consolidate the product record into PROJECT.md
 
 - **Status**: ACCEPTED
-- **Context**: Mandate asked for docs/PROJECT.md as the authoritative product record and allowed consolidation of overlapping documents ("consolidate rather than duplicate").
-- **Decision**: Product vision, users, terminology map, module list and requirements summary live in `docs/PROJECT.md`. No separate docs/PRODUCT_SPEC.md is maintained.
-- **Consequences**: One product source of truth; links from other docs point to PROJECT.md sections instead of duplicating them.
+- **Decision**: Product vision, users, terminology map, module list and requirements live in `docs/PROJECT.md` (single product source of truth).
 
 ## D10 — Seed-based demo data instead of test fixtures
 
 - **Status**: ACCEPTED
-- **Context**: No automated test runner configured in this environment; verification is browser/API-based; realistic Gulf business data improves evaluation quality.
-- **Decision**: `prisma/seed.ts` wipes all tables and inserts a coherent two-partner dataset (companies, contacts EN/AR private/shared, relationships, opportunities, inbox items with `originalRef` refs, evidence in all lifecycle states, tasks, a settled deal with 40%/20% agreements and full ledger history, an introduction, audit entries). Scenario verification (docs/POC_TEST_RESULTS.md) runs against this dataset.
-- **Consequences**: Reproducible demos and POC runs (`bun prisma/seed.ts`); not a substitute for an automated test suite — POC scenarios are manual/procedural; seed is destructive to existing data by design.
+- **Decision**: `prisma/seed.ts` wipes tables and inserts a coherent two-partner Gulf business dataset (real principals, pinned ids so sessions survive reseeds); `prisma/seed-mission-control.ts` rebuilds the MC baseline. Scenario verification runs against this dataset.
+- **Consequences**: Reproducible demos; not a substitute for an automated test suite (still absent — see ROADMAP).
+
+## D11 — Two-route topology: public marketing at `/`, product at `/app`
+
+- **Status**: ACCEPTED (supersedes D2)
+- **Context**: 2026-11-16 marketing-site redesign created NEXORA's first public, crawlable face.
+- **Decision**: `/` is a server component (metadata + JSON-LD: SoftwareApplication + FAQPage) wrapping a client `<MarketingSite/>` that imports zero app code; `/app` is `noindex` (route metadata + robots.txt) and mounts the client-only product shell (`ssr:false`). Marketing i18n is a client-side language store (`useSyncExternalStore` + `localStorage["nexora-lang"]`) with a pre-paint inline script that sets `<html lang/dir>` before hydration; server always renders EN. `/app` keeps its own i18n stack.
+- **Rationale**: Public face needs SEO/SSR; the product needs cookie/dir/theme-safe client rendering.
+
+## D12 — Passwordless sign-in hardened: access code + HMAC-signed session token
+
+- **Status**: ACCEPTED (supersedes D3)
+- **Decision**: `POST /api/session` requires the shared access code (`NEXORA_ACCESS_CODE` env; dev default `nexora`, surfaced as a UI hint only when no env code is configured), OR the internal service token (connector service signs in as ingestion agent), OR an existing valid session (partner switching). The cookie value is `v1.<userId>.<expiresAtMs>.<HMAC-SHA256>` verified timing-safely; in production the server refuses to run on the fallback session secret. Anonymous `GET /api/session` returns the partner roster WITHOUT emails. Sign-in is rate-limited (10 attempts / 5 min / IP → 429). The same signed token is returned in the body for cookie-blocked contexts (transport via `x-nexora-session` header); HTTPS uses `SameSite=None; Secure` + CHIPS `Partitioned`.
+- **Rationale**: Keeps friction-free two-partner UX while closing credential-free session minting, email leakage and unsigned cookies.
+
+## D13 — Color discipline: semantic tokens only, no raw hex in components
+
+- **Status**: ACCEPTED
+- **Decision**: All colors enter via CSS custom properties in `globals.css` (light + `.dark`, including auto-swapping tint-text tokens); component code uses Tailwind semantic utilities (`bg-teal/10`, `text-teal-strong`, `--match-strong/-medium/-weak` vars). The earlier 40+ hardcoded-hex drift is eliminated and stays eliminated by review.
+- **Rationale**: Dark-mode parity for free, docs match code, brand consistency.
+
+## D14 — Vercel AI SDK over Mastra for the AI layer
+
+- **Status**: ACCEPTED
+- **Context**: Founder directive "Vercel or Mastra".
+- **Decision**: Adopt the Vercel AI SDK (`ai` v7 + `@ai-sdk/openai-compatible`), with `src/lib/ai/provider.ts` bridging the mandated z-ai backend into an OpenAI-compatible model handle. Mastra declined: it is an orchestration layer around one small, deterministic pipeline.
+- **When to revisit**: only if durable multi-step agent workflows become a requirement.
+
+## D15 — Self-provisioning deploys
+
+- **Status**: ACCEPTED
+- **Context**: Fresh deploy containers had no `DATABASE_URL`, no generated Prisma client and no DB file → every API route 500'd (publish failures).
+- **Decision**: Three layers: (1) `package.json` build chain runs `prisma generate && bun prisma/provision.ts && next build …` with `trustedDependencies` (prisma, @prisma/client, sharp, esbuild) so bun runs lifecycle scripts; (2) `prisma/provision.ts` is an idempotent deploy-time provisioner (healthy DB untouched; missing/empty → `db push` + deterministic seeds, absolute `file:` URL); (3) `src/lib/db.ts` falls back `DATABASE_URL` → `db/custom.db` at CWD → `.next/standalone/db/`. Verified by fresh-clone simulation (provision → build → standalone boot → 200s with real data).
+- **Note**: environment variables and their fallbacks are documented in `src/lib/db.ts`/`prisma/provision.ts` comments (no `.env.example` file is committed — `.env*` is git-ignored).
+
+## D16 — Identity evolution (display serif + horizon bands + glass tiles)
+
+- **Status**: REVERTED
+- **Decision was**: Fraunces display serif (`--font-display`), `.horizon-band` hero surfaces (navy gradient + glows + grain), `.glass-tile` KPI tiles — one hero moment per screen.
+- **Why reverted**: the expressive identity conflicted with the calm, tokenized product system; it was rolled back in favor of the single-tier `PageContainer` width system, quiet Command Center and semantic-token discipline (see docs/DESIGN.md). Recorded so the experiment is not re-attempted blind and the font-variable pitfall (next/font variables must sit on `<html>`, not `<body>`, or `:root` chains silently fail) is not repeated.

@@ -31,13 +31,13 @@ Do not introduce a second data store, a CSS framework, a component library, or a
 
 | # | Rule | Required behavior | Prohibited behavior | Enforcement | Verification |
 |---|---|---|---|---|---|
-| R1 | Permissions enforced server-side | Every API route resolves the session user and applies `canSee()` (PRIVATE = owner only, SHARED = all org partners) before returning or mutating data; private notes masked for non-owners | Trusting the UI to hide records; filtering visibility only on the client; returning 200 with partial data leaks | `src/lib/session.ts` (`requireUser`, `canSee`, `maskForViewer`) used in every route | Code review of every route; privacy boundary tests (see docs/POC_TEST_RESULTS.md #1, #2) |
-| R2 | Money is integer minor units | All amounts stored as `Int` cents/halalas (`budgetCents`, `valueCents`, `amountCents`); percentages via `percentOf()` (floor) | Floats or strings for money; float arithmetic on amounts; rounding at storage time | `src/lib/money.ts`; Prisma schema `Int` columns; API converts at the boundary with `Math.round(parse * 100)` | Commission math tests (docs/POC_TEST_RESULTS.md #9); grep for float money usage in review |
+| R1 | Permissions enforced server-side | Every API route resolves the session user and applies `canSee()` (PRIVATE = owner only, SHARED = all org partners) before returning or mutating data; private notes masked for non-owners | Trusting the UI to hide records; filtering visibility only on the client; returning 200 with partial data leaks | `src/lib/session.ts` (`requireUser`, `canSee`, `maskForViewer`) used in every route | Code review of every route; privacy-boundary scenario verification (see docs/PROGRESS.md) |
+| R2 | Money is integer minor units | All amounts stored as `Int` cents/halalas (`budgetCents`, `valueCents`, `amountCents`); percentages via `percentOf()` (floor) | Floats or strings for money; float arithmetic on amounts; rounding at storage time | `src/lib/money.ts`; Prisma schema `Int` columns; API converts at the boundary with `Math.round(parse * 100)` | Commission-math scenario verification (docs/PROGRESS.md); grep for float money usage in review |
 | R3 | Append-only LedgerEntry and AuditLog | `LedgerEntry` and `AuditLog` rows are created only; deal PATCH never mutates entries; deal DELETE blocked with 409 when ledger has history | UPDATE or DELETE on ledger rows; silently overwriting financial history | `src/app/api/deals/[id]/route.ts` (409 guard), `src/app/api/deals/[id]/ledger/route.ts` (POST only) | Review diff for any `ledgerEntry.update/delete` or `auditLog.update/delete` |
-| R4 | AI evidence starts UNVERIFIED | Anything AI-extracted is stored as `Evidence` with `origin: AI_EXTRACTED`, `status: UNVERIFIED`; verification is a human action (`PATCH /api/evidence/[id]`) | Marking AI output VERIFIED automatically; treating AI confidence as verification | `src/app/api/inbox/[id]/extract/route.ts` | Review; Evidence view shows UNVERIFIED until a human acts |
+| R4 | AI evidence starts UNVERIFIED | Anything AI-extracted is stored as `Evidence` with `origin: AI_EXTRACTED`, `status: UNVERIFIED`; verification is a human action (`PATCH /api/evidence/[id]`, surfaced as Verify/Dispute in the Inbox structured-draft panel) | Marking AI output VERIFIED automatically; treating AI confidence as verification | `src/app/api/inbox/[id]/extract/route.ts` | Review; the Inbox draft panel shows UNVERIFIED until a human acts |
 | R5 | Marketing site at `/`, app at `/app` | `/` is the public marketing site; the entire product UI is one client-side app at `/app` (view switching via Zustand `useNexora.setView`) | Adding more page routes without need; URL-based navigation between modules | Repository structure: `src/app/page.tsx` and `src/app/app/page.tsx` are the only pages | `glob src/app/**/page.tsx` returns exactly two files |
 | R6 | No secrets in code | Secrets live in environment variables (`.env`, git-ignored); AI calls happen server-side via the SDK | Hard-coded API keys, tokens, credentials; committing `.env` | Pre-commit review; SDK usage restricted to API routes | `git status`/diff review; grep for key-shaped literals |
-| R7 | Deterministic-first intelligence | Matching is rule-based and explainable (7 weighted criteria, threshold 40); AI is context-aware and cites accessible records only | Presenting AI output as confirmed fact; autonomous financial actions; opaque scoring | `src/app/api/matches/route.ts`, `src/app/api/ai/route.ts` system prompt | Match explanation shown in UI; AI refusal behavior test (docs/POC_TEST_RESULTS.md) |
+| R7 | Deterministic-first intelligence | Matching is rule-based and explainable (7 weighted criteria, threshold 40; recompute on opportunity POST/PATCH via `src/lib/match-service.ts`); AI is context-aware and cites accessible records only | Presenting AI output as confirmed fact; autonomous financial actions; opaque scoring | `src/app/api/matches/route.ts`, `src/app/api/ai/route.ts` system prompt | Match explanation shown in UI; AI refusal behavior verified (docs/PROGRESS.md) |
 | R8 | Documentation-first for consequential changes | Before changing permissions, money handling, schema, or architecture: write the decision to docs/DECISIONS.md and update affected docs | Landing consequential changes with no decision record or stale docs | Review checklist; human-approval triggers (Section 6) | Docs updated in the same change set |
 | R9 | Preserve user work | Understand before changing; small incremental reviewable diffs; never reset the repository or discard existing functionality | Wholesale rewrites, `git reset --hard`, replacing working code without evidence | Agent lifecycle (Section 4) | Git diff review against baseline |
 
@@ -98,7 +98,7 @@ bun prisma/seed.ts     # reset + seed the two-partner demo dataset
 
 **NEVER run `bun run build` in this environment.** The sandbox serves the dev server behind a gateway (`Caddyfile`: port 81 → localhost:3000, with `XTransformPort` query routing to other local services). Production build/deploy is a pending Phase 6 item (docs/ROADMAP.md).
 
-Note: repository-wide `bunx tsc --noEmit` reports 3 pre-existing errors in scaffold folders (`examples/websocket/`, `skills/image-edit/`) that are not part of NEXORA application code. Application code under `src/` must typecheck clean — treat new `src/` errors as a hard failure.
+Note: scaffold folders (`examples/`, `skills/`, `mini-services/`) are excluded from the type gate as non-product artifacts; `bunx tsc --noEmit` is clean repo-wide. Treat any new error as a hard failure.
 
 ## 8. Philosophy Traceability Matrix
 
@@ -119,20 +119,21 @@ Rule: do not grow this matrix into a bureaucratic framework. Consolidate overlap
 
 ## 9. Documentation Map
 
+Twelve files, one authority per topic — no append-only session logs (history lives in git):
+
 | File | Responsibility |
 |---|---|
-| [README.md](README.md) | Quick start and docs index |
-| [docs/PROJECT.md](docs/PROJECT.md) | Product vision, users, modules, terminology, requirements |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Actual architecture, request flow, sandbox constraints |
-| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | Data model reference and lifecycle rules |
-| [docs/SECURITY.md](docs/SECURITY.md) | Security controls, threats, limitations, PDPL notes |
-| [docs/API.md](docs/API.md) | Endpoint reference |
-| [docs/BRAND_STRATEGY.md](docs/BRAND_STRATEGY.md) | Name rationale, positioning, validation status |
-| [docs/BRAND_GUIDELINES.md](docs/BRAND_GUIDELINES.md) | Palette, typography, logo, do/don't |
-| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Tokens, components, states, layout, RTL, accessibility |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Phase status and next steps |
-| [docs/PROGRESS.md](docs/PROGRESS.md) | Verified completion, ongoing work, blockers |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (ADR-style) |
-| [docs/POC_TEST_RESULTS.md](docs/POC_TEST_RESULTS.md) | Mandatory critical scenario results |
+| [README.md](README.md) | Project entry: what it is, quick start, sign-in, module map, stack, doc index |
+| [AGENTS.md](AGENTS.md) | This constitution — engineering rules and agent protocol |
+| [docs/PROJECT.md](docs/PROJECT.md) | Product: vision, partners/personas, terminology, modules, requirements |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System: topology, auth, permissions, matching, AI, connector, i18n |
+| [docs/API.md](docs/API.md) | Complete endpoint reference |
+| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | All models + seed data reference |
+| [docs/SECURITY.md](docs/SECURITY.md) | Controls, threats, limitations, PDPL notes |
+| [docs/DESIGN.md](docs/DESIGN.md) | Brand + identity + design system (single design source of truth) |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Phases + single prioritized next-steps register |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | Living status: verified state, QA verdict, limitations, deferred items |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (ADR-style, D1–D16) |
+| [docs/MISSION_CONTROL.md](docs/MISSION_CONTROL.md) | MC subsystem + current verified state |
 
 Classify important information as VERIFIED, DOCUMENTED, ASSUMED, CONFLICTING, or UNKNOWN. Never invent missing requirements, metrics, capabilities, approvals, or test results.

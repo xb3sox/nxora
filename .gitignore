@@ -69,3 +69,5 @@ download/
 before-*.png
 after-*.png
 qa-*.png
+qa-screenshots/
+/download/

@@ -1,143 +1,175 @@
 # NEXORA — API Reference
 
-REST route handlers under `/api/*` (Next.js App Router). All routes require the session cookie `nexora_uid` unless noted. Errors are JSON `{ "error": string }` with appropriate status codes: 400 validation, 401 unauthenticated, 403 forbidden, 404 not found (also used for invisible records — no existence disclosure), 409 conflict, 422 semantic violation, 500 internal.
+REST route handlers under `/api/*` (Next.js App Router). All routes require the signed session cookie `nexora_uid` (or `x-nexora-session` header) unless noted. Errors are JSON `{ "error": string }`: 400 validation, 401 unauthenticated, 403 forbidden, 404 not found (also used for invisible records — no existence disclosure), 409 conflict, 410 gone, 413 payload too large, 422 semantic violation, 429 rate limited, 500 internal.
 
-Common conventions:
+Conventions:
 
-- **Auth**: `requireUser()` resolves the partner from the httpOnly cookie; every route enforces permissions server-side (`canSee`: PRIVATE = owner only, SHARED = both partners).
-- **Money**: request bodies take major-unit decimals (`budget`, `value`, `amount`); the API converts with `Math.round(v × 100)` and stores integer minor units (`*Cents`). Responses return `*Cents`.
-- **Audit**: every mutating route writes an append-only `AuditLog` entry (listed per endpoint).
-- Sweep endpoint `GET /api` (scaffold leftover) returns `{ "message": "Hello, world!" }` — not part of the product contract.
+- **Auth**: `requireUser()` resolves the partner; every route enforces permissions server-side (`canSee`: PRIVATE = owner only, SHARED = both partners). Service routes use the internal token (`x-internal-token`); the webhook uses the per-partner `nxt_…` token.
+- **Money**: request bodies take major-unit decimals; the API converts with `Math.round(v × 100)` and stores integer minor units (`*Cents`). Responses return `*Cents`.
+- **Audit**: every mutating route writes an append-only `AuditLog` entry (meta redacted server-side).
 
 ## Session
 
-| Method & Path | Auth | Visibility | Body | Response / Behavior |
-|---|---|---|---|---|
-| GET `/api/session` | none required | Returns all partners (roster is public within deployment) | — | `{ user: User\|null, partners: User[] }` — `user` resolved from cookie, else null |
-| POST `/api/session` | none (this is the sign-in) | — | `{ userId }` | 200 `{ user }`; sets httpOnly cookie `nexora_uid` (SameSite=Lax, 30 days); audits `session.signin`. 404 unknown user |
-| DELETE `/api/session` | none | — | — | `{ ok: true }`; clears the cookie |
+| Method & Path | Auth | Behavior |
+|---|---|---|
+| GET `/api/session` | none | Anonymous roster **without emails** + `accessCodeConfigured`; authenticated → full roster + `user`. Triggers dev self-heal (`ensureSeeded`) |
+| POST `/api/session` | access code \| internal token \| existing session | Body `{ userId, code }`. Rate limit 10 attempts / 5 min / IP → **429**. Wrong code → 401; unknown user → 404. Sets httpOnly HMAC-signed cookie `v1.<id>.<exp>.<sig>` and returns `{ user, token }` (token reusable via header). Audits `session.signin` |
+| DELETE `/api/session` | none | `{ ok: true }`; clears the cookie |
+
+## Health
+
+| Method & Path | Auth | Behavior |
+|---|---|---|
+| GET `/api/health` | none (by design) | `{ status, db: { connected, latencyMs }, uptimeSeconds, version }`; **503** when the DB is unreachable |
 
 ## Contacts
 
-| Method & Path | Auth | Visibility | Body / Query | Response / Behavior |
-|---|---|---|---|---|
-| GET `/api/contacts?q=&tag=` | required | owner's + SHARED; `notes` masked for non-owners | q (name/title/email/phone/city/company), tag | `{ contacts: Person[] }` ordered by updatedAt desc |
-| POST `/api/contacts` | required | new record owned by caller | `{ name (required), title?, email?, phone?, city?, companyId?, tags?, notes?, language?: EN\|AR, visibility?: PRIVATE\|SHARED }` | 201 `{ contact }`; audits `contact.create` |
-| GET `/api/contacts/[id]` | required | `canSee`; 404 otherwise | — | `{ contact, relationships: edges (hidden endpoints filtered out), opportunities: linked visible opps }` |
-| PATCH `/api/contacts/[id]` | required | visible; **owner-only** (403) | any of name, title, email, phone, city, notes, companyId, tags, language, visibility (validated) | `{ contact }`; audits `contact.update` with changed keys |
-| DELETE `/api/contacts/[id]` | required | owner-only | — | `{ ok: true }`; removes the contact and its Relationship edges; audits `contact.delete` |
+| Method & Path | Behavior |
+|---|---|
+| GET `/api/contacts?q=&tag=` | owner's + SHARED, `notes` masked for non-owners; q matches name/title/email/phone/city/company |
+| POST `/api/contacts` | `{ name (required), title?, email?, phone?, city?, companyId?, tags?, notes?, language?, visibility? }` → 201; audits `contact.create` |
+| GET `/api/contacts/[id]` | `canSee` else 404; returns contact + relationship edges (hidden endpoints filtered) + linked visible opportunities |
+| PATCH `/api/contacts/[id]` | visible; **owner-only** (403); audits `contact.update` |
+| DELETE `/api/contacts/[id]` | owner-only; cascades relationship edges; audits `contact.delete` |
 
 ## Companies
 
-| Method & Path | Auth | Visibility | Body / Query | Response / Behavior |
-|---|---|---|---|---|
-| GET `/api/companies` | required | owner's + SHARED; embedded contact list filtered per `canSee` | — | `{ companies }` ordered by name |
-| POST `/api/companies` | required | new record owned by caller | `{ name (required), industry?, location?, website?, visibility?: PRIVATE\|SHARED (default SHARED) }` | 201 `{ company }`; audits `company.create` |
+| Method & Path | Behavior |
+|---|---|
+| GET `/api/companies` | owner's + SHARED; embedded contacts filtered per `canSee` |
+| POST `/api/companies` | `{ name (required), industry?, location?, website?, visibility? (default SHARED) }` → 201; audits `company.create` |
 
 ## Opportunities
 
-| Method & Path | Auth | Visibility | Body / Query | Response / Behavior |
-|---|---|---|---|---|
-| GET `/api/opportunities?q=&status=&category=` | required | owner's + SHARED | q (title/description/location); status, category filters (ALL = no filter) | `{ opportunities }` incl. contact, owner, collaborators |
-| POST `/api/opportunities` | required | new record owned by caller | `{ title (required), category?, description?, requirements?, offer?, budget? (major units), currency?, location?, timeline?, priority?, source?, contactId?, visibility?: PRIVATE\|SHARED }`; status always starts OPEN | 201 `{ opportunity }`; audits `opportunity.create` |
-| GET `/api/opportunities/[id]` | required | `canSee`; 404 otherwise | — | `{ opportunity, evidence (for subject OPPORTUNITY), tasks (assigned to or created by caller) }` |
-| PATCH `/api/opportunities/[id]` | required | visible; **owner-only** | any of title, description, requirements, offer, location, timeline, source, category, status, priority, currency, contactId, visibility (validated), budget | `{ opportunity }`; audits `opportunity.update` |
-| DELETE `/api/opportunities/[id]` | required | owner-only | — | `{ ok: true }`; removes collaborators and Match rows for the pair; audits `opportunity.delete` |
-| POST `/api/opportunities/[id]/share` | required | visible; **owner-only** | `{ visibility: "SHARED"\|"PRIVATE", role?: "COLLABORATOR"\|"OBSERVER" }` | Updates visibility; SHARED upserts collaborator rows for other partners; PRIVATE removes them; audits `opportunity.share` / `opportunity.unshare`. Owner attribution is retained (ownerId unchanged) |
+| Method & Path | Behavior |
+|---|---|
+| GET `/api/opportunities?q=&status=&category=` | owner's + SHARED, incl. contact/owner/collaborators |
+| POST `/api/opportunities` | `{ title (required), category?, description?, requirements?, offer?, budget?, currency?, location?, timeline?, priority?, source?, contactId?, visibility? }`; status starts OPEN → 201; **recomputes matches**; audits `opportunity.create` |
+| GET `/api/opportunities/[id]` | `canSee` else 404; returns opportunity + evidence (subject OPPORTUNITY) + related tasks |
+| PATCH `/api/opportunities/[id]` | owner-only; any editable field incl. status (OPEN/MATCHED/NEGOTIATION/WON/LOST/ARCHIVED); **recomputes matches**; audits `opportunity.update` |
+| DELETE `/api/opportunities/[id]` | owner-only; removes collaborators + Match rows; audits `opportunity.delete` |
+| POST `/api/opportunities/[id]/share` | owner-only; `{ visibility: SHARED\|PRIVATE, role? }`; upserts/removes collaborator rows; audits `opportunity.share`/`unshare` |
 
 ## Inbox (Capture)
 
-| Method & Path | Auth | Visibility | Body / Query | Response / Behavior |
-|---|---|---|---|---|
-| GET `/api/inbox?status=` | required | **owner-scoped only** (never shared) | status filter NEW \| PROCESSED \| ARCHIVED \| ALL | `{ items }` ordered by receivedAt desc, incl. contact |
-| POST `/api/inbox` | required | new item owned by caller | `{ content (required), channel?: MANUAL\|WHATSAPP\|VOICE\|EMAIL\|DOCUMENT, senderName?, senderInfo?, subject?, originalRef?, contactId?, receivedAt? }` | 201 `{ item }`. **Idempotent**: if `originalRef` already exists for this owner → 200 `{ item, deduplicated: true }`, nothing created. Audits `inbox.capture` |
-| PATCH `/api/inbox/[id]` | required | owner-only | `{ status: NEW\|PROCESSED\|ARCHIVED }` | `{ item }`; audits `inbox.status` |
-| DELETE `/api/inbox/[id]` | required | owner-only | — | `{ ok: true }`; audits `inbox.delete` |
-| POST `/api/inbox/[id]/extract` | required | owner-only | — | AI extraction via z-ai-web-dev-sdk (strict JSON: summary, person, opportunity, tasks, confidence). Creates `Evidence` (subjectType INBOX, origin AI_EXTRACTED, **status UNVERIFIED**, confidence informational); sets item status PROCESSED. 200 `{ evidence, parsed }`; audits `inbox.extract` |
+| Method & Path | Behavior |
+|---|---|
+| GET `/api/inbox?status=` | **owner-scoped only**; status NEW \| PROCESSING \| PROCESSED \| ARCHIVED \| ALL |
+| POST `/api/inbox` | `{ content (required), channel? (MANUAL\|WHATSAPP\|TELEGRAM\|VOICE\|EMAIL\|DOCUMENT), senderName?, senderInfo?, subject?, originalRef?, contactId?, receivedAt? }`; **idempotent** per `(ownerId, originalRef)` → `deduplicated: true`; audits `inbox.capture` |
+| PATCH `/api/inbox/[id]` | owner-only; `{ status }`; audits `inbox.status` |
+| DELETE `/api/inbox/[id]` | owner-only; audits `inbox.delete` |
+| POST `/api/inbox/[id]/extract` | owner-only; AI strict-JSON extraction → Evidence (AI_EXTRACTED, **UNVERIFIED**, confidence informational); item → PROCESSED (retry-safe). Response `{ evidence, parsed }`; audits `inbox.extract` |
+| POST `/api/inbox/voice` | `{ audioBase64 (required, ≤ 20 MB → 413), senderName?, originalRef?, receivedAt? }` → ASR transcript becomes the preserved capture → auto-pipeline; idempotent |
+| POST `/api/inbox/document` | multipart `file` ≤ 15 MB; PDF (pdf-parse), DOCX (mammoth), txt/md/csv/json/rtf/log/vcf/yml/yaml/xml/html; 40k-char cap; scanned-image PDFs → 422; idempotent per `doc:<name>:<size>` |
+| POST `/api/inbox/image` | `{ imageBase64, mimeType?, caption?, senderName?, originalRef? }` ≤ 10 MB, MIME allowlist (jpeg/png/webp/gif); AI vision description becomes the content (original bytes never stored; honest placeholder on vision failure); idempotent |
+| POST `/api/inbox/process` | sweep: AI-process up to 10 NEW items sequentially (staggered — no provider burst); reports what was queued |
 
 ## Tasks
 
-| Method & Path | Auth | Visibility | Body / Query | Response / Behavior |
-|---|---|---|---|---|
-| GET `/api/tasks?status=` | required | assignee-or-creator | status filter OPEN \| DONE \| ALL | `{ tasks }` ordered by status, dueAt |
-| POST `/api/tasks` | required | caller is creator | `{ title (required), notes?, dueAt?, priority?, assigneeId? (default self), relatedType?, relatedId? }` | 201 `{ task }`; audits `task.create` |
-| PATCH `/api/tasks/[id]` | required | assignee-or-creator; **status change assignee-only** (403) | `{ status?: OPEN\|DONE, title?, priority?, dueAt? }` (DONE sets completedAt; at least one field required) | `{ task }`; audits `task.update` |
-| DELETE `/api/tasks/[id]` | required | creator or assignee | — | `{ ok: true }`; audits `task.delete` |
+| Method & Path | Behavior |
+|---|---|
+| GET `/api/tasks?status=` | assignee-or-creator; OPEN \| DONE \| ALL |
+| POST `/api/tasks` | `{ title (required), notes?, dueAt?, priority?, assigneeId?, relatedType?, relatedId? }` → 201; audits `task.create` |
+| PATCH `/api/tasks/[id]` | assignee-or-creator; **status change assignee-only**; audits `task.update` |
+| DELETE `/api/tasks/[id]` | creator or assignee; audits `task.delete` |
 
-## Matches (Connections)
+## Matches
 
-| Method & Path | Auth | Visibility | Body / Query | Response / Behavior |
-|---|---|---|---|---|
-| GET `/api/matches` | required | computes pairwise over **visible** opportunities | — | `{ matches: [{ a, b, score, reasons[], missing[], action }], engine: "deterministic-rules-v1" }`. Scoring: 7 weighted criteria (category 25, budget 15, currency 10, location 15, timeline 10, both-active 15, requirements↔offer fit 10); pairs ≥ 40 returned, top 12 upserted. Upsert never overwrites ACCEPTED/DISMISSED decisions |
-| POST `/api/matches` | required | any visible pair | `{ opportunityAId, opportunityBId, status: ACCEPTED\|DISMISSED\|SUGGESTED }` | Upserts the Match (ids sorted); ACCEPTED sets both opportunities to MATCHED; audits `match.accepted` / `match.dismissed` |
+| Method & Path | Behavior |
+|---|---|
+| GET `/api/matches` | computes pairwise over **visible OPEN** opportunities; 7 weighted criteria (category 25, budget 15, currency 10, location 15, timeline 10, both-active 15, req↔offer fit 10); threshold ≥ 40; non-complementary pairs capped below threshold; returns top 24 `{ matches: [{ a, b, score, reasons[], missing[], action }], engine: "deterministic-rules-v2" }`; upserts up to 40 SUGGESTED rows — ACCEPTED/DISMISSED never overwritten |
+| POST `/api/matches` | ownership check (both opportunities visible); `{ opportunityAId, opportunityBId, status: ACCEPTED\|DISMISSED\|SUGGESTED }`; ACCEPTED sets both opportunities MATCHED; audits `match.accepted`/`match.dismissed` |
+
+Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-service.ts`).
 
 ## Deals
 
-| Method & Path | Auth | Visibility | Body / Query | Response / Behavior |
-|---|---|---|---|---|
-| GET `/api/deals` | required | owner or participant | — | `{ deals }` incl. participants, agreements, opportunity, owner, ledger (asc) |
-| POST `/api/deals` | required | caller becomes owner + LEAD participant (sharePercent 100) | `{ title (required), opportunityId?, counterparty?, value? (major units), currency? }` | 201 `{ deal }`; appends EXPECTED ledger entry when value > 0; audits `deal.create` |
-| GET `/api/deals/[id]` | required | owner or participant; 404 otherwise | — | `{ deal, commission: { earnedPoolCents, collectedCents, adjustmentsCents, outstandingCents, perUser[] (entitledCents via percentOf), settledCents } }` — integer math from ledger sums |
-| PATCH `/api/deals/[id]` | required | **owner-only** | `{ title?, counterparty?, status?: ACTIVE\|WON\|SETTLED\|LOST }` (closedAt set on leaving ACTIVE) | `{ deal }`; audits `deal.update`. Never mutates ledger entries |
-| DELETE `/api/deals/[id]` | required | owner-only | — | **409** when ledger has >1 entry ("Deal has financial history…"). Otherwise removes ledger/participants/agreements + deal; audits `deal.delete` |
-| POST `/api/deals/[id]/ledger` | required | owner or participant | `{ type: EXPECTED\|EARNED\|PAYMENT\|ADJUSTMENT\|NOTE, amount? (required unless NOTE), currency?, note? }` | 201 `{ entry }` — **append-only**; EARNED requires an existing agreement (409); audits `ledger.append` |
-| PUT `/api/deals/[id]/ledger` | required | **owner-only** | `{ splits: [{ userId, percent (0..100), basis?: collected\|earned }] }` (total ≤ 100) | Upserts CommissionAgreement rows (ACTIVE), deletes DRAFT rows, appends an AGREEMENT ledger entry (amount 0) recording the split; audits `agreement.set` |
+| Method & Path | Behavior |
+|---|---|
+| GET `/api/deals` | owner or participant; incl. participants, agreements, opportunity, ledger |
+| POST `/api/deals` | `{ title (required), opportunityId?, counterparty?, value?, currency? }`; caller = owner + LEAD (100%); appends EXPECTED when value > 0; audits `deal.create` |
+| GET `/api/deals/[id]` | owner/participant else 404; returns deal + `commission` (earnedPool/collected/adjustments/outstanding/perUser entitlements via `percentOf`, settled) — integer math from ledger sums |
+| PATCH `/api/deals/[id]` | **owner-only**; `{ title?, counterparty?, status? (ACTIVE\|WON\|SETTLED\|LOST) }`; never mutates ledger; audits `deal.update` |
+| DELETE `/api/deals/[id]` | owner-only; **409** when ledger has > 1 entry; audits `deal.delete` |
+| POST `/api/deals/[id]/ledger` | owner or participant; `{ type: EXPECTED\|EARNED\|PAYMENT\|ADJUSTMENT\|NOTE, amount?, currency?, note? }` — **append-only**; EARNED requires an existing agreement (409); audits `ledger.append` |
+| PUT `/api/deals/[id]/ledger` | **owner-only**; `{ splits: [{ userId, percent, basis? }] }` (total ≤ 100); upserts CommissionAgreements; appends an AGREEMENT row; audits `agreement.set` |
 
 ## Evidence
 
-| Method & Path | Auth | Visibility | Body / Query | Response / Behavior |
-|---|---|---|---|---|
-| GET `/api/evidence?subjectType=&subjectId=` | required | Two-partner simplification: rows returned for the given subject (or all, unfiltered, up to 200) — see docs/SECURITY.md §12.6 | subjectType + subjectId (optional pair) | `{ evidence }` ordered by createdAt desc |
-| POST `/api/evidence` | required | attaches to any subject | `{ content (required), subjectType: CONTACT\|COMPANY\|OPPORTUNITY\|DEAL\|INBOX, subjectId, kind?, sourceRef? }` — origin USER_PROVIDED, status UNVERIFIED | 201 `{ evidence }`; audits `evidence.create` |
-| PATCH `/api/evidence/[id]` | required | any authenticated partner (verification is a human decision) | `{ status: UNVERIFIED\|VERIFIED\|DISPUTED\|OUTDATED }` | Sets status + reviewerId + verifiedAt; audits `evidence.verify` with prior status |
-| DELETE `/api/evidence/[id]` | required | **author-only** (403) | — | `{ ok: true }`; audits `evidence.delete` |
+| Method & Path | Behavior |
+|---|---|
+| GET `/api/evidence?subjectType=&subjectId=` | rows filtered by the visibility of their subject (PRIVATE subjects never discoverable by the other partner); up to 200 |
+| POST `/api/evidence` | author must see the subject; `{ content, subjectType: CONTACT\|COMPANY\|OPPORTUNITY\|DEAL\|INBOX, subjectId, kind?, sourceRef? }` → origin USER_PROVIDED, UNVERIFIED; audits `evidence.create` |
+| PATCH `/api/evidence/[id]` | subject-visibility checked (IDOR closed); `{ status: UNVERIFIED\|VERIFIED\|DISPUTED\|OUTDATED }` records reviewer + verifiedAt; audits `evidence.verify` |
+| DELETE `/api/evidence/[id]` | **author-only** (403); audits `evidence.delete` |
 
 ## Introductions
 
-| Method & Path | Auth | Visibility | Body / Query | Response / Behavior |
-|---|---|---|---|---|
-| GET `/api/introductions` | required | requester-scoped (`fromUserId`) | — | `{ introductions }` incl. target and via contact summaries |
-| POST `/api/introductions` | required | both contacts must be visible; a real Relationship edge between via and target is required (422 otherwise) | `{ targetContactId, viaContactId (required), opportunityId?, message? }` | 201 `{ introduction }` (status REQUESTED); audits `introduction.request` |
-| PATCH `/api/introductions` | required | requester-only (404 otherwise) | `{ id, status: REQUESTED\|MADE\|ACCEPTED\|DECLINED }` | `{ introduction }`; audits `introduction.update` |
+| Method & Path | Behavior |
+|---|---|
+| GET `/api/introductions` | requester-scoped |
+| POST `/api/introductions` | both contacts visible + real relationship edge required (422); `{ targetContactId, viaContactId, opportunityId? }` → REQUESTED; audits `introduction.request` |
+| PATCH `/api/introductions` | requester-only; `{ id, status: REQUESTED\|MADE\|ACCEPTED\|DECLINED }`; audits `introduction.update` |
 
 ## Relationship Paths
 
-| Method & Path | Auth | Visibility | Body / Query | Response / Behavior |
-|---|---|---|---|---|
-| GET `/api/relationships/paths?targetContactId=` | required | target must be visible; BFS depth ≤ 2 over edges whose BOTH endpoint contacts are visible | targetContactId (empty → `{ paths: [] }`) | `{ paths: [{ via, via2?, hops (1\|2), strength, note? }] }` sorted by hops then strength (depth-2 strength = min of both edges), deduplicated, max 10 |
+| Method & Path | Behavior |
+|---|---|
+| GET `/api/relationships/paths?targetContactId=` | BFS depth ≤ 2 over edges whose BOTH endpoints are visible; `{ paths: [{ via, via2?, hops, strength, note? }] }` sorted hops→strength, max 10 |
 
 ## Search
 
-| Method & Path | Auth | Visibility | Body / Query | Response / Behavior |
-|---|---|---|---|---|
-| GET `/api/search?q=` | required | identical visibility per entity: contacts/opportunities via `canSee`; companies owner/SHARED; deals owner/participant; tasks assignee/creator; inbox owner | q (empty → all arrays empty) | `{ contacts[≤8], companies[≤5], opportunities[≤8], deals[≤5], tasks[≤5], inbox[≤5] }` with substring matching per entity |
+| Method & Path | Behavior |
+|---|---|
+| GET `/api/search?q=` | permission-aware per entity: contacts/opportunities (`canSee`), companies, deals (owner/participant), tasks (assignee/creator), inbox (owner); grouped results `{ contacts[≤8], companies[≤5], opportunities[≤8], deals[≤5], tasks[≤5], inbox[≤5] }` |
 
 ## Dashboard
 
-| Method & Path | Auth | Visibility | Body | Response / Behavior |
-|---|---|---|---|---|
-| GET `/api/dashboard` | required | personalized: opportunities via `canSee`, tasks by assignee, inbox by owner, deals owner/participant | — | `{ counts: { openOpportunities, pendingFollowUps, newInbox, activeDeals, suggestedMatches }, priorityOpportunities (top 5 by priority), tasks: { overdue, dueSoon, upcoming }, recentCaptures[≤5], activeDeals, commissionSummary: { items (myEarnedCents per deal), totalCents, currency }, suggestedMatches[≤3] }` |
+| Method & Path | Behavior |
+|---|---|
+| GET `/api/dashboard` | personalized: `{ counts: { openOpportunities, pendingFollowUps, newInbox, activeDeals, suggestedMatches }, priorityOpportunities (top 8), tasks: { overdue, dueSoon, upcoming (deduplicated) }, recentCaptures (latest 5, any status), activeDeals, commissionSummary (currency-grouped), suggestedMatches (take 10 — full queue rendered by Command Center) }` |
 
 ## Audit
 
-| Method & Path | Auth | Visibility | Body | Response / Behavior |
-|---|---|---|---|---|
-| GET `/api/audit` | required | shared trail (both partners) | — | `{ entries }` last 50, newest first, incl. user |
+| Method & Path | Behavior |
+|---|---|
+| GET `/api/audit` | shared trail, last 50, newest first; meta redacted |
 
 ## Nexora AI
 
-| Method & Path | Auth | Visibility | Body | Response / Behavior |
-|---|---|---|---|---|
-| POST `/api/ai` | required | **context built ONLY from accessible records** (contacts/opportunities via `canSee`, deals owner/participant, open tasks by assignee) | `{ message (required), history?: [{ role: user\|assistant, content }] }` (last 6 turns kept) | `{ answer }` — model prompt enforces: use only provided data; facts vs assumptions; never invent; declare restricted access for invisible data; no autonomous financial approvals; reply in the user's language (EN/AR). Audits `ai.query` |
-
-### Errors
-
-| Status | Meaning |
+| Method & Path | Behavior |
 |---|---|
-| 400 | Missing/invalid fields, invalid enum values, invalid money |
-| 401 | No/unknown session cookie |
-| 403 | Authenticated but not allowed (owner-only or assignee-only violations) |
-| 404 | Record absent OR invisible to the caller (no existence disclosure) |
-| 409 | Conflict: deal has financial history; EARNED without agreement |
-| 422 | Semantically impossible: no relationship edge for introduction |
-| 500 | Unhandled server error (details logged, not leaked) |
+| POST `/api/ai` | context built **only from accessible records**; `{ message, history?, stream? }` (server keeps last 6 turns). `stream: true` → `text/plain` token deltas (client renders incrementally); else `{ answer }`. Prompt enforces: provided data only, facts vs assumptions, declare restricted access, no autonomous approvals, answer in the user's language. Audits `ai.query` |
+
+## Connections (Channels)
+
+| Method & Path | Auth | Behavior |
+|---|---|---|
+| GET `/api/connections` | session | owner's connections + sources, `serviceOnline` (honest liveness), `stats: { connections, watchedSources, ingested24h, pipeline: { pending, working } }` |
+| POST `/api/connections` | session | `{ provider: WHATSAPP \| TELEGRAM_BOT, token? }` → LINKING + asks the connector service to start (QR / bot validation) |
+| PATCH `/api/connections/[id]` | session (owner) | `{ phone }` → WhatsApp pairing-code flow |
+| DELETE `/api/connections/[id]?wipe=true` | session (owner) | disconnect; `wipe=true` also deletes on-disk WhatsApp session files |
+| GET `/api/connections/[id]/qr` | session (owner) | live link state (QR data URL, expiry, pairing code); mirrors service status into the row |
+| GET `/api/connections/[id]/sources?sync=1` | session (owner) | watched chats/groups; `sync=1` re-discovers from the service first |
+| PATCH `/api/connections/[id]/sources` | session (owner) | `{ sourceId, enabled?, mode? (ALL\|MENTIONS\|SUMMARY) }`; nudges the service |
+| POST `/api/connections/events` | **internal token** | service→NEXORA callbacks (`status` / `sources` / `source-message`); unknown connectionId → **410 Gone** (service drops the runtime) |
+| GET `/api/connections/watched?connectionId=` | **internal token** | owner identity + ingestion token + enabled sources for the service; unknown id → 410 |
+
+## Integrations
+
+| Method & Path | Auth | Behavior |
+|---|---|---|
+| POST `/api/integrations/webhook?token=nxt_…` | per-partner token (query or `Authorization: Bearer`) | universal ingestion: `{ content (required), channel?, senderName?, senderInfo?, subject?, originalRef?, receivedAt? }` → CAPTURE → EXTRACT → EVIDENCE pipeline; idempotent on `originalRef` → `{ item, deduplicated: true }` |
+| GET `/api/integrations/token` | session | lazily provisions + returns the personal ingestion token (`nxt_…`) |
+| POST `/api/integrations/token` | session | rotates (old token stops working immediately); audits `integrations.token.rotate` |
+
+## Mission Control (opt-in dev tooling)
+
+| Method & Path | Behavior |
+|---|---|
+| GET `/api/mission-control/overview` | widget payload: product, dimensions, blockers, gates, next action, activity, drift |
+| GET `/api/mission-control/detail` | full roadmap (areas → milestones → tasks/evidence/history), gates, blockers |
+| POST `/api/mission-control/verify` | run probes `{ probeKeys? }` (validated; unknown/empty → 400); applies regressions/promotions |
+| POST `/api/mission-control/reconcile` | fingerprint + audit-drift reconciliation (idempotent) |
+| PATCH `/api/mission-control/blockers/[id]` | `{ status: OPEN\|IN_PROGRESS\|RESOLVED\|WAIVED, note? }`; history + activity recorded |
+| POST `/api/mission-control/gates/[id]/approve` | human release approval only; 409 while mandatory gates unmet or already approved |
