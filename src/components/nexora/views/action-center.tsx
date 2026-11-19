@@ -7,7 +7,7 @@ import { api, type TaskRow } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { DURATIONS_S, EASINGS, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
-import { PriorityBadge, LoadingRows, ErrorState, EmptyState, Segmented, ViewHeader, priorityLabels, DueChip } from "../shared";
+import { PriorityBadge, LoadingRows, ErrorState, EmptyState, Segmented, ViewHeader, PageContainer, priorityLabels, DueChip, relativeTime } from "../shared";
 import { ProgressRing, CountUp, Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,7 +67,7 @@ function TaskCheckbox({ checked, onToggle, label }: { checked: boolean; onToggle
       aria-label={label}
       onClick={onToggle}
       className={cn(
-        "press relative grid size-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+        "press relative grid size-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
         checked
           ? "border-emerald-600 bg-emerald-600 text-white"
           : "border-border bg-background hover:border-muted-foreground/60"
@@ -233,7 +233,7 @@ export function ActionCenterView() {
   ].filter((s) => s.count > 0);
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
+    <PageContainer>
       <ViewHeader
         eyebrow={lt(L.headerEyebrow, lang)}
         title={t("actionCenter")}
@@ -247,7 +247,7 @@ export function ActionCenterView() {
 
       {/* Completion ratio + due-time rhythm — computed from the loaded task list only */}
       {!loading && !error && all.length > 0 && (
-        <div className="mt-4 rounded-xl border border-border bg-card p-4">
+        <div className="mt-6 rounded-xl border border-border bg-card p-4">
           <div className="flex items-center gap-4">
             <ProgressRing
               value={ratio}
@@ -268,7 +268,7 @@ export function ActionCenterView() {
           </div>
 
           {openAll.length > 0 && (
-            <div className="mt-3.5 border-t border-border/70 pt-3">
+            <div className="mt-3.5 border-t border-border pt-3">
               <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{lt(L.rhythmLabel, lang)}</p>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label={lt(L.rhythmAria, lang)}>
                 <div className="flex h-full">
@@ -311,20 +311,20 @@ export function ActionCenterView() {
         </div>
       )}
 
-      <div className="mt-4 flex items-center gap-2 flex-wrap">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <Segmented
           value={filter}
           onChange={(v) => setFilter(v)}
           ariaLabel={lt(L.filterLabel, lang)}
           options={[
-            { value: "ALL", label: t("all"), icon: ListChecks },
-            { value: "OPEN", label: t("openStatus"), icon: CircleDashed },
-            { value: "DONE", label: t("doneStatus"), icon: CheckCircle2 },
+            { value: "ALL", label: t("all"), icon: ListChecks, count: all.length || undefined },
+            { value: "OPEN", label: t("openStatus"), icon: CircleDashed, count: openAll.length || undefined },
+            { value: "DONE", label: t("doneStatus"), icon: CheckCircle2, count: doneAll || undefined },
           ]}
         />
       </div>
 
-      <div className="mt-5 space-y-6">
+      <div className="mt-6 space-y-6">
         {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} title={t("errorTitle")} />}
         {loading && <LoadingRows rows={5} />}
 
@@ -362,16 +362,16 @@ export function ActionCenterView() {
           </DialogHeader>
           <div className="space-y-3.5">
             <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("name")}</Label>
+              <Label className="text-[12.5px]">{t("name")}</Label>
               <Input value={title} onChange={(e) => setTitle(e.target.value)} className="h-9 text-[13px]" placeholder={t("taskTitlePlaceholder")} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-[12px]">{t("due")}</Label>
+                <Label className="text-[12.5px]">{t("due")}</Label>
                 <Input type="date" value={dueAt} onChange={(e) => setDueAt(e.target.value)} className="tnum h-9 text-[13px]" />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[12px]">{t("priority")}</Label>
+                <Label className="text-[12.5px]">{t("priority")}</Label>
                 <Select value={priority} onValueChange={setPriority}>
                   <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -389,7 +389,7 @@ export function ActionCenterView() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageContainer>
   );
 }
 
@@ -433,28 +433,11 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted }: {
         {tasks.map((tk) => {
           const isDone = tk.status === "DONE";
           const related = tk.relatedType ? RELATED_LABELS[tk.relatedType]?.[lang] ?? tk.relatedType : null;
+          // Event time for the row: completion stamp once done, creation stamp while open.
+          const ts = isDone ? tk.completedAt ?? tk.createdAt : tk.createdAt;
           return (
             <StaggerItem key={tk.id} as="li">
-              <div
-                className={cn(
-                  "group/row relative flex items-center gap-3 px-3 py-2.5 transition-colors duration-200 hover:bg-muted/50",
-                  muted && "bg-muted/25"
-                )}
-              >
-                {/* due-time spine — the group's rhythm color on the inline start */}
-                {!muted && (
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "absolute inset-y-2.5 start-0 w-[2px] rounded-e-full transition-opacity duration-200",
-                      tone === "destructive"
-                        ? "bg-destructive/60 group-hover/row:bg-destructive"
-                        : tone === "warn"
-                          ? "bg-amber-500/60 group-hover/row:bg-amber-500"
-                          : "bg-border group-hover/row:bg-muted-foreground/40"
-                    )}
-                  />
-                )}
+              <div className="group/row flex items-center gap-3 px-3 py-2.5 transition-colors duration-200 hover:bg-accent/50">
                 <TaskCheckbox checked={isDone} onToggle={() => onToggle(tk)} label={tk.title} />
                 <p
                   dir="auto"
@@ -492,7 +475,7 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted }: {
                   <DeleteButton onDelete={() => onDelete(tk)} taskTitle={tk.title} lang={lang} />
                 </span>
                 {related && (
-                  <span className="hidden shrink-0 items-center gap-1 rounded-full border border-border bg-background/60 px-2 py-0.5 text-[10.5px] text-muted-foreground sm:inline-flex">
+                  <span className="hidden shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10.5px] text-muted-foreground sm:inline-flex">
                     <Link2 className="h-3 w-3 shrink-0" aria-hidden />
                     {related}
                   </span>
@@ -500,6 +483,12 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted }: {
                 {/* Completed rows drop priority/due metadata — history stays quiet. */}
                 {!isDone && <PriorityBadge priority={tk.priority} />}
                 {!isDone && tk.dueAt && <DueChip iso={tk.dueAt} lang={lang} />}
+                <time
+                  dateTime={ts}
+                  className="tnum hidden shrink-0 text-[10.5px] text-muted-foreground sm:block"
+                >
+                  {relativeTime(ts, lang)}
+                </time>
               </div>
             </StaggerItem>
           );

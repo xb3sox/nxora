@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import {
   StatusBadge, PriorityBadge, LoadingRows, ErrorState, SectionTitle, ScoreRing, Money, EmptyState, UserAvatar,
-  InlineSpinner, ViewHeader, channelSpec, ChannelTile, relativeTime, DueChip, StatTile,
+  InlineSpinner, ViewHeader, PageContainer, channelSpec, ChannelTile, relativeTime, DueChip, StatTile,
 } from "../shared";
 import { Stagger, StaggerItem, CountUp } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
@@ -95,7 +95,11 @@ export function CommandCenterView() {
   }).format(new Date());
 
   if (error) {
-    return <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6"><ErrorState message={error} onRetry={() => load()} retryLabel={t("retry")} /></div>;
+    return (
+      <PageContainer>
+        <ErrorState message={error} onRetry={() => load()} retryLabel={t("retry")} />
+      </PageContainer>
+    );
   }
 
   /* KPI band — the day's pulse, one number per business question. */
@@ -114,7 +118,7 @@ export function CommandCenterView() {
   const matchCount = data?.suggestedMatches.length ?? 0;
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-6">
+    <PageContainer className="space-y-6">
       <ViewHeader
         eyebrow={dateLine}
         title={`${greeting}${firstName ? (lang === "ar" ? `، ${firstName}` : `, ${firstName}`) : ""}`}
@@ -163,7 +167,7 @@ export function CommandCenterView() {
         </div>
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid gap-3 lg:grid-cols-3">
         {/* Priority pipeline */}
         <section className="min-w-0 rounded-xl border border-border bg-card p-4 md:p-5 lg:col-span-2" aria-label={t("priorityOpportunities")}>
           <SectionTitle
@@ -211,7 +215,7 @@ export function CommandCenterView() {
         </section>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid gap-3 lg:grid-cols-3">
         {/* Recent captures — each row opens the actual capture */}
         <section className="min-w-0 rounded-xl border border-border bg-card p-4 md:p-5 lg:col-span-2" aria-label={t("recentCaptures")}>
           <SectionTitle
@@ -263,9 +267,9 @@ export function CommandCenterView() {
                 <button
                   key={c.dealId}
                   onClick={() => openRecord("deal", c.dealId)}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px] transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
-                  <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", c.status === "SETTLED" || c.status === "WON" ? "bg-emerald-600" : "bg-primary")} />
+                  <StatusBadge status={c.status} />
                   <span className="min-w-0 flex-1 truncate text-start">{c.title}</span>
                   <span className="tnum ms-2 shrink-0 font-medium"><Money cents={c.myEarnedCents} currency={c.currency} /></span>
                 </button>
@@ -295,7 +299,7 @@ export function CommandCenterView() {
           </Stagger>
         </section>
       )}
-    </div>
+    </PageContainer>
   );
 }
 
@@ -341,7 +345,7 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
   const missingReasons = match.reasons.filter((r) => !r.matched);
 
   return (
-    <article className="animate-fade-in rounded-xl border border-border bg-background/40 p-3.5 transition-colors hover:border-border/80">
+    <article className="animate-fade-in rounded-xl border border-border bg-card p-3.5">
       <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
         <ScoreRing score={match.score} size={46} />
         <div className="min-w-0 flex-1">
@@ -518,7 +522,7 @@ function PriorityRow({
   return (
     <button
       onClick={onOpen}
-      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 p-3 text-start transition-colors hover:border-border/80 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
@@ -552,7 +556,7 @@ function CaptureRow({ capture, lang, onOpen }: { capture: InboxRow; lang: Lang; 
   return (
     <button
       onClick={onOpen}
-      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 p-3 text-start transition-colors hover:border-border/80 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <ChannelTile channel={capture.channel} size={34} />
       <div className="min-w-0 flex-1">
@@ -575,7 +579,7 @@ function DealCard({ deal, lang, onOpen }: { deal: DealRow; lang: Lang; onOpen: (
   return (
     <button
       onClick={onOpen}
-      className="press group flex w-full flex-col gap-2 rounded-xl border border-border bg-background/40 p-3.5 text-start transition-colors hover:border-border/80 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="press group flex w-full flex-col gap-2 rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <div className="flex items-center justify-between gap-2">
         <span dir="auto" className="min-w-0 truncate text-[13.5px] font-medium text-foreground">{deal.title}</span>

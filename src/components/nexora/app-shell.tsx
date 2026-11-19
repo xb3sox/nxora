@@ -265,7 +265,9 @@ function MainColumn({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <TopBar />
       <MobileNav />
-      <main className="app-scroll min-h-0 min-w-0 flex-1 overflow-y-auto pb-24 md:pb-20" aria-label={current?.label[lang] ?? t("commandCenter")}>
+      {/* pb-6 breathing room only — the mobile nav is an in-flow top pill bar
+          (not a bottom bar), and every view already pads itself p-4 md:p-6. */}
+      <main className="app-scroll min-h-0 min-w-0 flex-1 overflow-y-auto pb-6" aria-label={current?.label[lang] ?? t("commandCenter")}>
         {/* The chat view fills the viewport height; other views scroll naturally. */}
         <PageFade viewKey={view} className={view === "ai" ? "h-full min-h-0" : undefined}>
           {children}
@@ -387,12 +389,19 @@ function TopBar() {
 
       <button
         onClick={() => setCmdk(true)}
-        className="group hidden h-9 min-w-0 items-center gap-2 rounded-lg border border-border bg-background/60 px-3 text-[12.5px] text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:flex sm:max-w-[260px] sm:flex-1"
+        className="group hidden h-9 min-w-0 items-center gap-2 rounded-md border border-border bg-background/60 px-3 text-[12.5px] text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:flex sm:max-w-[260px] sm:flex-1"
         aria-label={t("search")}
       >
-        <Search className="h-3.5 w-3.5" aria-hidden />
-        <span className="truncate">{t("searchPlaceholder")}</span>
-        <kbd className="ms-auto shrink-0 whitespace-nowrap rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium font-tnum" dir="ltr">{isApple ? "⌘K" : "Ctrl K"}</kbd>
+        <Search className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1 truncate">{t("searchPlaceholder")}</span>
+        {/* Latin keyboard hint is an LTR island; hidden below lg so squeezed
+            widths never wrap or clip it (placeholder absorbs the space instead). */}
+        <kbd
+          dir="ltr"
+          className="ms-auto hidden shrink-0 items-center whitespace-nowrap rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium tnum lg:inline-flex"
+        >
+          {isApple ? "⌘K" : "Ctrl K"}
+        </kbd>
       </button>
       <Button variant="ghost" size="icon" className="h-9 w-9 sm:hidden" onClick={() => setCmdk(true)} aria-label={t("search")}>
         <Search className="h-4 w-4" />
@@ -415,7 +424,7 @@ function TopBar() {
             {notifications.length > 0 && (
               <span
                 aria-hidden
-                className="absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9.5px] font-semibold text-primary-foreground tnum"
+                className="absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-background bg-primary px-1 text-[9.5px] font-semibold text-primary-foreground tnum"
               >
                 {notifications.length > 9 ? "9+" : notifications.length}
               </span>
@@ -618,7 +627,7 @@ function SignInGate() {
                     className={cn(
                       "group flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-start transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60",
                       done
-                        ? "border-emerald-600/50 bg-emerald-50 dark:bg-emerald-500/10"
+                        ? "border-primary/50 bg-primary/10"
                         : "border-border bg-card hover:bg-accent disabled:hover:bg-card"
                     )}
                   >
@@ -635,7 +644,7 @@ function SignInGate() {
                         className="grid place-items-center"
                         aria-hidden
                       >
-                        <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                        <CheckCircle2 className="h-5 w-5 text-primary" />
                       </motion.span>
                     ) : busy ? (
                       <InlineSpinner className="text-muted-foreground motion-reduce:animate-none" />
@@ -944,24 +953,24 @@ function QuickCaptureDialog() {
   );
 }
 
-/* ================= Sticky footer — wordmark, version chip, partner note ================= */
+/* ================= Sticky footer — brand lockup + tagline ================= */
 
 function StickyFooter() {
   const { lang } = useNexora();
-  const builtFor: { en: string; ar: string } = { en: "Built for two partners", ar: "مبني لشريكين" };
   const tagline: { en: string; ar: string } = { en: "Connections. Intelligence. Opportunity.", ar: "الاتصال الذي يصنع الفرص" };
   return (
     <footer className="mt-auto shrink-0 border-t border-border/80 bg-card/60">
       <div className="flex h-10 items-center justify-between gap-4 px-4 pb-[env(safe-area-inset-bottom)] md:px-6">
-        <div className="flex min-w-0 items-center gap-2">
+        {/* Latin brand lockup — one LTR island so NEXORA + v1.0 always read
+            left-to-right as a unit, never reordered by RTL bidi. */}
+        <span dir="ltr" className="flex shrink-0 items-center gap-2">
           <NexoraMark className="h-4 w-4 shrink-0" />
           <span className="text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">NEXORA</span>
           <span className="rounded-full border border-border bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground tnum">
             v1.0
           </span>
-          <span className="hidden text-[11px] text-muted-foreground/70 sm:inline">{builtFor[lang]}</span>
-        </div>
-        <p className="truncate text-[11px] text-muted-foreground/60">{tagline[lang]}</p>
+        </span>
+        <p className="min-w-0 truncate text-[11px] text-muted-foreground/60">{tagline[lang]}</p>
       </div>
     </footer>
   );

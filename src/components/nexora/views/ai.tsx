@@ -4,7 +4,7 @@ import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { UserAvatar, ViewHeader } from "../shared";
+import { PageContainer, UserAvatar, ViewHeader } from "../shared";
 import { Shimmer, Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -187,7 +187,7 @@ function AiTile({ pulsing }: { pulsing?: boolean }) {
   return (
     <span
       className={cn(
-        "relative grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground ring-1 ring-inset ring-border",
+        "relative grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground",
         pulsing && "motion-safe:animate-pulse"
       )}
       aria-hidden
@@ -226,7 +226,7 @@ function CopyTurnButton({ value, lang }: { value: string; lang: "en" | "ar" }) {
       onClick={copy}
       aria-label={copied ? lt(L.copied, lang) : lt(L.copyAnswer, lang)}
       title={copied ? lt(L.copied, lang) : lt(L.copyAnswer, lang)}
-      className="press grid size-7 shrink-0 place-items-center self-end rounded-md text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+      className="press grid size-7 shrink-0 place-items-center self-end rounded-md text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       {copied ? (
         <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden />
@@ -262,7 +262,11 @@ export function AiView() {
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const abortRef = React.useRef<AbortController | null>(null);
 
+  // Pin the transcript to the newest turn — but only once there is one: an
+  // empty session must keep its centered onboarding at the top, not render
+  // bottom-scrolled with the intro pushed out of view.
   React.useEffect(() => {
+    if (history.length === 0) return;
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [history, busy]);
 
@@ -353,35 +357,54 @@ export function AiView() {
   ];
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col p-4 md:p-6">
+    <PageContainer className="flex h-full min-h-0 flex-col">
       <ViewHeader
         eyebrow={lt(L.heroEyebrow, lang)}
         title={t("nexoraAI")}
         sub={t("aiDisclaimer")}
         status={
-          <span
-            role="status"
-            aria-live="polite"
-            className="hidden shrink-0 items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[10.5px] font-medium text-muted-foreground sm:inline-flex"
-          >
-            <span aria-hidden className={cn("size-1.5 rounded-full", busy ? "bg-amber-500 motion-safe:animate-pulse" : "bg-emerald-600")} />
-            {busy ? lt(L.thinking, lang) : lt(L.standingBy, lang)}
-          </span>
+          /* Live session chip — only when there is something to show it over:
+             a streaming response or a non-empty transcript. Never paint a
+             status chip on top of the empty state. */
+          busy || history.length > 0 ? (
+            <span
+              role="status"
+              aria-live="polite"
+              className="hidden shrink-0 items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[10.5px] font-medium text-muted-foreground sm:inline-flex"
+            >
+              <span aria-hidden className={cn("size-1.5 rounded-full", busy ? "bg-amber-500 motion-safe:animate-pulse" : "bg-emerald-600")} />
+              {busy ? lt(L.thinking, lang) : lt(L.standingBy, lang)}
+            </span>
+          ) : undefined
         }
       />
 
-      <div className="relative mt-3 min-h-0 flex-1">
-        <div
-          className="nexora-scroll h-full min-h-0 flex-1 overflow-y-auto rounded-xl border border-border bg-card p-4 md:p-5"
-          ref={scrollRef}
-        >
-          {history.length === 0 && (
-          /* Quiet onboarding card — vertically centered in the transcript area */
-          <div className="flex h-full items-center justify-center">
-            <div className="w-full max-w-2xl">
+      {/* Transcript — the only scrollable surface on this view. The scrollbar
+          auto-hides: in RTL a classic scrollbar sits between the panel's
+          inline-start border and its padding, and its themed thumb/track read
+          as a stray light band glued to the panel edge. Geometry (thin, always
+          reserved) stays constant so nothing shifts — only the color toggles.
+          Modern engines take the inline scrollbar-color driven by --nx-tsb;
+          legacy WebKit engines take the pseudo-element overrides. */}
+      <div
+        ref={scrollRef}
+        style={{ scrollbarColor: "var(--nx-tsb, transparent) transparent" }}
+        className={cn(
+          "nexora-scroll mt-3 min-h-0 flex-1 overflow-y-auto rounded-xl border border-border bg-card p-4 md:p-5",
+          "flex flex-col [--nx-tsb:transparent] hover:[--nx-tsb:var(--border)] focus-within:[--nx-tsb:var(--border)]",
+          "[&::-webkit-scrollbar-thumb]:bg-transparent! hover:[&::-webkit-scrollbar-thumb]:bg-border! focus-within:[&::-webkit-scrollbar-thumb]:bg-border!",
+        )}
+      >
+        {history.length === 0 && (
+          /* Quiet onboarding card — fills the panel and centers so whitespace
+             distributes evenly; when the panel is shorter than the content the
+             wrapper simply grows and scrolls (h-full centering would clip the
+             unreachable top edge instead). */
+          <div className="flex flex-1 flex-col items-center justify-center">
+            <div className="mx-auto w-full max-w-3xl">
               <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{lt(L.capabilities, lang)}</p>
               <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">{lt(L.askLine, lang)}</p>
-              <Stagger as="ul" className="mt-4 grid gap-2 sm:grid-cols-3">
+              <Stagger as="ul" className="mt-4 grid gap-3 sm:grid-cols-3">
                 {CAPABILITIES.map((cap) => {
                   const Icon = cap.icon;
                   return (
@@ -391,9 +414,9 @@ export function AiView() {
                         type="button"
                         onClick={() => setInput(t(cap.example))}
                         title={t(cap.example)}
-                        className="group h-full w-full rounded-xl border border-border bg-muted/40 p-3.5 text-start transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                        className="h-full w-full rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                       >
-                        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-background text-muted-foreground ring-1 ring-inset ring-border" aria-hidden>
+                        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
                           <Icon className="h-3.5 w-3.5" />
                         </span>
                         <p className="mt-2.5 text-[12.5px] font-medium">{lt(cap.title, lang)}</p>
@@ -403,13 +426,13 @@ export function AiView() {
                   );
                 })}
               </Stagger>
-              <div className="mt-4 flex flex-wrap justify-center gap-1.5">
+              <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {suggestions.map((s) => (
                   <button
                     key={s.key}
                     type="button"
                     onClick={() => setInput(t(s.key))}
-                    className="press rounded-full border border-border bg-background/60 px-3 py-1.5 text-[12px] text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                    className="press rounded-full border border-border bg-card px-3.5 py-2 text-[12px] text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                   >
                     {t(s.key)}
                   </button>
@@ -420,7 +443,7 @@ export function AiView() {
         )}
 
         {history.length > 0 && (
-          <div className="space-y-4">
+          <div className="mx-auto w-full max-w-3xl space-y-4">
             {history.map((turn, i) => {
               /* Failed requests render as a destructive error box — never as an assistant reply */
               if (turn.isError) {
@@ -457,7 +480,10 @@ export function AiView() {
               return (
                 <div
                   key={i}
-                  className={`flex gap-2.5 motion-safe:animate-fade-in-up ${turn.role === "user" ? "justify-end" : "justify-start"}`}
+                  className={cn(
+                    "flex gap-2.5 motion-safe:animate-fade-in-up",
+                    turn.role === "user" ? "justify-end" : "justify-start",
+                  )}
                 >
                   {turn.role === "assistant" && <AiTile />}
                   <div
@@ -465,7 +491,7 @@ export function AiView() {
                       "max-w-[78%] rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed break-words",
                       turn.role === "user"
                         ? "rounded-ee-sm bg-primary text-primary-foreground"
-                        : " rounded-es-sm bg-card text-foreground ring-1 ring-inset ring-border"
+                        : "rounded-es-sm border border-border bg-card text-foreground",
                     )}
                     dir="auto"
                   >
@@ -480,27 +506,27 @@ export function AiView() {
         )}
 
         {busy && (
-          <div className="mt-4 flex gap-2.5" role="status" aria-live="polite">
-            <AiTile pulsing />
-            <div className=" rounded-2xl rounded-es-sm border border-border bg-card px-3.5 py-3">
-              <TypingDots />
-              {/* streaming preview — shimmer lines before the answer lands */}
-              <div className="mt-1.5 space-y-2" aria-hidden>
-                <Shimmer className="h-2.5 w-44 rounded-full" />
-                <Shimmer className="h-2.5 w-28 rounded-full" />
+          <div className="mx-auto mt-4 w-full max-w-3xl" role="status" aria-live="polite">
+            <div className="flex gap-2.5">
+              <AiTile pulsing />
+              <div className="rounded-2xl rounded-es-sm border border-border bg-card px-3.5 py-3">
+                <TypingDots />
+                {/* streaming preview — shimmer lines before the answer lands */}
+                <div className="mt-1.5 space-y-2" aria-hidden>
+                  <Shimmer className="h-2.5 w-44 rounded-full" />
+                  <Shimmer className="h-2.5 w-28 rounded-full" />
+                </div>
               </div>
             </div>
           </div>
         )}
-        </div>
-
       </div>
 
       {/* Composer — quiet prompt surface, Enter-to-send preserved */}
       <div
         className={cn(
-          "mt-3 rounded-xl border border-border bg-card p-2.5 transition-all duration-200",
-          "focus-within:border-muted-foreground/40"
+          "mt-3 shrink-0 rounded-xl border border-border bg-card p-2.5 transition-colors duration-200",
+          "focus-within:border-muted-foreground/40",
         )}
       >
         <div className="flex items-end gap-2">
@@ -532,14 +558,17 @@ export function AiView() {
         <p className="flex items-center gap-1.5 px-2 pb-1 text-[10.5px] text-muted-foreground">
           <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden />
           {t("aiFootnote")}
-          <span dir="ltr" className="ms-auto hidden shrink-0 items-center gap-1.5 opacity-70 sm:flex">
-            <kbd className="rounded border border-border bg-muted px-1 py-px text-[9.5px] font-medium">Enter</kbd>
+          {/* Keyboard hints — every Latin token lives inside its own dir="ltr"
+              kbd so it never interleaves with the Arabic phrases under bidi. */}
+          <span className="ms-auto hidden shrink-0 items-center gap-1.5 opacity-70 sm:flex">
+            <kbd dir="ltr" className="rounded border border-border bg-muted px-1 py-px text-[9.5px] font-medium">Enter ↵</kbd>
             <span>{lt(L.enterToSend, lang)}</span>
-            <kbd className="rounded border border-border bg-muted px-1 py-px text-[9.5px] font-medium">Shift + Enter</kbd>
+            <span aria-hidden>·</span>
+            <kbd dir="ltr" className="rounded border border-border bg-muted px-1 py-px text-[9.5px] font-medium">Shift + Enter ↵</kbd>
             <span>{lt(L.newLine, lang)}</span>
           </span>
         </p>
       </div>
-    </div>
+    </PageContainer>
   );
 }

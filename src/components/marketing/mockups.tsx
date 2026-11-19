@@ -184,7 +184,7 @@ export function StatTile({
         {icon}
         <span className="text-[10px] font-medium">{label}</span>
       </span>
-      <span className="font-tnum text-xl font-semibold text-foreground">
+      <span className="tnum text-xl font-semibold text-foreground">
         {value}
       </span>
     </div>

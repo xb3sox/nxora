@@ -19,6 +19,7 @@ import {
   ViewHeader,
   Segmented,
   LoadingCards,
+  PageContainer,
   FormSection,
   hueFromString,
   statusLabels,
@@ -137,7 +138,7 @@ function MoneyHero({
       value={cents}
       locale={lang === "ar" ? "ar-SA" : "en-US"}
       format={(n) => formatMoney(Math.round(n), currency, lang === "ar" ? "ar" : "en")}
-      className={`font-mono font-semibold tracking-tight text-foreground ${className}`}
+      className={`tnum font-mono font-semibold tracking-tight text-foreground ${className}`}
     />
   );
 }
@@ -287,7 +288,7 @@ export function OpportunitiesView() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
+    <PageContainer>
       <ViewHeader
         eyebrow={EYEBROW[lang]}
         title={t("opportunities")}
@@ -299,45 +300,50 @@ export function OpportunitiesView() {
         }
       />
 
-      {/* Toolbar */}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t("search")}
-            aria-label={t("search")}
-            className="h-9 pe-8 ps-9 text-[13px] focus-visible:border-primary/45 focus-visible:ring-primary/20"
-          />
-          {q && (
-            <button
-              onClick={() => setQ("")}
-              className="press absolute end-2 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-              aria-label={CLEAR_SEARCH_ARIA[lang]}
-            >
-              <X className="size-3" aria-hidden />
-            </button>
-          )}
+      {/* Toolbar — the standard row: filters at the inline start, sort control
+          at the inline end. Everything wraps on narrow screens; nothing forces
+          the page wide. */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <div className="relative min-w-[200px] flex-1">
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={t("search")}
+              aria-label={t("search")}
+              className="h-9 pe-8 ps-9 text-[13px] focus-visible:border-primary/45 focus-visible:ring-primary/20"
+            />
+            {q && (
+              <button
+                onClick={() => setQ("")}
+                className="press absolute end-2 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                aria-label={CLEAR_SEARCH_ARIA[lang]}
+              >
+                <X className="size-3" aria-hidden />
+              </button>
+            )}
+          </div>
+          <Select value={statusF} onValueChange={setStatusF}>
+            <SelectTrigger className="h-9 w-[130px] shrink-0 text-[12.5px]" aria-label={t("status")}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">{t("allStatuses")}</SelectItem>
+              {STATUSES.map((s) => <SelectItem key={s} value={s}>{statusLabels[s]?.[lang] ?? s}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={catF} onValueChange={setCatF}>
+            <SelectTrigger className="h-9 w-[140px] shrink-0 text-[12.5px]" aria-label={t("category")}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">{t("allCategories")}</SelectItem>
+              {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{t(c.toLowerCase() as never)}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </div>
-        <Select value={statusF} onValueChange={setStatusF}>
-          <SelectTrigger className="h-9 w-[130px] text-[12.5px]" aria-label={t("status")}><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">{t("allStatuses")}</SelectItem>
-            {STATUSES.map((s) => <SelectItem key={s} value={s}>{statusLabels[s]?.[lang] ?? s}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Select value={catF} onValueChange={setCatF}>
-          <SelectTrigger className="h-9 w-[140px] text-[12.5px]" aria-label={t("category")}><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">{t("allCategories")}</SelectItem>
-            {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{t(c.toLowerCase() as never)}</SelectItem>)}
-          </SelectContent>
-        </Select>
         <Segmented
           value={sort}
           onChange={setSort}
           ariaLabel={SORT_ARIA[lang]}
+          className="ms-auto shrink-0"
           options={[
             { value: "RECENT", label: SORT_RECENT[lang], icon: History },
             { value: "BUDGET", label: SORT_BUDGET[lang], icon: Banknote },
@@ -346,9 +352,13 @@ export function OpportunitiesView() {
         />
       </div>
 
+      {/* Results section — pulse line + grid, one rhythm (mt-6 after the
+          toolbar, space-y-3 inside). Bottom breathing room comes from the
+          app shell's pb — nothing here may negate it. */}
+      <div className="mt-6 space-y-3">
       {/* Pipeline pulse — count, single-currency total and a status legend, all from visible data */}
       {!loading && !error && visible.length > 0 && (
-        <Reveal y={8} className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <Reveal y={8} className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <p className="flex items-baseline gap-1.5">
             <span className="tnum text-[22px] font-semibold leading-none tracking-tight">{visible.length}</span>
             <span className="text-[12px] text-muted-foreground">
@@ -399,9 +409,9 @@ export function OpportunitiesView() {
         </Reveal>
       )}
 
-      <div className="mt-3">
+      <div>
         {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} />}
-        {loading && <LoadingCards className="grid gap-3 sm:grid-cols-2" />}
+        {loading && <LoadingCards className="grid grid-cols-1 gap-3 sm:grid-cols-2" />}
         {!loading && !error && visible.length === 0 && (
           (opps?.length ?? 0) > 0 ? (
             <EmptyState
@@ -429,56 +439,62 @@ export function OpportunitiesView() {
           )
         )}
         {!loading && !error && visible.length > 0 && (
-          <Stagger as="div" step={0.06} className="grid gap-3 sm:grid-cols-2">
+          <Stagger as="div" step={0.06} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {sorted.map((o) => (
-              <StaggerItem key={o.id} className="h-full">
+              <StaggerItem key={o.id}>
                 <button
                   onClick={() => openDetail(o)}
                   aria-label={o.title}
-                  className="group relative flex h-full w-full flex-col rounded-xl border border-border bg-card p-4 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  className="group relative flex h-full w-full min-w-0 flex-col rounded-xl border border-border bg-card p-4 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex min-w-0 items-center gap-1.5">
                     <CategoryChip category={o.category} label={t(o.category.toLowerCase() as never)} />
-                    <span className="ms-auto flex items-center gap-1.5">
+                    {/* ONE status indicator per card — StatusBadge at the
+                        top-end. Priority is a separate dimension; visibility
+                        moved to the footer so the top row stays stable. */}
+                    <span className="ms-auto flex shrink-0 items-center gap-1.5">
                       <PriorityBadge priority={o.priority} />
-                      <span className="text-[11px] text-muted-foreground/70">{t(o.visibility === "PRIVATE" ? "private" : "shared")}</span>
+                      <StatusBadge status={o.status} />
                     </span>
                   </div>
                   <h3 dir="auto" className="mt-2.5 line-clamp-2 text-[14.5px] font-semibold leading-snug tracking-tight">{o.title}</h3>
                   {o.description && (
-                    <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-muted-foreground">{o.description}</p>
+                    <p dir="auto" className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-muted-foreground">{o.description}</p>
                   )}
-                  {/* Money-forward anchor — the budget is the card's hero */}
+                  {/* Money-forward anchor — the budget is the card's hero.
+                      Baseline-aligned with the timeline label; both sides can
+                      shrink safely (min-w-0) so no value can push the grid wide. */}
                   {o.budgetCents != null && o.budgetCents > 0 && (
-                    <div className="mt-3 flex items-end justify-between gap-2">
-                      <MoneyHero cents={o.budgetCents} currency={o.currency} lang={lang} className="text-[20px]" />
+                    <div className="mt-3 flex min-w-0 items-baseline justify-between gap-3">
+                      <MoneyHero cents={o.budgetCents} currency={o.currency} lang={lang} className="shrink-0 text-[20px]" />
                       {o.timeline && (
-                        <span className="inline-flex shrink-0 items-center gap-1 pb-0.5 text-[11px] text-muted-foreground">
-                          <CalendarClock className="size-3" aria-hidden /> {o.timeline}
+                        <span className="inline-flex min-w-0 items-baseline gap-1 text-[11px] text-muted-foreground">
+                          <CalendarClock className="size-3 shrink-0 self-center" aria-hidden />
+                          <span dir="auto" className="tnum truncate">{o.timeline}</span>
                         </span>
                       )}
                     </div>
                   )}
-                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
+                  <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
                     {o.location && (
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="size-3" aria-hidden /> {o.location}
+                      <span dir="auto" className="inline-flex items-center gap-1">
+                        <MapPin className="size-3 shrink-0" aria-hidden /> {o.location}
                       </span>
                     )}
                     {o.budgetCents == null && o.timeline && (
-                      <span className="inline-flex items-center gap-1">
-                        <CalendarClock className="size-3" aria-hidden /> {o.timeline}
+                      <span dir="auto" className="inline-flex items-center gap-1">
+                        <CalendarClock className="size-3 shrink-0" aria-hidden /> {o.timeline}
                       </span>
                     )}
                     {o.contact && (
-                      <span className="inline-flex items-center gap-1">
-                        <User className="size-3" aria-hidden /> {o.contact.name}
+                      <span dir="auto" className="inline-flex items-center gap-1">
+                        <User className="size-3 shrink-0" aria-hidden /> {o.contact.name}
                       </span>
                     )}
                   </div>
                   <div className="mt-auto pt-3">
                     <div className="hairline" />
-                    <div className="mt-2.5 flex items-center gap-2">
+                    <div className="mt-2.5 flex min-w-0 items-center gap-2">
                       {o.owner && (
                         <>
                           {/* Owner + linked contact as an overlapping avatar cluster */}
@@ -486,11 +502,11 @@ export function OpportunitiesView() {
                             <UserAvatar name={o.owner.name} hue={o.owner.hue} size={22} />
                             {o.contact && <UserAvatar name={o.contact.name} hue={hueFromString(o.contact.name)} size={22} />}
                           </span>
-                          <span className="truncate text-[11.5px] text-muted-foreground">{o.owner.name}</span>
+                          <span dir="auto" className="min-w-0 truncate text-[11.5px] text-muted-foreground">{o.owner.name}</span>
                         </>
                       )}
-                      <span className="ms-auto flex items-center gap-1.5">
-                        <StatusBadge status={o.status} />
+                      <span className="ms-auto flex shrink-0 items-center gap-1.5">
+                        <span className="text-[11px] text-muted-foreground/70">{t(o.visibility === "PRIVATE" ? "private" : "shared")}</span>
                         <ArrowUpRight
                           className="size-4 shrink-0 -translate-x-0.5 translate-y-0.5 text-muted-foreground opacity-0 transition-all rtl:-scale-x-100 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-100"
                           aria-hidden
@@ -503,6 +519,7 @@ export function OpportunitiesView() {
             ))}
           </Stagger>
         )}
+      </div>
       </div>
 
       {/* Detail sheet */}
@@ -529,7 +546,7 @@ export function OpportunitiesView() {
                     <span className="text-[11px] text-muted-foreground/70">{t(selected.visibility === "PRIVATE" ? "private" : "shared")}</span>
                   </span>
                 </div>
-                <SheetTitle className="text-[17px] leading-snug tracking-tight">{selected.title}</SheetTitle>
+                <SheetTitle dir="auto" className="text-[17px] leading-snug tracking-tight">{selected.title}</SheetTitle>
                 {selected.owner && (
                   <div className="flex items-center gap-2">
                     <UserAvatar name={selected.owner.name} hue={selected.owner.hue} size={24} />
@@ -548,15 +565,15 @@ export function OpportunitiesView() {
               )}
 
               <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
-                <KV label={t("location")}>{selected.location ?? "—"}</KV>
-                <KV label={t("timeline")}>{selected.timeline ?? "—"}</KV>
-                <KV label={t("source")} className="col-span-2">{selected.source ?? "—"}</KV>
+                <KV label={t("location")}><span dir="auto">{selected.location ?? "—"}</span></KV>
+                <KV label={t("timeline")}><span dir="auto">{selected.timeline ?? "—"}</span></KV>
+                <KV label={t("source")} className="col-span-2"><span dir="auto">{selected.source ?? "—"}</span></KV>
               </div>
 
               {selected.description && (
                 <div className="mt-4">
                   <KV label={t("description")}>
-                    <p className="text-[13px] leading-relaxed text-foreground/90">{selected.description}</p>
+                    <p dir="auto" className="text-[13px] leading-relaxed text-foreground/90">{selected.description}</p>
                   </KV>
                 </div>
               )}
@@ -566,13 +583,13 @@ export function OpportunitiesView() {
               <div className="space-y-4">
                 {selected.requirements && (
                   <KV label={t("requirements")}>
-                    <p className="whitespace-pre-line text-[13px] leading-relaxed text-foreground/90">{selected.requirements}</p>
+                    <p dir="auto" className="whitespace-pre-line text-[13px] leading-relaxed text-foreground/90">{selected.requirements}</p>
                   </KV>
                 )}
                 {selected.requirements && selected.offer && <div className="hairline" />}
                 {selected.offer && (
                   <KV label={t("offer")}>
-                    <p className="whitespace-pre-line text-[13px] leading-relaxed text-foreground/90">{selected.offer}</p>
+                    <p dir="auto" className="whitespace-pre-line text-[13px] leading-relaxed text-foreground/90">{selected.offer}</p>
                   </KV>
                 )}
               </div>
@@ -632,19 +649,13 @@ export function OpportunitiesView() {
                   <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("evidenceNotes")}</p>
                   <div className="space-y-2">
                     {detail.evidence.map((ev) => (
-                      <div
-                        key={ev.id}
-                        className={cn(
-                          "rounded-xl border border-border p-3",
-                          ev.origin === "AI_EXTRACTED" ? "border-s-2 border-s-primary/50" : "border-s-2 border-s-foreground/15"
-                        )}
-                      >
+                      <div key={ev.id} className="rounded-xl border border-border p-3">
                         <div className="mb-1 flex items-center gap-1.5 flex-wrap">
                           <OriginBadge origin={ev.origin} label={ev.origin === "AI_EXTRACTED" ? t("aiExtracted") : t("userProvided")} />
                           <StatusBadge status={ev.status} />
                           {ev.confidence != null && <span className="tnum text-[10.5px] text-muted-foreground">{t("confidenceShort")} {ev.confidence}%</span>}
                         </div>
-                        <p className="text-[12.5px] leading-relaxed text-foreground/90 line-clamp-3">{ev.content.slice(0, 200)}</p>
+                        <p dir="auto" className="text-[12.5px] leading-relaxed text-foreground/90 line-clamp-3">{ev.content.slice(0, 200)}</p>
                       </div>
                     ))}
                   </div>
@@ -658,7 +669,7 @@ export function OpportunitiesView() {
                     {detail.tasks.map((tk) => (
                       <div key={tk.id} className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-[12.5px]">
                         <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                        <span className="min-w-0 flex-1 truncate">{tk.title}</span>
+                        <span dir="auto" className="min-w-0 flex-1 truncate">{tk.title}</span>
                         <StatusBadge status={tk.status} />
                       </div>
                     ))}
@@ -681,7 +692,7 @@ export function OpportunitiesView() {
           setSelected((s) => (s && s.id === o.id ? { ...s, ...o } : s));
         }}
       />
-    </div>
+    </PageContainer>
   );
 }
 

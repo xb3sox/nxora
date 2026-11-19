@@ -39,7 +39,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { EmptyState, ErrorState, InlineSpinner, LoadingCards, LoadingRows, Segmented, StatTile, StatusBadge, ViewHeader } from "../shared";
+import { EmptyState, ErrorState, InlineSpinner, LoadingCards, LoadingRows, PageContainer, Segmented, StatTile, StatusBadge, ViewHeader } from "../shared";
 import {
   ArrowRight,
   Check,
@@ -447,7 +447,7 @@ function WaLinkDialog({
             ) : (
               <div className="flex flex-col gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="wa-phone" className="text-[12px]">{t("waPhoneLabel")}</Label>
+                  <Label htmlFor="wa-phone" className="text-[12.5px]">{t("waPhoneLabel")}</Label>
                   <div className="flex gap-2">
                     <Input
                       id="wa-phone"
@@ -456,7 +456,7 @@ function WaLinkDialog({
                       placeholder={t("waPhonePlaceholder")}
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      className="font-tnum text-start"
+                      className="h-9 tnum text-start"
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && phone.replace(/\D/g, "").length >= 8 && !pairingBusy) void requestPairing();
                       }}
@@ -659,7 +659,7 @@ function TgLinkDialog({
             </ol>
 
             <div className="space-y-1.5">
-              <Label htmlFor="tg-token" className="text-[12px]">{t("tgTokenLabel")}</Label>
+              <Label htmlFor="tg-token" className="text-[12.5px]">{t("tgTokenLabel")}</Label>
               <div className="flex gap-2">
                 <div className="relative flex-1">
                   <Input
@@ -670,7 +670,7 @@ function TgLinkDialog({
                     placeholder={t("tgTokenPlaceholder")}
                     value={token}
                     onChange={(e) => setToken(e.target.value)}
-                    className="pe-10 font-mono text-[12px]"
+                    className="h-9 pe-10 font-mono text-[12px]"
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && token.trim().length > 20 && phase !== "watching") void submit();
                     }}
@@ -790,10 +790,11 @@ function SourcesCard({
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 text-[14px] font-semibold">
+            {/* Channel identity is icon-only — color is reserved for status (ChannelTile grammar). */}
             {connection.provider === "WHATSAPP" ? (
-              <MessageCircle className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden />
+              <MessageCircle className="h-4 w-4 text-muted-foreground" aria-hidden />
             ) : (
-              <Send className="h-4 w-4 text-primary" aria-hidden />
+              <Send className="h-4 w-4 text-muted-foreground" aria-hidden />
             )}
             {t("watchedTitle")}
             <span className="text-[12px] font-normal text-muted-foreground">
@@ -851,7 +852,7 @@ function SourcesCard({
               <div className="nexora-scroll max-h-96 overflow-y-auto -mx-1 px-1">
                 <ul className="divide-y divide-border">
                   {filtered.map((s) => (
-                    <li key={s.id} className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/40">
+                    <li key={s.id} className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-accent/50">
                       {/* watch-state dot — teal while the source feeds the pipeline */}
                       <span
                         aria-hidden
@@ -859,15 +860,8 @@ function SourcesCard({
                       />
                       <div className={`min-w-0 flex-1 ${s.enabled ? "" : "opacity-50"}`}>
                         <div className="flex items-center gap-2">
-                          <p className="truncate text-[13px] font-medium">{s.name}</p>
-                          <Badge
-                            variant="outline"
-                            className={`shrink-0 text-[10px] font-normal ${
- connection.provider === "WHATSAPP"
-                                ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
-                                : "border-sky-600/25 bg-sky-600/10 text-sky-700 dark:text-sky-400" // Brand exception: Telegram identity color (sky) — documented palette exception.
-                            }`}
-                          >
+                          <p dir="auto" className="truncate text-[13px] font-medium">{s.name}</p>
+                          <Badge variant="outline" className="shrink-0 border-border bg-muted text-[10.5px] font-medium text-muted-foreground">
                             {s.type === "GROUP" ? t("typeGroup") : t("typeDm")}
                           </Badge>
                         </div>
@@ -992,7 +986,7 @@ export function ConnectionsView() {
   const offlineBanner = !online && !loading;
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
+    <PageContainer>
       <ViewHeader
         eyebrow={VIEW_EYEBROW[lang]}
         title={t("channelsSection")}
@@ -1005,18 +999,18 @@ export function ConnectionsView() {
       />
 
       {serviceOffline && error && (
-        <div className="mt-4">
+        <div className="mt-6">
           <ErrorState title={t("serviceOfflineTitle")} message={t("serviceOfflineMsg")} onRetry={() => void load()} retryLabel={t("retry")} />
         </div>
       )}
       {!serviceOffline && error && (
-        <div className="mt-4">
+        <div className="mt-6">
           <ErrorState title={t("errorTitle")} message={error} onRetry={() => void load()} retryLabel={t("retry")} />
         </div>
       )}
 
       {/* Health tiles */}
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile
           label={t("statChannels")}
           value={stats ? stats.connections : "—"}
@@ -1051,22 +1045,16 @@ export function ConnectionsView() {
       </div>
 
       {/* Channels */}
-      <div className="mt-7 mb-3 flex items-center gap-2.5">
+      <div className="mt-6 mb-3 flex items-center gap-2.5">
         <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{t("channelsSection")}</h3>
         <div className="hairline flex-1" aria-hidden />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        {/* WhatsApp */}
-        <section
-          className={cn(
-            "relative overflow-hidden rounded-xl border border-border bg-card",
-            wa?.status === "CONNECTED" && "ring-1 ring-emerald-600/25"
-          )}
-          aria-label={t("whatsapp")}
-        >
+        {/* WhatsApp — channel identity is icon-only; status lives in the StatusBadge */}
+        <section className="rounded-xl border border-border bg-card" aria-label={t("whatsapp")}>
           <div className="p-4">
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-600/25">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground ring-1 ring-inset ring-border">
                 <MessageCircle className="h-5 w-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
@@ -1079,7 +1067,7 @@ export function ConnectionsView() {
             </div>
 
             {wa && (
-              <div className="mt-3 overflow-hidden rounded-lg border border-border/70 divide-y divide-border/60">
+              <div className="mt-3 overflow-hidden rounded-lg border border-border divide-y divide-border">
                 {(wa.phone || wa.accountName) && (
                   <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
                     <span className="shrink-0 text-muted-foreground">{t("linkedAs")}</span>
@@ -1143,18 +1131,11 @@ export function ConnectionsView() {
           </div>
         </section>
 
-        {/* Telegram */}
-        <section
-          className={cn(
-            "relative overflow-hidden rounded-xl border border-border bg-card",
-            tg?.status === "CONNECTED" && "ring-1 ring-primary/25"
-          )}
-          aria-label={t("telegram")}
-        >
+        {/* Telegram — channel identity is icon-only; status lives in the StatusBadge */}
+        <section className="rounded-xl border border-border bg-card" aria-label={t("telegram")}>
           <div className="p-4">
             <div className="flex items-start gap-3">
-              {/* Brand exception: Telegram identity color (sky) — documented palette exception. */}
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sky-600/10 text-sky-700 dark:text-sky-400 ring-1 ring-inset ring-sky-600/25">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground ring-1 ring-inset ring-border">
                 <Send className="h-5 w-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
@@ -1167,7 +1148,7 @@ export function ConnectionsView() {
             </div>
 
             {tg && (
-              <div className="mt-3 overflow-hidden rounded-lg border border-border/70 divide-y divide-border/60">
+              <div className="mt-3 overflow-hidden rounded-lg border border-border divide-y divide-border">
                 {tg.accountName && (
                   <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
                     <span className="shrink-0 text-muted-foreground">{t("linkedAs")}</span>
@@ -1228,8 +1209,8 @@ export function ConnectionsView() {
 
       {/* How ingestion works — reference material, collapsed by default.
           Native <details> keeps it keyboard-operable and out of the way. */}
-      <details className="group mt-7">
-        <summary className="flex cursor-pointer select-none list-none items-center gap-2.5 rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
+      <details className="group mt-6">
+        <summary className="flex cursor-pointer select-none list-none items-center gap-2.5 rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
           <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground transition-colors group-hover:text-foreground">
             {HOW_INGESTION[lang]}
           </span>
@@ -1263,7 +1244,7 @@ export function ConnectionsView() {
       {connections
         .filter((c) => c.status === "CONNECTED")
         .map((c) => (
-          <div key={c.id} className="mt-4">
+          <div key={c.id} className="mt-6">
             <SourcesCard connection={c} t={t} lang={lang} />
           </div>
         ))}
@@ -1312,6 +1293,6 @@ export function ConnectionsView() {
         }}
         onConnected={() => void load()}
       />
-    </div>
+    </PageContainer>
   );
 }

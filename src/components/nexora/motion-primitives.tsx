@@ -201,6 +201,7 @@ export function StaggerItem({
         initial={{ opacity: 0, y: dist }}
         animate={{ opacity: 1, y: 0 }}
         transition={transition}
+        className={className}
         {...(rest as unknown as HTMLMotionProps<"li">)}
       >
         {children}
@@ -213,6 +214,7 @@ export function StaggerItem({
       initial={{ opacity: 0, y: dist }}
       animate={{ opacity: 1, y: 0 }}
       transition={transition}
+      className={className}
       {...rest}
     >
       {children}

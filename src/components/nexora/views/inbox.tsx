@@ -7,9 +7,10 @@ import { api, getSessionToken, type InboxRow, type EvidenceRow } from "@/lib/api
 import { cn } from "@/lib/utils";
 import { Stagger, StaggerItem, Shimmer } from "../motion-primitives";
 import {
-  StatusBadge, ErrorState, EmptyState, OriginBadge, InlineSpinner, UserAvatar,
+  PageContainer, StatusBadge, ErrorState, EmptyState, OriginBadge, InlineSpinner, UserAvatar,
   ViewHeader, Segmented, LoadingRows, channelSpec, ChannelTile, relativeTime, hueFromString, statusLabels,
 } from "../shared";
+import { formatMoney } from "@/lib/money";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
@@ -252,27 +253,29 @@ export function InboxView() {
   const filterTabs = (["ALL", "NEW", "PROCESSED", "ARCHIVED"] as const).map((f) => ({
     value: f as string,
     label: f === "ALL" ? t("all") : statusLabels[f][lang],
-    count: counts[f],
+    // Counts carry weight — render them only when there is something to count.
+    count: counts[f] > 0 ? counts[f] : undefined,
   }));
 
   return (
-    <div className="mx-auto w-full max-w-4xl p-4 md:p-6">
+    <PageContainer>
       <ViewHeader
         eyebrow={t("autoPipeline")}
         title={t("inbox")}
         sub={t("autoPipelineSub")}
       />
 
-      {/* Toolbar — one row: status tabs at the start (the one counting layer,
-          counts match the list exactly), capture uploads at the end. */}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      {/* Toolbar — the standard row: status tabs at the inline start (the one
+          counting layer, counts match the list exactly), capture uploads at the
+          inline end. */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <Segmented
           value={filter}
           onChange={setFilter}
           options={filterTabs}
           ariaLabel={lang === "ar" ? "تصفية حسب الحالة" : "Filter by status"}
         />
-        <div className="ms-auto flex gap-2">
+        <div className="ms-auto flex flex-wrap items-center gap-2">
           <input
             ref={docInputRef}
             type="file"
@@ -311,7 +314,7 @@ export function InboxView() {
         </div>
       </div>
 
-      <div className="mt-4">
+      <div className="mt-6">
         {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} />}
         {loading && <LoadingRows rows={5} />}
         {!loading && !error && visible.length === 0 && (items == null || items.length === 0) && (
@@ -344,79 +347,44 @@ export function InboxView() {
             {visible.map((item) => {
               const open = selected?.id === item.id;
               const spec = channelSpec(item.channel);
+              // Optional person mention folds into the preview line — never a
+              // standalone chip, so the row anatomy never shifts.
+              const mention = item.contact && item.contact.name !== item.senderName ? item.contact.name : null;
               return (
                 <StaggerItem as="li" key={item.id}>
-                  <div className={cn(
-                    "group relative rounded-xl border border-border bg-card transition-colors hover:bg-accent/50",
-                    open && "bg-primary/[0.02] ring-1 ring-inset ring-primary/40"
-                  )}>
-                    <button
-                      onClick={() => void openItem(item)}
-                      className="absolute inset-0 z-10 rounded-xl text-start focus-visible:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
-                      aria-label={`${lang === "ar" ? "فتح الالتقاط من" : "Open capture from"} ${item.senderName}`}
-                    />
-                    {/* Top-aligned: the name line anchors to the avatar's top edge, so
-                        names and avatars line up across cards regardless of preview length. */}
-                    <div className="flex items-start gap-3 p-3.5">
-                      <span className="relative shrink-0">
-                        <UserAvatar name={item.senderName} hue={hueFromString(item.senderName)} size={36} />
-                        {item.status === "NEW" && (
-                          <span aria-hidden className="absolute -end-0.5 -top-0.5 size-2.5 rounded-full bg-primary ring-2 ring-card" />
-                        )}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex min-h-9 flex-col justify-center">
-                        <div className="flex items-baseline gap-2">
-                          <p dir="auto" className="truncate text-[13.5px] font-medium tracking-tight [text-align:match-parent]">{item.senderName}</p>
-                          <span className={cn("hidden shrink-0 text-[11px] font-medium sm:block", spec.text)}>{spec.label[lang]}</span>
-                          <span className="ms-auto shrink-0 text-[11px] text-muted-foreground">
-                            {relativeTime(item.receivedAt, lang)}
-                          </span>
-                        </div>
-                        </div>
-                        {item.subject && <p dir="auto" className="mt-0.5 truncate text-[12.5px] font-medium [text-align:match-parent]">{item.subject}</p>}
-                        <p dir="auto" className={cn(
-                          "mt-0.5 line-clamp-2 text-[12.5px] leading-relaxed [text-align:match-parent]",
-                          item.status === "NEW" ? "text-foreground/80" : "text-muted-foreground"
-                        )}>{item.content}</p>
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          {item.status === "PROCESSING" ? (
-                            <Badge variant="outline" className="text-[11px] font-medium gap-1.5 border-primary/20 bg-primary/10 text-primary">
-                              <InlineSpinner className="h-3 w-3" /> {t("processing")}
-                            </Badge>
-                          ) : (
-                            <StatusBadge status={item.status} />
-                          )}
-                          {item.contact && item.contact.name !== item.senderName && (
-                            <Badge variant="outline" className="inline-flex text-[10.5px]">{item.contact.name}</Badge>
-                          )}
-                          <span className="ms-auto flex items-center gap-1 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-                            {item.status !== "PROCESSED" && item.status !== "ARCHIVED" && (
-                              <button
-                                onClick={() => setStatus(item, "PROCESSED")}
-                                className="press relative z-20 inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-card px-2 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                                aria-label={t("markProcessed")}
-                                title={t("markProcessed")}
-                              >
-                                <CheckCheck className="h-3 w-3" aria-hidden />
-                              </button>
-                            )}
-                            {item.status !== "ARCHIVED" && (
-                              <button
-                                onClick={() => setStatus(item, "ARCHIVED")}
-                                className="press relative z-20 inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-card px-2 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                                aria-label={t("archive")}
-                                title={t("archive")}
-                              >
-                                <Archive className="h-3 w-3" aria-hidden />
-                              </button>
-                            )}
-                          </span>
-                        </div>
+                  {/* UNIFORM row anatomy — ChannelTile | two text lines |
+                      StatusBadge at the inline end. Subject and linked-contact
+                      mentions fold into the preview, status is always the one
+                      badge, timestamps always relative. */}
+                  <button
+                    onClick={() => void openItem(item)}
+                    aria-label={`${lang === "ar" ? "فتح الالتقاط من" : "Open capture from"} ${item.senderName} ${lang === "ar" ? "عبر" : "via"} ${spec.label[lang]}`}
+                    className={cn(
+                      "press group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                      open && "bg-accent/50 ring-1 ring-inset ring-border"
+                    )}
+                  >
+                    <ChannelTile channel={item.channel} size={34} className="shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline gap-2">
+                        <p dir="auto" className="min-w-0 truncate text-[13.5px] font-medium tracking-tight">{item.senderName}</p>
+                        <span className={cn("hidden shrink-0 text-[11px] font-medium sm:inline", spec.text)}>{spec.label[lang]}</span>
+                        <span className="tnum ms-auto shrink-0 text-[11px] text-muted-foreground">
+                          {relativeTime(item.receivedAt, lang)}
+                        </span>
                       </div>
-                      <ChannelTile channel={item.channel} size={36} className="shrink-0" />
+                      <p dir="auto" className={cn(
+                        "mt-1 line-clamp-2 text-start text-[12.5px] leading-relaxed",
+                        item.status === "NEW" ? "text-foreground/80" : "text-muted-foreground"
+                      )}>
+                        {item.subject && <span className="font-medium">{item.subject}</span>}
+                        {item.subject && item.content && <span className="text-muted-foreground/60">{" —\u00A0"}</span>}
+                        {item.content}
+                        {mention && <span className="text-muted-foreground/60">{" ·\u00A0"}{mention}</span>}
+                      </p>
                     </div>
-                  </div>
+                    <StatusBadge status={item.status} className="shrink-0" />
+                  </button>
                 </StaggerItem>
               );
             })}
@@ -431,15 +399,18 @@ export function InboxView() {
             <div className="p-5">
               <SheetHeader className="space-y-3 p-0">
                 <div className="flex items-start gap-3">
-                  <ChannelTile channel={selected.channel} size={40} />
+                  <UserAvatar name={selected.senderName} hue={hueFromString(selected.senderName)} size={40} />
                   <div className="min-w-0 flex-1">
-                    <SheetTitle className="text-[17px] leading-snug tracking-tight">{selected.senderName}</SheetTitle>
+                    <SheetTitle dir="auto" className="text-[17px] leading-snug tracking-tight">{selected.senderName}</SheetTitle>
                     <SheetDescription className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px]">
-                      <span>{channelSpec(selected.channel).label[lang]}</span>
+                      <span className="inline-flex items-center gap-1">
+                        <ChannelTile channel={selected.channel} size={20} />
+                        {channelSpec(selected.channel).label[lang]}
+                      </span>
                       {selected.senderInfo && (
                         <>
                           <span aria-hidden className="text-muted-foreground/60">·</span>
-                          <span>{selected.senderInfo}</span>
+                          <span dir="auto">{selected.senderInfo}</span>
                         </>
                       )}
                       <span aria-hidden className="text-muted-foreground/60">·</span>
@@ -448,21 +419,17 @@ export function InboxView() {
                       </span>
                     </SheetDescription>
                   </div>
-                  {selected.status === "PROCESSING" ? (
-                    <Badge variant="outline" className="shrink-0 gap-1.5 border-primary/20 bg-primary/10 text-[11px] font-medium text-primary">
-                      <InlineSpinner className="h-3 w-3" /> {t("processing")}
-                    </Badge>
-                  ) : (
-                    <StatusBadge status={selected.status} className="shrink-0" />
-                  )}
+                  <StatusBadge status={selected.status} className="shrink-0" />
                 </div>
               </SheetHeader>
 
-              <div className="mt-4 rounded-xl border border-border border-s-2 border-s-primary/30 bg-muted/40 p-4">
+              <div className="mt-4 rounded-xl border border-border bg-muted/40 p-4">
                 <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("originalContentPreserved")}</p>
-                <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed">{selected.content}</p>
+                <p dir="auto" className="whitespace-pre-wrap text-[13.5px] leading-relaxed">{selected.content}</p>
                 {selected.originalRef && (
-                  <p className="mt-3 font-mono text-[11px] text-muted-foreground">{t("refShort")}: {selected.originalRef}</p>
+                  <p className="mt-3 font-mono text-[11px] text-muted-foreground">
+                    {t("refShort")}: <span dir="ltr" className="break-all">{selected.originalRef}</span>
+                  </p>
                 )}
               </div>
 
@@ -489,7 +456,7 @@ export function InboxView() {
           )}
         </SheetContent>
       </Sheet>
-    </div>
+    </PageContainer>
   );
 }
 
@@ -573,7 +540,7 @@ function DraftPanel({
   const o = draft.opportunity;
   const person = draft.person;
   return (
-    <div className="mt-3 rounded-xl border border-primary/20 bg-primary/[0.03] p-4">
+    <div className="mt-3 rounded-xl border border-border bg-card p-4">
       {/* Draft header */}
       <div className="flex flex-wrap items-center gap-2">
         <Sparkles className="h-4 w-4 text-primary" aria-hidden />
@@ -587,17 +554,17 @@ function DraftPanel({
 
       {/* Summary */}
       {draft.summary && (
-        <div className="mt-3 rounded-lg bg-card/70 p-3">
+        <div className="mt-3 rounded-lg bg-muted/40 p-3">
           <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("inboxDraftSummary")}</p>
-          <p className="text-[13px] leading-relaxed">{draft.summary}</p>
+          <p dir="auto" className="text-[13px] leading-relaxed">{draft.summary}</p>
         </div>
       )}
 
       {/* Person */}
       {person && (person.name || person.company || person.role) && (
-        <div className="mt-2 rounded-lg bg-card/70 p-3">
+        <div className="mt-2 rounded-lg bg-muted/40 p-3">
           <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("inboxDraftPerson")}</p>
-          <p className="text-[13px] leading-relaxed">
+          <p dir="auto" className="text-[13px] leading-relaxed">
             {person.name}
             {person.role && <span className="text-muted-foreground"> — {person.role}</span>}
             {person.company && <span className="text-muted-foreground"> · {person.company}</span>}
@@ -607,29 +574,29 @@ function DraftPanel({
 
       {/* Opportunity signals */}
       {hasSignals && o && (
-        <div className="mt-2 rounded-lg bg-card/70 p-3">
+        <div className="mt-2 rounded-lg bg-muted/40 p-3">
           <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("inboxDraftOpportunity")}</p>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12.5px]">
-            {o.title && <p className="col-span-2 font-medium">{o.title}</p>}
+            {o.title && <p dir="auto" className="col-span-2 font-medium">{o.title}</p>}
             {o.category && <p><span className="text-muted-foreground">{t("category")}: </span>{o.category}</p>}
             {o.budget != null && (
-              <p className="tnum"><span className="text-muted-foreground">{t("budget")}: </span>{o.currency ?? "SAR"} {o.budget.toLocaleString(lang === "ar" ? "ar-SA" : "en-US")}</p>
+              <p className="tnum"><span className="text-muted-foreground">{t("budget")}: </span>{formatMoney(Math.round(o.budget * 100), o.currency ?? "SAR", lang === "ar" ? "ar" : "en")}</p>
             )}
-            {o.location && <p><span className="text-muted-foreground">{t("location")}: </span>{o.location}</p>}
-            {o.timeline && <p><span className="text-muted-foreground">{t("timeline")}: </span>{o.timeline}</p>}
+            {o.location && <p dir="auto"><span className="text-muted-foreground">{t("location")}: </span>{o.location}</p>}
+            {o.timeline && <p dir="auto"><span className="text-muted-foreground">{t("timeline")}: </span>{o.timeline}</p>}
           </div>
-          {o.requirements && <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">{t("requirements")}: </span>{o.requirements}</p>}
-          {o.offer && <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">{t("offer")}: </span>{o.offer}</p>}
+          {o.requirements && <p dir="auto" className="mt-2 text-[12px] leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">{t("requirements")}: </span>{o.requirements}</p>}
+          {o.offer && <p dir="auto" className="mt-1 text-[12px] leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">{t("offer")}: </span>{o.offer}</p>}
         </div>
       )}
 
       {/* Suggested follow-ups */}
       {draft.tasks && draft.tasks.length > 0 && (
-        <div className="mt-2 rounded-lg bg-card/70 p-3">
+        <div className="mt-2 rounded-lg bg-muted/40 p-3">
           <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("inboxDraftTasks")}</p>
           <ul className="space-y-1">
             {draft.tasks.map((tk, i) => (
-              <li key={i} className="flex items-center gap-2 text-[12.5px]">
+              <li key={i} dir="auto" className="flex items-center gap-2 text-[12.5px]">
                 <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-primary/60" />
                 {tk.title}
               </li>

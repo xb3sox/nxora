@@ -7,7 +7,7 @@ import { api, type Person, type CompanyRow, type IntroRow } from "@/lib/api-clie
 import { Stagger, StaggerItem } from "../motion-primitives";
 import {
   VisibilityBadge, ErrorState, EmptyState, UserAvatar, KV, InlineSpinner, LoadingRows, LoadingCards,
-  ViewHeader, Segmented, FormSection, hueFromString, relativeTime,
+  ViewHeader, Segmented, FormSection, PageContainer, hueFromString, relativeTime,
 } from "../shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -62,17 +62,9 @@ const INTRO_STATUS_LABELS: Record<string, { en: string; ar: string }> = {
 /** Intro-status chip tone — amber=waiting, primary=done, teal=positive, red=declined. */
 const INTRO_TONES: Record<string, string> = {
   REQUESTED: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
-  MADE: "bg-primary/8 text-primary border-primary/20",
+  MADE: "bg-primary/10 text-primary border-primary/20",
   ACCEPTED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
   DECLINED: "bg-destructive/10 text-destructive border-destructive/20",
-};
-
-/** Intro-row leading accent bar tint per status (echoes INTRO_TONES). */
-const INTRO_BAR: Record<string, string> = {
-  REQUESTED: "bg-amber-500",
-  MADE: "bg-primary",
-  ACCEPTED: "bg-emerald-600",
-  DECLINED: "bg-destructive",
 };
 
 /** Company monogram tone — deterministic brand hue from the name. */
@@ -233,7 +225,7 @@ export function NetworkView() {
   });
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
+    <PageContainer>
       <ViewHeader
         eyebrow={EYEBROW[lang]}
         title={t("network")}
@@ -245,15 +237,15 @@ export function NetworkView() {
         }
       />
 
-      {/* Toolbar: tabs + people search */}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      {/* Toolbar: tabs start, search fills the rest */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <Segmented
           value={tab}
           onChange={setTab}
           ariaLabel={t("network")}
           options={[
-            { value: "people", label: t("people"), icon: UsersIcon, count: contacts?.length ?? 0 },
-            { value: "companies", label: t("companies"), icon: Building2, count: companies?.length ?? 0 },
+            { value: "people", label: t("people"), icon: UsersIcon, count: contacts?.length || undefined },
+            { value: "companies", label: t("companies"), icon: Building2, count: companies?.length || undefined },
           ]}
         />
         {tab === "people" && (
@@ -279,9 +271,9 @@ export function NetworkView() {
         )}
       </div>
 
-      {error && <div className="mt-4"><ErrorState message={error} onRetry={load} retryLabel={t("retry")} /></div>}
+      {error && <div className="mt-6"><ErrorState message={error} onRetry={load} retryLabel={t("retry")} /></div>}
       {loading && (
-        <div className="mt-4">
+        <div className="mt-6">
           {tab === "people" ? (
             <LoadingCards className="grid grid-cols-1 gap-3 xl:grid-cols-2" count={6} />
           ) : (
@@ -293,7 +285,7 @@ export function NetworkView() {
       {tab === "people" && !loading && !error && (
         <>
           {visibleContacts.length === 0 ? (
-            <div className="mt-4">
+            <div className="mt-6">
               {(contacts?.length ?? 0) > 0 ? (
                 <EmptyState
                   icon={Search}
@@ -311,7 +303,7 @@ export function NetworkView() {
               )}
             </div>
           ) : (
-            <Stagger as="ul" className="mt-4 grid grid-cols-1 gap-3 xl:grid-cols-2">
+            <Stagger as="ul" className="mt-6 grid grid-cols-1 gap-3 xl:grid-cols-2">
               {visibleContacts.map((c) => {
                 const mine = c.ownerId === user?.id;
                 const tags = parseTags(c.tags);
@@ -327,10 +319,10 @@ export function NetworkView() {
                         <div className="flex items-baseline gap-2">
                           <p dir="auto" className="truncate text-[13.5px] font-medium tracking-tight">{c.name}</p>
                           {!mine && c.owner && (
-                            <span className="truncate text-[10.5px] text-muted-foreground">· {c.owner.name}</span>
+                            <span dir="auto" className="truncate text-[10.5px] text-muted-foreground">{" · "}{c.owner.name}</span>
                           )}
                         </div>
-                        <p className="mt-0.5 truncate text-[12px] text-muted-foreground">{c.title ?? "—"}</p>
+                        <p dir="auto" className="mt-0.5 truncate text-[12px] text-muted-foreground">{c.title ?? "—"}</p>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1">
                           {c.company && (
                             <span className="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10.5px] font-medium text-primary">
@@ -344,7 +336,7 @@ export function NetworkView() {
                             </span>
                           )}
                           {tags.slice(0, 2).map((tg) => (
-                            <span key={tg} className="rounded-full border border-border/80 bg-background/60 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                            <span key={tg} className="rounded-full border border-border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
                               {tg}
                             </span>
                           ))}
@@ -370,9 +362,7 @@ export function NetworkView() {
               <Stagger as="ul" className="space-y-2">
                 {intros.map((it) => (
                   <StaggerItem as="li" key={it.id}>
-                    <div className="relative flex items-center gap-3 overflow-hidden rounded-xl border border-border bg-card py-2.5 pe-3.5 ps-4 transition-colors hover:bg-muted/40">
-                      {/* Status-tinted accent bar — the intro's leading rhythm */}
-                      <span aria-hidden className={`absolute inset-y-2 start-0 w-[2px] rounded-full ${INTRO_BAR[it.status] ?? "bg-border"}`} />
+                    <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:bg-accent/50">
                       <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/10 text-primary" aria-hidden>
                         <ArrowRight className="size-3 rtl:-scale-x-100" />
                       </span>
@@ -399,15 +389,15 @@ export function NetworkView() {
       )}
 
       {tab === "companies" && !loading && !error && (
-        <Stagger as="div" className="mt-4 grid gap-3 sm:grid-cols-2">
+        <Stagger as="div" className="mt-6 grid gap-3 sm:grid-cols-2">
           {(companies ?? []).map((co) => (
             <StaggerItem key={co.id} className="h-full">
               <div className="relative flex h-full flex-col rounded-xl border border-border bg-card p-4">
                 <div className="flex items-center gap-3">
                   <CompanyMonogram name={co.name} />
                   <div className="min-w-0">
-                    <p className="truncate text-[13.5px] font-semibold tracking-tight">{co.name}</p>
-                    <p className="truncate text-[12px] text-muted-foreground">{co.industry ?? "—"}{co.location ? ` · ${co.location}` : ""}</p>
+                    <p dir="auto" className="truncate text-[13.5px] font-semibold tracking-tight">{co.name}</p>
+                    <p dir="auto" className="truncate text-[12px] text-muted-foreground">{co.industry ?? "—"}{co.location ? ` · ${co.location}` : ""}</p>
                   </div>
                 </div>
                 {co.contacts.length > 0 && (
@@ -418,10 +408,10 @@ export function NetworkView() {
                         <UserAvatar key={c.id} name={c.name} hue={hueFromString(c.name)} size={22} />
                       ))}
                     </span>
-                    <p className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
+                    <p dir="auto" className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
                       {co.contacts.slice(0, 2).map((c) => c.name).join(" · ")}
                       {co.contacts.length > 2 && (
-                        <span className="tnum"> · +{co.contacts.length - 2} {t("moreContacts")}</span>
+                        <span className="tnum">{" · "}+{co.contacts.length - 2} {t("moreContacts")}</span>
                       )}
                     </p>
                   </div>
@@ -434,7 +424,7 @@ export function NetworkView() {
                     </span>
                     <span className="ms-auto flex items-center gap-1.5">
                       <VisibilityBadge visibility={co.visibility} label={t(co.visibility === "PRIVATE" ? "private" : "shared")} />
-                      {co.owner && <span className="text-[11px] text-muted-foreground">· {co.owner.name}</span>}
+                      {co.owner && <span dir="auto" className="text-[11px] text-muted-foreground">{" · "}{co.owner.name}</span>}
                     </span>
                   </div>
                 </div>
@@ -458,14 +448,14 @@ export function NetworkView() {
                 <div className="flex items-center gap-3">
                   <UserAvatar name={selected.name} hue={selected.owner?.hue ?? hueFromString(selected.name)} size={42} />
                   <div className="min-w-0">
-                    <SheetTitle className=" text-[17px] leading-snug tracking-tight">{selected.name}</SheetTitle>
+                    <SheetTitle dir="auto" className="text-[17px] leading-snug tracking-tight">{selected.name}</SheetTitle>
                     <p className="mt-0.5 text-[12.5px] text-muted-foreground">{selected.title ?? "—"}{selected.company ? ` · ${selected.company.name}` : ""}</p>
                   </div>
                 </div>
               </SheetHeader>
 
               {selected.ownerId !== user?.id && selected.owner && (
-                <p className="mt-3 text-[12px] text-muted-foreground">{t("owner")}: {selected.owner.name}</p>
+                <p className="mt-3 text-[12px] text-muted-foreground">{t("owner")}: <span dir="auto">{selected.owner.name}</span></p>
               )}
 
               <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
@@ -512,7 +502,7 @@ export function NetworkView() {
                       const other = r.from?.id === selected.id ? r.to : r.from;
                       if (!other) return null;
                       return (
-                        <div key={r.id} className="flex items-center gap-2.5 rounded-xl border border-border px-3 py-2">
+                        <div key={r.id} className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5">
                           <UserAvatar name={other.name} size={22} />
                           <div className="min-w-0 flex-1">
                             <p dir="auto" className="truncate text-[12.5px] font-medium">{other.name}</p>
@@ -540,7 +530,7 @@ export function NetworkView() {
                     })}
                   </div>
                 ) : (
-                  <p className="text-[12.5px] text-muted-foreground">{t("noRelationships")}</p>
+                  <EmptyState compact title={t("noRelationships")} />
                 )}
               </div>
 
@@ -550,8 +540,8 @@ export function NetworkView() {
                   <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("whoCanIntroduce")}</p>
                   <div className="space-y-1.5">
                     {detail.paths.map((p, idx) => (
-                      <div key={idx} className="flex items-center gap-2.5 rounded-xl border border-border px-3 py-2">
-                        <NetworkIcon className="size-3.5 shrink-0 text-emerald-600" aria-hidden />
+                      <div key={idx} className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5">
+                        <NetworkIcon className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden />
                         <div className="min-w-0 flex-1">
                           <p className="flex items-center gap-1 truncate text-[12.5px] font-medium">
                             <span dir="auto" className="truncate">{p.via.name}</span>
@@ -586,7 +576,7 @@ export function NetworkView() {
       </Sheet>
 
       <NewContactDialog open={dialogOpen} onOpenChange={setDialogOpen} onCreated={load} />
-    </div>
+    </PageContainer>
   );
 }
 
@@ -646,7 +636,7 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
         <div className="space-y-5">
           <FormSection eyebrow={FORM_IDENTITY[lang]}>
             <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("name")} *</Label>
+              <Label className="text-[12.5px]">{t("name")} *</Label>
               <Input
                 value={form.name}
                 onChange={(e) => { setNameError(false); set("name")(e.target.value); }}
@@ -658,11 +648,11 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-[12px]">{t("jobTitle")}</Label>
+                <Label className="text-[12.5px]">{t("jobTitle")}</Label>
                 <Input value={form.title} onChange={(e) => set("title")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} dir="auto" />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[12px]">{t("company")}</Label>
+                <Label className="text-[12.5px]">{t("company")}</Label>
                 <Select value={form.companyId || "none"} onValueChange={(v) => set("companyId")(v === "none" ? "" : v)}>
                   <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -677,23 +667,23 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
           <FormSection eyebrow={FORM_REACH[lang]}>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-[12px]">{t("email")}</Label>
+                <Label className="text-[12.5px]">{t("email")}</Label>
                 <Input type="email" value={form.email} onChange={(e) => set("email")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[12px]">{t("phone")}</Label>
+                <Label className="text-[12.5px]">{t("phone")}</Label>
                 <Input value={form.phone} onChange={(e) => set("phone")(e.target.value)} className={`h-9 tnum text-[13px] ${fieldGlow}`} />
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("city")}</Label>
+              <Label className="text-[12.5px]">{t("city")}</Label>
               <Input value={form.city} onChange={(e) => set("city")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} />
             </div>
           </FormSection>
 
           <FormSection eyebrow={FORM_DETAILS[lang]}>
             <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("visibility")}</Label>
+              <Label className="text-[12.5px]">{t("visibility")}</Label>
               <Select value={form.visibility} onValueChange={set("visibility")}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -703,13 +693,13 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("tags")}</Label>
+              <Label className="text-[12.5px]">{t("tags")}</Label>
               <Input value={form.tags} onChange={(e) => set("tags")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} placeholder="logistics, key-account" />
               <p className="text-[11px] text-muted-foreground">{TAGS_HINT[lang]}</p>
               {tagPreview.length > 0 && (
                 <div className="flex flex-wrap gap-1">
                   {tagPreview.map((tg, i) => (
-                    <span key={`${tg}-${i}`} className="rounded-full border border-border/80 bg-background/60 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                    <span key={`${tg}-${i}`} dir="auto" className="rounded-full border border-border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
                       {tg}
                     </span>
                   ))}
@@ -717,7 +707,7 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
               )}
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("notes")}</Label>
+              <Label className="text-[12.5px]">{t("notes")}</Label>
               <Textarea value={form.notes} onChange={(e) => set("notes")(e.target.value)} rows={2} className={`text-[13px] ${fieldGlow}`} />
             </div>
           </FormSection>

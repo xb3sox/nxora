@@ -393,6 +393,22 @@ export function ScoreRing({ score, size = 52 }: { score: number; size?: number }
 }
 
 /* =====================================================================
+   Page container — the ONE standard view frame. Every view renders its
+   content inside this so all inner pages share the exact same width,
+   gutters and rhythm. Narrow reading columns (chat, forms) constrain
+   their INNER content (e.g. max-w-3xl mx-auto), never the page frame.
+   ===================================================================== */
+export function PageContainer({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return <div className={cn("mx-auto w-full max-w-[1440px] p-4 md:p-6", className)}>{children}</div>;
+}
+
+/* =====================================================================
    Page header — the ONE standard view header (eyebrow + title + sub + action).
    Views render this instead of hand-rolled h1 blocks.
    ===================================================================== */
@@ -701,15 +717,13 @@ export function Segmented<T extends string>({
             <span className="relative z-10 flex items-center gap-1.5">
               {Icon && <Icon className={cn("h-3.5 w-3.5", active ? "text-primary" : "opacity-70")} aria-hidden />}
               {opt.label}
-              {opt.count !== undefined && (
+              {opt.count != null && opt.count > 0 && (
                 <span
                   className={cn(
                     "tnum rounded-full px-1.5 text-[10.5px] font-semibold",
-                    opt.count === 0
-                      ? "text-muted-foreground/50"
-                      : active
-                        ? "bg-primary/10 text-primary"
-                        : "bg-muted-foreground/10 text-muted-foreground"
+                    active
+                      ? "bg-primary/10 text-primary"
+                      : "bg-muted-foreground/10 text-muted-foreground"
                   )}
                 >
                   {opt.count}

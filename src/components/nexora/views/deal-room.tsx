@@ -8,7 +8,7 @@ import { formatMoney, formatMajor } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { SPRINGS, staggerItems, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
-import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, UserAvatar, ViewHeader, StatTile, hueFromString } from "../shared";
+import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, UserAvatar, ViewHeader, StatTile, PageContainer, hueFromString, relativeTime } from "../shared";
 import { CountUp, Reveal, Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -86,22 +86,6 @@ function lt(map: (typeof L)[keyof typeof L], lang: "en" | "ar"): string {
   return map[lang];
 }
 
-/** Status spine tint for deal cards (mirrors shared.tsx status semantics). */
-const CARD_SPINE: Record<string, string> = {
-  ACTIVE: "bg-primary",
-  NEW: "bg-primary",
-  OPEN: "bg-primary",
-  PROCESSING: "bg-primary",
-  MATCHED: "bg-emerald-600",
-  NEGOTIATION: "bg-amber-500",
-  SUGGESTED: "bg-amber-500",
-  WON: "bg-emerald-600",
-  SETTLED: "bg-emerald-600",
-  DONE: "bg-emerald-600",
-  LOST: "bg-destructive/70",
-  ARCHIVED: "bg-muted-foreground/40",
-};
-
 /* ---------------- hero money: display-serif amount + spring CountUp ---------------- */
 
 function HeroMoney({ cents, currency, className }: { cents: number; currency: string; className?: string }) {
@@ -122,7 +106,7 @@ function HeroMoney({ cents, currency, className }: { cents: number; currency: st
         value={cents / 100}
         format={fmt}
         immediate
-        className=" text-[1.5em] font-semibold leading-none tracking-tight"
+        className="text-[1.5em] font-semibold leading-none tracking-tight"
       />
     </span>
   );
@@ -225,7 +209,7 @@ export function DealRoomView() {
   const collectedEntries = Object.entries(collectedByCurrency);
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
+    <PageContainer>
       {/* Settlement band — the Deal Room header with flat KPI tiles */}
       <ViewHeader
         eyebrow={lt(L.bandEyebrow, lang)}
@@ -243,7 +227,7 @@ export function DealRoomView() {
       />
 
       {/* settlement tiles — money first, counts second (currency-grouped, never mixed) */}
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {/* Portfolio value — the money at stake */}
         <Reveal delay={staggerItems(0, 0.05, 0.3)} y={10}>
           <StatTile
@@ -315,9 +299,9 @@ export function DealRoomView() {
           />
         </Reveal>
       </div>
-      <div className="hairline mt-5" />
+      <div className="hairline mt-6" />
 
-      <div className="mt-5">
+      <div className="mt-6">
         {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} title={t("errorTitle")} />}
         {loading && <LoadingRows rows={3} />}
         {!loading && !error && dealList.length === 0 && (
@@ -343,22 +327,14 @@ export function DealRoomView() {
                     }
                   }}
                   aria-label={`${d.title} — ${t("counterparty")}: ${d.counterparty ?? "—"}`}
-                  className=" group relative flex w-full cursor-pointer flex-col overflow-hidden rounded-xl border border-border bg-card p-4 ps-[18px] text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                  className="group flex w-full cursor-pointer flex-col rounded-xl border border-border bg-card p-4 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
-                  {/* status spine — a hairline of workflow color on the inline start */}
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "absolute inset-y-3.5 start-0 w-[2px] rounded-e-full",
-                      CARD_SPINE[d.status] ?? "bg-muted-foreground/40"
-                    )}
-                  />
                   {/* top row: title + status */}
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="min-w-0">
-                      <p className="tracking-tight truncate text-[14px] font-semibold leading-snug">{d.title}</p>
+                      <p dir="auto" className="tracking-tight truncate text-[14px] font-semibold leading-snug">{d.title}</p>
                       {d.counterparty && (
-                        <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
+                        <p dir="auto" className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
                           {t("counterparty")}: {d.counterparty}
                         </p>
                       )}
@@ -402,7 +378,7 @@ export function DealRoomView() {
 
                   {/* link-back + agreement chips */}
                   {(d.opportunity || d.agreements.length > 0) && (
-                    <div className="mt-3 border-t border-border/60 pt-3 flex flex-wrap items-center gap-1.5">
+                    <div className="mt-3 border-t border-border pt-3 flex flex-wrap items-center gap-1.5">
                       {d.opportunity && (
                         <button
                           type="button"
@@ -411,10 +387,10 @@ export function DealRoomView() {
                             setView("opportunities");
                           }}
                           aria-label={`${lt(L.opportunityChip, lang)}: ${d.opportunity.title}`}
-                          className="press inline-flex max-w-[220px] items-center gap-1 rounded-full border border-border bg-background/60 px-2 py-0.5 text-[10.5px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                          className="press inline-flex max-w-[220px] items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                         >
                           <Link2 className="h-3 w-3 shrink-0 text-primary" aria-hidden />
-                          <span className="truncate">{d.opportunity.title}</span>
+                          <span dir="auto" className="truncate">{d.opportunity.title}</span>
                           <ArrowUpRight className="h-2.5 w-2.5 shrink-0 opacity-60" aria-hidden />
                         </button>
                       )}
@@ -444,7 +420,7 @@ export function DealRoomView() {
           {selected && (
             <div className="space-y-6 p-5">
               <SheetHeader className="space-y-1 p-0">
-                <SheetTitle className="tracking-tight text-[16px] leading-snug">{selected.title}</SheetTitle>
+                <SheetTitle dir="auto" className="tracking-tight text-[16px] leading-snug">{selected.title}</SheetTitle>
                 <SheetDescription className="tnum text-[12px]">
                   {selected.counterparty ?? "—"} · <Money cents={selected.valueCents} currency={selected.currency} />
                 </SheetDescription>
@@ -488,7 +464,7 @@ export function DealRoomView() {
                       </div>
 
                       {/* settlement columns — hairline-divided figures, stacked on narrow sheets */}
-                      <div className="grid grid-cols-1 divide-y divide-border/70 px-3 py-3.5 sm:grid-cols-3 sm:divide-x sm:divide-y-0 rtl:sm:divide-x-reverse">
+                      <div className="grid grid-cols-1 divide-y divide-border px-3 py-3.5 sm:grid-cols-3 sm:divide-x sm:divide-y-0 rtl:sm:divide-x-reverse">
                         <div className="px-2.5 pb-2 sm:pb-0">
                           <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("collected")}</p>
                           <p className=" tracking-tight mt-2 text-[21px] leading-none text-foreground">
@@ -514,11 +490,11 @@ export function DealRoomView() {
                       </div>
 
                       {commission.perUser.length > 0 && (
-                        <div className="border-t border-border/70 p-4 pt-3">
+                        <div className="border-t border-border p-4 pt-3">
                           <p className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                             <Users className="h-3 w-3" aria-hidden /> {lt(L.participants, lang)}
                           </p>
-                          <ul className="divide-y divide-border/60">
+                          <ul className="divide-y divide-border">
                             {commission.perUser.map((pu) => (
                               <li key={pu.userId} className="flex items-center gap-2.5 py-2 text-[12.5px] text-foreground/90">
                                 <UserAvatar name={pu.user.name} hue={pu.user.hue} size={22} />
@@ -557,10 +533,10 @@ export function DealRoomView() {
                     {selected.agreements.map((a) => (
                       <li
                         key={a.id}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2.5 py-1 text-[11.5px] text-emerald-700 dark:text-emerald-400"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2 py-0.5 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400"
                       >
                         <UserAvatar name={a.user.name} hue={a.user.hue} size={16} />
-                        <span className="max-w-[140px] truncate">{a.user.name}</span>
+                        <span dir="auto" className="max-w-[140px] truncate">{a.user.name}</span>
                         <span className="tnum font-semibold">{a.percent}%</span>
                         <span className="text-emerald-700/70 dark:text-emerald-400/70">· {a.basis}</span>
                       </li>
@@ -575,40 +551,44 @@ export function DealRoomView() {
                 <SectionTitle eyebrow={lt(L.ledger, lang)} title={t("ledger")} sub={t("immutableNote")} className="pb-2.5" />
                 <div className="mt-3 overflow-hidden rounded-xl border border-border bg-card">
                   {(selected.ledger ?? []).length > 0 && (
-                    <div className="flex items-center justify-between border-b border-border/70 bg-muted/30 px-3 py-2">
+                    <div className="flex items-center justify-between border-b border-border bg-muted/40 px-3 py-2">
                       <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{lt(L.entriesLabel, lang)}</span>
                       <span className="tnum text-[10.5px] font-medium text-muted-foreground">
                         {(selected.ledger ?? []).length} {lt(L.entriesWord, lang)}
                       </span>
                     </div>
                   )}
-                  <ul className="divide-y divide-border/70">
+                  <ul className="divide-y divide-border">
                     {(selected.ledger ?? []).map((e, idx) => {
                       const tone = LEDGER_TONES[e.type];
                       const hasAmount = e.type !== "AGREEMENT" && e.type !== "NOTE";
                       return (
-                        <li key={e.id} className="flex items-start gap-3 px-3 py-2.5 transition-colors hover:bg-muted/40">
+                        <li key={e.id} className="flex items-start gap-3 px-3 py-2.5 transition-colors hover:bg-accent/50">
                           {/* statement line number — the ledger reads as a numbered financial document */}
                           <span aria-hidden className="tnum w-5 shrink-0 select-none self-start pt-0.5 text-end font-mono text-[10px] text-muted-foreground/50">
                             {String(idx + 1).padStart(2, "0")}
                           </span>
                           <LedgerTypeChip type={e.type} lang={lang} />
                           <div className="min-w-0 flex-1">
-                            <p className="break-words text-[12.5px] leading-snug">{e.note ?? LEDGER_LABELS[e.type]?.[lang] ?? e.type}</p>
+                            <p dir="auto" className="break-words text-[12.5px] leading-snug">{e.note ?? LEDGER_LABELS[e.type]?.[lang] ?? e.type}</p>
                             <p className="mt-1 flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
                               {e.actor && (
                                 <span className="shrink-0">
                                   <UserAvatar name={e.actor.name} hue={hueFromString(e.actor.name)} size={15} />
                                 </span>
                               )}
-                              <time dateTime={e.createdAt} className="tnum truncate">
-                                {new Date(e.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "medium", timeStyle: "short" })}
+                              <time
+                                dateTime={e.createdAt}
+                                title={new Date(e.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "medium", timeStyle: "short" })}
+                                className="tnum truncate"
+                              >
+                                {relativeTime(e.createdAt, lang)}
                               </time>
-                              {e.actor && <span className="truncate">· {e.actor.name}</span>}
+                              {e.actor && <span dir="auto" className="truncate">{" ·\u00A0"}{e.actor.name}</span>}
                             </p>
                           </div>
                           {hasAmount && (
-                            <span className={cn("tnum shrink-0 text-end font-mono text-[12.5px] font-semibold", tone?.amount)}>
+                            <span className={cn("tnum shrink-0 text-end text-[12.5px] font-semibold", tone?.amount)}>
                               {e.type === "ADJUSTMENT" ? "−" : ""}
                               <Money cents={e.amountCents} currency={e.currency} />
                             </span>
@@ -633,7 +613,7 @@ export function DealRoomView() {
       <NewDealDialog open={dialogOpen} onOpenChange={setDialogOpen} onCreated={load} />
       {selected && <LedgerEntryDialog open={entryOpen} onOpenChange={setEntryOpen} dealId={selected.id} currency={selected.currency} onDone={() => { openDeal(selected); load(); }} />}
       {selected && <SplitDialog open={splitOpen} onOpenChange={setSplitOpen} deal={selected} onDone={() => { openDeal(selected); load(); }} />}
-    </div>
+    </PageContainer>
   );
 }
 
@@ -645,7 +625,7 @@ function LedgerFooter({ ledger, currency, lang }: { ledger: LedgerRow[]; currenc
     .reduce((sum, e) => sum + (e.type === "ADJUSTMENT" ? -e.amountCents : e.amountCents), 0);
   return (
     <div className="border-t-2 border-foreground/20 bg-muted/40 px-3 py-2.5">
-      {/* grand total under a classic double rule — heavy rule above, hairline pair below */}
+      {/* grand total under a heavy rule — single hairline below */}
       <div className="flex items-end justify-between gap-3 pb-2.5">
         <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{lt(L.netReceived, lang)}</span>
         <span className=" tracking-tight tnum text-[17px] font-semibold leading-none">
@@ -663,8 +643,7 @@ function LedgerFooter({ ledger, currency, lang }: { ledger: LedgerRow[]; currenc
           )}
         </span>
       </div>
-      <span aria-hidden className="block h-px w-full bg-foreground/20" />
-      <span aria-hidden className="mt-[3px] block h-px w-full bg-foreground/10" />
+      <div aria-hidden className="hairline" />
       <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground/80">{lt(L.netReceivedHint, lang)}</p>
     </div>
   );
@@ -702,20 +681,20 @@ function NewDealDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpe
         </DialogHeader>
         <div className="space-y-3.5">
           <div className="space-y-1.5">
-            <Label className="text-[12px]">{t("name")} *</Label>
+            <Label className="text-[12.5px]">{t("name")} *</Label>
             <Input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="h-9 text-[13px]" />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[12px]">{t("counterparty")}</Label>
+            <Label className="text-[12.5px]">{t("counterparty")}</Label>
             <Input value={form.counterparty} onChange={(e) => setForm((f) => ({ ...f, counterparty: e.target.value }))} className="h-9 text-[13px]" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("dealValue")}</Label>
+              <Label className="text-[12.5px]">{t("dealValue")}</Label>
               <Input type="number" min="0" value={form.value} onChange={(e) => setForm((f) => ({ ...f, value: e.target.value }))} className="tnum h-9 text-[13px]" />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("currency")}</Label>
+              <Label className="text-[12.5px]">{t("currency")}</Label>
               <Select value={form.currency} onValueChange={(v) => setForm((f) => ({ ...f, currency: v }))}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                 <SelectContent>{["SAR", "USD", "EUR", "AED"].map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
@@ -767,19 +746,19 @@ function LedgerEntryDialog({ open, onOpenChange, dealId, currency, onDone }: { o
         <div className="space-y-3.5">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("entryType")}</Label>
+              <Label className="text-[12.5px]">{t("entryType")}</Label>
               <Select value={type} onValueChange={setType}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                 <SelectContent>{ENTRY_TYPES.map((ty) => <SelectItem key={ty} value={ty}>{LEDGER_LABELS[ty]?.[lang] ?? ty}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("amount")} ({currency})</Label>
+              <Label className="text-[12.5px]">{t("amount")} ({currency})</Label>
               <Input type="number" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} className="tnum h-9 text-[13px]" disabled={type === "NOTE"} />
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[12px]">{t("note")}</Label>
+            <Label className="text-[12.5px]">{t("note")}</Label>
             <Input value={note} onChange={(e) => setNote(e.target.value)} className="h-9 text-[13px]" placeholder={t("ledgerNotePlaceholder")} />
           </div>
           <div className="flex justify-end gap-2">

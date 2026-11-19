@@ -7,7 +7,7 @@ import { makeT, langMeta, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { SPRINGS, useMotionSafe } from "@/lib/motion";
-import { UserAvatar, LoadingRows, InlineSpinner, Segmented, ViewHeader, SectionTitle, EmptyState, ErrorState } from "../shared";
+import { UserAvatar, LoadingRows, InlineSpinner, Segmented, ViewHeader, SectionTitle, EmptyState, ErrorState, PageContainer, relativeTime } from "../shared";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -142,7 +142,7 @@ function CopyMorphButton({ value, label, className }: { value: string; label: st
       aria-label={copied ? lt(L.copiedCheck, lang) : label}
       title={copied ? lt(L.copiedCheck, lang) : label}
       className={cn(
-        "press grid size-7 shrink-0 place-items-center rounded-md border border-border bg-background/60 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+        "press grid size-7 shrink-0 place-items-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
         className
       )}
     >
@@ -223,7 +223,7 @@ function IntegrationsSection() {
   ];
 
   return (
-    <section aria-label={t("integrations")} className="mt-7 border-b border-border/70 pb-7">
+    <section aria-label={t("integrations")} className="mt-7 border-b border-border pb-7">
       <SectionTitle title={t("integrations")} sub={t("integrationsSub")} />
 
       {/* Channel status grid */}
@@ -231,7 +231,7 @@ function IntegrationsSection() {
         {channels.map((ch) => {
           const Icon = ch.icon;
           return (
-            <div key={ch.name} className={cn("min-w-0 flex items-start gap-2.5 rounded-lg border bg-background/40 p-3 transition-colors hover:border-foreground/15", ch.active ? "border-emerald-600/20" : "border-border")}>
+            <div key={ch.name} className="min-w-0 flex items-start gap-2.5 rounded-xl border border-border bg-card p-3">
               <div className="rounded-md bg-muted p-1.5 shrink-0">
                 <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
               </div>
@@ -265,7 +265,7 @@ function IntegrationsSection() {
       </div>
 
       {/* Live channel links — the Channels view owns linking, so point there by name */}
-      <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2.5">
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-dashed border-border bg-muted/50 px-3 py-2.5">
         <p className="min-w-0 text-[11.5px] leading-relaxed text-muted-foreground">{lt(L.liveChannelsHint, lang)}</p>
         <Button
           variant="outline"
@@ -368,7 +368,9 @@ export function SettingsView() {
   }, [loadAudit]);
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
+    <PageContainer>
+      {/* Form-focused view: the page frame stays standard, the inner column is constrained. */}
+      <div className="mx-auto w-full max-w-3xl">
       {/* Editorial page header */}
       <ViewHeader
         eyebrow={lt(L.eyebrowWorkspace, lang)}
@@ -377,7 +379,7 @@ export function SettingsView() {
       />
 
       {/* Profile & session — hairline document section (section rhythm hangs on inner sections) */}
-      <section aria-label={t("session")} className="mt-7 border-b border-border/70 pb-7">
+      <section aria-label={t("session")} className="mt-7 border-b border-border pb-7">
         <SectionTitle title={t("session")} />
         <div className="mt-4 flex items-center gap-3.5">
           {user && (
@@ -386,7 +388,7 @@ export function SettingsView() {
             </span>
           )}
           <div className="min-w-0 flex-1">
-            <p className="tracking-tight truncate text-[14.5px] font-semibold">{user?.name}</p>
+            <p dir="auto" className="tracking-tight truncate text-[14.5px] font-semibold">{user?.name}</p>
             <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] text-muted-foreground">
               <span className="truncate">{user?.email}</span>
               {user?.email && <CopyMorphButton value={user.email} label={lt(L.copyEmail, lang)} />}
@@ -401,7 +403,7 @@ export function SettingsView() {
       </section>
 
       {/* Appearance & language — segmented controls with layoutId pill */}
-      <section aria-label={t("appearance")} className="mt-7 border-b border-border/70 pb-7">
+      <section aria-label={t("appearance")} className="mt-7 border-b border-border pb-7">
         <SectionTitle title={t("appearance")} />
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="flex items-center gap-3">
@@ -448,14 +450,14 @@ export function SettingsView() {
       <IntegrationsSection />
 
       {/* Data policies */}
-      <section aria-label={t("dataPolicies")} className="mt-7 border-b border-border/70 pb-7">
+      <section aria-label={t("dataPolicies")} className="mt-7 border-b border-border pb-7">
         <SectionTitle title={t("dataPolicies")} />
-        <div className="mt-4 flex gap-2.5 rounded-lg border border-border bg-muted/60 px-3 py-2.5">
+        <div className="mt-4 flex gap-2.5 rounded-lg border border-border bg-muted/50 px-3 py-2.5">
           <Database className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
           <p className="text-[12.5px] leading-relaxed text-muted-foreground">{t("retentionNote")}</p>
         </div>
         {/* Policy ledger — icon rows on hairlines instead of a disc list */}
-        <ul className="mt-3 divide-y divide-border/60">
+        <ul className="mt-3 divide-y divide-border">
           {[t("policyPrivateRecords"), t("policyLedgerAppendOnly"), t("policyAiUnverified"), t("policyAuditTrail")].map((policy, i) => {
             const Icon = [ShieldCheck, Lock, Bot, ScrollText][i];
             return (
@@ -471,7 +473,7 @@ export function SettingsView() {
       {/* Audit trail */}
       <section aria-label={t("auditTrail")} className="mt-7">
         <SectionTitle title={t("auditTrail")} sub={t("auditSub")} />
-        <div className="nexora-scroll mt-4 max-h-72 overflow-y-auto rounded-lg border border-border">
+        <div className="nexora-scroll mt-4 max-h-72 overflow-y-auto rounded-xl border border-border">
           {loading && <div className="p-3"><LoadingRows rows={4} /></div>}
           {entries?.length === 0 && !loading && !auditError && (
             <EmptyState compact icon={ScrollText} title={t("noAuditEntries")} />
@@ -479,12 +481,12 @@ export function SettingsView() {
           {auditError && !loading && (
             <ErrorState message={t("auditFetchFailed")} onRetry={loadAudit} retryLabel={t("retry")} title={t("errorTitle")} />
           )}
-          <ul className="divide-y divide-border/70">
+          <ul className="divide-y divide-border">
             {entries?.slice(0, 50).map((e) => (
-              <li key={e.id} className="flex items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-muted/40">
+              <li key={e.id} className="flex items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-accent/50">
                 <ScrollText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
                 <UserAvatar name={e.user.name} hue={e.user.hue} size={18} />
-                <span className="text-[12.5px] font-medium">{e.user.name.split(" ")[0]}</span>
+                <span dir="auto" className="text-[12.5px] font-medium">{e.user.name.split(" ")[0]}</span>
                 <Badge variant="outline" className={cn("shrink-0 text-[10.5px]", auditActionTone(e.action))}>
                   {AUDIT_ACTION_LABELS[e.action]?.[lang] ?? e.action}
                 </Badge>
@@ -492,14 +494,19 @@ export function SettingsView() {
                 <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted-foreground/70" dir="ltr">
                   {e.entity}
                 </span>
-                <time dateTime={e.createdAt} className="tnum shrink-0 text-[11px] text-muted-foreground">
-                  {new Date(e.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "short", timeStyle: "short" })}
+                <time
+                  dateTime={e.createdAt}
+                  title={new Date(e.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "medium", timeStyle: "short" })}
+                  className="tnum shrink-0 text-[11px] text-muted-foreground"
+                >
+                  {relativeTime(e.createdAt, lang)}
                 </time>
               </li>
             ))}
           </ul>
         </div>
       </section>
-    </div>
+      </div>
+    </PageContainer>
   );
 }
