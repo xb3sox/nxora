@@ -1,291 +1,84 @@
 # NEXORA — Database Schema Reference
 
-Source of truth: `prisma/schema.prisma` (SQLite via Prisma 6). Database file: `db/custom.db` (`DATABASE_URL=file:/home/z/my-project/db/custom.db`).
+Source of truth: `prisma/schema.prisma` (SQLite via Prisma 6). Database file: `db/custom.db`. **28 models**: 16 core product + 2 connector (IntegrationConnection, WatchedSource) + 10 Mission Control (`Mc*` — condensed below).
 
 Global conventions:
 
-- IDs are Prisma `cuid()` strings. Timestamps are `DateTime` (`createdAt` default now; `updatedAt` auto-touch where present).
+- IDs are Prisma `cuid()` strings; timestamps `DateTime` (`createdAt` default now; `updatedAt` auto-touch where present).
 - **Money is integer minor units** (halalas for SAR, cents otherwise): `budgetCents`, `valueCents`, `amountCents`. Never floats.
 - Enum-like values are plain `String` columns with documented allowed values (SQLite has no native enums).
-- JSON is stored in `String` columns (`tags`, `reasons`, `missing`, `meta`) and parsed at the application boundary.
-- `LedgerEntry` and `AuditLog` are **append-only** — enforced at the API layer (no update/delete endpoints; see AGENTS.md R3).
+- JSON stored in `String` columns (`tags`, `reasons`, `missing`, `meta`, `triage`, `scopeKeys`, …) and parsed at the application boundary.
+- `LedgerEntry` and `AuditLog` are **append-only** — enforced at the API layer (AGENTS.md R3).
 
-## Entity Overview
+## Entity overview
 
 ```
-User 1─* Company, Contact, Opportunity, InboxItem, Deal, Task(assignee)
+User 1─* Company, Contact, Opportunity, InboxItem, Deal, Task, IntegrationConnection
 Contact *─1 Company          Contact *─* Contact (via Relationship)
 Opportunity *─1 Contact      Opportunity *─* User (via OpportunityCollaborator)
 Deal *─? Opportunity         Deal 1─* DealParticipant / CommissionAgreement / LedgerEntry
+IntegrationConnection 1─* WatchedSource
 InboxItem *─? Contact        Evidence ──(subjectType+subjectId)──▶ any subject
 Introduction ──▶ target Contact + via Contact          AuditLog *─1 User
+Match (opportunityAId, opportunityBId unique)
 ```
 
-## User
+## Product models
 
-Authenticatable partner. Two seeded users (see docs/PROJECT.md).
+**User** — `id`, `email` (unique), `name`, `title` (default "Partner"), `hue` (avatar hue), `webhookToken?` (unique — personal ingestion token `nxt_…`, lazily provisioned), timestamps. Relations to all owned entities.
 
-| Field | Type | Notes |
-|---|---|---|
-| id | String @id | cuid |
-| email | String @unique | e.g. khalid@nexora.sa |
-| name | String | |
-| title | String, default "Partner" | e.g. Managing Partner |
-| hue | Int, default 220 | avatar hue (HSL) |
-| createdAt / updatedAt | DateTime | |
+**Company** — `name`, `industry?`, `location?`, `website?`, `ownerId`, `visibility` default SHARED (PRIVATE | SHARED), timestamps.
 
-Relations: owned companies/contacts/opportunities/inbox/deals; assigned tasks; deal participations, commission agreements, ledger actor entries, opportunity collaborations, audit entries.
+**Contact** — `name`, `title?`, `email?/phone?/city?`, `tags` (JSON array), `notes?` (**owner-only**, masked for non-owners), `companyId?`, `language` (EN | AR), `ownerId`, `visibility` default PRIVATE, timestamps. Indexes `ownerId`, `companyId`.
 
-## Company
+**Relationship** — `fromContactId`, `toContactId`, `kind` (colleague|client|supplier|investor|friend|partner|other), `strength` (1..5), `ownerUserId`, `note?`. Edges are only traversed by path/introduction endpoints when BOTH endpoint contacts are visible to the requester.
 
-| Field | Type | Notes |
-|---|---|---|
-| id | String @id | |
-| name | String | required |
-| industry / location / website | String? | |
-| ownerId | String → User | |
-| visibility | String, default "SHARED" | PRIVATE \| SHARED |
-| createdAt / updatedAt | DateTime | |
+**Opportunity** — `title`, `category` (BUYER|SELLER|INVESTOR|PARTNERSHIP|INTERMEDIARY|OTHER), `description?`, `requirements?/offer?` (matching-engine inputs), `budgetCents?`, `currency` (SAR), `location?/timeline?/source?`, `status` (OPEN|MATCHED|NEGOTIATION|WON|LOST|ARCHIVED), `priority` (LOW|MEDIUM|HIGH|URGENT), `ownerId`, `visibility`, `contactId?`, timestamps. Indexes `ownerId`, `status`.
 
-Relations: `contacts` (Contact[]).
+**OpportunityCollaborator** — `opportunityId`, `userId`, `role` (COLLABORATOR | OBSERVER); unique `(opportunityId, userId)`; maintained by the share endpoint.
 
-## Contact
+**InboxItem** — `channel` (MANUAL|WHATSAPP|TELEGRAM|VOICE|EMAIL|DOCUMENT), `senderName` ("Unknown sender"), `senderInfo?`, `subject?`, `content` (original preserved verbatim), `originalRef?` (**dedup + idempotency key**), `status` (NEW|**PROCESSING**|PROCESSED|ARCHIVED), `triage?` (JSON from the AI layer — never a human verdict: `{ kind, urgency, summary, entities[], suggestedActions[] }`), `contactId?`, `ownerId` (owner-scoped, never shared), `receivedAt`, `createdAt`. Indexes `ownerId`, `status`.
 
-| Field | Type | Notes |
-|---|---|---|
-| id | String @id | |
-| name | String | required |
-| title | String? | professional role |
-| email / phone / city | String? | |
-| tags | String, default "[]" | JSON array of strings |
-| notes | String? | **private notes — owner only**, masked for non-owners in API responses |
-| companyId | String? → Company | |
-| language | String, default "EN" | EN \| AR |
-| ownerId | String → User | |
-| visibility | String, default "PRIVATE" | PRIVATE (owner only) \| SHARED (both partners) |
-| createdAt / updatedAt | DateTime | |
+**IntegrationConnection** (connector) — `ownerId`, `provider` (WHATSAPP | TELEGRAM_BOT), `status` (DISCONNECTED|LINKING|CONNECTED|ERROR), `phone?` (WhatsApp number or Telegram bot username), `accountName?`, `lastError?`, `connectedAt?`, `lastSyncAt?`, timestamps. Index `ownerId`.
 
-Indexes: `ownerId`, `companyId`.
-Lifecycle: owner-only PATCH/DELETE; deleting a contact cascades application-side deletion of its Relationship edges.
+**WatchedSource** (connector) — `connectionId`, `externalId` (WhatsApp JID / Telegram chat id), `name`, `type` (GROUP | DM), `mode` (ALL | MENTIONS | SUMMARY), `enabled`, `lastMessageAt?`, timestamps. Unique `(connectionId, externalId)`.
 
-## Relationship
+**Evidence** — `subjectType` (CONTACT|COMPANY|OPPORTUNITY|DEAL|INBOX), `subjectId`, `kind` (note|document|message|transcription|web), `content`, `sourceRef?`, `origin` (AI_EXTRACTED | USER_PROVIDED), `status` (UNVERIFIED|VERIFIED|DISPUTED|OUTDATED) — **AI confidence is NOT verification**, `confidence?` (0..100, informational), `reviewerId?`, `verifiedAt?`, `createdBy`, `createdAt`. Indexes `(subjectType, subjectId)`, `status`.
 
-Who-knows-who edges owned by a user. Not tenant-visible records themselves — path/introduction endpoints only traverse edges whose endpoint contacts the requester can see.
+**Task** — `title`, `notes?`, `dueAt?`, `status` (OPEN | DONE), `priority`, `assigneeId`, `createdById`, `relatedType?/relatedId?` (OPPORTUNITY|CONTACT|DEAL|INBOX), `createdAt`, `completedAt?`. Index `(assigneeId, status)`. Assignee-only completion; creator-or-assignee edit/delete.
 
-| Field | Type | Notes |
-|---|---|---|
-| id | String @id | |
-| fromContactId / toContactId | String → Contact | |
-| kind | String, default "colleague" | colleague \| client \| supplier \| investor \| friend \| partner \| other |
-| strength | Int, default 3 | 1..5 |
-| ownerUserId | String → User | |
-| note | String? | |
-| createdAt | DateTime | |
+**Match** — `opportunityAId/opportunityBId` (sorted before storage), `score` (0..100), `reasons` (JSON per-criterion `{name, weight, matched, detail}`), `missing` (JSON list), `status` (SUGGESTED|ACCEPTED|DISMISSED), `computedAt`. Unique `(opportunityAId, opportunityBId)`. Recomputation upserts **only while SUGGESTED** — human decisions never overwritten; ACCEPTED flips both opportunities to MATCHED.
 
-Indexes: `fromContactId`, `toContactId`.
+**Deal** — `title`, `opportunityId?`, `ownerId`, `counterparty?`, `valueCents`, `currency`, `status` (ACTIVE|WON|SETTLED|LOST), `createdAt`, `closedAt?` (set when leaving ACTIVE). Creation adds the owner as LEAD participant (100%) + an EXPECTED ledger entry when value > 0; DELETE → 409 when the ledger holds > 1 entry.
 
-## Opportunity
+**DealParticipant** — `dealId`, `userId`, `role` (LEAD|INTRODUCER|CONTRIBUTOR), `sharePercent`. Unique `(dealId, userId)`.
 
-| Field | Type | Notes |
-|---|---|---|
-| id | String @id | |
-| title | String | required |
-| category | String, default "OTHER" | BUYER \| SELLER \| INVESTOR \| PARTNERSHIP \| INTERMEDIARY \| OTHER |
-| description | String? | |
-| requirements / offer | String? | structured fields used by the matching engine |
-| budgetCents | Int? | integer minor units; decimal-safe |
-| currency | String, default "SAR" | |
-| location / timeline / source | String? | |
-| status | String, default "OPEN" | OPEN \| MATCHED \| NEGOTIATION \| WON \| LOST \| ARCHIVED |
-| priority | String, default "MEDIUM" | LOW \| MEDIUM \| HIGH \| URGENT |
-| ownerId | String → User | |
-| visibility | String, default "PRIVATE" | PRIVATE \| SHARED |
-| contactId | String? → Contact | |
-| createdAt / updatedAt | DateTime | |
+**CommissionAgreement** — `dealId`, `userId`, `percent` (0..100), `basis` (collected | earned), `status` (DRAFT|ACTIVE|SETTLED). Unique `(dealId, userId)`; set by the deal owner; each change appends an AGREEMENT ledger row.
 
-Indexes: `ownerId`, `status`.
-Lifecycle: owner-only edit/delete/share; sharing creates OpportunityCollaborator rows for the other partner(s) and is audited (`opportunity.share` / `opportunity.unshare`); deletion removes collaborators and Match rows referencing it.
+**LedgerEntry — append-only** — `dealId`, `type` (EXPECTED|EARNED|PAYMENT|ADJUSTMENT|NOTE|AGREEMENT), `amountCents` (0 for NOTE/AGREEMENT), `currency`, `note?`, `actorId`, `createdAt`. No update/delete endpoints exist; commission state is recomputed from ledger sums at read time; EARNED requires an existing agreement (409).
 
-## OpportunityCollaborator
+**Introduction** — `fromUserId` (requester-scoped), `targetContactId`, `viaContactId`, `opportunityId?`, `message?`, `status` (REQUESTED|MADE|ACCEPTED|DECLINED). Creation validates both contacts visible + a real Relationship edge (422) — no indirect discovery.
 
-| Field | Type | Notes |
-|---|---|---|
-| id | String @id | |
-| opportunityId | String → Opportunity | |
-| userId | String → User | |
-| role | String, default "COLLABORATOR" | COLLABORATOR \| OBSERVER |
-| createdAt | DateTime | |
+**AuditLog — append-only** — `userId`, `action` (e.g. contact.create, opportunity.share, ledger.append, ai.query, connections.link, integrations.token.rotate), `entity`, `entityId?`, `meta` (JSON, **redacted server-side** — private record names never cross the API), `createdAt`. Index `(entity, entityId)`.
 
-Unique: `(opportunityId, userId)`. Maintained by the share endpoint.
+## Mission Control models (condensed)
 
-## InboxItem
+Eight `Mc*` tables persist delivery/readiness state in the same SQLite DB (source of truth; survives restarts; never conversation memory):
 
-Captured incoming information. Original content is preserved verbatim.
+- **McProduct** — singleton (`key` unique): name, tagline, `currentActivity`, `codeVersion` (fingerprint at last reconcile), `lastReconciledAt`, `lastAuditWatermark`.
+- **McArea** — lifecycle domain (`key`, `name`, `sortOrder`); unique `(productId, key)`.
+- **McMilestone** — `status` (COMPLETE_VERIFIED|IMPLEMENTED_UNVERIFIED|IN_PROGRESS|BLOCKED|NOT_STARTED|UNKNOWN|NOT_APPLICABLE), `weight`, `ownerType` (AGENT|HUMAN|JOINT), `acceptanceCriteria`/`dependencies`/`scopeKeys` (JSON — scopeKeys drive evidence staleness + regression scope).
+- **McTask** — milestone task list (`status` DONE|IN_PROGRESS|NOT_STARTED|BLOCKED|NOT_APPLICABLE).
+- **McEvidence** — justification artifact: `kind` (POC_RUN|CODE_INSPECTION|DOC|SCREENSHOT|TEST_RUN|PROBE), `result` (PASS|PARTIAL|FAIL|UNKNOWN), `environment`, `reference?`, `scopeKeys`, `status` (CURRENT | OUTDATED).
+- **McVerification** — independent machine-run probe record (never the building agent vouching for itself): `probeKey`, `result` (PASS|FAIL|SKIP|ERROR), optional `milestoneId`/`gateId`.
+- **McBlocker** — `impactScore` 0..100, `criticality`, `blocksProduction`, `externalDependency`, `status` (OPEN|IN_PROGRESS|RESOLVED|WAIVED).
+- **McReleaseGate** — mandatory release gates; `status` (PASS|FAIL|PARTIAL|UNVERIFIED|NOT_APPLICABLE), `requiresHumanApproval`, immutable `approvedBy/approvedAt`.
+- **McStatusChange** (append-only history) and **McActivity** (feed: VERIFICATION|STATUS_CHANGE|RECONCILIATION|BLOCKER|GATE|NOTE|AUDIT_DETECTED).
 
-| Field | Type | Notes |
-|---|---|---|
-| id | String @id | |
-| channel | String, default "MANUAL" | MANUAL \| WHATSAPP \| VOICE \| EMAIL \| DOCUMENT |
-| senderName | String | defaults "Unknown sender" |
-| senderInfo | String? | phone / email / file name / account |
-| subject | String? | |
-| content | String | original message/content — required |
-| originalRef | String? | webhook/message id or file name; **dedup + idempotency key** |
-| status | String, default "NEW" | NEW \| PROCESSED \| ARCHIVED |
-| contactId | String? → Contact | |
-| ownerId | String → User | inbox items are owner-scoped, never shared |
-| receivedAt / createdAt | DateTime | |
+Mission Control behavior: [MISSION_CONTROL.md](MISSION_CONTROL.md).
 
-Indexes: `ownerId`, `status`.
-Lifecycle: POST is idempotent per `(ownerId, originalRef)` — replays return the original row with `deduplicated: true`. AI extraction sets status to PROCESSED and creates Evidence.
+## Seed data
 
-## Evidence
+`prisma/seed.ts` (wipes all tables, pinned principal ids so sessions survive reseeds) inserts a realistic Gulf business dataset: **2 partners** (Ibrahem Darmosh, Basem Sufan), **14 companies**, **29 contacts** (mixed PRIVATE/SHARED, EN/AR), **45 relationships**, **12 opportunities** (all categories, deterministic-matchable pairs), **14 inbox items** (WhatsApp/Telegram/voice/email/document refs), evidence across all lifecycle states, **10 tasks**, **2 deals** (participants, 40%/20% commission agreements, full ledger history), 1 introduction, audit entries, and **28 SUGGESTED + 1 ACCEPTED matches** (all engine-computed — no fabricated scores). `prisma/seed-mission-control.ts` rebuilds the MC baseline (11 areas, 43+ milestones, 11 gates) — touches only `Mc*` tables.
 
-Provenance record attached to any subject. **AI confidence is not verification.**
-
-| Field | Type | Notes |
-|---|---|---|
-| id | String @id | |
-| subjectType | String | CONTACT \| COMPANY \| OPPORTUNITY \| DEAL \| INBOX |
-| subjectId | String | id of the subject |
-| kind | String, default "note" | note \| document \| message \| transcription \| web |
-| content | String | extracted/entered information |
-| sourceRef | String? | pointer back to original message/doc/recording |
-| origin | String, default "USER_PROVIDED" | AI_EXTRACTED \| USER_PROVIDED |
-| status | String, default "UNVERIFIED" | UNVERIFIED \| VERIFIED \| DISPUTED \| OUTDATED |
-| confidence | Int? | AI confidence 0..100 — informational only |
-| reviewerId | String? | human who verified |
-| verifiedAt | DateTime? | |
-| createdBy | String | user id |
-| createdAt | DateTime | |
-
-Indexes: `(subjectType, subjectId)`, `status`.
-Lifecycle: AI extraction always creates `UNVERIFIED` rows; PATCH records status + reviewerId + verifiedAt; DELETE restricted to the author.
-
-## Task
-
-| Field | Type | Notes |
-|---|---|---|
-| id | String @id | |
-| title | String | required |
-| notes | String? | |
-| dueAt | DateTime? | |
-| status | String, default "OPEN" | OPEN \| DONE |
-| priority | String, default "MEDIUM" | LOW \| MEDIUM \| HIGH \| URGENT |
-| assigneeId | String → User | |
-| createdById | String → User | |
-| relatedType / relatedId | String? | OPPORTUNITY \| CONTACT \| DEAL \| INBOX + id |
-| createdAt / completedAt | DateTime | completedAt set/cleared by status change |
-
-Index: `(assigneeId, status)`.
-Lifecycle: only the assignee can complete/reopen; creator or assignee can edit/delete.
-
-## Match
-
-Deterministic matching results, persisted as suggestions.
-
-| Field | Type | Notes |
-|---|---|---|
-| id | String @id | |
-| opportunityAId / opportunityBId | String | ids sorted before storage |
-| score | Int | 0..100 deterministic score |
-| reasons | String, default "[]" | JSON: per-criterion {name, weight, matched, detail} |
-| missing | String, default "[]" | JSON: missing information list |
-| status | String, default "SUGGESTED" | SUGGESTED \| ACCEPTED \| DISMISSED |
-| computedAt | DateTime | |
-
-Unique: `(opportunityAId, opportunityBId)`.
-Lifecycle: `GET /api/matches` upserts refreshed suggestions **only while status = SUGGESTED** — ACCEPTED/DISMISSED human decisions are never overwritten by recomputation. POST records a decision; ACCEPTED also flips both opportunities to status MATCHED.
-
-## Deal
-
-| Field | Type | Notes |
-|---|---|---|
-| id | String @id | |
-| title | String | required |
-| opportunityId | String? → Opportunity | |
-| ownerId | String → User | |
-| counterparty | String? | |
-| valueCents | Int, default 0 | integer minor units |
-| currency | String, default "SAR" | |
-| status | String, default "ACTIVE" | ACTIVE \| WON \| SETTLED \| LOST |
-| createdAt / closedAt | DateTime | closedAt set when status leaves ACTIVE |
-
-Lifecycle: creation adds the owner as LEAD participant (sharePercent 100) and an EXPECTED ledger entry when value > 0. Owner-only PATCH. DELETE returns 409 when the ledger holds more than one entry (financial history) — otherwise removes ledger/participants/agreements with the deal.
-
-## DealParticipant
-
-| Field | Type | Notes |
-|---|---|---|
-| id | String @id | |
-| dealId | String → Deal | |
-| userId | String → User | |
-| role | String, default "CONTRIBUTOR" | LEAD \| INTRODUCER \| CONTRIBUTOR |
-| sharePercent | Int, default 0 | integer percent |
-| createdAt | DateTime | |
-
-Unique: `(dealId, userId)`.
-
-## CommissionAgreement
-
-| Field | Type | Notes |
-|---|---|---|
-| id | String @id | |
-| dealId | String → Deal | |
-| userId | String → User | |
-| percent | Int | integer percent 0..100 |
-| basis | String, default "collected" | collected \| earned |
-| status | String, default "ACTIVE" | DRAFT \| ACTIVE \| SETTLED |
-| createdAt | DateTime | |
-
-Unique: `(dealId, userId)`. Set by the deal owner via `PUT /api/deals/[id]/ledger`; sums above 100 are rejected; each change appends an AGREEMENT ledger row.
-
-## LedgerEntry — append-only
-
-| Field | Type | Notes |
-|---|---|---|
-| id | String @id | |
-| dealId | String → Deal | index |
-| type | String | EXPECTED \| EARNED \| PAYMENT \| ADJUSTMENT \| NOTE \| AGREEMENT |
-| amountCents | Int | integer minor units; 0 for NOTE/AGREEMENT |
-| currency | String | |
-| note | String? | |
-| actorId | String → User | who appended it |
-| createdAt | DateTime | |
-
-Index: `dealId`.
-Lifecycle: **append-only**. Created by `POST /api/deals/[id]/ledger` (EARNED requires an existing agreement, 409 otherwise) and by the agreement PUT. Never updated or deleted through the API; commission state is always recomputed from ledger sums at read time.
-
-## Introduction
-
-| Field | Type | Notes |
-|---|---|---|
-| id | String @id | |
-| fromUserId | String → User | requester; rows are requester-scoped |
-| targetContactId | String → Contact | person we want to reach |
-| viaContactId | String → Contact | person who can introduce us |
-| opportunityId | String? | |
-| message | String? | |
-| status | String, default "REQUESTED" | REQUESTED \| MADE \| ACCEPTED \| DECLINED |
-| createdAt | DateTime | |
-
-Creation validates that both contacts are visible to the requester and a real Relationship edge exists between via and target (422 otherwise) — no indirect discovery of private contacts.
-
-## AuditLog — append-only
-
-| Field | Type | Notes |
-|---|---|---|
-| id | String @id | |
-| userId | String → User | actor |
-| action | String | e.g. contact.create, opportunity.share, ledger.append, ai.query |
-| entity | String | entity type name |
-| entityId | String? | |
-| meta | String, default "{}" | JSON payload |
-| createdAt | DateTime | |
-
-Index: `(entity, entityId)`.
-Lifecycle: append-only; written by `audit()` in `src/lib/audit.ts` (failures log but never break the primary operation). Read via `GET /api/audit` (last 50, shared trail).
-
-## Seed Data
-
-`prisma/seed.ts` wipes all tables and inserts the two partners plus a realistic Gulf business dataset: 5 companies, 8 contacts (mixed PRIVATE/SHARED, EN/AR incl. Arabic names), 6 relationship edges, 5 opportunities (buyers/seller/investor/partnership, budgets in cents), 4 inbox items (WhatsApp ref `wa:msg:ABCD-9931`, voice note, manual note, document), 4 evidence rows (all lifecycle states exercised), 5 tasks, 2 deals (one WON with participants, 40%/20% agreements, EXPECTED/AGREEMENT/EARNED/PAYMENT ledger), 1 introduction, 3 audit entries. See docs/API.md for the commission math this produces.
+Rebuild: `bun run db:seed`. Demo-state provenance: match scores come from the live engine (`recomputeMatches` runs on opportunity create/update).

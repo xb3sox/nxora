@@ -1,71 +1,73 @@
 # NEXORA — Product Overview
 
-NEXORA is an AI-powered business relationship and opportunity management platform — **The Intelligent Business Network**. It transforms relationships, conversations, business information and professional connections into actionable commercial opportunities.
+NEXORA is an AI-powered business relationship and opportunity management platform — **The Intelligent Business Network** — built as a private two-partner deployment.
 
 - Tagline: **Connections. Intelligence. Opportunity.**
 - Brand promise: **Turn relationships into opportunities.**
 - Arabic positioning: **الاتصال الذي يصنع الفرص**
 
-NEXORA is not a conventional CRM. It combines relationship and contact management, business network intelligence, opportunity discovery, buyer/seller/investor/intermediary matching, introductions and collaboration, deal and commission management, evidence-based verification, and permission-aware AI assistance.
+NEXORA is not a conventional CRM. It combines relationship management, network intelligence, opportunity discovery, buyer/seller/investor/intermediary matching, introductions, deal and commission management with an append-only ledger, evidence-based verification, and permission-aware AI assistance.
 
-## Users
-
-The initial deployment serves **two business partners** in one organization (Gulf/Saudi business context), seeded as:
+## Users — exactly two partners
 
 | Partner | Email | Role |
 |---|---|---|
-| Khalid Al-Rashid | `khalid@nexora.sa` | Managing Partner |
-| Sarah Al-Otaibi | `sarah@nexora.sa` | Partner, Investments |
+| Ibrahem Darmosh | `ibrahem@nexora.sa` | Managing Partner |
+| Basem Sufan | `basem@nexora.sa` | Founder & Technology |
 
-Requirements:
+Founder facts (authoritative): *"Basem Sufan (Strong technical expertise and smart)"* and *"Ibrahem Darmosh (has a lot of strong connections and most of his connections using whatsapp and they like to use voice notes and groups and images)"*. Personas below are built strictly from these quotes plus code evidence; non-founder elements are inference.
 
-- Each partner owns records privately; controlled sharing enables collaboration.
-- Bilingual usage: Arabic (RTL) and English (LTR) are native, not superficial translations.
-- Non-technical daily use: fast capture, clear follow-ups, no jargon.
-- Architecture must support growth to additional users and organizations without premature complexity (currently one org, two users).
+### Persona A — Basem · *The Technical Operator*
+Trusts the data before acting on it. Needs: API-first capture (personal `nxt_…` webhook token with rotate/copy), traceable evidence (every AI-extracted fact lands UNVERIFIED with origin/sourceRef/confidence), keyboard speed (⌘K palette, Quick Capture anywhere), deterministic explainable systems (per-criterion match reasons, append-only ledger, audit log). JTBD: "When new business information arrives through any channel, I want it captured, structured and traceable without manual entry, so I can verify it fast — and prove the numbers are right."
 
-## Terminology Map
+### Persona B — Ibrahem · *The Master Connector*
+Never loses an opportunity buried in WhatsApp chatter, voice notes or group threads. Needs: WhatsApp-first capture (QR link → watched chats → auto-bridge; voice notes → ASR → structured extraction), network leverage (introductions, path-finding with hops + strength), commission fairness (INTRODUCER role, agreements, immutable ledger), native Arabic RTL. JTBD: "When my WhatsApp network surfaces a deal lead — even as a 40-second voice note at midnight — I want it to become a tracked, matched, commission-safe opportunity without leaving the chat."
 
-Product language is consistent across UI, docs and API. This maps product names to generic functions (from the product mandate):
+Shared context: both partners share a Command Center but see only PRIVATE/SHARED data they own — privacy between partners is a designed feature.
 
-| Function | Product name | Where implemented |
+## Terminology map
+
+| Function | Product name | Where |
 |---|---|---|
 | Main dashboard | **Command Center** | `views/command-center.tsx` — `/api/dashboard` |
-| Information intake | **Capture** (Quick Capture) | Global capture dialog in `app-shell.tsx` — `POST /api/inbox` |
-| Incoming information | **Inbox** | `views/inbox.tsx` — `/api/inbox`, `/api/inbox/[id]/extract` |
-| People and relationships | **Network** | `views/network.tsx` — contacts, companies, relationships |
-| Commercial opportunities | **Opportunities** | `views/opportunities.tsx` — `/api/opportunities` |
-| Matching engine | **Connections** | `views/connections.tsx` — `/api/matches` |
-| Deals and commissions | **Deal Room** | `views/deal-room.tsx` — `/api/deals/*` |
-| Verification and sources | **Evidence** | `views/evidence.tsx` — `/api/evidence` |
-| AI assistant | **Nexora AI** | `views/ai.tsx` — `/api/ai` |
-| Follow-ups | **Action Center** | `views/action-center.tsx` — `/api/tasks` |
-| Settings, session, audit | **Settings** | `views/settings.tsx` — `/api/session`, `/api/audit` |
+| Information intake | **Capture** (Quick Capture) | Global dialog in `app-shell.tsx` — `POST /api/inbox` |
+| Incoming information | **Inbox** | `views/inbox.tsx` — capture → AI structured draft → verify/dispute/create-opportunity |
+| People and relationships | **People** | `views/network.tsx` (legacy filename) — contacts, companies, relationships, intro paths |
+| Channel linking | **Channels** | `views/connections.tsx` (legacy filename) — WhatsApp/Telegram connector hub |
+| Commercial opportunities | **Opportunities** | `views/opportunities.tsx` |
+| Deals and commissions | **Deals** | `views/deal-room.tsx` (legacy filename) |
+| Follow-ups | **Follow-ups** | `views/action-center.tsx` (legacy filename) — tasks |
+| AI assistant | **Nexora AI** | `views/ai.tsx` — `/api/ai` (streaming) |
+| Settings, session, audit | **Settings** | `views/settings.tsx` |
 
-Avoid unnecessary sub-brands.
+Renames (2026-11-18 IA pass): Connections→**Channels**, Action Center→**Follow-ups**, Network→**People** — view files keep their legacy filenames. The former **Evidence view was removed**; verification lives at the point of extraction in the Inbox structured-draft panel.
 
-## Module List
+## Module map (navigation IA)
 
-1. **Command Center** — personalized answer to "what deserves attention": priority opportunities, overdue/due-soon follow-ups, recent captures, active deals, my commission summary, suggested matches. Aggregate served by `GET /api/dashboard`, scoped by ownership and permissions.
-2. **Capture / Inbox** — manual and Quick Capture of anything heard, read or discussed; channels MANUAL | WHATSAPP | VOICE | EMAIL | DOCUMENT. Original content, sender and source reference (`originalRef`) are preserved; capture is idempotent per `originalRef`. AI extraction turns an item into structured JSON plus UNVERIFIED evidence.
-3. **Opportunities** — categories BUYER | SELLER | INVESTOR | PARTNERSHIP | INTERMEDIARY | OTHER with structured requirements/offer, budget (integer minor units), location, timeline, status, priority, source, related contact, collaborators, PRIVATE/SHARED visibility.
-4. **Network** — people, companies, relationships (kind, strength 1–5, notes), private notes (owner-only), introductions. Answers "who knows this person, who can introduce us, and how strong is the connection?" without leaking private contacts.
-5. **Connections** — deterministic matching engine across visible opportunities; every match shows score, per-criterion matched/failed reasons, missing information and a recommended next action. Matches are suggestions, never confirmed facts.
-6. **Deal Room** — deals with participants (LEAD | INTRODUCER | CONTRIBUTOR), commission agreements (integer percent, collected/earned basis), and an append-only transaction ledger (EXPECTED | AGREEMENT | EARNED | PAYMENT | ADJUSTMENT | NOTE). Financial history is immutable.
-7. **Action Center** — tasks with due dates, priority, assignee; only the assignee can complete/reopen; creator or assignee can edit/delete.
-8. **Evidence** — provenance for every important fact: origin (AI_EXTRACTED | USER_PROVIDED), status (UNVERIFIED | VERIFIED | DISPUTED | OUTDATED), confidence (informational only), source reference back to the original message/document/recording, reviewer and verification date.
-9. **Nexora AI** — permission-aware assistant. Context is assembled only from records the requester may see; it distinguishes facts from assumptions, cites internal data, refuses to reveal restricted records, and never autonomously approves deals or financial commitments.
-10. **Settings** — session (sign out, switch partner), language, theme, audit trail view, data policy notes.
+- **Workspace**: Command Center · Inbox · Opportunities · Deals · Follow-ups
+- **Network**: People · Channels
+- **Assistant**: Nexora AI
+- **System**: Settings
 
-Global features: permission-aware global search (`/api/search`), Cmd/Ctrl+K command palette, notifications entry point, light/dark theming, EN/AR with RTL.
+### Modules
 
-## Requirements Summary
+1. **Command Center** — "what deserves attention": KPI tiles, priority opportunities, overdue/due-soon/upcoming follow-ups (inline-completable), recent captures, active deals, currency-grouped commission totals, full suggested-match queue with per-criterion explanations.
+2. **Inbox** — capture anything (manual/WhatsApp/Telegram/voice/email/document); AI extraction produces a structured draft card (summary/person/opportunity signals/suggested follow-ups/confidence) with inline Verify/Dispute and **Create opportunity from draft**. Original content, sender and `originalRef` preserved; capture idempotent.
+3. **Opportunities** — categories BUYER | SELLER | INVESTOR | PARTNERSHIP | INTERMEDIARY | OTHER; structured requirements/offer; budget in integer minor units; status/priority; PRIVATE/SHARED; owner status transitions, edit, sort, legend filters.
+4. **People** — contacts, companies, relationships (kind, strength 1–5, owner-only notes), introductions ("who can introduce me"), BFS path-finding (depth ≤ 2) that never leaks hidden contacts.
+5. **Channels** — WhatsApp (QR + phone-pairing) and Telegram (bot token) linking with honest liveness states, watched chats/groups (ALL/MENTIONS/SUMMARY modes), health tiles; connector mini-service on :3031.
+6. **Deals** — participants (LEAD/INTRODUCER/CONTRIBUTOR), commission agreements (integer percent, collected/earned basis), append-only ledger (EXPECTED/AGREEMENT/EARNED/PAYMENT/ADJUSTMENT/NOTE), live "Unassigned %" in the split dialog, settlement statements.
+7. **Follow-ups** — tasks with due dates, priority, related entities; assignee-only completion; full CRUD.
+8. **Nexora AI** — permission-aware, streaming, markdown-rendering; error turns styled destructive with Retry and excluded from model context; never autonomously approves financial actions.
+9. **Settings** — session/sign-out, language, theme, ingestion token (reveal/copy/rotate), audit trail with humanized bilingual action labels.
 
-- **Privacy**: PRIVATE records visible to owner only; SHARED records visible to both partners; enforced server-side in every endpoint including search and AI context; private notes masked for non-owners. Indirect discovery (relationship edges, paths, introductions) must not leak hidden contacts.
-- **Ownership**: owner-only edit/delete for contacts, opportunities, companies metadata, deals; owner-only sharing changes; assignee-only task completion.
-- **Financial integrity**: integer minor units; explicit currencies; append-only ledger; deletion blocked once history exists; agreement changes recorded in the ledger.
-- **Traceability**: audit log for consequential actions (create/share/unshare/capture/extract/append/verify/signin/AI queries); evidence traceable to sources.
-- **Idempotency**: duplicate webhook/retry capture with the same `originalRef` never duplicates records.
-- **Accessibility & i18n**: Arabic RTL and English LTR, light/dark themes, responsive layouts, keyboard accessibility, reduced-motion support.
+Global: permission-aware search (⌘K), Quick Capture, notifications, light/dark, EN/AR native RTL.
 
-Detailed records: [docs/ARCHITECTURE.md](ARCHITECTURE.md) · [docs/DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) · [docs/SECURITY.md](SECURITY.md) · [docs/API.md](API.md) · [docs/ROADMAP.md](ROADMAP.md)
+## Requirements summary
+
+- **Privacy**: PRIVATE = owner only; SHARED = both partners; enforced server-side in every endpoint including search, matching and AI context; private notes masked; indirect discovery (paths, introductions) cannot leak hidden contacts.
+- **Ownership**: owner-only edit/delete/share for contacts, opportunities, companies, deals; assignee-only task completion.
+- **Financial integrity**: integer minor units; explicit currencies; append-only ledger; deletion blocked with history; agreement changes recorded in the ledger.
+- **Traceability**: audit log for consequential actions; evidence traceable to sources; AI confidence ≠ verification.
+- **Idempotency**: duplicate webhook/retry with the same `originalRef` never duplicates records.
+- **Accessibility & i18n**: EN/AR with native RTL (Arabic-Indic numerals for user-facing digits), light/dark, responsive 390px→1920px, keyboard accessible, reduced-motion support.

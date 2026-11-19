@@ -1,55 +1,74 @@
 # NEXORA — Roadmap
 
-Phased delivery from the product mandate, with honest status per phase. Verification evidence: [POC_TEST_RESULTS.md](POC_TEST_RESULTS.md) and [PROGRESS.md](PROGRESS.md). Task lifecycle: BACKLOG → READY → IN_PROGRESS → IN_REVIEW → VERIFIED → DONE (plus BLOCKED).
+Phased delivery with honest statuses, plus ONE prioritized register of everything open. Task lifecycle: BACKLOG → READY → IN_PROGRESS → IN_REVIEW → VERIFIED → DONE (+ BLOCKED). Companion status: [PROGRESS.md](PROGRESS.md).
 
-## Phase 0 — Discovery and Due Diligence — DONE
+## Phases
 
-Repository audit and baseline; stack/architecture assessment and CRM comparison (Frappe/EspoCRM/Twenty evaluated; decision D1 to keep Next.js); brand and product strategy; UX direction; data model and security assessment; engineering constitution (AGENTS.md); documentation and roadmap consolidation.
+**Phase 0 — Discovery & due diligence — DONE.** Repo audit, stack assessment, CRM comparison (D1: keep Next.js), brand strategy, UX research, data model/security assessment, engineering constitution.
 
-## Phase 1 — Foundation — DONE
+**Phase 1 — Foundation — DONE.** Brand + design system (IBM Plex Sans + IBM Plex Sans Arabic + Geist Mono — no Inter), auth session, navigation (4 groups, 9 views), EN/AR i18n with native RTL, database foundation, permission-aware API contracts.
 
-Brand implementation and design system (palette, Inter + IBM Plex Sans Arabic, logo mark, light/dark); auth session (cookie `nexora_uid`, partner switch, sign out); navigation (10 modules, sidebar + mobile pills + Cmd/Ctrl+K); Arabic/English i18n with RTL; database foundation (16 models, SQLite via Prisma); API contracts (permission-aware routes); ownership and permissions (PRIVATE/SHARED, owner-only mutations, masked private notes).
+**Phase 2 — Core CRM & network — DONE.** Contacts/companies, relationships with privacy-filtered edges, audited share/unshare, opportunities (categories, structured requirements/offer, integer minor-unit budgets), tasks, permission-aware global search.
 
-## Phase 2 — Core CRM and Network — DONE
+**Phase 3 — Capture & Inbox — DONE.** Quick Capture, unified Inbox (MANUAL/WHATSAPP/TELEGRAM/VOICE/EMAIL/DOCUMENT), idempotent `originalRef` capture, source preservation. Connector bridge shipped (WhatsApp QR/pairing + Telegram via connector service :3031); the official WhatsApp Business Cloud API webhook remains BLOCKED on Meta credentials (human decision).
 
-Contacts and companies (create/edit/delete, tags, EN/AR contacts); relationships (kind, strength, notes) with privacy-filtered edges; sharing and permissions (audited share/unshare); opportunities (categories, structured requirements/offer, budget in minor units, status/priority); activities (tasks) and global permission-aware search.
+**Phase 4 — Intelligence — DONE.** AI extraction (strict JSON, UNVERIFIED evidence), deterministic matching engine with live recompute on opportunity POST/PATCH, relationship paths, permission-aware streaming AI assistant. Voice-note ASR **is wired** (`/api/inbox/voice` + `/api/inbox/image` vision) — correcting the old "not wired" note; external ASR/Arabic capability depends on the provider credentials decision.
 
-## Phase 3 — Capture and Inbox — DONE, with documented integration gap
+**Phase 5 — Commercial operations — DONE.** Deal Room, participants, commission agreements, append-only ledger, exact integer commission math, 409 delete guard. External payment integrations out of scope by mandate.
 
-Quick Capture; Unified Inbox (channels MANUAL | WHATSAPP | VOICE | EMAIL | DOCUMENT); idempotent capture on `originalRef`; capture status lifecycle; source preservation (sender, senderInfo, content, originalRef).
-
-**Limitation**: WhatsApp Business Cloud API real webhook integration is NOT connected — requires Meta app credentials and webhook verification. Capture from WhatsApp is represented via simulated capture with preserved `wa:msg:*` refs. Document/file capture is represented as content + metadata (no binary file upload storage implemented). Voice capture is represented as an item with transcription evidence (live speech-to-text not wired; see Phase 4 note).
-
-## Phase 4 — Intelligence — DONE, with documented integration gap
-
-AI extraction (strict JSON from inbox content; confidence informational); Evidence management and verification workflow (UNVERIFIED → VERIFIED/DISPUTED/OUTDATED with reviewer + date); deterministic matching engine (7 weighted criteria, threshold 40, explainable reasons/missing/next action, decision persistence that never overwrites human decisions); relationship paths (BFS depth ≤ 2 over visible edges); Nexora AI assistant (permission-aware context, fact/assumption discipline, no autonomous approvals).
-
-**Limitation**: live speech-to-text (ASR) for voice recordings is not wired in this build; the Arabic voice scenario is represented with seeded transcription evidence (POC #5 PARTIAL).
-
-## Phase 5 — Commercial Operations — DONE, external payments out of scope
-
-Deal Room (deals, participants LEAD/INTRODUCER/CONTRIBUTOR); commission agreements (integer percent, collected/earned basis, owner-only, ≤ 100% validation); append-only transaction ledger (EXPECTED/AGREEMENT/EARNED/PAYMENT/ADJUSTMENT/NOTE); commission math from ledger sums with `percentOf`; deal deletion blocked when history exists (409); Command Center commission summary.
-
-**Out of scope (by mandate)**: external payment integrations (payment gateways/bank feeds) — not implemented.
-
-## Phase 6 — Production Readiness — PARTIAL
+**Phase 6 — Production readiness — PARTIAL.**
 
 | Item | Status |
 |---|---|
-| Security review | DONE as documented controls (docs/SECURITY.md): server-side authz, validation, audit, idempotency, immutable ledger, AI controls |
-| RTL/LTR validation, light/dark, responsive (1280px, 390px) | VERIFIED (browser; docs/PROGRESS.md) |
-| Production deployment | PENDING — `bun run build` not runnable in this sandbox; deployment docs not written |
-| Monitoring / alerting / SLOs | PENDING |
-| Automated backup + restore execution | PENDING (procedure documented in SECURITY.md; scenario #12 NOT EXECUTED) |
-| Performance testing, E2E test suite | PENDING (manual scenario verification only) |
-| Rate limiting, CSRF token, password auth | PENDING decisions (docs/SECURITY.md §12) |
+| Security controls (SECURITY.md) | DONE — server-side authz, HMAC session + access code, audit, idempotency, immutable ledger, AI controls |
+| Sign-in rate limiting | DONE (10/5 min → 429) |
+| Automated backup + restore drill | DONE + scheduled daily (03:00 Asia/Riyadh) |
+| Self-provisioning deploy | DONE — verified by fresh-clone simulation (D15) |
+| Platform publish re-run | PENDING (user action — fixes shipped) |
+| Monitoring / alerting / SLOs | PARTIAL — `/api/health` shipped; error tracking/uptime not wired |
+| Test suite + CI | BLOCKED (environment; largest MC blocker) |
+| Endpoint-wide rate limiting, CSRF token, revocable sessions | OPEN (P1/P2 below) |
 
-## Next Steps (prioritized)
+## Next-steps register (single, prioritized)
 
-1. Connect WhatsApp Business Cloud API webhook (BLOCKED on Meta credentials) and wire capture idempotency end-to-end with the real service.
-2. Wire live speech-to-text for voice notes (ASR service decision + Arabic support check).
-3. Execute backup/restore drill in a non-production environment; add automated backup schedule.
-4. Decide and implement authentication hardening if scope grows beyond two partners (password/OAuth + rate limiting + CSRF token).
-5. Complete brand validation: domain availability and trademark search for NEXORA (human action).
-6. Add automated test suite (unit for matching engine + money math; E2E for privacy boundaries and deal flows) and a CI pipeline running lint + `bunx tsc --noEmit` + tests.
-7. Production deployment path: standalone build outside the sandbox, environment config, monitoring.
+### P0 — production blockers
+| # | Item | Type |
+|---|---|---|
+| 1 | Automated test suite (unit: matching engine, money math; E2E: privacy boundaries, deal flows) + CI (lint + tsc + smoke probes) | Environment-blocked; retires MC's top blocker (impact 95) |
+| 2 | Re-run platform Publish; confirm production 200s (build chain verified locally) | User action |
+
+### P1 — high value
+| # | Item | Notes |
+|---|---|---|
+| 3 | Row-level delete/archive affordances using existing DELETE endpoints | M3 (audit) — routes exist, UI absent |
+| 4 | Persistent rate limiting (DB/file-backed, survives restarts) + endpoint-wide limiter | Sign-in limiter is in-memory only |
+| 5 | Revocable sessions (invalidate before token expiry) | Currently valid until exp |
+| 6 | WhatsApp Business Cloud API credentials | Human decision (Meta app + phone + verify token) |
+| 7 | Arabic-capable ASR service credentials/confirmation | Human decision; code path verified |
+| 8 | Merge landing Showcase + Integrations sections | Both pitch channels — one section is enough |
+| 9 | Normalize opportunity `timeline` values | Seed mixes "2027"/"Immediate"/"الربع الأول 2027"/"H1 2027"/"Rolling"; needs an enum + migration |
+
+### P2 — polish & hygiene
+| # | Item | Notes |
+|---|---|---|
+| 10 | Cursor pagination before data growth | M4 |
+| 11 | SSE single refresh orchestrator (replace polling shell: 30s dashboard/tasks, 20s connections, 3s inbox) | M5 — accepted at current scale |
+| 12 | Dead-code sweep: marketing PrinciplesStrip/Operators/CapabilityStats (unrendered) + ~15 dead deps + ~20 unused ui components | M10 |
+| 13 | People/Channels cards: last-activity timestamps | Needs semantic data (deferred) |
+| 14 | Timestamp display parity across views | Partially inconsistent |
+| 15 | Human sign-off on passwordless access-code sign-in for production | MC gate g-release-approval dependency |
+| 16 | Error tracking / uptime monitoring decision | Lightweight in-MC counter vs third-party |
+| 17 | Brand validation: domain availability + trademark search | Human action (BRAND validation pending) |
+| 18 | OG/Twitter image + `metadataBase` for marketing | Needs founder-supplied domain/asset |
+| 19 | Off-site backup storage | Snapshots currently same-host |
+
+### P3 — nice to have
+| # | Item | Notes |
+|---|---|---|
+| 20 | MC panel i18n (currently English-only dev tool) | Documented trade-off |
+| 21 | Legacy `#386BFF` splash inside `/app` palette migration | Cosmetic |
+| 22 | Native AR review of public marketing strings | Currently dictionary-sourced |
+| 23 | WhatsApp ToS risk: monitor Baileys breakage, plan Cloud API cutover | Ongoing watch (T1/T5) |
+
+### Deferred by design (not defects)
+UX-015 footer chrome · UX-016 AI 4-turn context budget (disclosed) · M4/M5 scale decisions · M10 churn-vs-gain trade-off. See PROGRESS.md.

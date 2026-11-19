@@ -1,6 +1,6 @@
 # NEXORA — Architecture
 
-Describes the architecture **as actually implemented**. Product context: [PROJECT.md](PROJECT.md). Data model: [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). Endpoint details: [API.md](API.md).
+Describes the system **as actually implemented**. Product context: [PROJECT.md](PROJECT.md). Data: [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). Endpoints: [API.md](API.md).
 
 ## 1. Topology
 
@@ -9,124 +9,107 @@ Browser
    │
    ▼
 Sandbox gateway (Caddy, :81)                 ← single externally exposed port
-   │  default:  reverse proxy → localhost:3000
-   │  XTransformPort=<n> query → reverse proxy → localhost:<n>  (other sandbox services)
+   │  default:                    reverse proxy → localhost:3000
+   │  ?XTransformPort=<n> query:  reverse proxy → localhost:<n>
    ▼
-Next.js 16 dev server (port 3000)
-   ├──  '/'            the ONLY page route (client-rendered single-page app)
-   ├──  /api/*         REST route handlers (Node runtime, server-only logic)
-   │       ├── /api/ai, /api/inbox/[id]/extract  → z-ai-web-dev-sdk (backend only)
-   │       └── everything else                   → Prisma
-   ▼
-Prisma 6 → SQLite (db/custom.db, DATABASE_URL=file:/home/z/my-project/db/custom.db)
+Next.js 16 (port 3000, dev server is the sandbox runtime)
+   ├──  /        marketing page (SSR shell + JSON-LD → client <MarketingSite/>)
+   ├──  /app     product (server page → app-client.tsx → client-only shell, ssr:false, noindex)
+   └──  /api/*   REST route handlers (Node runtime)
+        ├── /api/ai, /api/inbox/*/extract → z-ai-web-dev-sdk (backend only)
+        └── everything else               → Prisma → SQLite (db/custom.db)
+
+connector-service (mini-services/connector-service, :3031)   ← reached via ?XTransformPort=3031
+   Baileys 6.7.24 (WhatsApp) + grammY (Telegram) + socket.io
+   authenticates to NEXORA with the internal service token (x-internal-token)
+   stateless except WhatsApp session files + short-lived digest buffers
 ```
 
-Sandbox constraints:
+- **Dev self-provisioning**: `bun run dev` runs `prisma/provision.ts` first (idempotent: healthy DB untouched, empty/missing → db push + seeds); `src/lib/bootstrap.ts ensureSeeded()` additionally self-heals an empty DB on the first `/api/session` call in dev (production excludes runtime auto-seed by design — build-time provisioning covers fresh deploys).
+- **Mission Control** is opt-in dev tooling: widget + panel mount only with `NEXT_PUBLIC_MISSION_CONTROL=1` (not in the product shell).
+- `bun run build` must not be run in this sandbox (AGENTS.md §7); the build chain itself is verified (D15).
 
-- One exposed port; Caddy routes the default path to the Next.js dev server. Other services are reachable only through the `XTransformPort` query gateway.
-- Exactly one page route exists: `src/app/page.tsx`. All module navigation is client-side state (`useNexora.setView`), not URLs.
-- `bun run build` must not be run in this environment (see AGENTS.md Section 7); the dev server is the served runtime.
-
-## 2. Application Structure
+## 2. Application structure
 
 | Layer | Location | Notes |
 |---|---|---|
-| Page shell | `src/app/page.tsx` | Client-only dynamic import of `NexoraApp` (SSR disabled to avoid hydration mismatches for session/dir/theme) |
-| Root layout | `src/app/layout.tsx` | Fonts: Inter (EN), IBM Plex Sans Arabic (AR), Geist Mono; `next-themes` provider; Toaster |
-| App shell | `src/components/nexora/app-shell.tsx` | Sign-in screen, sidebar (232px), topbar (h-14), mobile pill nav, Cmd/Ctrl+K palette, Quick Capture dialog, sticky footer, language/theme switches |
-| Views (client) | `src/components/nexora/views/*.tsx` | command-center, inbox, opportunities, network, connections, deal-room, action-center, evidence, ai, settings |
-| Shared UI | `src/components/nexora/shared.tsx`, `logo.tsx`, `src/components/ui/*` (shadcn/ui, "new-york") | Badges, states, money display, score ring, brand mark |
-| API routes | `src/app/api/**/route.ts` | All permission checks and validation live here |
-| Lib | `src/lib/session.ts` (session + visibility), `audit.ts`, `money.ts`, `i18n.ts`, `store.ts` (Zustand), `db.ts` (Prisma singleton), `api-client.ts` (typed fetch) | |
-| Data | `prisma/schema.prisma`, `prisma/seed.ts` | SQLite; two-partner Gulf demo dataset |
+| Marketing | `src/app/page.tsx` + `src/components/marketing/*` | 9 rendered sections; imports zero app code |
+| Product page | `src/app/app/page.tsx` → `app-client.tsx` | dynamic import, `ssr:false` |
+| App shell | `src/components/nexora/app-shell.tsx` | sign-in gate, sidebar/topbar, mobile pill nav, ⌘K palette, Quick Capture, sticky footer |
+| Views (9) | `src/components/nexora/views/*.tsx` | command-center, inbox, opportunities, deal-room, action-center, network, connections, ai, settings — **no evidence.tsx**. Legacy filenames: action-center=Follow-ups, connections=Channels, network=People |
+| Shared UI | `shared.tsx` (ViewHeader, Segmented, StatTile, PageContainer, badges, states), `logo.tsx`, `motion-primitives.tsx`, `src/components/ui/*` (shadcn) | |
+| API routes | `src/app/api/**/route.ts` | all permission checks + validation live here |
+| Lib | `session.ts`, `match-service.ts` + `matching.ts`, `money.ts`, `i18n.ts` (~418 keys), `store.ts`, `db.ts`, `bootstrap.ts`, `extract.ts`, `audit.ts`, `connector-client.ts`, `mc-fingerprint.ts`, `ai/provider.ts` + `ai/triage.ts` | AI SDK bridge (`ai` v7, openai-compatible) over z-ai |
+| Data | `prisma/schema.prisma` (29 models), `seed.ts`, `seed-mission-control.ts`, `provision.ts` | |
+| Connector | `mini-services/connector-service/` | independent Bun project (excluded from root tsconfig) |
 
-## 3. Session and Identity
+## 3. Session & identity
 
-- Cookie `nexora_uid` (httpOnly, SameSite=Lax, path=/, maxAge 30 days) set by `POST /api/session` with the partner's user id. No password auth — deliberate two-partner trusted deployment (Decision D3, docs/DECISIONS.md).
-- `requireUser()` resolves the user from the cookie on every API call; missing/unknown session → 401.
-- `orgPartnerIds()` returns the org's user ids; both partners belong to one organization.
+- Sign-in = choose a partner + shared **access code** (`NEXORA_ACCESS_CODE` env; dev default `nexora`, hinted in the UI only when no env code is configured). No passwords by design (trusted two-partner deployment, D12).
+- Session token: `v1.<userId>.<expiresAtMs>.<HMAC-SHA256>` in an httpOnly cookie (SameSite=Lax locally; `None; Secure` + CHIPS `Partitioned` under HTTPS); verified timing-safely on every request. Production refuses to boot on the fallback session secret.
+- The same token is returned in the POST body for cookie-blocked contexts → transported via the **`x-nexora-session` header**.
+- `POST /api/session` accepts: access code, **internal service token** (connector service signs in as the connection owner for cookie-authed ingestion routes), or an existing valid session (partner switching).
+- Sign-in rate limit: 10 attempts / 5 min / IP → 429 (in-memory).
+- Anonymous `GET /api/session` returns the partner roster **without emails** (+ `accessCodeConfigured` flag).
+- `requireUser()` resolves the user on every API call; missing/unknown → 401.
 
-## 4. Permission Model (server-side)
+## 4. Permission model (server-side)
 
-Visibility applies to Contact, Company, Opportunity (`visibility: PRIVATE | SHARED`):
+Visibility (`PRIVATE | SHARED`) applies to Contact, Company, Opportunity:
 
-- **PRIVATE** — owner only.
-- **SHARED** — every org partner (both partners).
-
-Enforced by `canSee(record, userId, partners)` in `src/lib/session.ts`, applied in every list, detail, search and AI-context query:
-
-| Resource | Visibility rule |
+| Resource | Rule |
 |---|---|
-| Contact, Company, Opportunity | `canSee` (PRIVATE/SHARED as above); contact `notes` removed for non-owners (`maskForViewer`) |
-| InboxItem | Strictly owner-scoped — a partner's inbox never exposes the other's captures |
-| Task | Assignee or creator |
-| Deal | Owner or deal participant |
-| LedgerEntry, Agreement, Participant | Reachable only through a visible deal |
-| Match | Suggestions persisted globally; decisions recorded per pair; UI shows matches computed from the requester's visible opportunities |
-| Introduction | Requester-scoped (`fromUserId`); creation requires both contacts visible + a real relationship edge |
-| AuditLog | Shared trail, last 50 entries, both partners |
-| Relationship paths | BFS runs only over edges whose BOTH endpoint contacts are visible to the requester |
+| Contact, Company, Opportunity | `canSee` (PRIVATE = owner, SHARED = both partners); contact `notes` masked for non-owners (`maskForViewer`) |
+| InboxItem | strictly owner-scoped |
+| Task | assignee or creator; completion assignee-only |
+| Deal (+ledger/agreements/participants) | owner or participant |
+| Match | decisions on visible pairs only (ownership check on POST) |
+| Introduction | requester-scoped; creation requires both contacts visible + a real relationship edge |
+| AuditLog | shared trail (last 50) |
+| Relationship paths | BFS only over edges whose BOTH endpoint contacts are visible |
 
-Least privilege inside records: owner-only edit/delete/share for contacts, companies (metadata), opportunities, deals; assignee-only task completion; evidence deletion author-only. Inexistent or invisible records return **404** (never 403) to avoid existence leaks.
+Invisible/inexistent records → **404** (never 403) to avoid existence leaks. Owner-only edit/delete/share; evidence delete author-only; evidence PATCH requires subject visibility (IDOR closed).
 
-## 5. Request Flow (example: contact list)
+## 5. Deterministic matching engine
 
-```
-UI (Network view)
-  │  api<Persons>("/api/contacts?q=…")            fetch, credentials: include
-  ▼
-GET /api/contacts  (route handler)
-  │  requireUser(req) ──cookie nexora_uid──▶ User or 401
-  │  orgPartnerIds()                          partner roster
-  │  db.contact.findMany(owner OR SHARED)     Prisma → SQLite
-  │  rows.filter(canSee)                      defense in depth
-  │  notes masked for non-owners
-  ▼
-Response JSON { contacts }  ──▶ UI renders (badges, empty/loading/error states)
-```
+- `src/lib/matching.ts` — 7 weighted criteria (total 100): category 25, budget 15, currency 10, location 15, timeline 10, both-active 15, requirements↔offer fit 10. Score = round(earned/possible × 100); pairs ≥ 40 surface. Non-complementary pairs (e.g. BUYER↔BUYER) are structurally capped below threshold.
+- `src/lib/match-service.ts recomputeMatches()` runs on opportunity **POST and PATCH**: prunes stale SUGGESTED rows, upserts honest engine scores. **User decisions (ACCEPTED/DISMISSED) are never overwritten.**
+- The queue is uncapped (dashboard serves up to 10; Command Center renders the whole queue).
+- Every result carries per-criterion `reasons`, `missing`, and a rule-based `next action`. Semantic/AI matching deliberately deferred (D6).
 
-Every mutating route follows the same pattern plus an audit write (`audit(user.id, action, entity, entityId, meta)`), which never breaks the primary operation on failure.
+## 6. AI integration
 
-## 6. Deterministic Matching Engine
+- SDK `z-ai-web-dev-sdk` — **backend only** (`/api/ai`, `/api/inbox/[id]/extract`, vision in `/api/inbox/image`, ASR in `/api/inbox/voice`); bridged through the Vercel AI SDK (D14).
+- `/api/ai` assembles context **only from records the requester can see**; system prompt enforces facts-vs-assumptions, no invention, no autonomous approvals, reply in the user's language. Client sends the last 4 turns (server caps at 6).
+- **Streaming**: `body.stream === true` → OpenAI-format deltas parsed server-side and forwarded as `text/plain` chunks (TTFB ~0.9s); client renders incrementally with AbortController cleanup; legacy JSON mode kept for non-stream callers.
+- `/api/inbox/[id]/extract` (owner-only) → strict JSON (summary, person, opportunity, tasks, confidence) → Evidence `origin: AI_EXTRACTED, status: UNVERIFIED` → item PROCESSED (retry-safe: PROCESSING → NEW on failure). The Inbox renders this as the structured-draft panel.
+- Error turns: client styles them destructive with Retry and **excludes them from the model history payload**.
 
-`GET /api/matches` (documented in detail in API.md):
+## 7. Connector subsystem (channels)
 
-- Operates on structured fields of the requester's **visible** opportunities only.
-- Seven weighted criteria (total 100): category compatibility 25, budget alignment 15, currency 10, location 15, timeline 10, both active 15, requirements↔offer fit 10. Missing data counts as failed and is reported in `missing`.
-- Score = round(earned/possible × 100); pairs scoring **≥ 40** are returned (top 12 persisted).
-- Every result carries per-criterion `reasons` (matched/failed with details), `missing` list and a rule-based `next action` (≥ 70 propose introduction; ≥ 45 collect missing info; else watchlist).
-- Persistence upserts only while `status = SUGGESTED` — ACCEPTED/DISMISSED human decisions are never overwritten.
-- `POST /api/matches` records the decision; ACCEPTED flips both opportunities to MATCHED and is audited.
-- Semantic/AI matching is deliberately deferred (Decision D6).
+- **Ownership split**: NEXORA owns the database; the connector service owns the live protocol sockets. All service→NEXORA calls use the internal token; NEXORA→service calls use `CONNECTOR_SERVICE_URL` (:3031).
+- Linking: WhatsApp via Baileys QR (data URL, ~55s expiry) or phone-number pairing code; Telegram via BotFather token (getMe validation). Status transitions reported to `POST /api/connections/events`.
+- **Dead-runtime contract**: unknown connectionId → **410 Gone** on `/api/connections/events` and `/api/connections/watched`; the service drops the runtime (stop sockets, remove from map) instead of retrying forever.
+- Watched sources: NEXORA decides what is bridged (`GET /api/connections/watched`, internal token — returns owner identity + lazily-provisioned ingestion token + enabled sources). Modes ALL / MENTIONS / SUMMARY (digest buffer flushed every 5 min or 20 messages, in-memory by design).
+- Ingestion routing: text/caption → `/api/integrations/webhook` (per-partner `nxt_…` token, idempotent); voice notes → `/api/inbox/voice` (ASR); images → `/api/inbox/image` (vision; original bytes never stored — description + refs are the record).
+- Live UI updates via socket.io (`/?XTransformPort=3031`) with polling fallback.
 
-## 7. AI Integration
+## 8. Financial integrity
 
-- SDK: `z-ai-web-dev-sdk`, imported **only** in `src/app/api/ai/route.ts` and `src/app/api/inbox/[id]/extract/route.ts`. Never in client components.
-- `/api/ai` assembles context **exclusively** from records the requester can see (contacts/opportunities filtered by `canSee`, deals by owner/participant, open tasks by assignee), injects strict rules (use only provided data; distinguish facts vs assumptions; never invent; declare restricted access; no autonomous financial approvals; answer in the user's language), keeps the last 6 conversation turns, and audits `ai.query`.
-- `/api/inbox/[id]/extract` (owner-only) asks for strict JSON extraction and stores the result as `Evidence` with `origin: AI_EXTRACTED`, `status: UNVERIFIED`, confidence informational; the inbox item becomes PROCESSED.
-- AI confidence is never treated as verification; evidence requires human verification.
+- Money = integer minor units; `percentOf = floor(cents × percent / 100)`; boundary conversion `Math.round(v × 100)`.
+- `LedgerEntry` append-only (no update/delete endpoints); EARNED requires an existing agreement (409); deal DELETE → 409 with history; commission computed from ledger sums at read time; split dialog shows live "Unassigned: X%".
 
-## 8. Financial Integrity
+## 9. Audit & idempotency
 
-- Money stored as integer minor units (halalas/cents); `percentOf(amountCents, percent) = floor(amountCents × percent / 100)`; API converts user-facing decimals with `Math.round(value × 100)` at the boundary.
-- `LedgerEntry` is append-only (POST creates; no update/delete endpoints for ledger rows). Types: EXPECTED | AGREEMENT | EARNED | PAYMENT | ADJUSTMENT | NOTE (AGREEMENT rows written by the agreement PUT; 0 amount).
-- EARNED entries require an existing commission agreement (409 otherwise).
-- Deal DELETE returns **409** when the ledger holds more than one entry (financial history) — close the deal instead.
-- Commission math is computed from ledger sums at read time (collected = Σ PAYMENT + ADJUSTMENT for collected basis; earned pool = Σ EARNED for earned basis).
+Append-only `AuditLog` for consequential actions (signin, CRUD, share/unshare, capture/extract, match decisions, ledger/agreement, evidence, introductions, ai.query, connections, token ops); audit meta is redacted server-side (private record names never cross the API); `audit()` never breaks the primary operation. Inbox capture is idempotent per `(ownerId, originalRef)` → `deduplicated: true` on replay.
 
-## 9. Audit and Idempotency
+## 10. i18n & theming
 
-- `AuditLog` is append-only; actions include session.signin, contact.create/update/delete, company.create, opportunity.create/update/share/unshare/delete, inbox.capture/status/delete/extract, task.create/update/delete, match.accepted/dismissed, deal.create/update/delete, ledger.append, agreement.set, evidence.create/verify/delete, introduction.request/update, ai.query.
-- Inbox capture is idempotent per owner + `originalRef`: a replay returns the original record with `deduplicated: true` and creates nothing.
+- Single EN/AR dictionary (`src/lib/i18n.ts`, ~418 keys), `makeT(lang)`; app shell sets `document.documentElement.dir/lang`; marketing uses a client language store + pre-paint `<html lang/dir>` script (SSR always EN) with `localStorage["nexora-lang"]` persistence.
+- Arabic dates use Gregorian (`calendar: "gregory"`), Arabic-Indic numerals for user-facing digits (money already; general digit rendering via the shared `localDigits` helper).
+- `globals.css` switches the font stack to IBM Plex Sans Arabic for `[dir="rtl"]`; logical properties (`ms-/me-/start-/end-`) throughout; `dir="auto"` on mixed-direction content.
+- Theming: `next-themes` (class attribute); preferences persist via Zustand `nexora-prefs` (lang, theme, view only).
 
-## 10. i18n and Theming
+## 11. Frontend state
 
-- `src/lib/i18n.ts` — single EN/AR dictionary (~90 keys), `makeT(lang)`; `langMeta` sets direction (en: ltr, ar: rtl).
-- The app shell sets `document.documentElement.dir/lang` on language change; `globals.css` switches the font stack to IBM Plex Sans Arabic for `[dir="rtl"]`.
-- Theming via `next-themes` (class attribute, light default, system disabled); CSS custom properties in `globals.css` define light/dark palettes (see [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)).
-- Preferences (`lang`, `theme`, `view`) persist via Zustand `persist` under `nexora-prefs`.
-
-## 11. Frontend State
-
-- Zustand store (`useNexora`): session user + partners, lang, theme, view, cmdkOpen, captureOpen. Only preferences are persisted; session is re-fetched from `/api/session` on load.
-- Data fetching is direct `fetch` through `src/lib/api-client.ts` (typed wrappers, JSON in/out, cookie credentials, consistent error surface). React Query is installed but the app does not depend on it.
+Zustand `useNexora` (session, lang, theme, view, cmdkOpen, captureOpen, focus/oppDraft cross-view record focus); data fetching via typed `api-client.ts`; refreshes coordinate on the `nexora:refresh` event; polling intervals documented in ROADMAP (M5).

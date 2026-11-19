@@ -1,54 +1,52 @@
 # NEXORA
 
-**The Intelligent Business Network** — an AI-powered business relationship and opportunity management platform for a private two-partner deployment.
+**The Intelligent Business Network** — an AI-powered business relationship and opportunity management platform for a private two-partner deployment (Gulf/Saudi context). NEXORA turns relationships, conversations and business information into actionable commercial opportunities: capture anything into a unified Inbox, let AI extract structure (always UNVERIFIED until a human confirms), match buyers with sellers through an explainable deterministic engine, find who can introduce you to whom, and run deals with an append-only commission ledger — with strict per-partner privacy enforced server-side.
 
-- Tagline: **Connections. Intelligence. Opportunity.**
-- Arabic positioning: **الاتصال الذي يصنع الفرص**
+- Tagline: **Connections. Intelligence. Opportunity.** · Arabic: **الاتصال الذي يصنع الفرص**
 
-NEXORA turns relationships, conversations and business information into actionable commercial opportunities: capture anything into a unified Inbox, let AI extract structure (always UNVERIFIED until a human confirms), match buyers with sellers through an explainable deterministic engine, find who can introduce you to whom, and run deals with an append-only commission ledger — all with strict per-partner privacy enforced server-side.
-
-> Screenshot placeholder: add a Command Center screenshot here (`tool-results/shot-command.png` from verification sessions can be used).
-
-## Quick Start
+## Quick start
 
 ```bash
 bun install
-bunx prisma db push      # create SQLite schema (db/custom.db)
-bun prisma/seed.ts       # two-partner Gulf business demo dataset
-bun run dev              # dev server on port 3000
+bun run dev        # auto-provisions SQLite (db/custom.db) + seeds, then serves :3000
 ```
 
-Open the preview panel on `/` (the only page route — the whole UI is a client-side single-page app).
+Open `/` for the marketing site; `/app` for the product. Static gates: `bun run lint`, `bunx tsc --noEmit`. Never run `bun run build` in the sandbox (see AGENTS.md §7).
 
-**Sign in** as one of the seeded partners on the start screen (no password by design — trusted two-partner deployment):
+**Sign in** (no passwords by design — trusted two-partner deployment): choose a partner and enter the access code (env `NEXORA_ACCESS_CODE`; dev default `nexora`).
 
-- Khalid Al-Rashid — `khalid@nexora.sa` (Managing Partner)
-- Sarah Al-Otaibi — `sarah@nexora.sa` (Partner, Investments)
+- Ibrahem Darmosh — `ibrahem@nexora.sa` (Managing Partner)
+- Basem Sufan — `basem@nexora.sa` (Founder & Technology)
 
 ## Modules
 
-Command Center · Inbox (Capture) · Opportunities · Network · Connections (matching engine) · Deal Room · Action Center · Evidence · Nexora AI · Settings — with global permission-aware search (Cmd/Ctrl+K), Arabic RTL / English LTR, and light/dark themes.
+- **Workspace**: Command Center · Inbox · Opportunities · Deals · Follow-ups
+- **Network**: People · Channels (WhatsApp/Telegram connector)
+- **Assistant**: Nexora AI
+- **System**: Settings
+
+Global: permission-aware search (⌘K), Quick Capture, EN/AR with native RTL, light/dark.
+
+## Stack
+
+Next.js 16 (App Router, two routes) · TypeScript 5 (strict) · React 19 · Tailwind CSS 4 + shadcn/ui ("radix-nova") · Prisma 6 + SQLite · Zustand 5 · next-themes · z-ai-web-dev-sdk (backend-only AI, via Vercel AI SDK bridge) · Bun (bun.lock is authoritative) · Caddy gateway (:81, single exposed port) · connector-service mini-service on :3031 (Baileys + grammY).
 
 ## Documentation
 
-| Document | Contents |
+| Doc | Contents |
 |---|---|
-| [AGENTS.md](AGENTS.md) | Engineering constitution, non-negotiable rules, agent lifecycle |
-| [docs/PROJECT.md](docs/PROJECT.md) | Product vision, users, modules, terminology |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Actual architecture, request flow, sandbox constraints |
-| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | Data model reference (16 models, money as integer minor units) |
-| [docs/SECURITY.md](docs/SECURITY.md) | OWASP-aligned controls, threats, limitations, PDPL notes |
-| [docs/API.md](docs/API.md) | Full endpoint reference |
-| [docs/BRAND_STRATEGY.md](docs/BRAND_STRATEGY.md) | Name rationale, positioning, validation status |
-| [docs/BRAND_GUIDELINES.md](docs/BRAND_GUIDELINES.md) | Palette, typography, logo, do/don't |
-| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Tokens, components, states, layout, RTL, accessibility |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Phase 0–6 status and next steps |
-| [docs/PROGRESS.md](docs/PROGRESS.md) | Verified completion record, blockers |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (ADR-style, D1–D10) |
-| [docs/POC_TEST_RESULTS.md](docs/POC_TEST_RESULTS.md) | The 12 mandatory critical scenarios, results |
+| [AGENTS.md](AGENTS.md) | Engineering constitution & agent protocol |
+| [docs/PROJECT.md](docs/PROJECT.md) | Product: vision, partners/personas, terminology, modules, requirements |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Topology, auth, permissions, matching, AI, connector, i18n |
+| [docs/API.md](docs/API.md) | Complete endpoint reference |
+| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | All 28 models + seed data reference |
+| [docs/SECURITY.md](docs/SECURITY.md) | Controls, threats, PDPL notes, limitations |
+| [docs/DESIGN.md](docs/DESIGN.md) | Brand + identity + design system (one source of truth) |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Phases + prioritized next-steps register |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | Verified status, QA verdict, limitations, deferred items |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (D1–D16, ADR-style) |
+| [docs/MISSION_CONTROL.md](docs/MISSION_CONTROL.md) | MC subsystem + current verified state |
 
-## Tech Stack
+## Repo layout
 
-Next.js 16 (App Router, single page route) · TypeScript 5 · React 19 · Tailwind CSS 4 + shadcn/ui ("new-york") · Prisma 6 + SQLite · Zustand 5 (persisted preferences) · next-themes · z-ai-web-dev-sdk (backend-only AI) · Lucide icons.
-
-**Note:** do not run `bun run build` in this environment (sandbox serves the dev server behind a gateway). Type safety gate: `bunx tsc --noEmit`.
+`src/app` (routes + API) · `src/components/nexora` (product) · `src/components/marketing` (public site) · `src/components/mission-control` (opt-in dev tooling, `NEXT_PUBLIC_MISSION_CONTROL=1`) · `src/lib` · `prisma` (schema, seeds, provisioner) · `mini-services/connector-service` (independent Bun project) · `scripts` (backup, MC tools). Package name is being renamed to `nexora`.
