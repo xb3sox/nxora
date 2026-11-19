@@ -20,6 +20,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { timingSafeEqual } from 'node:crypto'
 import { Server as SocketIOServer } from 'socket.io'
 import QRCode from 'qrcode'
 import {
@@ -35,7 +36,21 @@ import {
 import { Bot, type Context } from 'grammy'
 
 const PORT = 3031 // hard-coded per deployment contract; never 3000
-const INTERNAL_TOKEN = process.env.NEXT_INTERNAL_SERVICE_TOKEN ?? 'nexora-dev-internal-token'
+
+/**
+ * Fail closed in production: the dev fallback token is public in the repo and
+ * would let anyone drive the internal API. Dev keeps the out-of-the-box
+ * default; production refuses to boot without the env var.
+ */
+function internalServiceToken(): string {
+  const token = process.env.NEXT_INTERNAL_SERVICE_TOKEN
+  if (token) return token
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('NEXT_INTERNAL_SERVICE_TOKEN must be set in production — refusing to run with a fallback token.')
+  }
+  return 'nexora-dev-internal-token'
+}
+const INTERNAL_TOKEN = internalServiceToken()
 const NEXORA_URL = process.env.NEXORA_BASE_URL ?? 'http://localhost:3000'
 const SESSIONS_DIR = join(import.meta.dir, 'sessions')
 const WATCHED_REFRESH_MS = 60_000
@@ -96,7 +111,25 @@ function log(connId: string, ...parts: unknown[]): void {
 }
 
 function authOk(req: IncomingMessage): boolean {
-  return req.headers['x-internal-token'] === INTERNAL_TOKEN
+  // Constant-time compare with length guard (mirrors assertInternalToken in
+  // NEXORA's connector-client) — plain === leaks a timing oracle.
+  const header = req.headers['x-internal-token']
+  const provided = Array.isArray(header) ? header[0] : header
+  if (!provided) return false
+  const a = Buffer.from(provided)
+  const b = Buffer.from(INTERNAL_TOKEN)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+/**
+ * Path-traversal guard: connectionId builds filesystem paths under
+ * SESSIONS_DIR (Baileys auth state, session wipe). Reject ids that could
+ * escape the directory or smuggle separators; applied wherever an id enters
+ * the service (REST body, URL path, socket events).
+ */
+function safeConnectionId(id: string): string | null {
+  if (!id || id.includes('/') || id.includes('\\') || id.includes('..') || id.includes('\0')) return null
+  return id
 }
 
 function runtimeFor(connectionId: string): Runtime {
@@ -318,7 +351,10 @@ async function forwardText(
 ): Promise<void> {
   if (!rt.webhookToken) return
   try {
-    const res = await fetch(`${NEXORA_URL}/api/integrations/webhook?token=${rt.webhookToken}`, {
+    // Bearer header keeps the token out of the URL (query strings leak into
+    // access logs and proxies); the webhook still accepts ?token= for legacy
+    // callers.
+    const res = await fetch(`${NEXORA_URL}/api/integrations/webhook`, {
       method: 'POST',
       body: JSON.stringify({
         content,
@@ -329,7 +365,7 @@ async function forwardText(
         originalRef,
         receivedAt: receivedAt ? receivedAt.toISOString() : undefined,
       }),
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${rt.webhookToken}` },
     })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     markActivity(rt, source)
@@ -840,7 +876,7 @@ const httpServer = createServer(async (req, res) => {
     // POST /connect/whatsapp {connectionId}
     if (req.method === 'POST' && path === '/connect/whatsapp') {
       const body = await readJsonBody(req)
-      const connectionId = String(body.connectionId ?? '')
+      const connectionId = safeConnectionId(String(body.connectionId ?? ''))
       if (!connectionId) return json(res, 400, { error: 'connectionId is required' })
       const rt = runtimeFor(connectionId)
       rt.provider = 'WHATSAPP'
@@ -852,7 +888,8 @@ const httpServer = createServer(async (req, res) => {
     // POST /connect/whatsapp/pair {connectionId, phone}
     if (req.method === 'POST' && path === '/connect/whatsapp/pair') {
       const body = await readJsonBody(req)
-      const connectionId = String(body.connectionId ?? '')
+      const connectionId = safeConnectionId(String(body.connectionId ?? ''))
+      if (!connectionId) return json(res, 400, { error: 'connectionId is required' })
       const phone = String(body.phone ?? '').replace(/\D/g, '')
       const rt = runtimes.get(connectionId)
       if (!rt || rt.provider !== 'WHATSAPP' || !rt.wa) {
@@ -873,7 +910,7 @@ const httpServer = createServer(async (req, res) => {
     // POST /connect/telegram {connectionId, token}
     if (req.method === 'POST' && path === '/connect/telegram') {
       const body = await readJsonBody(req)
-      const connectionId = String(body.connectionId ?? '')
+      const connectionId = safeConnectionId(String(body.connectionId ?? ''))
       const token = String(body.token ?? '')
       if (!connectionId || !token) return json(res, 400, { error: 'connectionId and token are required' })
       const rt = runtimeFor(connectionId)
@@ -886,7 +923,8 @@ const httpServer = createServer(async (req, res) => {
 
     // GET /status/:connectionId
     if (req.method === 'GET' && path.startsWith('/status/')) {
-      const connectionId = decodeURIComponent(path.slice('/status/'.length))
+      const connectionId = safeConnectionId(decodeURIComponent(path.slice('/status/'.length)))
+      if (!connectionId) return json(res, 400, { error: 'Invalid connectionId' })
       const rt = runtimes.get(connectionId)
       if (!rt) {
         return json(res, 200, { status: 'DISCONNECTED', provider: null, qrDataUrl: null, qrExpiresAt: null, pairingCode: null })
@@ -906,7 +944,8 @@ const httpServer = createServer(async (req, res) => {
 
     // POST /disconnect/:connectionId — stop sockets, keep session files.
     if (req.method === 'POST' && path.startsWith('/disconnect/')) {
-      const connectionId = decodeURIComponent(path.slice('/disconnect/'.length))
+      const connectionId = safeConnectionId(decodeURIComponent(path.slice('/disconnect/'.length)))
+      if (!connectionId) return json(res, 400, { error: 'Invalid connectionId' })
       const rt = runtimes.get(connectionId)
       if (!rt) return json(res, 200, { ok: true, status: 'DISCONNECTED' })
       rt.stopping = true
@@ -926,7 +965,8 @@ const httpServer = createServer(async (req, res) => {
 
     // DELETE /session/:connectionId — wipe WhatsApp session files.
     if (req.method === 'DELETE' && path.startsWith('/session/')) {
-      const connectionId = decodeURIComponent(path.slice('/session/'.length))
+      const connectionId = safeConnectionId(decodeURIComponent(path.slice('/session/'.length)))
+      if (!connectionId) return json(res, 400, { error: 'Invalid connectionId' })
       const rt = runtimes.get(connectionId)
       if (rt) {
         rt.stopping = true
@@ -947,7 +987,8 @@ const httpServer = createServer(async (req, res) => {
 
     // POST /sources/sync/:connectionId — discover + push sources.
     if (req.method === 'POST' && path.startsWith('/sources/sync/')) {
-      const connectionId = decodeURIComponent(path.slice('/sources/sync/'.length))
+      const connectionId = safeConnectionId(decodeURIComponent(path.slice('/sources/sync/'.length)))
+      if (!connectionId) return json(res, 400, { error: 'Invalid connectionId' })
       const rt = runtimes.get(connectionId)
       if (!rt) return json(res, 404, { error: 'No active runtime for this connection' })
       let sources: Array<{ externalId: string; name: string; type: string }> = []
@@ -963,7 +1004,8 @@ const httpServer = createServer(async (req, res) => {
     // POST /internal/refresh-sources {connectionId} — NEXORA nudges a re-pull.
     if (req.method === 'POST' && path === '/internal/refresh-sources') {
       const body = await readJsonBody(req)
-      const connectionId = String(body.connectionId ?? '')
+      const connectionId = safeConnectionId(String(body.connectionId ?? ''))
+      if (!connectionId) return json(res, 400, { error: 'connectionId is required' })
       const rt = runtimes.get(connectionId)
       if (!rt) return json(res, 200, { ok: true, refreshed: false })
       void refreshWatched(rt)
@@ -980,15 +1022,31 @@ const httpServer = createServer(async (req, res) => {
 // socket.io shares the HTTP server. The client connects with the default
 // socket.io path (io("/?XTransformPort=3031")), so requests land on
 // "/socket.io/..." and the REST routes below stay reachable on the same port.
+//
+// CORS allowlist instead of a wildcard: legitimate browser clients connect
+// same-origin through the Caddy gateway proxy and non-browser clients send no
+// Origin header — both are always allowed. Other cross-origin browser origins
+// must be listed in CONNECTOR_ALLOWED_ORIGINS (comma-separated; the default
+// covers local dev and the production gateway).
+const ALLOWED_ORIGINS = (process.env.CONNECTOR_ALLOWED_ORIGINS ?? 'http://localhost:3000,https://nxora.space-z.ai')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean)
 const io = new SocketIOServer(httpServer, {
-  cors: { origin: '*', methods: ['GET', 'POST'] },
+  cors: {
+    origin(origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) {
+      if (!origin || ALLOWED_ORIGINS.includes(origin)) callback(null, true)
+      else callback(new Error(`Origin not allowed: ${origin}`))
+    },
+    methods: ['GET', 'POST'],
+  },
   pingTimeout: 60_000,
   pingInterval: 25_000,
 })
 
 io.on('connection', (socket) => {
   socket.on('subscribe', (connectionId: unknown) => {
-    if (typeof connectionId === 'string' && connectionId.length > 0) {
+    if (typeof connectionId === 'string' && safeConnectionId(connectionId)) {
       void socket.join(connectionId)
       const rt = runtimes.get(connectionId)
       if (rt) {

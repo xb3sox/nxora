@@ -133,6 +133,14 @@ const STAT_AUTO_IDLE: Record<Lang, string> = {
   en: "Up to date",
   ar: "محدَّث",
 };
+const STAT_WATCHED_HINT: Record<Lang, string> = {
+  en: "chats you switched on",
+  ar: "محادثات فعّلت قراءتها",
+};
+const STAT_CAPTURED_HINT: Record<Lang, string> = {
+  en: "messages from linked channels",
+  ar: "رسائل من القنوات المرتبطة",
+};
 
 /** View-scoped bilingual copy for the three-step pipeline explainer. */
 const PIPELINE_STEPS: Array<{ num: string; title: Record<Lang, string>; desc: Record<Lang, string> }> = [
@@ -1022,6 +1030,7 @@ export function ConnectionsView() {
         <StatTile
           label={t("statWatched")}
           value={stats ? stats.watchedSources : "—"}
+          hint={STAT_WATCHED_HINT[lang]}
           icon={Search}
           tone="neutral"
           loading={loading || (!data && !error)}
@@ -1029,6 +1038,7 @@ export function ConnectionsView() {
         <StatTile
           label={STAT_CAPTURED_24H[lang]}
           value={stats ? stats.ingested24h : "—"}
+          hint={STAT_CAPTURED_HINT[lang]}
           icon={MessageCircle}
           tone="attention"
           loading={loading || (!data && !error)}
@@ -1046,7 +1056,7 @@ export function ConnectionsView() {
 
       {/* Channels */}
       <div className="mt-6 mb-3 flex items-center gap-2.5">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{t("channelsSection")}</h3>
+        <h3 className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("channelsSection")}</h3>
         <div className="hairline flex-1" aria-hidden />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -1211,7 +1221,7 @@ export function ConnectionsView() {
           Native <details> keeps it keyboard-operable and out of the way. */}
       <details className="group mt-6">
         <summary className="flex cursor-pointer select-none list-none items-center gap-2.5 rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground transition-colors group-hover:text-foreground">
+          <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground transition-colors group-hover:text-foreground">
             {HOW_INGESTION[lang]}
           </span>
           <span className="hairline flex-1" aria-hidden />

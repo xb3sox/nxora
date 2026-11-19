@@ -16,7 +16,7 @@ const dict = {
 
   // Common
   search: { en: "Search", ar: "بحث" },
-  searchPlaceholder: { en: "Search people, opportunities, deals…", ar: "ابحث عن أشخاص وفرص وصفقات…" },
+  searchPlaceholder: { en: "Search people, deals…", ar: "ابحث عن أشخاص وصفقات…" },
   quickCapture: { en: "Quick Capture", ar: "التقاط سريع" },
   newContact: { en: "New contact", ar: "جهة اتصال جديد" },
   newOpportunity: { en: "New opportunity", ar: "فرصة جديدة" },
@@ -494,6 +494,18 @@ export type DictKey = keyof typeof dict;
 
 export function makeT(lang: Lang) {
   return (key: DictKey): string => dict[key][lang];
+}
+
+/** Arabic-Indic digits — the display-script counterpart of money.ts's ar-SA
+ *  Intl formatting (ر.س ٤٬٠٠٠, never SAR 4000 next to ر.س ٤٬٠٠٠). Raw JSX
+ *  numbers rendered in Arabic views must go through this so a view never
+ *  mixes digit scripts. DISPLAY ONLY: never ids, input values, or payloads. */
+const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+
+export function localDigits(lang: Lang, value: number | string): string {
+  const s = String(value);
+  if (lang !== "ar") return s;
+  return s.replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]);
 }
 
 export const langMeta: Record<Lang, { label: string; dir: "ltr" | "rtl" }> = {

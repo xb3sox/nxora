@@ -402,7 +402,7 @@ export function AiView() {
              unreachable top edge instead). */
           <div className="flex flex-1 flex-col items-center justify-center">
             <div className="mx-auto w-full max-w-3xl">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{lt(L.capabilities, lang)}</p>
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{lt(L.capabilities, lang)}</p>
               <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">{lt(L.askLine, lang)}</p>
               <Stagger as="ul" className="mt-4 grid gap-3 sm:grid-cols-3">
                 {CAPABILITIES.map((cap) => {

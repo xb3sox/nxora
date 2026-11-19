@@ -6,7 +6,8 @@ import { processInBackground } from '@/lib/extract'
 import { queueTriage } from '@/lib/ai/triage'
 
 /**
- * POST /api/integrations/webhook?token=nxt_…  (or Authorization: Bearer nxt_…)
+ * POST /api/integrations/webhook  (Authorization: Bearer nxt_… preferred;
+ * ?token=nxt_… query param still accepted for backward compatibility)
  *
  * The universal ingestion endpoint — the one door every external source knocks
  * on: n8n / Make / Zapier flows, WhatsApp bridge apps (e.g. WhatsApp Business
@@ -30,9 +31,11 @@ import { queueTriage } from '@/lib/ai/triage'
 const CHANNELS = ['MANUAL', 'WHATSAPP', 'TELEGRAM', 'VOICE', 'EMAIL', 'DOCUMENT'] as const
 
 async function userFromToken(req: NextRequest) {
-  const urlToken = req.nextUrl.searchParams.get('token')
+  // Bearer header is the preferred transport — tokens in the URL query leak
+  // into access logs and proxies. The query param stays for legacy callers.
   const bearer = req.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]
-  const token = urlToken ?? bearer
+  const urlToken = req.nextUrl.searchParams.get('token')
+  const token = bearer ?? urlToken
   if (!token) throw new HttpError(401, 'Missing webhook token')
   const user = await db.user.findUnique({ where: { webhookToken: token } })
   if (!user) throw new HttpError(401, 'Invalid webhook token')

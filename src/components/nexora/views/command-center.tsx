@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT, type Lang, type DictKey } from "@/lib/i18n";
+import { makeT, localDigits, type Lang, type DictKey } from "@/lib/i18n";
 import { api, type Opportunity, type TaskRow, type InboxRow, type DealRow, type MatchRow } from "@/lib/api-client";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -147,7 +147,7 @@ export function CommandCenterView() {
           action={
             matchCount > 0 ? (
               <span className="tnum rounded-full bg-primary/10 px-2.5 py-1 text-[11.5px] font-semibold text-primary">
-                {matchCount}
+                {localDigits(lang, matchCount)}
               </span>
             ) : undefined
           }
@@ -251,8 +251,10 @@ export function CommandCenterView() {
             ) : data && data.commissionSummary.byCurrency.length > 0 ? (
               data.commissionSummary.byCurrency.map((c) => (
                 <p key={c.currency} className="tnum mt-1 text-[26px] font-semibold leading-tight text-foreground first:mt-0">
+                  {/* Money is never animated — the exact total renders at once. */}
                   <CountUp
                     value={c.totalCents}
+                    immediate
                     format={(n) => formatMoney(Math.round(n), c.currency, lang)}
                   />
                 </p>
@@ -389,12 +391,12 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
         ))}
         {matchedReasons.length > 4 && (
           <span className="tnum rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-            +{matchedReasons.length - 4}
+            +{localDigits(lang, matchedReasons.length - 4)}
           </span>
         )}
         {missingReasons.length > 0 && (
           <span className="tnum rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-            {missingReasons.length} {lang === "ar" ? "غير متطابقة" : "not matched"}
+            {localDigits(lang, missingReasons.length)} {lang === "ar" ? "غير متطابقة" : "not matched"}
           </span>
         )}
       </div>

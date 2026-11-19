@@ -6,6 +6,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/money";
+import { localDigits } from "@/lib/i18n";
 import { useNexora } from "@/lib/store";
 import { SPRINGS, useMotionSafe } from "@/lib/motion";
 import { CountUp, ProgressRing, Shimmer } from "./motion-primitives";
@@ -151,7 +152,9 @@ export function UserAvatar({ name, hue = 220, size = 28 }: { name: string; hue?:
     <Avatar style={{ width: size, height: size }} className="shrink-0 ring-1 ring-foreground/10">
       <AvatarFallback
         style={{
-          background: `hsl(${hue} 38% 44%)`,
+          // 36% lightness keeps white initials ≥4.5:1 on every curated hue
+          // (44% measured ~3.3–3.6:1 on the yellow/green end of the palette).
+          background: `hsl(${hue} 38% 36%)`,
           color: "white",
           fontSize: size * 0.38,
         }}
@@ -383,10 +386,10 @@ export function ScoreRing({ score, size = 52 }: { score: number; size?: number }
       size={size}
       strokeWidth={5}
       color={color}
-      label={lang === "ar" ? `درجة التوافق ${score} من 100` : `Match score ${score} of 100`}
+      label={lang === "ar" ? `درجة التوافق ${localDigits(lang, score)} من ${localDigits(lang, 100)}` : `Match score ${score} of 100`}
     >
       <span className="tnum font-mono font-semibold text-foreground" style={{ fontSize: size * 0.26 }}>
-        {score}
+        {localDigits(lang, score)}
       </span>
     </ProgressRing>
   );
@@ -653,6 +656,7 @@ export function Segmented<T extends string>({
   className?: string;
   ariaLabel?: string;
 }) {
+  const { lang } = useNexora();
   const layoutId = React.useId();
   const safe = useMotionSafe();
   const refs = React.useRef<Array<HTMLButtonElement | null>>([]);
@@ -726,7 +730,7 @@ export function Segmented<T extends string>({
                       : "bg-muted-foreground/10 text-muted-foreground"
                   )}
                 >
-                  {opt.count}
+                  {localDigits(lang, opt.count)}
                 </span>
               )}
             </span>

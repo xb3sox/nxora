@@ -69,19 +69,43 @@ export function accessCodeConfigured(): boolean {
 
 export const DEFAULT_ACCESS_CODE = 'nexora'
 
+function expectedAccessCode(): string {
+  const code = process.env.NEXORA_ACCESS_CODE
+  if (code) return code
+  // Fail closed in production: the well-known default code would let anyone
+  // sign in. Development keeps the out-of-the-box experience; production
+  // refuses to run without a configured access code.
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('NEXORA_ACCESS_CODE must be set in production — refusing to run with the default access code.')
+  }
+  return DEFAULT_ACCESS_CODE
+}
+
 export function verifyAccessCode(code: unknown): boolean {
   if (typeof code !== 'string' || !code) return false
-  const expected = process.env.NEXORA_ACCESS_CODE ?? DEFAULT_ACCESS_CODE
+  const expected = expectedAccessCode()
   const a = Buffer.from(code.trim())
   const b = Buffer.from(expected)
   if (a.length !== b.length) return false
   return timingSafeEqual(a, b)
 }
 
+export function internalServiceToken(): string {
+  const token = process.env.NEXT_INTERNAL_SERVICE_TOKEN
+  if (token) return token
+  // Fail closed in production: the dev fallback token is public knowledge in
+  // the repo and would let anyone sign in as any userId via service-auth.
+  // Development keeps the out-of-the-box experience.
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('NEXT_INTERNAL_SERVICE_TOKEN must be set in production — refusing to run with a fallback token.')
+  }
+  return 'nexora-dev-internal-token'
+}
+
 /** Trusted internal services (connector ingestion agent) bypass the code. */
 export function hasInternalToken(req: NextRequest): boolean {
   const provided = req.headers.get('x-internal-token') ?? ''
-  const expected = process.env.NEXT_INTERNAL_SERVICE_TOKEN ?? 'nexora-dev-internal-token'
+  const expected = internalServiceToken()
   if (!provided) return false
   const a = Buffer.from(provided)
   const b = Buffer.from(expected)

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora, type OpportunityDraft } from "@/lib/store";
-import { makeT, type Lang } from "@/lib/i18n";
+import { makeT, localDigits, type Lang } from "@/lib/i18n";
 import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person } from "@/lib/api-client";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,7 @@ import {
   PageContainer,
   FormSection,
   hueFromString,
+  relativeTime,
   statusLabels,
   statusDots,
   priorityLabels,
@@ -121,7 +122,9 @@ function CategoryChip({ category, label }: { category: string; label: string }) 
   );
 }
 
-/** Hero money: CountUp spring over the exact amount, formatted like Money, mono + tabular. */
+/** Hero money: exact final amount formatted like Money, mono + tabular —
+ *  never animated (money must be exact, always: no "SAR 0" flash, no
+ *  transient fractional spring frames). */
 function MoneyHero({
   cents,
   currency,
@@ -136,6 +139,7 @@ function MoneyHero({
   return (
     <CountUp
       value={cents}
+      immediate
       locale={lang === "ar" ? "ar-SA" : "en-US"}
       format={(n) => formatMoney(Math.round(n), currency, lang === "ar" ? "ar" : "en")}
       className={`tnum font-mono font-semibold tracking-tight text-foreground ${className}`}
@@ -360,14 +364,14 @@ export function OpportunitiesView() {
       {!loading && !error && visible.length > 0 && (
         <Reveal y={8} className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <p className="flex items-baseline gap-1.5">
-            <span className="tnum text-[22px] font-semibold leading-none tracking-tight">{visible.length}</span>
+            <span className="tnum text-[22px] font-semibold leading-none tracking-tight">{localDigits(lang, visible.length)}</span>
             <span className="text-[12px] text-muted-foreground">
               {visible.length === 1 ? RESULT_UNIT_ONE[lang] : RESULT_UNIT_MANY[lang]}
             </span>
           </p>
           {singleCurrency && totalCents != null && (
             <p className="flex items-baseline gap-1.5">
-              <span className="text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                 {TOTAL_VALUE_LABEL[lang]}
               </span>
               <MoneyHero cents={totalCents} currency={singleCurrency} lang={lang} className="text-[15px]" />
@@ -400,7 +404,7 @@ export function OpportunitiesView() {
                       statusDots[s]?.halo ?? "ring-muted-foreground/15"
                     )}
                   />
-                  <span className={cn("tnum font-medium", active ? "text-primary" : "text-foreground/80")}>{n}</span>
+                  <span className={cn("tnum font-medium", active ? "text-primary" : "text-foreground/80")}>{localDigits(lang, n)}</span>
                   {statusLabels[s]?.[lang] ?? s}
                 </button>
               );
@@ -503,10 +507,19 @@ export function OpportunitiesView() {
                             {o.contact && <UserAvatar name={o.contact.name} hue={hueFromString(o.contact.name)} size={22} />}
                           </span>
                           <span dir="auto" className="min-w-0 truncate text-[11.5px] text-muted-foreground">{o.owner.name}</span>
+                          <span aria-hidden className="shrink-0 text-[11.5px] text-muted-foreground/50">·</span>
                         </>
                       )}
+                      {/* Record age — same relative-time treatment as the app's
+                          other meta rows (muted, tnum, 11px). */}
+                      <time
+                        dateTime={o.updatedAt}
+                        className="tnum shrink-0 text-[11px] text-muted-foreground"
+                      >
+                        {relativeTime(o.updatedAt, lang)}
+                      </time>
                       <span className="ms-auto flex shrink-0 items-center gap-1.5">
-                        <span className="text-[11px] text-muted-foreground/70">{t(o.visibility === "PRIVATE" ? "private" : "shared")}</span>
+                        <span className="text-[11px] text-muted-foreground">{t(o.visibility === "PRIVATE" ? "private" : "shared")}</span>
                         <ArrowUpRight
                           className="size-4 shrink-0 -translate-x-0.5 translate-y-0.5 text-muted-foreground opacity-0 transition-all rtl:-scale-x-100 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-100"
                           aria-hidden

@@ -1,6 +1,6 @@
 {
-  "name": "nextjs_tailwind_shadcn_ts",
-  "version": "0.2.1",
+  "name": "nexora",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "bun prisma/provision.ts && next dev -p 3000 2>&1 | tee dev.log",
@@ -65,8 +65,7 @@
     "input-otp": "^1.4.2",
     "lucide-react": "^0.525.0",
     "mammoth": "^1.13.0",
-    "next": "^16.1.1",
-    "next-auth": "^4.24.11",
+    "next": "~16.1.5",
     "next-intl": "^4.3.4",
     "next-themes": "^0.4.6",
     "pdf-parse": "^2.4.5",
@@ -89,7 +88,7 @@
     "uuid": "^11.1.0",
     "vaul": "^1.1.2",
     "z-ai-web-dev-sdk": "^0.0.18",
-    "zod": "^4.0.2",
+    "zod": "~4.6.7",
     "zustand": "^5.0.6"
   },
   "devDependencies": {
@@ -98,7 +97,7 @@
     "@types/react-dom": "^19",
     "bun-types": "^1.3.4",
     "eslint": "^9",
-    "eslint-config-next": "^16.1.1",
+    "eslint-config-next": "~16.1.5",
     "tailwindcss": "^4",
     "tw-animate-css": "^1.3.5",
     "typescript": "^5"

@@ -63,6 +63,7 @@ const L = {
   wonTile: { en: "Won", ar: "ناجحة" },
   settledTile: { en: "Settled", ar: "مسوّاة" },
   splitsTile: { en: "Commission splits", ar: "توزيع العمولات" },
+  splitsHint: { en: "commission agreements", ar: "اتفاقيات عمولة" },
   settlementDoc: { en: "Settlement statement", ar: "كشف التسوية" },
   participants: { en: "Participants", ar: "المشاركون" },
   summary: { en: "Summary", ar: "الملخص" },
@@ -295,6 +296,7 @@ export function DealRoomView() {
             icon={Users}
             tone="contrast"
             loading={loading}
+            hint={lt(L.splitsHint, lang)}
             value={splitsCount}
           />
         </Reveal>
@@ -333,11 +335,21 @@ export function DealRoomView() {
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="min-w-0">
                       <p dir="auto" className="tracking-tight truncate text-[14px] font-semibold leading-snug">{d.title}</p>
-                      {d.counterparty && (
-                        <p dir="auto" className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
-                          {t("counterparty")}: {d.counterparty}
-                        </p>
-                      )}
+                      <div className="mt-0.5 flex min-w-0 items-center gap-2">
+                        {d.counterparty && (
+                          <p dir="auto" className="min-w-0 truncate text-[11.5px] text-muted-foreground">
+                            {t("counterparty")}: {d.counterparty}
+                          </p>
+                        )}
+                        {/* Record age — same relative-time treatment as the
+                            app's other meta rows (muted, tnum, inline end). */}
+                        <time
+                          dateTime={d.createdAt}
+                          className="tnum ms-auto shrink-0 text-[11px] text-muted-foreground"
+                        >
+                          {relativeTime(d.createdAt, lang)}
+                        </time>
+                      </div>
                     </div>
                     {/* status + open affordance — arrow slides into place on hover (transform-only, mirrored for RTL) */}
                     <span className="flex shrink-0 items-center gap-1.5">
@@ -352,7 +364,7 @@ export function DealRoomView() {
                   {/* hero value */}
                   <div className="mt-3 flex items-end justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{lt(L.valueLabel, lang)}</p>
+                      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{lt(L.valueLabel, lang)}</p>
                       <HeroMoney
                         cents={d.valueCents}
                         currency={d.currency}
@@ -439,7 +451,7 @@ export function DealRoomView() {
                     <div className="overflow-hidden rounded-xl border border-border bg-card">
                       {/* document masthead — heavy rule + settlement stamp */}
                       <div className="flex items-center justify-between gap-3 border-b border-foreground/15 bg-muted/40 px-4 py-2.5">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                           {lt(L.settlementDoc, lang)}
                         </p>
                         <span
@@ -466,19 +478,19 @@ export function DealRoomView() {
                       {/* settlement columns — hairline-divided figures, stacked on narrow sheets */}
                       <div className="grid grid-cols-1 divide-y divide-border px-3 py-3.5 sm:grid-cols-3 sm:divide-x sm:divide-y-0 rtl:sm:divide-x-reverse">
                         <div className="px-2.5 pb-2 sm:pb-0">
-                          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("collected")}</p>
+                          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("collected")}</p>
                           <p className=" tracking-tight mt-2 text-[21px] leading-none text-foreground">
                             <Money cents={commission.collectedCents} currency={selected.currency} />
                           </p>
                         </div>
                         <div className="px-2.5 py-2 sm:py-0">
-                          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("earned")}</p>
+                          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("earned")}</p>
                           <p className=" tracking-tight mt-2 text-[21px] leading-none text-foreground">
                             <Money cents={commission.earnedPoolCents} currency={selected.currency} />
                           </p>
                         </div>
                         <div className="px-2.5 pt-2 sm:pt-0">
-                          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("outstanding")}</p>
+                          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("outstanding")}</p>
                           <p className=" tracking-tight mt-2 text-[21px] leading-none text-foreground">
                             <Money
                               cents={commission.outstandingCents}
@@ -491,7 +503,7 @@ export function DealRoomView() {
 
                       {commission.perUser.length > 0 && (
                         <div className="border-t border-border p-4 pt-3">
-                          <p className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                          <p className="mb-1 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                             <Users className="h-3 w-3" aria-hidden /> {lt(L.participants, lang)}
                           </p>
                           <ul className="divide-y divide-border">
@@ -552,7 +564,7 @@ export function DealRoomView() {
                 <div className="mt-3 overflow-hidden rounded-xl border border-border bg-card">
                   {(selected.ledger ?? []).length > 0 && (
                     <div className="flex items-center justify-between border-b border-border bg-muted/40 px-3 py-2">
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{lt(L.entriesLabel, lang)}</span>
+                      <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{lt(L.entriesLabel, lang)}</span>
                       <span className="tnum text-[10.5px] font-medium text-muted-foreground">
                         {(selected.ledger ?? []).length} {lt(L.entriesWord, lang)}
                       </span>
@@ -627,7 +639,7 @@ function LedgerFooter({ ledger, currency, lang }: { ledger: LedgerRow[]; currenc
     <div className="border-t-2 border-foreground/20 bg-muted/40 px-3 py-2.5">
       {/* grand total under a heavy rule — single hairline below */}
       <div className="flex items-end justify-between gap-3 pb-2.5">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{lt(L.netReceived, lang)}</span>
+        <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{lt(L.netReceived, lang)}</span>
         <span className=" tracking-tight tnum text-[17px] font-semibold leading-none">
           {safe ? (
             <motion.span

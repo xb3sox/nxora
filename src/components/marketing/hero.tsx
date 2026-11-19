@@ -104,14 +104,16 @@ export function Hero() {
         <div className="grid gap-10 rounded-2xl border border-border bg-card px-5 py-12 sm:px-10 sm:py-16 md:grid-cols-[1.02fr_0.98fr] md:items-center md:px-12 md:py-16 lg:gap-16 lg:px-16">
           {/* Copy — badge → headline → subcopy → CTAs → trust line */}
           <div className="flex flex-col items-start gap-6">
-            <span className="mkt-enter inline-flex h-8 items-center gap-2.5 rounded-full border border-border bg-muted px-3.5">
+            {/* Pill never wraps — tightened gutters below sm keep the mono
+                uppercase chip on one line down to 390px. */}
+            <span className="mkt-enter inline-flex h-8 items-center gap-2 rounded-full border border-border bg-muted px-3 whitespace-nowrap sm:gap-2.5 sm:px-3.5">
               <span
                 aria-hidden="true"
-                className="size-2 rounded-full bg-emerald-500/40"
+                className="size-2 shrink-0 rounded-full bg-emerald-500/40"
               />
               <span
                 className={cn(
-                  "text-muted-foreground",
+                  "whitespace-nowrap text-muted-foreground",
                   isAr
                     ? "font-arabic text-xs font-semibold"
                     : "font-mono text-[11px] font-medium uppercase tracking-[0.16em]"

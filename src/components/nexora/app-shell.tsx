@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AnimatePresence, motion, useAnimation } from "framer-motion";
 import { useNexora, type ViewKey } from "@/lib/store";
-import { makeT, langMeta } from "@/lib/i18n";
+import { makeT, langMeta, localDigits } from "@/lib/i18n";
 import { api, setSessionToken, clearSessionToken, type Person, type Opportunity, type DealRow, type InboxRow, type TaskRow } from "@/lib/api-client";
 import { DURATIONS_S, EASINGS, SPRINGS, springTransition, staggerItems, useMotionSafe } from "@/lib/motion";
 import { NexoraMark } from "./logo";
@@ -290,7 +290,17 @@ function MobileNav() {
   }, [view]);
 
   return (
-    <div className="overflow-x-auto nexora-scroll border-b border-border/80 bg-card/75 backdrop-blur-md md:hidden">
+    <div
+      className="overflow-x-auto nexora-scroll border-b border-border/80 bg-card/75 backdrop-blur-md md:hidden"
+      // Symmetric edge fade — the gradient is geometric (not directional),
+      // so it reads correctly in both LTR and RTL without logical variants.
+      style={{
+        maskImage:
+          "linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent)",
+        WebkitMaskImage:
+          "linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent)",
+      }}
+    >
       <div className="flex w-max gap-1.5 px-3 py-2">
         {NAV_FLAT.map((item) => {
           const Icon = item.icon;
@@ -426,7 +436,7 @@ function TopBar() {
                 aria-hidden
                 className="absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-background bg-primary px-1 text-[9.5px] font-semibold text-primary-foreground tnum"
               >
-                {notifications.length > 9 ? "9+" : notifications.length}
+                {localDigits(lang, notifications.length > 9 ? "9+" : notifications.length)}
               </span>
             )}
           </Button>
@@ -970,7 +980,7 @@ function StickyFooter() {
             v1.0
           </span>
         </span>
-        <p className="min-w-0 truncate text-[11px] text-muted-foreground/60">{tagline[lang]}</p>
+        <p className="min-w-0 truncate text-[11px] text-muted-foreground/80">{tagline[lang]}</p>
       </div>
     </footer>
   );

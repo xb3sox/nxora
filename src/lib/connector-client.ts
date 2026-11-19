@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'crypto'
-import { HttpError } from '@/lib/session'
+import { HttpError, internalServiceToken } from '@/lib/session'
 
 /**
  * Typed client for the connector mini-service (WhatsApp/Telegram bridge).
@@ -9,7 +9,8 @@ import { HttpError } from '@/lib/session'
  */
 
 export const CONNECTOR_URL = process.env.CONNECTOR_SERVICE_URL ?? 'http://localhost:3031'
-export const INTERNAL_TOKEN = process.env.NEXT_INTERNAL_SERVICE_TOKEN ?? 'nexora-dev-internal-token'
+// Shared fail-closed source (session.ts): dev fallback, production refuses to boot without NEXT_INTERNAL_SERVICE_TOKEN.
+export const INTERNAL_TOKEN = internalServiceToken()
 
 function headers(extra?: Record<string, string>): Record<string, string> {
   return { 'x-internal-token': INTERNAL_TOKEN, ...(extra ?? {}) }

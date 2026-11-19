@@ -275,14 +275,18 @@ export interface CountUpProps
   locale?: string;
   /** Fixed decimal digits for the default Intl formatter. */
   decimals?: number;
-  /** Skip the entrance animation; show the final value immediately. */
+  /** Skip the entrance animation AND the spring: render the final formatted
+   *  value immediately (money and other must-be-exact figures). */
   immediate?: boolean;
 }
 
 /**
  * Spring-driven animated number. Starts on first in-view, formats through
  * Intl (tabular numerals enforced via .tnum), and jumps straight to the final
- * value when motion is unsafe.
+ * value when motion is unsafe. `immediate` opts out of motion entirely:
+ * the final formatted value renders as a plain span with no spring and no
+ * in-view gating — money must be exact, always (no "SAR 0" flash, no
+ * transient fractional frames on below-the-fold tiles).
  */
 export function CountUp({
   value,
@@ -317,7 +321,10 @@ export function CountUp({
     raw.set(value);
   }, [inView, immediate, raw, value]);
 
-  if (!safe) {
+  // Exact, always-on render: the memoized formatter applied to the final
+  // value — identical to the reduced-motion path, so `immediate` output is
+  // byte-for-byte what the animation would land on.
+  if (immediate || !safe) {
     return (
       <span ref={ref} className={cn("tnum", className)} {...rest}>
         {formatter(value)}

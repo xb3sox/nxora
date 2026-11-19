@@ -259,7 +259,7 @@ export function ActionCenterView() {
               <CountUp value={ratio} format={(n) => `${Math.round(n)}%`} className="text-[10.5px] font-semibold" />
             </ProgressRing>
             <div className="min-w-0">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{lt(L.completedRatio, lang)}</p>
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{lt(L.completedRatio, lang)}</p>
               <p className="tnum mt-0.5 text-[14.5px] font-semibold">
                 {doneAll} {lang === "ar" ? "من" : "of"} {all.length} {lt(L.tasksWord, lang)} {lt(L.doneWord, lang)}
               </p>
@@ -269,7 +269,7 @@ export function ActionCenterView() {
 
           {openAll.length > 0 && (
             <div className="mt-3.5 border-t border-border pt-3">
-              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{lt(L.rhythmLabel, lang)}</p>
+              <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{lt(L.rhythmLabel, lang)}</p>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label={lt(L.rhythmAria, lang)}>
                 <div className="flex h-full">
                   {rhythmSegments.map((s, i) => {
@@ -302,7 +302,16 @@ export function ActionCenterView() {
                   <span key={s.label} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                     <span aria-hidden className={cn("size-1.5 rounded-full", s.dot)} />
                     {s.label}
-                    <span className="tnum font-semibold text-foreground/70">{s.count}</span>
+                    {/* Zero counts stay visible for legend stability, but step
+                        down in weight — they are absence, not information. */}
+                    <span
+                      className={cn(
+                        "tnum",
+                        s.count === 0 ? "font-normal text-muted-foreground/60" : "font-semibold text-foreground/70"
+                      )}
+                    >
+                      {s.count}
+                    </span>
                   </span>
                 ))}
               </div>
@@ -330,9 +339,11 @@ export function ActionCenterView() {
 
         {!loading && !error && (
           <>
-            <TaskGroup title={t("overdue")} tone="destructive" tasks={overdue} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} />
-            <TaskGroup title={t("dueSoon")} tone="warn" tasks={dueSoon} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} />
-            <TaskGroup title={t("noDueDate")} tasks={later} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} />
+            {/* The three open-time groups already show their count in the
+                rhythm legend above — only "Completed" keeps a header count. */}
+            <TaskGroup title={t("overdue")} tone="destructive" tasks={overdue} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} hideCount />
+            <TaskGroup title={t("dueSoon")} tone="warn" tasks={dueSoon} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} hideCount />
+            <TaskGroup title={t("noDueDate")} tasks={later} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} hideCount />
             {filter !== "OPEN" && <TaskGroup title={t("completed")} tasks={done} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} muted />}
             {visible.length === 0 && (
               <EmptyState
@@ -393,7 +404,7 @@ export function ActionCenterView() {
   );
 }
 
-function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted }: {
+function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hideCount }: {
   title: string;
   tasks: TaskRow[];
   onToggle: (t: TaskRow) => void;
@@ -401,6 +412,9 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted }: {
   onDelete: (t: TaskRow) => void;
   tone?: "destructive" | "warn";
   muted?: boolean;
+  /** Suppress the header count when the same number is already shown in
+   *  the rhythm legend (KPI band) above — one count per screen region. */
+  hideCount?: boolean;
 }) {
   const { lang } = useNexora();
   const safe = useMotionSafe();
@@ -424,7 +438,7 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted }: {
         <h3
           className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground"
         >
-          {title} <span className="tnum">({tasks.length})</span>
+          {title} {!hideCount && <span className="tnum">({tasks.length})</span>}
         </h3>
         <div className="hairline flex-1" aria-hidden />
       </div>
@@ -474,15 +488,19 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted }: {
                   </button>
                   <DeleteButton onDelete={() => onDelete(tk)} taskTitle={tk.title} lang={lang} />
                 </span>
-                {related && (
-                  <span className="hidden shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10.5px] text-muted-foreground sm:inline-flex">
-                    <Link2 className="h-3 w-3 shrink-0" aria-hidden />
-                    {related}
-                  </span>
-                )}
-                {/* Completed rows drop priority/due metadata — history stays quiet. */}
-                {!isDone && <PriorityBadge priority={tk.priority} />}
-                {!isDone && tk.dueAt && <DueChip iso={tk.dueAt} lang={lang} />}
+                {/* Row-end pill cluster — one consistent gap and reading
+                    order (type → priority → due) instead of row-level gaps. */}
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {related && (
+                    <span className="hidden shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10.5px] text-muted-foreground sm:inline-flex">
+                      <Link2 className="h-3 w-3 shrink-0" aria-hidden />
+                      {related}
+                    </span>
+                  )}
+                  {/* Completed rows drop priority/due metadata — history stays quiet. */}
+                  {!isDone && <PriorityBadge priority={tk.priority} />}
+                  {!isDone && tk.dueAt && <DueChip iso={tk.dueAt} lang={lang} />}
+                </span>
                 <time
                   dateTime={ts}
                   className="tnum hidden shrink-0 text-[10.5px] text-muted-foreground sm:block"
