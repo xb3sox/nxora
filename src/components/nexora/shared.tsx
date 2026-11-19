@@ -11,14 +11,16 @@ import { SPRINGS, useMotionSafe } from "@/lib/motion";
 import { CountUp, ProgressRing, Shimmer } from "./motion-primitives";
 import {
   AlertTriangle, Bot, FileText, Inbox as InboxIcon, Loader2, Mail, Mic,
-  RotateCcw, Send, MessageCircle,
+  RotateCcw, Send, MessageCircle, CalendarX, Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /* =====================================================================
    CHANNEL SYSTEM — single source of truth for capture channels.
    Every view (Inbox rows, Command Center captures, Quick Capture) renders
-   channels through this map: one icon, one label, one accent per channel.
+   channels through this map: one icon, one label. Tiles are deliberately
+   NEUTRAL — the icon carries the channel identity, color is reserved for
+   status. No arbitrary per-channel hues.
    ===================================================================== */
 
 export type ChannelKey = "MANUAL" | "WHATSAPP" | "TELEGRAM" | "VOICE" | "EMAIL" | "DOCUMENT";
@@ -26,8 +28,6 @@ export type ChannelKey = "MANUAL" | "WHATSAPP" | "TELEGRAM" | "VOICE" | "EMAIL" 
 interface ChannelSpec {
   icon: React.ComponentType<{ className?: string }>;
   label: { en: string; ar: string };
-  /** Row accent bar + tile tint (token-based, light/dark safe). */
-  accent: string;
   tile: string;
   text: string;
 }
@@ -36,44 +36,36 @@ const CHANNELS: Record<ChannelKey, ChannelSpec> = {
   WHATSAPP: {
     icon: MessageCircle,
     label: { en: "WhatsApp", ar: "واتساب" },
-    accent: "bg-emerald-600",
-    tile: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
-    text: "text-emerald-700 dark:text-emerald-400",
+    tile: "bg-muted text-muted-foreground",
+    text: "text-muted-foreground",
   },
   TELEGRAM: {
     icon: Send,
     label: { en: "Telegram", ar: "تيليجرام" },
-    accent: "bg-sky-600",
-    tile: "bg-sky-600/10 text-sky-700 dark:text-sky-400",
-    text: "text-sky-700 dark:text-sky-400",
+    tile: "bg-muted text-muted-foreground",
+    text: "text-muted-foreground",
   },
   VOICE: {
     icon: Mic,
     label: { en: "Voice note", ar: "رسالة صوتية" },
-    accent: "bg-amber-500",
-    tile: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-    text: "text-amber-700 dark:text-amber-400",
+    tile: "bg-muted text-muted-foreground",
+    text: "text-muted-foreground",
   },
   EMAIL: {
     icon: Mail,
     label: { en: "Email", ar: "بريد إلكتروني" },
-    // Neutral chip — palette is stone + emerald + amber + brand; email needs
-    // no hue of its own (the Mail icon carries the identity).
-    accent: "bg-secondary",
-    tile: "bg-secondary text-secondary-foreground ring-1 ring-inset ring-foreground/10",
-    text: "text-secondary-foreground",
+    tile: "bg-muted text-muted-foreground",
+    text: "text-muted-foreground",
   },
   DOCUMENT: {
     icon: FileText,
     label: { en: "Document", ar: "مستند" },
-    accent: "bg-primary",
-    tile: "bg-primary/10 text-primary",
-    text: "text-primary",
+    tile: "bg-muted text-muted-foreground",
+    text: "text-muted-foreground",
   },
   MANUAL: {
     icon: Bot,
     label: { en: "Manual", ar: "إدخال يدوي" },
-    accent: "bg-muted-foreground/50",
     tile: "bg-muted text-muted-foreground",
     text: "text-muted-foreground",
   },
@@ -102,11 +94,14 @@ export function ChannelTile({ channel, size = 32, className }: { channel: string
    Time + identity helpers — one implementation, one set of thresholds.
    ===================================================================== */
 
-/** Deterministic avatar hue from a name (0–359). */
+/** Deterministic hue from a name, constrained to a curated palette —
+ *  stable per name, never muddy in-between colors. */
+const AVATAR_PALETTE = [206, 160, 24, 262, 335, 178, 45, 232, 130, 8];
+
 export function hueFromString(name: string): number {
   let hash = 0;
-  for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) % 360;
-  return hash;
+  for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
 }
 
 /**
@@ -127,7 +122,8 @@ export function relativeTime(date: string | Date, lang: "en" | "ar"): string {
 
 /* ---------- Money (tabular numerals, hierarchical currency styling) ---------- */
 export function Money({ cents, currency, className }: { cents: number; currency?: string; className?: string }) {
-  const text = formatMoney(cents, currency).trim();
+  const { lang } = useNexora();
+  const text = formatMoney(cents, currency, lang === "ar" ? "ar" : "en").trim();
   // Split the leading currency symbol from the amount (digit-aware, Arabic-Indic safe).
   const match = /^(\P{Nd}+)([\s\S]*)$/u.exec(text);
   if (!match) {
@@ -143,7 +139,7 @@ export function Money({ cents, currency, className }: { cents: number; currency?
   );
 }
 
-/* ---------- Avatar with deterministic hue — flat color, no gradient ---------- */
+/* ---------- Avatar with deterministic curated hue — flat color, no gradient ---------- */
 export function UserAvatar({ name, hue = 220, size = 28 }: { name: string; hue?: number; size?: number }) {
   const initials = name
     .split(" ")
@@ -155,7 +151,7 @@ export function UserAvatar({ name, hue = 220, size = 28 }: { name: string; hue?:
     <Avatar style={{ width: size, height: size }} className="shrink-0 ring-1 ring-foreground/10">
       <AvatarFallback
         style={{
-          background: `hsl(${hue} 45% 46%)`,
+          background: `hsl(${hue} 38% 44%)`,
           color: "white",
           fontSize: size * 0.38,
         }}
@@ -197,8 +193,8 @@ const statusStyles: Record<string, string> = {
 
 const priorityStyles: Record<string, string> = {
   URGENT: "bg-destructive/10 text-destructive border-destructive/25",
-  HIGH: "bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30",
-  MEDIUM: "bg-primary/8 text-primary border-primary/20",
+  HIGH: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
+  MEDIUM: "bg-primary/10 text-primary border-primary/20",
   LOW: "bg-muted text-muted-foreground border-border",
 };
 
@@ -310,6 +306,45 @@ export function PriorityBadge({ priority, className }: { priority: string; class
   );
 }
 
+/* ---------- Due chip — one recipe everywhere: overdue / due soon / later ---------- */
+export function DueChip({
+  iso,
+  lang,
+  fallback,
+}: {
+  iso: string | null | undefined;
+  lang: "en" | "ar";
+  /** Optional muted text shown when there is no due date (e.g. "—"). */
+  fallback?: string;
+}) {
+  if (!iso) {
+    return fallback ? <span className="text-[11px] text-muted-foreground/60">{fallback}</span> : null;
+  }
+  const dueTime = new Date(iso).getTime();
+  const overdue = dueTime < Date.now();
+  const soon = !overdue && dueTime - Date.now() < 3 * 24 * 3600_000;
+  return (
+    <span
+      title={new Date(iso).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", {
+        calendar: "gregory",
+        month: "short",
+        day: "numeric",
+      })}
+      className={cn(
+        "tnum inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-medium",
+        overdue
+          ? "border-destructive/25 bg-destructive/10 text-destructive"
+          : soon
+            ? "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+            : "border-border bg-muted text-muted-foreground"
+      )}
+    >
+      {overdue ? <CalendarX className="h-3 w-3" aria-hidden /> : <Clock className="h-3 w-3" aria-hidden />}
+      {relativeTime(iso, lang)}
+    </span>
+  );
+}
+
 export { statusLabels, priorityLabels, statusDots };
 
 export function VisibilityBadge({ visibility, label }: { visibility: "PRIVATE" | "SHARED" | string; label: string }) {
@@ -319,7 +354,7 @@ export function VisibilityBadge({ visibility, label }: { visibility: "PRIVATE" |
       variant="outline"
       className={cn(
         "text-[11px] font-medium gap-1",
-        isPrivate ? "bg-muted text-muted-foreground border-border" : "bg-primary/8 text-primary border-primary/20"
+        isPrivate ? "bg-muted text-muted-foreground border-border" : "bg-primary/10 text-primary border-primary/20"
       )}
     >
       {label}
@@ -667,7 +702,16 @@ export function Segmented<T extends string>({
               {Icon && <Icon className={cn("h-3.5 w-3.5", active ? "text-primary" : "opacity-70")} aria-hidden />}
               {opt.label}
               {opt.count !== undefined && (
-                <span className={cn("tnum rounded-full px-1.5 text-[10.5px] font-semibold", active ? "bg-primary/10 text-primary" : "bg-muted-foreground/10 text-muted-foreground")}>
+                <span
+                  className={cn(
+                    "tnum rounded-full px-1.5 text-[10.5px] font-semibold",
+                    opt.count === 0
+                      ? "text-muted-foreground/50"
+                      : active
+                        ? "bg-primary/10 text-primary"
+                        : "bg-muted-foreground/10 text-muted-foreground"
+                  )}
+                >
                   {opt.count}
                 </span>
               )}
@@ -683,7 +727,7 @@ export function Segmented<T extends string>({
 export function KV({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={className}>
-      <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
+      <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
       <div className="text-[13.5px]">{children}</div>
     </div>
   );

@@ -7,8 +7,7 @@ import { makeT, langMeta, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { SPRINGS, useMotionSafe } from "@/lib/motion";
-import { UserAvatar, LoadingRows, InlineSpinner, Segmented, ViewHeader, SectionTitle, EmptyState } from "../shared";
-import { Stagger, StaggerItem } from "../motion-primitives";
+import { UserAvatar, LoadingRows, InlineSpinner, Segmented, ViewHeader, SectionTitle, EmptyState, ErrorState } from "../shared";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -104,7 +103,7 @@ function auditActionTone(action: string): string {
     /\.(UPDATE|PATCH|SET|ROTATE|SWITCH|SHARE|UNSHARE|VERIFY|EXTRACT|STATUS|REQUEST|ACCEPTED|DISMISSED)$/i.test(action) ||
     /^(UPDATE|PATCH|SET|ROTATE|SWITCH)/i.test(action)
   ) {
-    return "border-amber-500/30 bg-amber-500/[0.09] text-amber-700 dark:text-amber-400";
+    return "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400";
   }
   return "border-border bg-muted text-muted-foreground";
 }
@@ -280,7 +279,7 @@ function IntegrationsSection() {
       </div>
 
       {/* Webhook endpoint + token — the one technical anchor panel */}
-      <div className=" mt-4 rounded-xl border border-border bg-card p-4">
+      <div className="mt-4 rounded-xl border border-border bg-card p-4">
         <div className="flex items-center gap-2">
           <Webhook className="h-4 w-4 text-primary" aria-hidden />
           <p className="text-[13px] font-medium">{t("webhookUrl")}</p>
@@ -352,7 +351,9 @@ export function SettingsView() {
   const [auditError, setAuditError] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
 
-  React.useEffect(() => {
+  const loadAudit = React.useCallback(() => {
+    setLoading(true);
+    setAuditError(false);
     api<{ entries: AuditEntry[] }>("/api/audit")
       .then((d) => setEntries(d.entries))
       .catch(() => {
@@ -362,151 +363,143 @@ export function SettingsView() {
       .finally(() => setLoading(false));
   }, []);
 
+  React.useEffect(() => {
+    loadAudit();
+  }, [loadAudit]);
+
   return (
-    <Stagger as="div" className="mx-auto w-full max-w-[1600px] p-4 md:p-6" step={0.05}>
+    <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
       {/* Editorial page header */}
-      <StaggerItem as="div">
-        <ViewHeader
-          eyebrow={lt(L.eyebrowWorkspace, lang)}
-          title={t("settings")}
-          sub={lt(L.settingsSub, lang)}
-        />
-      </StaggerItem>
+      <ViewHeader
+        eyebrow={lt(L.eyebrowWorkspace, lang)}
+        title={t("settings")}
+        sub={lt(L.settingsSub, lang)}
+      />
 
       {/* Profile & session — hairline document section (section rhythm hangs on inner sections) */}
-      <StaggerItem as="div">
-        <section aria-label={t("session")} className="mt-7 border-b border-border/70 pb-7">
-          <SectionTitle title={t("session")} />
-          <div className="mt-4 flex items-center gap-3.5">
-            {user && (
-              <span className="rounded-full ring-2 ring-card">
-                <UserAvatar name={user.name} hue={user.hue} size={44} />
-              </span>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="tracking-tight truncate text-[14.5px] font-semibold">{user?.name}</p>
-              <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] text-muted-foreground">
-                <span className="truncate">{user?.email}</span>
-                {user?.email && <CopyMorphButton value={user.email} label={lt(L.copyEmail, lang)} />}
+      <section aria-label={t("session")} className="mt-7 border-b border-border/70 pb-7">
+        <SectionTitle title={t("session")} />
+        <div className="mt-4 flex items-center gap-3.5">
+          {user && (
+            <span className="rounded-full ring-2 ring-card">
+              <UserAvatar name={user.name} hue={user.hue} size={44} />
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="tracking-tight truncate text-[14.5px] font-semibold">{user?.name}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] text-muted-foreground">
+              <span className="truncate">{user?.email}</span>
+              {user?.email && <CopyMorphButton value={user.email} label={lt(L.copyEmail, lang)} />}
+            </p>
+            {user?.title && (
+              <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
+                {lt(L.title, lang)}: {user.title}
               </p>
-              {user?.title && (
-                <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
-                  {lt(L.title, lang)}: {user.title}
-                </p>
-              )}
-            </div>
+            )}
           </div>
-        </section>
-      </StaggerItem>
+        </div>
+      </section>
 
       {/* Appearance & language — segmented controls with layoutId pill */}
-      <StaggerItem as="div">
-        <section aria-label={t("appearance")} className="mt-7 border-b border-border/70 pb-7">
-          <SectionTitle title={t("appearance")} />
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div className="flex items-center gap-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted" aria-hidden>
-                <Moon className="h-4 w-4 text-muted-foreground" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium">{t("theme")}</p>
-                <p className="text-[11.5px] text-muted-foreground">{t("themeDarkHint")}</p>
-              </div>
-              <Segmented
-                value={(theme ?? "system") as "light" | "dark" | "system"}
-                onChange={(v) => setTheme(v)}
-                ariaLabel={t("theme")}
-                options={[
-                  { value: "light", label: t("themeLight"), icon: Sun },
-                  { value: "dark", label: t("themeDark"), icon: Moon },
-                  { value: "system", label: lt(L.themeSystem, lang), icon: Monitor },
-                ]}
-              />
+      <section aria-label={t("appearance")} className="mt-7 border-b border-border/70 pb-7">
+        <SectionTitle title={t("appearance")} />
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="flex items-center gap-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted" aria-hidden>
+              <Moon className="h-4 w-4 text-muted-foreground" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-medium">{t("theme")}</p>
+              <p className="text-[11.5px] text-muted-foreground">{t("themeDarkHint")}</p>
             </div>
-            <div className="flex items-center gap-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted" aria-hidden>
-                <Languages className="h-4 w-4 text-muted-foreground" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium">{t("language")}</p>
-                <p className="text-[11.5px] text-muted-foreground">{t("languageDirectionNote")}</p>
-              </div>
-              <Segmented
-                value={lang}
-                onChange={(v) => setLang(v as Lang)}
-                ariaLabel={t("language")}
-                options={[
-                  { value: "en", label: langMeta.en.label },
-                  { value: "ar", label: langMeta.ar.label },
-                ]}
-              />
-            </div>
+            <Segmented
+              value={(theme ?? "system") as "light" | "dark" | "system"}
+              onChange={(v) => setTheme(v)}
+              ariaLabel={t("theme")}
+              options={[
+                { value: "light", label: t("themeLight"), icon: Sun },
+                { value: "dark", label: t("themeDark"), icon: Moon },
+                { value: "system", label: lt(L.themeSystem, lang), icon: Monitor },
+              ]}
+            />
           </div>
-        </section>
-      </StaggerItem>
+          <div className="flex items-center gap-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted" aria-hidden>
+              <Languages className="h-4 w-4 text-muted-foreground" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-medium">{t("language")}</p>
+              <p className="text-[11.5px] text-muted-foreground">{t("languageDirectionNote")}</p>
+            </div>
+            <Segmented
+              value={lang}
+              onChange={(v) => setLang(v as Lang)}
+              ariaLabel={t("language")}
+              options={[
+                { value: "en", label: langMeta.en.label },
+                { value: "ar", label: langMeta.ar.label },
+              ]}
+            />
+          </div>
+        </div>
+      </section>
 
       {/* Integrations — feed the pipeline from anywhere */}
-      <StaggerItem as="div">
-        <IntegrationsSection />
-      </StaggerItem>
+      <IntegrationsSection />
 
       {/* Data policies */}
-      <StaggerItem as="div">
-        <section aria-label={t("dataPolicies")} className="mt-7 border-b border-border/70 pb-7">
-          <SectionTitle title={t("dataPolicies")} />
-          <div className="mt-4 flex gap-2.5 rounded-md border border-border bg-muted/60 px-3 py-2.5">
-            <Database className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-            <p className="text-[12.5px] leading-relaxed text-muted-foreground">{t("retentionNote")}</p>
-          </div>
-          {/* Policy ledger — icon rows on hairlines instead of a disc list */}
-          <ul className="mt-3 divide-y divide-border/60">
-            {[t("policyPrivateRecords"), t("policyLedgerAppendOnly"), t("policyAiUnverified"), t("policyAuditTrail")].map((policy, i) => {
-              const Icon = [ShieldCheck, Lock, Bot, ScrollText][i];
-              return (
-                <li key={i} className="flex items-start gap-2.5 py-2.5 first:pt-1 last:pb-0">
-                  <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground/80" aria-hidden />
-                  <span className="text-[12.5px] leading-relaxed text-muted-foreground">{policy}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      </StaggerItem>
+      <section aria-label={t("dataPolicies")} className="mt-7 border-b border-border/70 pb-7">
+        <SectionTitle title={t("dataPolicies")} />
+        <div className="mt-4 flex gap-2.5 rounded-lg border border-border bg-muted/60 px-3 py-2.5">
+          <Database className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          <p className="text-[12.5px] leading-relaxed text-muted-foreground">{t("retentionNote")}</p>
+        </div>
+        {/* Policy ledger — icon rows on hairlines instead of a disc list */}
+        <ul className="mt-3 divide-y divide-border/60">
+          {[t("policyPrivateRecords"), t("policyLedgerAppendOnly"), t("policyAiUnverified"), t("policyAuditTrail")].map((policy, i) => {
+            const Icon = [ShieldCheck, Lock, Bot, ScrollText][i];
+            return (
+              <li key={i} className="flex items-start gap-2.5 py-2.5 first:pt-1 last:pb-0">
+                <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground/80" aria-hidden />
+                <span className="text-[12.5px] leading-relaxed text-muted-foreground">{policy}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
 
       {/* Audit trail */}
-      <StaggerItem as="div">
-        <section aria-label={t("auditTrail")} className="mt-7">
-          <SectionTitle title={t("auditTrail")} sub={t("auditSub")} />
-          <div className="nexora-scroll mt-4 max-h-72 overflow-y-auto rounded-md border border-border">
-            {loading && <div className="p-3"><LoadingRows rows={4} /></div>}
-            {entries?.length === 0 && !loading && !auditError && (
-              <EmptyState compact icon={ScrollText} title={t("noAuditEntries")} />
-            )}
-            {auditError && !loading && (
-              <p role="alert" className="py-6 text-center text-[12.5px] text-destructive">{t("auditFetchFailed")}</p>
-            )}
-            <ul className="divide-y divide-border/70">
-              {entries?.slice(0, 50).map((e) => (
-                <li key={e.id} className="flex items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-muted/40">
-                  <ScrollText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                  <UserAvatar name={e.user.name} hue={e.user.hue} size={18} />
-                  <span className="text-[12.5px] font-medium">{e.user.name.split(" ")[0]}</span>
-                  <Badge variant="outline" className={cn("shrink-0 text-[10.5px]", auditActionTone(e.action))}>
-                    {AUDIT_ACTION_LABELS[e.action]?.[lang] ?? e.action}
-                  </Badge>
-                  {/* governance log voice — entities read as machine refs, never prose */}
-                  <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted-foreground/70" dir="ltr">
-                    {e.entity}
-                  </span>
-                  <time dateTime={e.createdAt} className="tnum shrink-0 text-[11px] text-muted-foreground">
-                    {new Date(e.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "short", timeStyle: "short" })}
-                  </time>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      </StaggerItem>
-    </Stagger>
+      <section aria-label={t("auditTrail")} className="mt-7">
+        <SectionTitle title={t("auditTrail")} sub={t("auditSub")} />
+        <div className="nexora-scroll mt-4 max-h-72 overflow-y-auto rounded-lg border border-border">
+          {loading && <div className="p-3"><LoadingRows rows={4} /></div>}
+          {entries?.length === 0 && !loading && !auditError && (
+            <EmptyState compact icon={ScrollText} title={t("noAuditEntries")} />
+          )}
+          {auditError && !loading && (
+            <ErrorState message={t("auditFetchFailed")} onRetry={loadAudit} retryLabel={t("retry")} title={t("errorTitle")} />
+          )}
+          <ul className="divide-y divide-border/70">
+            {entries?.slice(0, 50).map((e) => (
+              <li key={e.id} className="flex items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-muted/40">
+                <ScrollText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                <UserAvatar name={e.user.name} hue={e.user.hue} size={18} />
+                <span className="text-[12.5px] font-medium">{e.user.name.split(" ")[0]}</span>
+                <Badge variant="outline" className={cn("shrink-0 text-[10.5px]", auditActionTone(e.action))}>
+                  {AUDIT_ACTION_LABELS[e.action]?.[lang] ?? e.action}
+                </Badge>
+                {/* governance log voice — entities read as machine refs, never prose */}
+                <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted-foreground/70" dir="ltr">
+                  {e.entity}
+                </span>
+                <time dateTime={e.createdAt} className="tnum shrink-0 text-[11px] text-muted-foreground">
+                  {new Date(e.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "short", timeStyle: "short" })}
+                </time>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    </div>
   );
 }

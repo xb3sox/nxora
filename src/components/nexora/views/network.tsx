@@ -75,14 +75,11 @@ const INTRO_BAR: Record<string, string> = {
   DECLINED: "bg-destructive",
 };
 
-/** Company-card accent bar tint — same deterministic hue index as the monogram. */
-const COMPANY_BARS = ["bg-primary", "bg-emerald-600", "bg-amber-500", "bg-muted-foreground"] as const;
-
 /** Company monogram tone — deterministic brand hue from the name. */
 const MONOGRAM_TONES = [
   "bg-primary/10 text-primary",
-  "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400",
-  "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400",
+  "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
+  "bg-amber-500/10 text-amber-700 dark:text-amber-400",
   "bg-muted text-muted-foreground ring-1 ring-inset ring-border",
 ];
 
@@ -336,7 +333,7 @@ export function NetworkView() {
                         <p className="mt-0.5 truncate text-[12px] text-muted-foreground">{c.title ?? "—"}</p>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1">
                           {c.company && (
-                            <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-medium text-primary ring-1 ring-inset ring-primary/20">
+                            <span className="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10.5px] font-medium text-primary">
                               <Building2 className="me-1 size-2.5" aria-hidden />
                               {c.company.name}
                             </span>
@@ -369,13 +366,13 @@ export function NetworkView() {
 
           {intros.length > 0 && (
             <div className="mt-6">
-              <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("introRequests")}</p>
+              <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("introRequests")}</p>
               <Stagger as="ul" className="space-y-2">
                 {intros.map((it) => (
                   <StaggerItem as="li" key={it.id}>
                     <div className="relative flex items-center gap-3 overflow-hidden rounded-xl border border-border bg-card py-2.5 pe-3.5 ps-4 transition-colors hover:bg-muted/40">
                       {/* Status-tinted accent bar — the intro's leading rhythm */}
-                      <span aria-hidden className={`absolute inset-y-2 start-0 w-[3px] rounded-full ${INTRO_BAR[it.status] ?? "bg-border"}`} />
+                      <span aria-hidden className={`absolute inset-y-2 start-0 w-[2px] rounded-full ${INTRO_BAR[it.status] ?? "bg-border"}`} />
                       <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/10 text-primary" aria-hidden>
                         <ArrowRight className="size-3 rtl:-scale-x-100" />
                       </span>
@@ -405,14 +402,7 @@ export function NetworkView() {
         <Stagger as="div" className="mt-4 grid gap-3 sm:grid-cols-2">
           {(companies ?? []).map((co) => (
             <StaggerItem key={co.id} className="h-full">
-              <div className=" relative flex h-full flex-col rounded-xl border border-border bg-card p-4">
-                {/* Deterministic tone accent — each company carries its monogram hue */}
-                <span
-                  aria-hidden
-                  className={`absolute inset-y-3 start-0 w-[3px] rounded-full opacity-40 ${
- COMPANY_BARS[hueFromString(co.name) % COMPANY_BARS.length]
- }`}
-                />
+              <div className="relative flex h-full flex-col rounded-xl border border-border bg-card p-4">
                 <div className="flex items-center gap-3">
                   <CompanyMonogram name={co.name} />
                   <div className="min-w-0">
@@ -512,7 +502,7 @@ export function NetworkView() {
 
               {/* Relationships */}
               <div className="mt-5">
-                <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("relationships")}</p>
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("relationships")}</p>
                 {detailLoading ? (
                   <LoadingRows rows={2} />
                 ) : detail && detail.relationships.length > 0 ? (
@@ -557,7 +547,7 @@ export function NetworkView() {
               {/* Relationship paths */}
               {detail && detail.paths.length > 0 && (
                 <div className="mt-5">
-                  <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("whoCanIntroduce")}</p>
+                  <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("whoCanIntroduce")}</p>
                   <div className="space-y-1.5">
                     {detail.paths.map((p, idx) => (
                       <div key={idx} className="flex items-center gap-2.5 rounded-xl border border-border px-3 py-2">

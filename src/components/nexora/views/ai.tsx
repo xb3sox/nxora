@@ -45,7 +45,8 @@ const L = {
   },
   copyAnswer: { en: "Copy answer", ar: "نسخ الإجابة" },
   copied: { en: "Copied", ar: "تم النسخ" },
-  enterHint: { en: "Enter to send · Shift+Enter for a new line", ar: "Enter للإرسال · Shift+Enter لسطر جديد" },
+  enterToSend: { en: "to send", ar: "للإرسال" },
+  newLine: { en: "for a new line", ar: "لسطر جديد" },
 } as const;
 
 const CAPABILITIES = [
@@ -280,11 +281,18 @@ export function AiView() {
       .filter((h) => !h.isError)
       .map(({ role, content }) => ({ role, content }));
     try {
+      // 2-minute ceiling on connect + stream — a stalled response aborts into the
+      // error path below. Tied to the unmount controller so leaving the view still
+      // cancels silently; browsers without AbortSignal.any degrade to timeout-only.
+      const signal =
+        typeof AbortSignal.any === "function"
+          ? AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)])
+          : AbortSignal.timeout(120_000);
       const res = await fetch("/api/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message, history: cleanHistory, stream: true }),
-        signal: controller.signal,
+        signal,
       });
       if (!res.ok || !res.body) {
         // Error payloads are JSON — surface the server's message verbatim.
@@ -364,14 +372,14 @@ export function AiView() {
 
       <div className="relative mt-3 min-h-0 flex-1">
         <div
-          className="nexora-scroll h-full min-h-0 flex-1 overflow-y-auto rounded-xl border border-border bg-card p-4"
+          className="nexora-scroll h-full min-h-0 flex-1 overflow-y-auto rounded-xl border border-border bg-card p-4 md:p-5"
           ref={scrollRef}
         >
           {history.length === 0 && (
           /* Quiet onboarding card — vertically centered in the transcript area */
-          <div className="flex h-full min-h-[420px] items-center justify-center p-4">
-            <div className="w-full max-w-xl">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{lt(L.capabilities, lang)}</p>
+          <div className="flex h-full items-center justify-center">
+            <div className="w-full max-w-2xl">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{lt(L.capabilities, lang)}</p>
               <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">{lt(L.askLine, lang)}</p>
               <Stagger as="ul" className="mt-4 grid gap-2 sm:grid-cols-3">
                 {CAPABILITIES.map((cap) => {
@@ -395,12 +403,11 @@ export function AiView() {
                   );
                 })}
               </Stagger>
-              <div className="mt-4 flex flex-wrap gap-1.5">
+              <div className="mt-4 flex flex-wrap justify-center gap-1.5">
                 {suggestions.map((s) => (
                   <button
                     key={s.key}
                     type="button"
-                    dir="auto"
                     onClick={() => setInput(t(s.key))}
                     className="press rounded-full border border-border bg-background/60 px-3 py-1.5 text-[12px] text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
                   >
@@ -525,7 +532,12 @@ export function AiView() {
         <p className="flex items-center gap-1.5 px-2 pb-1 text-[10.5px] text-muted-foreground">
           <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden />
           {t("aiFootnote")}
-          <span className="ms-auto hidden sm:inline opacity-70">{lt(L.enterHint, lang)}</span>
+          <span dir="ltr" className="ms-auto hidden shrink-0 items-center gap-1.5 opacity-70 sm:flex">
+            <kbd className="rounded border border-border bg-muted px-1 py-px text-[9.5px] font-medium">Enter</kbd>
+            <span>{lt(L.enterToSend, lang)}</span>
+            <kbd className="rounded border border-border bg-muted px-1 py-px text-[9.5px] font-medium">Shift + Enter</kbd>
+            <span>{lt(L.newLine, lang)}</span>
+          </span>
         </p>
       </div>
     </div>

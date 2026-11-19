@@ -360,7 +360,7 @@ function WaLinkDialog({
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         {connected ? (
           <div className="flex flex-col items-center py-6 text-center" role="status">
-            <span className="flex h-14 w-14 animate-scale-in items-center justify-center rounded-full bg-emerald-600/12 ring-1 ring-emerald-600/30">
+            <span className="flex h-14 w-14 animate-scale-in items-center justify-center rounded-full bg-emerald-600/10 ring-1 ring-emerald-600/30">
               <Check className="h-7 w-7 text-emerald-700 dark:text-emerald-400" aria-hidden />
             </span>
             <DialogHeader className="mt-4 items-center space-y-1.5">
@@ -429,7 +429,7 @@ function WaLinkDialog({
                   <p
                     className={`tnum inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
  secondsLeft <= 10
- ? "border-amber-500/30 bg-amber-500/[0.09] text-amber-700 dark:text-amber-400"
+ ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
                         : "border-border bg-muted/50 text-muted-foreground"
                     }`}
                     aria-live="off"
@@ -619,7 +619,7 @@ function TgLinkDialog({
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         {phase === "linked" ? (
           <div className="flex flex-col items-center py-6 text-center" role="status">
-            <span className="flex h-14 w-14 animate-scale-in items-center justify-center rounded-full bg-emerald-600/12 ring-1 ring-emerald-600/30">
+            <span className="flex h-14 w-14 animate-scale-in items-center justify-center rounded-full bg-emerald-600/10 ring-1 ring-emerald-600/30">
               <Check className="h-7 w-7 text-emerald-700 dark:text-emerald-400" aria-hidden />
             </span>
             <DialogHeader className="mt-4 items-center space-y-1.5">
@@ -1064,14 +1064,6 @@ export function ConnectionsView() {
           )}
           aria-label={t("whatsapp")}
         >
-          {/* provider accent — a whisper of channel color along the top edge */}
-          <span
-            aria-hidden
-            className={cn(
-              "absolute inset-x-0 top-0 h-[2px] bg-emerald-600/40 transition-opacity duration-300",
-              wa?.status === "CONNECTED" ? "opacity-100" : "opacity-40"
-            )}
-          />
           <div className="p-4">
             <div className="flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-600/25">
@@ -1159,14 +1151,6 @@ export function ConnectionsView() {
           )}
           aria-label={t("telegram")}
         >
-          {/* provider accent — a whisper of channel color along the top edge */}
-          <span
-            aria-hidden
-            className={cn(
-              "absolute inset-x-0 top-0 h-[2px] bg-primary/40 transition-opacity duration-300",
-              tg?.status === "CONNECTED" ? "opacity-100" : "opacity-40"
-            )}
-          />
           <div className="p-4">
             <div className="flex items-start gap-3">
               {/* Brand exception: Telegram identity color (sky) — documented palette exception. */}

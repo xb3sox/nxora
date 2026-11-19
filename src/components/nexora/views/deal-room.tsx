@@ -106,7 +106,7 @@ const CARD_SPINE: Record<string, string> = {
 
 function HeroMoney({ cents, currency, className }: { cents: number; currency: string; className?: string }) {
   const { lang } = useNexora();
-  const symbol = formatMoney(0, currency, "en").replace("0", "").trim() || currency;
+  const symbol = formatMoney(0, currency, lang === "ar" ? "ar" : "en").replace(/[\d\u0660-\u0669.,\u066C\s]/gu, "").trim() || currency;
   // Animated frames route through the shared fraction rule (formatMajor) so
   // spring interpolation never renders a lone halala digit (e.g. 4,248,620.1).
   const fmt = React.useCallback(
@@ -463,7 +463,7 @@ export function DealRoomView() {
                     <div className="overflow-hidden rounded-xl border border-border bg-card">
                       {/* document masthead — heavy rule + settlement stamp */}
                       <div className="flex items-center justify-between gap-3 border-b border-foreground/15 bg-muted/40 px-4 py-2.5">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                           {lt(L.settlementDoc, lang)}
                         </p>
                         <span
@@ -471,7 +471,7 @@ export function DealRoomView() {
                             "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium",
                             commission.outstandingCents === 0 && commission.collectedCents > 0
                               ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
-                              : "border-amber-500/30 bg-amber-500/[0.09] text-amber-700 dark:text-amber-400"
+                              : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
                           )}
                         >
                           <span
@@ -515,7 +515,7 @@ export function DealRoomView() {
 
                       {commission.perUser.length > 0 && (
                         <div className="border-t border-border/70 p-4 pt-3">
-                          <p className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                          <p className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                             <Users className="h-3 w-3" aria-hidden /> {lt(L.participants, lang)}
                           </p>
                           <ul className="divide-y divide-border/60">
@@ -557,7 +557,7 @@ export function DealRoomView() {
                     {selected.agreements.map((a) => (
                       <li
                         key={a.id}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/25 bg-emerald-600/[0.07] px-2.5 py-1 text-[11.5px] text-emerald-700 dark:text-emerald-400"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2.5 py-1 text-[11.5px] text-emerald-700 dark:text-emerald-400"
                       >
                         <UserAvatar name={a.user.name} hue={a.user.hue} size={16} />
                         <span className="max-w-[140px] truncate">{a.user.name}</span>
@@ -576,7 +576,7 @@ export function DealRoomView() {
                 <div className="mt-3 overflow-hidden rounded-xl border border-border bg-card">
                   {(selected.ledger ?? []).length > 0 && (
                     <div className="flex items-center justify-between border-b border-border/70 bg-muted/30 px-3 py-2">
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{lt(L.entriesLabel, lang)}</span>
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{lt(L.entriesLabel, lang)}</span>
                       <span className="tnum text-[10.5px] font-medium text-muted-foreground">
                         {(selected.ledger ?? []).length} {lt(L.entriesWord, lang)}
                       </span>
@@ -647,7 +647,7 @@ function LedgerFooter({ ledger, currency, lang }: { ledger: LedgerRow[]; currenc
     <div className="border-t-2 border-foreground/20 bg-muted/40 px-3 py-2.5">
       {/* grand total under a classic double rule — heavy rule above, hairline pair below */}
       <div className="flex items-end justify-between gap-3 pb-2.5">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{lt(L.netReceived, lang)}</span>
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{lt(L.netReceived, lang)}</span>
         <span className=" tracking-tight tnum text-[17px] font-semibold leading-none">
           {safe ? (
             <motion.span

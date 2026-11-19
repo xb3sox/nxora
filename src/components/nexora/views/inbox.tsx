@@ -256,53 +256,15 @@ export function InboxView() {
   }));
 
   return (
-    <div className="mx-auto w-full max-w-5xl p-4 md:p-6">
+    <div className="mx-auto w-full max-w-4xl p-4 md:p-6">
       <ViewHeader
         eyebrow={t("autoPipeline")}
         title={t("inbox")}
         sub={t("autoPipelineSub")}
-        action={
-          <div className="flex gap-2">
-            <input
-              ref={docInputRef}
-              type="file"
-              accept={DOC_ACCEPT}
-              className="hidden"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) onDocFile(f); e.target.value = ""; }}
-            />
-            <input
-              ref={voiceInputRef}
-              type="file"
-              accept={AUDIO_ACCEPT}
-              className="hidden"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) onVoiceFile(f); e.target.value = ""; }}
-            />
-            {/* Primary capture actions keep their labels at every width. */}
-            <Button
-              variant="outline"
-              size="sm"
-              className="press h-8 gap-1.5 text-[12px]"
-              disabled={!!uploading}
-              onClick={() => docInputRef.current?.click()}
-            >
-              {uploading === "doc" ? <InlineSpinner className="h-3.5 w-3.5" /> : <Upload className="h-3.5 w-3.5" aria-hidden />}
-              <span className="whitespace-nowrap">{uploading === "doc" ? t("uploading") : t("document")}</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="press h-8 gap-1.5 text-[12px]"
-              disabled={!!uploading}
-              onClick={() => voiceInputRef.current?.click()}
-            >
-              {uploading === "voice" ? <InlineSpinner className="h-3.5 w-3.5" /> : <AudioLines className="h-3.5 w-3.5" aria-hidden />}
-              <span className="whitespace-nowrap">{uploading === "voice" ? t("uploading") : t("voice")}</span>
-            </Button>
-          </div>
-        }
       />
 
-      {/* Status tabs — the one counting layer (counts match the list exactly) */}
+      {/* Toolbar — one row: status tabs at the start (the one counting layer,
+          counts match the list exactly), capture uploads at the end. */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Segmented
           value={filter}
@@ -310,6 +272,43 @@ export function InboxView() {
           options={filterTabs}
           ariaLabel={lang === "ar" ? "تصفية حسب الحالة" : "Filter by status"}
         />
+        <div className="ms-auto flex gap-2">
+          <input
+            ref={docInputRef}
+            type="file"
+            accept={DOC_ACCEPT}
+            className="hidden"
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) onDocFile(f); e.target.value = ""; }}
+          />
+          <input
+            ref={voiceInputRef}
+            type="file"
+            accept={AUDIO_ACCEPT}
+            className="hidden"
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) onVoiceFile(f); e.target.value = ""; }}
+          />
+          {/* Primary capture actions keep their labels at every width. */}
+          <Button
+            variant="outline"
+            size="sm"
+            className="press h-8 gap-1.5 text-[12px]"
+            disabled={!!uploading}
+            onClick={() => docInputRef.current?.click()}
+          >
+            {uploading === "doc" ? <InlineSpinner className="h-3.5 w-3.5" /> : <Upload className="h-3.5 w-3.5" aria-hidden />}
+            <span className="whitespace-nowrap">{uploading === "doc" ? t("uploading") : t("document")}</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="press h-8 gap-1.5 text-[12px]"
+            disabled={!!uploading}
+            onClick={() => voiceInputRef.current?.click()}
+          >
+            {uploading === "voice" ? <InlineSpinner className="h-3.5 w-3.5" /> : <AudioLines className="h-3.5 w-3.5" aria-hidden />}
+            <span className="whitespace-nowrap">{uploading === "voice" ? t("uploading") : t("voice")}</span>
+          </Button>
+        </div>
       </div>
 
       <div className="mt-4">
@@ -368,28 +367,28 @@ export function InboxView() {
                       <div className="min-w-0 flex-1">
                         <div className="flex min-h-9 flex-col justify-center">
                         <div className="flex items-baseline gap-2">
-                          <p dir="auto" className="truncate text-[13.5px] font-medium tracking-tight">{item.senderName}</p>
+                          <p dir="auto" className="truncate text-[13.5px] font-medium tracking-tight [text-align:match-parent]">{item.senderName}</p>
                           <span className={cn("hidden shrink-0 text-[11px] font-medium sm:block", spec.text)}>{spec.label[lang]}</span>
                           <span className="ms-auto shrink-0 text-[11px] text-muted-foreground">
                             {relativeTime(item.receivedAt, lang)}
                           </span>
                         </div>
                         </div>
-                        {item.subject && <p dir="auto" className="mt-0.5 truncate text-[12.5px] font-medium">{item.subject}</p>}
+                        {item.subject && <p dir="auto" className="mt-0.5 truncate text-[12.5px] font-medium [text-align:match-parent]">{item.subject}</p>}
                         <p dir="auto" className={cn(
-                          "mt-0.5 line-clamp-2 text-[12.5px] leading-relaxed",
+                          "mt-0.5 line-clamp-2 text-[12.5px] leading-relaxed [text-align:match-parent]",
                           item.status === "NEW" ? "text-foreground/80" : "text-muted-foreground"
                         )}>{item.content}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-1.5">
                           {item.status === "PROCESSING" ? (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                            <Badge variant="outline" className="text-[11px] font-medium gap-1.5 border-primary/20 bg-primary/10 text-primary">
                               <InlineSpinner className="h-3 w-3" /> {t("processing")}
-                            </span>
+                            </Badge>
                           ) : (
                             <StatusBadge status={item.status} />
                           )}
                           {item.contact && item.contact.name !== item.senderName && (
-                            <Badge variant="outline" className="hidden text-[10.5px] sm:inline-flex">{item.contact.name}</Badge>
+                            <Badge variant="outline" className="inline-flex text-[10.5px]">{item.contact.name}</Badge>
                           )}
                           <span className="ms-auto flex items-center gap-1 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                             {item.status !== "PROCESSED" && item.status !== "ARCHIVED" && (
@@ -450,9 +449,9 @@ export function InboxView() {
                     </SheetDescription>
                   </div>
                   {selected.status === "PROCESSING" ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                    <Badge variant="outline" className="shrink-0 gap-1.5 border-primary/20 bg-primary/10 text-[11px] font-medium text-primary">
                       <InlineSpinner className="h-3 w-3" /> {t("processing")}
-                    </span>
+                    </Badge>
                   ) : (
                     <StatusBadge status={selected.status} className="shrink-0" />
                   )}
@@ -460,7 +459,7 @@ export function InboxView() {
               </SheetHeader>
 
               <div className="mt-4 rounded-xl border border-border border-s-2 border-s-primary/30 bg-muted/40 p-4">
-                <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("originalContentPreserved")}</p>
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("originalContentPreserved")}</p>
                 <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed">{selected.content}</p>
                 {selected.originalRef && (
                   <p className="mt-3 font-mono text-[11px] text-muted-foreground">{t("refShort")}: {selected.originalRef}</p>
@@ -589,7 +588,7 @@ function DraftPanel({
       {/* Summary */}
       {draft.summary && (
         <div className="mt-3 rounded-lg bg-card/70 p-3">
-          <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("inboxDraftSummary")}</p>
+          <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("inboxDraftSummary")}</p>
           <p className="text-[13px] leading-relaxed">{draft.summary}</p>
         </div>
       )}
@@ -597,7 +596,7 @@ function DraftPanel({
       {/* Person */}
       {person && (person.name || person.company || person.role) && (
         <div className="mt-2 rounded-lg bg-card/70 p-3">
-          <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("inboxDraftPerson")}</p>
+          <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("inboxDraftPerson")}</p>
           <p className="text-[13px] leading-relaxed">
             {person.name}
             {person.role && <span className="text-muted-foreground"> — {person.role}</span>}
@@ -609,7 +608,7 @@ function DraftPanel({
       {/* Opportunity signals */}
       {hasSignals && o && (
         <div className="mt-2 rounded-lg bg-card/70 p-3">
-          <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("inboxDraftOpportunity")}</p>
+          <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("inboxDraftOpportunity")}</p>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12.5px]">
             {o.title && <p className="col-span-2 font-medium">{o.title}</p>}
             {o.category && <p><span className="text-muted-foreground">{t("category")}: </span>{o.category}</p>}
@@ -627,7 +626,7 @@ function DraftPanel({
       {/* Suggested follow-ups */}
       {draft.tasks && draft.tasks.length > 0 && (
         <div className="mt-2 rounded-lg bg-card/70 p-3">
-          <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("inboxDraftTasks")}</p>
+          <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("inboxDraftTasks")}</p>
           <ul className="space-y-1">
             {draft.tasks.map((tk, i) => (
               <li key={i} className="flex items-center gap-2 text-[12.5px]">

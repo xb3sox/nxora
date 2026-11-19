@@ -7,7 +7,7 @@ import { api, type TaskRow } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { DURATIONS_S, EASINGS, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
-import { PriorityBadge, LoadingRows, ErrorState, EmptyState, Segmented, ViewHeader, priorityLabels } from "../shared";
+import { PriorityBadge, LoadingRows, ErrorState, EmptyState, Segmented, ViewHeader, priorityLabels, DueChip } from "../shared";
 import { ProgressRing, CountUp, Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, ListChecks, CircleDashed, CheckCircle2, CheckSquare, Check, Clock, CalendarX, Link2, Pencil, Trash2 } from "lucide-react";
+import { Plus, ListChecks, CircleDashed, CheckCircle2, CheckSquare, Check, Link2, Pencil, Trash2 } from "lucide-react";
 
 /* ---------------- local bilingual strings (view-scoped) ---------------- */
 
@@ -96,41 +96,6 @@ function TaskCheckbox({ checked, onToggle, label }: { checked: boolean; onToggle
           <Check className="h-3 w-3" strokeWidth={3.25} aria-hidden />
         ))}
     </button>
-  );
-}
-
-/* ---------------- due-time chip (overdue red / due-soon amber) ---------------- */
-
-function DueChip({ task, now, lang }: { task: TaskRow; now: number; lang: "en" | "ar" }) {
-  if (!task.dueAt || task.status !== "OPEN") return null;
-  const dueTime = new Date(task.dueAt).getTime();
-  const overdue = dueTime < now;
-  const date = new Date(task.dueAt).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", {
-    calendar: "gregory",
-    month: "short",
-    day: "numeric",
-  });
-  // Living rhythm: relative voice for open items ("tomorrow" / "بعد ٣ أيام"),
-  // absolute date kept as the tooltip anchor.
-  const rtf = new Intl.RelativeTimeFormat(lang === "ar" ? "ar" : "en", { numeric: "auto" });
-  const diffMs = dueTime - now;
-  const rel =
-    Math.abs(diffMs) < 48 * 3600000
-      ? rtf.format(Math.round(diffMs / 3600000), "hour")
-      : rtf.format(Math.round(diffMs / 86400000), "day");
-  return (
-    <span
-      title={date}
-      className={cn(
-        "tnum inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-medium",
-        overdue
-          ? "border-destructive/25 bg-destructive/[0.07] text-destructive"
-          : "border-amber-500/30 bg-amber-500/[0.09] text-amber-700 dark:text-amber-400"
-      )}
-    >
-      {overdue ? <CalendarX className="h-3 w-3" aria-hidden /> : <Clock className="h-3 w-3" aria-hidden />}
-      {overdue ? lt(L.overdueChip, lang) : rel}
-    </span>
   );
 }
 
@@ -294,7 +259,7 @@ export function ActionCenterView() {
               <CountUp value={ratio} format={(n) => `${Math.round(n)}%`} className="text-[10.5px] font-semibold" />
             </ProgressRing>
             <div className="min-w-0">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{lt(L.completedRatio, lang)}</p>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{lt(L.completedRatio, lang)}</p>
               <p className="tnum mt-0.5 text-[14.5px] font-semibold">
                 {doneAll} {lang === "ar" ? "من" : "of"} {all.length} {lt(L.tasksWord, lang)} {lt(L.doneWord, lang)}
               </p>
@@ -304,7 +269,7 @@ export function ActionCenterView() {
 
           {openAll.length > 0 && (
             <div className="mt-3.5 border-t border-border/70 pt-3">
-              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{lt(L.rhythmLabel, lang)}</p>
+              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{lt(L.rhythmLabel, lang)}</p>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label={lt(L.rhythmAria, lang)}>
                 <div className="flex h-full">
                   {rhythmSegments.map((s, i) => {
@@ -365,10 +330,10 @@ export function ActionCenterView() {
 
         {!loading && !error && (
           <>
-            <TaskGroup title={t("overdue")} tone="destructive" tasks={overdue} now={now} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} />
-            <TaskGroup title={t("dueSoon")} tone="warn" tasks={dueSoon} now={now} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} />
-            <TaskGroup title={t("noDueDate")} tasks={later} now={now} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} />
-            {filter !== "OPEN" && <TaskGroup title={t("completed")} tasks={done} now={now} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} muted />}
+            <TaskGroup title={t("overdue")} tone="destructive" tasks={overdue} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} />
+            <TaskGroup title={t("dueSoon")} tone="warn" tasks={dueSoon} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} />
+            <TaskGroup title={t("noDueDate")} tasks={later} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} />
+            {filter !== "OPEN" && <TaskGroup title={t("completed")} tasks={done} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} muted />}
             {visible.length === 0 && (
               <EmptyState
                 icon={CheckSquare}
@@ -428,10 +393,9 @@ export function ActionCenterView() {
   );
 }
 
-function TaskGroup({ title, tasks, now, onToggle, onEdit, onDelete, tone, muted }: {
+function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted }: {
   title: string;
   tasks: TaskRow[];
-  now: number;
   onToggle: (t: TaskRow) => void;
   onEdit: (t: TaskRow) => void;
   onDelete: (t: TaskRow) => void;
@@ -458,7 +422,7 @@ function TaskGroup({ title, tasks, now, onToggle, onEdit, onDelete, tone, muted 
           )}
         />
         <h3
-          className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground"
+          className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground"
         >
           {title} <span className="tnum">({tasks.length})</span>
         </h3>
@@ -535,7 +499,7 @@ function TaskGroup({ title, tasks, now, onToggle, onEdit, onDelete, tone, muted 
                 )}
                 {/* Completed rows drop priority/due metadata — history stays quiet. */}
                 {!isDone && <PriorityBadge priority={tk.priority} />}
-                {!isDone && <DueChip task={tk} now={now} lang={lang} />}
+                {!isDone && tk.dueAt && <DueChip iso={tk.dueAt} lang={lang} />}
               </div>
             </StaggerItem>
           );

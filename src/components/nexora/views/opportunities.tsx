@@ -10,7 +10,6 @@ import { Reveal, Stagger, StaggerItem, CountUp } from "../motion-primitives";
 import {
   StatusBadge,
   PriorityBadge,
-  VisibilityBadge,
   OriginBadge,
   ErrorState,
   EmptyState,
@@ -103,16 +102,6 @@ const CATEGORY_TONES: Record<string, string> = {
   PARTNERSHIP: "bg-primary/8 text-primary ring-primary/25",
   INTERMEDIARY: "bg-muted text-muted-foreground ring-foreground/10",
   OTHER: "bg-muted text-muted-foreground ring-foreground/10",
-};
-
-/** Card accent bar tint per category (echoes CATEGORY_TONES). */
-const CATEGORY_BAR: Record<string, string> = {
-  BUYER: "bg-primary",
-  SELLER: "bg-emerald-600",
-  INVESTOR: "bg-amber-500",
-  PARTNERSHIP: "bg-primary",
-  INTERMEDIARY: "bg-muted-foreground/40",
-  OTHER: "bg-muted-foreground/40",
 };
 
 /* ---------- Local building blocks ---------- */
@@ -368,7 +357,7 @@ export function OpportunitiesView() {
           </p>
           {singleCurrency && totalCents != null && (
             <p className="flex items-baseline gap-1.5">
-              <span className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+              <span className="text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
                 {TOTAL_VALUE_LABEL[lang]}
               </span>
               <MoneyHero cents={totalCents} currency={singleCurrency} lang={lang} className="text-[15px]" />
@@ -448,19 +437,11 @@ export function OpportunitiesView() {
                   aria-label={o.title}
                   className="group relative flex h-full w-full flex-col rounded-xl border border-border bg-card p-4 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
-                  {/* Category accent — always-on rhythm, blooms on hover */}
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "absolute inset-y-3 start-0 w-[3px] rounded-full transition-opacity duration-200 group-hover:opacity-100 opacity-25",
-                      CATEGORY_BAR[o.category] ?? CATEGORY_BAR.OTHER
-                    )}
-                  />
                   <div className="flex items-center gap-1.5">
                     <CategoryChip category={o.category} label={t(o.category.toLowerCase() as never)} />
                     <span className="ms-auto flex items-center gap-1.5">
-                      <VisibilityBadge visibility={o.visibility} label={t(o.visibility === "PRIVATE" ? "private" : "shared")} />
                       <PriorityBadge priority={o.priority} />
+                      <span className="text-[11px] text-muted-foreground/70">{t(o.visibility === "PRIVATE" ? "private" : "shared")}</span>
                     </span>
                   </div>
                   <h3 dir="auto" className="mt-2.5 line-clamp-2 text-[14.5px] font-semibold leading-snug tracking-tight">{o.title}</h3>
@@ -469,10 +450,10 @@ export function OpportunitiesView() {
                   )}
                   {/* Money-forward anchor — the budget is the card's hero */}
                   {o.budgetCents != null && o.budgetCents > 0 && (
-                    <div className="mt-3 flex items-baseline justify-between gap-2">
+                    <div className="mt-3 flex items-end justify-between gap-2">
                       <MoneyHero cents={o.budgetCents} currency={o.currency} lang={lang} className="text-[20px]" />
                       {o.timeline && (
-                        <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
+                        <span className="inline-flex shrink-0 items-center gap-1 pb-0.5 text-[11px] text-muted-foreground">
                           <CalendarClock className="size-3" aria-hidden /> {o.timeline}
                         </span>
                       )}
@@ -545,7 +526,7 @@ export function OpportunitiesView() {
                         <Pencil className="size-3" aria-hidden /> {EDIT[lang]}
                       </Button>
                     )}
-                    <VisibilityBadge visibility={selected.visibility} label={t(selected.visibility === "PRIVATE" ? "private" : "shared")} />
+                    <span className="text-[11px] text-muted-foreground/70">{t(selected.visibility === "PRIVATE" ? "private" : "shared")}</span>
                   </span>
                 </div>
                 <SheetTitle className="text-[17px] leading-snug tracking-tight">{selected.title}</SheetTitle>
@@ -559,7 +540,7 @@ export function OpportunitiesView() {
 
               {selected.budgetCents != null && selected.budgetCents > 0 && (
                 <div className="mt-4 rounded-xl border border-border bg-muted/40 px-4 py-3.5">
-                  <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("budget")}</p>
+                  <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("budget")}</p>
                   <p className="mt-1">
                     <MoneyHero cents={selected.budgetCents} currency={selected.currency} lang={lang} className="text-[22px]" />
                   </p>
@@ -648,7 +629,7 @@ export function OpportunitiesView() {
 
               {detail && detail.evidence.length > 0 && (
                 <div className="mt-5">
-                  <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("evidenceNotes")}</p>
+                  <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("evidenceNotes")}</p>
                   <div className="space-y-2">
                     {detail.evidence.map((ev) => (
                       <div
@@ -672,7 +653,7 @@ export function OpportunitiesView() {
 
               {detail && detail.tasks.length > 0 && (
                 <div className="mt-5">
-                  <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("followUps")}</p>
+                  <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("followUps")}</p>
                   <div className="space-y-1.5">
                     {detail.tasks.map((tk) => (
                       <div key={tk.id} className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-[12.5px]">

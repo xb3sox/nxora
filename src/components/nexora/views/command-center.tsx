@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import {
   StatusBadge, PriorityBadge, LoadingRows, ErrorState, SectionTitle, ScoreRing, Money, EmptyState, UserAvatar,
-  InlineSpinner, ViewHeader, channelSpec, ChannelTile, relativeTime,
+  InlineSpinner, ViewHeader, channelSpec, ChannelTile, relativeTime, DueChip, StatTile,
 } from "../shared";
 import { Stagger, StaggerItem, CountUp } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
@@ -39,24 +39,6 @@ const GREETINGS = {
   afternoon: { en: "Good afternoon", ar: "مساء الخير" },
   evening: { en: "Good evening", ar: "مساء الخير" },
 } as const;
-
-/** Relative due chip for a follow-up: overdue (red) / soon (amber) / later (muted). */
-function DueChip({ iso, lang, t }: { iso: string | null | undefined; lang: Lang; t: ReturnType<typeof makeT> }) {
-  if (!iso) return <span className="text-[11.5px] text-muted-foreground/60">{t("noDueDate")}</span>;
-  const diffMs = new Date(iso).getTime() - Date.now();
-  const overdue = diffMs < 0;
-  const soon = !overdue && diffMs < 3 * 24 * 3600 * 1000;
-  return (
-    <span
-      className={cn(
-        "tnum shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
-        overdue ? "bg-destructive/10 text-destructive" : soon ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-muted text-muted-foreground"
-      )}
-    >
-      {relativeTime(iso, lang)}
-    </span>
-  );
-}
 
 interface Dash {
   counts: { openOpportunities: number; pendingFollowUps: number; newInbox: number; activeDeals: number; suggestedMatches: number };
@@ -113,7 +95,7 @@ export function CommandCenterView() {
   }).format(new Date());
 
   if (error) {
-    return <div className="p-4 md:p-6"><ErrorState message={error} onRetry={() => load()} retryLabel={t("retry")} /></div>;
+    return <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6"><ErrorState message={error} onRetry={() => load()} retryLabel={t("retry")} /></div>;
   }
 
   /* KPI band — the day's pulse, one number per business question. */
@@ -140,36 +122,18 @@ export function CommandCenterView() {
 
       {/* KPI band — the day's pulse, one number per business question. */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {kpis.map((k, i) => {
-            const Icon = k.icon;
-            const toneChip = k.tone === "attention"
-              ? "bg-amber-500/10 text-amber-700 dark:text-amber-400"
-              : k.tone === "positive"
-                ? "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
-                : "bg-primary/10 text-primary";
-            return (
-              <button
-                key={k.label}
-                onClick={k.onClick}
-                className="press group rounded-xl border border-border bg-card p-4 text-start transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12px] font-medium text-muted-foreground">{k.label}</span>
-                  <span aria-hidden className={cn("grid size-8 shrink-0 place-items-center rounded-lg", toneChip)}>
-                    <Icon className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-                {loading ? (
-                  <span className="shimmer mt-2 block h-9 w-14 rounded-md" />
-                ) : (
-                  <p className="tnum mt-1.5 text-[30px] font-semibold leading-none text-foreground">
-                    <CountUp value={k.value} locale={lang === "ar" ? "ar-SA" : "en-US"} immediate={i > 0} />
-                  </p>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        {kpis.map((k) => (
+          <StatTile
+            key={k.label}
+            label={k.label}
+            value={k.value}
+            icon={k.icon}
+            tone={k.tone}
+            onClick={k.onClick}
+            loading={loading}
+          />
+        ))}
+      </div>
 
       {/* Today's focus — the match queue. The core intelligent action. */}
       <section aria-label={t("suggestedMatches")} className="min-w-0 rounded-xl border border-border bg-card p-4 md:p-5">
@@ -415,17 +379,17 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
           breakdown lives in the expandable details. */}
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {matchedReasons.slice(0, 4).map((r) => (
-          <span key={r.name} className="rounded-full bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+          <span key={r.name} className="rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
             {r.name}
           </span>
         ))}
         {matchedReasons.length > 4 && (
-          <span className="tnum rounded-full bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+          <span className="tnum rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
             +{matchedReasons.length - 4}
           </span>
         )}
         {missingReasons.length > 0 && (
-          <span className="tnum rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+          <span className="tnum rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
             {missingReasons.length} {lang === "ar" ? "غير متطابقة" : "not matched"}
           </span>
         )}
@@ -468,7 +432,7 @@ function MatchSide({ opp }: { opp: Opportunity }) {
     <div className="flex min-w-0 items-center gap-2">
       <UserAvatar name={opp.owner?.name ?? "?"} hue={opp.owner?.hue ?? 220} size={20} />
       <span dir="auto" className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{opp.title}</span>
-      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+      <span className="shrink-0 rounded-full border border-border bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
         {t(CATEGORY_I18N[opp.category] ?? "other")}
       </span>
     </div>
@@ -530,7 +494,7 @@ function FollowUpList({
             <span className={cn("min-w-0 flex-1 truncate text-[13px]", tk.dueAt && new Date(tk.dueAt).getTime() < Date.now() && "font-medium")}>
               {tk.title}
             </span>
-            <DueChip iso={tk.dueAt} lang={lang} t={t} />
+            <DueChip iso={tk.dueAt} lang={lang} fallback={t("noDueDate")} />
           </div>
         </StaggerItem>
       ))}
@@ -562,7 +526,7 @@ function PriorityRow({
           <PriorityBadge priority={opp.priority} />
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-medium">{t(CATEGORY_I18N[opp.category] ?? "other")}</span>
+          <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-[10.5px] font-medium">{t(CATEGORY_I18N[opp.category] ?? "other")}</span>
           {opp.location && <span className="truncate">{opp.location}</span>}
           {opp.contact && <span className="truncate">· {opp.contact.name}</span>}
           <span className="ms-auto shrink-0 tnum">{relativeTime(opp.updatedAt, lang)}</span>

@@ -12,6 +12,14 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
   GBP: '£',
 }
 
+/** Arabic-script symbols — used for ar locale so the currency never mixes scripts
+ *  with Arabic-Indic digits (ر.س ٤٬٠٠٠, never SAR ٤٬٠٠٠). */
+const CURRENCY_SYMBOLS_AR: Record<string, string> = {
+  SAR: 'ر.س',
+  AED: 'د.إ',
+  KWD: 'د.ك',
+}
+
 /**
  * Format a major-unit amount (SAR 4250.00, not halalas). Whole amounts stay
  * clean (4,250,000); fractional amounts always carry a consistent two-digit
@@ -27,7 +35,8 @@ export function formatMajor(major: number, locale = 'en'): string {
 }
 
 export function formatMoney(cents: number, currency = 'SAR', locale = 'en'): string {
-  const symbol = CURRENCY_SYMBOLS[currency] ?? currency
+  let symbol = CURRENCY_SYMBOLS[currency] ?? currency
+  if (locale === 'ar') symbol = CURRENCY_SYMBOLS_AR[currency] ?? symbol
   const formatted = formatMajor(cents / 100, locale)
   if (symbol.length > 1) return `${symbol} ${formatted}`
   return `${symbol}${formatted}`

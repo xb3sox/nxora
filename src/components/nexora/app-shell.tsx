@@ -392,7 +392,7 @@ function TopBar() {
       >
         <Search className="h-3.5 w-3.5" aria-hidden />
         <span className="truncate">{t("searchPlaceholder")}</span>
-        <kbd className="ms-auto rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium font-tnum">{isApple ? "⌘K" : "Ctrl K"}</kbd>
+        <kbd className="ms-auto shrink-0 whitespace-nowrap rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium font-tnum" dir="ltr">{isApple ? "⌘K" : "Ctrl K"}</kbd>
       </button>
       <Button variant="ghost" size="icon" className="h-9 w-9 sm:hidden" onClick={() => setCmdk(true)} aria-label={t("search")}>
         <Search className="h-4 w-4" />
