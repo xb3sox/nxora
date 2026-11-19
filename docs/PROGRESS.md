@@ -14,12 +14,15 @@ Living status record: what is verified, what the quality state is, what remains.
 - **Responsive/RTL/dark**: 390/768/1024/1280/1440/1920 × EN/AR × light/dark sweeps — zero horizontal overflow; native RTL mirror; dark parity.
 - **Backup/restore**: DONE + scheduled (daily 03:00 Asia/Riyadh) — see SECURITY.md §10. Sign-in rate limiting DONE (endpoint-wide limiting absent — honest).
 - **Landing**: 9 sections (PrinciplesStrip/Operators/CapabilityStats removed from render; files retained as dead-code candidates).
+- **Visual consistency batch (2026-11-19, browser-verified)**: Arabic-Indic digits unified in AR mode (`localDigits` helper — tab counts, ScoreRing, result/legend counts, match badges, bell badge); inner eyebrow tier standardized (11px/500/0.14em everywhere); Follow-ups zero-count legend muted + duplicate section counts removed; money renders immediately (no count-up, no phantom fractions — counts keep animation); relative timestamps on opportunity + deal cards; dark-mode contrast fixed to AA (visibility labels 6.76:1, footer tagline 4.99:1, avatar initials ≥4.68:1); KPI tile hints filled; landing hero badge single-line at 390; search placeholder fits (no double ellipsis); mobile nav edge fades (RTL-safe symmetric mask).
+- **Security hardening (2026-11-19)**: production fails closed without `NEXORA_SESSION_SECRET`, `NEXORA_ACCESS_CODE`, `NEXT_INTERNAL_SERVICE_TOKEN` (dev keeps defaults); connector auth constant-time; connectionId traversal guards at all 9 boundaries; webhook token via Bearer (query kept for compat); connector CORS allowlist (`CONNECTOR_ALLOWED_ORIGINS`).
+- **Dependencies**: next 16.1.7 (RSC deserialization DoS fixed), zod 4.6.7, next-auth removed (unused, 2 critical advisories); package renamed `nexora@1.0.0`.
 
 ## QA verdict
 
 **No known P0/P1 defects remain open.** Independent audits (2026-11-16→19) found and browser-verified fixes for: broken sign-in (500), stale seed identities, mobile/tablet overflow, matching-engine dead path + fabricated seed scores, match queue cap, Inbox NEW count mismatch, Evidence IDOR, matches ownership, session fallback secret, audit meta leakage, impersonation switcher, ~40 i18n leaks, token drift, marketing CTA dead-ends, deal-split stranding, AI raw markdown + error handling, nav a11y (icon rail had no accessible names at 768–1023px), task edit/delete, and more (full registers in git history). VLM design rating after fixes: 7.5/10.
 
-**P2 polish backlog (open)**: timestamp display parity partially inconsistent across views; opportunity `timeline` seed values mixed ("2027"/"Immediate"/"الربع الأول 2027"/"H1 2027"/"Rolling"); People/Channels cards lack last-activity timestamps (needs semantic data — deferred).
+**P2 polish backlog (open)**: opportunity `timeline` seed values mixed ("2027"/"Immediate"/"الربع الأول 2027"/"H1 2027"/"Rolling"); People/Channels cards lack last-activity timestamps (needs semantic data — deferred); match-reason chips render English in AR (label map needed); connector socket.io lacks per-connection ticket auth (CORS allowlist + fail-closed token shipped; ticket = defense in depth).
 
 ## Scenario verification summary (12 mandate scenarios)
 
@@ -33,7 +36,7 @@ Living status record: what is verified, what the quality state is, what remains.
 
 1. No automated test suite / CI (largest blocker, impact 95) — environment-blocked.
 2. No production build proof in-sandbox (build chain itself verified by fresh-clone simulation).
-3. Sign-in rate limiting is per-process in-memory (resets on restart); no endpoint-wide rate limiting.
+3. Sign-in rate limiting is per-process in-memory (resets on restart); no endpoint-wide rate limiting. Session cookie is `SameSite=None; Partitioned` (sandbox preview requirement) with no CSRF token — Origin-check/CSRF hardening required before multi-user.
 4. No revocable sessions (token valid until expiry).
 5. Error tracking / uptime monitoring not wired (health endpoint shipped).
 6. Off-site backup storage not configured (snapshots on same host).
