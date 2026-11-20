@@ -39,8 +39,8 @@ connector-service (mini-services/connector-service, :3031)   ← reached via ?XT
 | Views (9) | `src/components/nexora/views/*.tsx` | command-center, inbox, opportunities, deal-room, action-center, network, connections, ai, settings — **no evidence.tsx**. Legacy filenames: action-center=Follow-ups, connections=Channels, network=People |
 | Shared UI | `shared.tsx` (ViewHeader, Segmented, StatTile, PageContainer, badges, states), `logo.tsx`, `motion-primitives.tsx`, `src/components/ui/*` (shadcn) | |
 | API routes | `src/app/api/**/route.ts` | all permission checks + validation live here |
-| Lib | `session.ts`, `money.ts`, `i18n.ts` (~340 keys), `store.ts`, `db.ts`, `bootstrap.ts`, `extract.ts`, `audit.ts`, `api-client.ts` (typed fetch layer), `connector-client.ts`, `related.ts` (server-side related-entity visibility), `matching.ts` + `match-service.ts` + `matching-i18n.ts` (engine, persistence, bilingual render), `mission-control.ts` + `mc-fingerprint.ts`, `motion.ts`, `utils.ts`, `ai/provider.ts` + `ai/triage.ts` | AI SDK bridge (`ai` v7, openai-compatible) over z-ai |
-| Data | `prisma/schema.prisma` (28 models), `seed.ts`, `seed-mission-control.ts`, `provision.ts` | |
+| Lib | `session.ts`, `money.ts`, `i18n.ts` (~340 keys), `store.ts`, `db.ts`, `bootstrap.ts`, `extract.ts`, `audit.ts`, `api-client.ts` (typed fetch layer), `connector-client.ts`, `related.ts` (server-side related-entity visibility), `prefs.ts` (UserPrefs, D19), `contact-sync.ts` (channel→People reconciliation, D19), `matching.ts` + `match-service.ts` + `matching-i18n.ts` (engine, persistence, bilingual render), `mission-control.ts` + `mc-fingerprint.ts`, `motion.ts`, `utils.ts`, `ai/provider.ts` + `ai/triage.ts` | AI SDK bridge (`ai` v7, openai-compatible) over z-ai |
+| Data | `prisma/schema.prisma` (29 models), `seed.ts`, `seed-mission-control.ts`, `provision.ts` | |
 | Connector | `mini-services/connector-service/` | independent Bun project (excluded from root tsconfig) |
 
 ## 3. Session & identity
@@ -91,6 +91,8 @@ Invisible/inexistent records → **404** (never 403) to avoid existence leaks. O
 - Linking: WhatsApp via Baileys QR (data URL, ~55s expiry) or phone-number pairing code; Telegram via BotFather token (getMe validation). Status transitions reported to `POST /api/connections/events`.
 - **Dead-runtime contract**: unknown connectionId → **410 Gone** on `/api/connections/events` and `/api/connections/watched`; the service drops the runtime (stop sockets, remove from map) instead of retrying forever.
 - Watched sources: NEXORA decides what is bridged (`GET /api/connections/watched`, internal token — returns owner identity + lazily-provisioned ingestion token + enabled sources). Modes ALL / MENTIONS / SUMMARY (digest buffer flushed every 5 min or 20 messages, in-memory by design).
+- **Auto-sync (D19)**: on CONNECTED the events route fires a background source re-discovery; `GET /api/connections/[id]/sources` also triggers one (fire-and-forget) when the stored list is stale (>10 min) and the owner's `autoSyncSources` preference is on, answering `syncTriggered` so the UI re-reads once. Newly discovered chats start in the owner's `defaultWatchMode`; a landed sync refreshes `lastSyncAt`.
+- **Channel-derived people (D19)**: forwarded texts carry `senderRef` (stable WA JID / TG user id); `/api/inbox` and `/api/integrations/webhook` reconcile the sender into People via `src/lib/contact-sync.ts` (match by `externalRef` → phone → create PRIVATE when allowed; human-entered names/phones never overwritten) and link the capture to the matched contact.
 - Ingestion routing: text/caption → `/api/integrations/webhook` (per-partner `nxt_…` token, idempotent); voice notes → `/api/inbox/voice` (ASR); images → `/api/inbox/image` (vision; original bytes never stored — description + refs are the record).
 - Live UI updates via socket.io (`/?XTransformPort=3031`) with polling fallback.
 
@@ -108,11 +110,11 @@ Append-only `AuditLog` for consequential actions (signin, CRUD, share/unshare, c
 - Single EN/AR dictionary (`src/lib/i18n.ts`, ~340 keys), `makeT(lang)`; app shell sets `document.documentElement.dir/lang`; marketing uses a client language store + pre-paint `<html lang/dir>` script (SSR always EN) with `localStorage["nexora-lang"]` persistence.
 - Arabic dates use Gregorian (`calendar: "gregory"`), Arabic-Indic numerals for user-facing digits (money already; general digit rendering via the shared `localDigits` helper).
 - `globals.css` switches the font stack to IBM Plex Sans Arabic for `[dir="rtl"]`; logical properties (`ms-/me-/start-/end-`) throughout; `dir="auto"` on mixed-direction content.
-- Theming: `next-themes` (class attribute); preferences persist via Zustand `nexora-prefs` (lang, theme, view only).
+- Theming: `next-themes` (class attribute, System supported) — theme persists under next-themes' own storage; app-local `lang`/`view` persist via Zustand `nexora-prefs`; automation preferences are server-side (`UserPrefs`, D19) — lazy-provisioned, auto-saved from Settings.
 
 ## 11. Frontend state
 
-Zustand `useNexora` (session, lang, theme, view, cmdkOpen, captureOpen, focus/oppDraft cross-view record focus); data fetching via typed `api-client.ts`; refreshes coordinate on the `nexora:refresh` event; polling intervals documented in ROADMAP (M5).
+Zustand `useNexora` (session, lang, view, server-synced prefs, cmdkOpen, captureOpen, focus/oppDraft cross-view record focus); data fetching via typed `api-client.ts`; refreshes coordinate on the `nexora:refresh` event; polling intervals documented in ROADMAP (M5).
 
 ## 12. Mission Control (opt-in dev tooling)
 

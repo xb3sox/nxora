@@ -35,6 +35,7 @@ model User {
   opportunityCollaborators OpportunityCollaborator[] @relation("OppCollaboratorUser")
   auditLogs   AuditLog[] @relation("AuditUser")
   connections IntegrationConnection[] @relation("ConnectionOwner")
+  prefs       UserPrefs?       @relation("UserPrefs")
 }
 
 model Company {
@@ -65,6 +66,10 @@ model Contact {
   ownerId   String
   // PRIVATE = only owner. SHARED = both partners can view.
   visibility String   @default("PRIVATE")
+  // Channel attribution (D19) — contacts derived from WhatsApp/Telegram
+  // messages carry their origin; manually created contacts keep source null.
+  source      String? // WHATSAPP | TELEGRAM
+  externalRef String? // stable channel id: wa:<jid> | tg:<id>
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   company   Company? @relation(fields: [companyId], references: [id])
@@ -76,6 +81,25 @@ model Contact {
 
   @@index([ownerId])
   @@index([companyId])
+  @@unique([ownerId, externalRef])
+}
+
+model UserPrefs {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  // Automation defaults (D19) — channels are the source of truth. The row is
+  // lazy-provisioned on first read with these schema defaults, so a partner
+  // never faces a setup screen: everything is automatic until they choose
+  // otherwise in Settings (auto-save, no save button).
+  autoSyncSources       Boolean @default(true)  // re-discover chats after linking + when the stored list is stale
+  defaultWatchMode      String  @default("ALL") // ALL | MENTIONS | SUMMARY — applied to newly discovered chats
+  autoCreateContacts    Boolean @default(true)  // reconcile channel senders into People
+  defaultCaptureChannel String  @default("MANUAL") // MANUAL | WHATSAPP | TELEGRAM | VOICE | EMAIL | DOCUMENT
+  notifyOverdueTasks    Boolean @default(true)
+  notifyNewCaptures     Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation("UserPrefs", fields: [userId], references: [id])
 }
 
 model Relationship {

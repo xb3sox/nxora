@@ -11,7 +11,10 @@ disk and short-lived in-memory caches.
 ```
 WhatsApp phone <--> Baileys socket <----\
                                          +--> normalize --> POST to NEXORA:
-Telegram  bot  <---- grammY long poll --/        text/caption -> /api/integrations/webhook (token, idempotent)
+Telegram  bot  <---- grammY long poll --/        text/caption -> /api/integrations/webhook (token, idempotent; carries
+                                                                              senderRef = stable WA JID / TG user
+                                                                              id so NEXORA reconciles the sender
+                                                                              into People — D19)
                                                  voice note   -> /api/inbox/voice  (ASR pipeline)
                                                  image        -> /api/inbox/image  (vision pipeline)
 

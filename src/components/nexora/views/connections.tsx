@@ -804,6 +804,13 @@ function SourcesCard({
   const [syncing, setSyncing] = React.useState(false);
   const [filter, setFilter] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
+  const resyncTimer = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (resyncTimer.current !== null) window.clearTimeout(resyncTimer.current);
+    };
+  }, []);
 
   const load = React.useCallback(
     async (withSync: boolean) => {
@@ -811,10 +818,19 @@ function SourcesCard({
       else setLoading(true);
       setError(null);
       try {
-        const d = await api<{ sources: SourceRow[] }>(
+        const d = await api<{ sources: SourceRow[]; syncTriggered?: boolean }>(
           `/api/connections/${connection.id}/sources${withSync ? "?sync=1" : ""}`
         );
         setSources(d.sources);
+        // D19 auto-sync: when the stored list is stale, the server kicks off a
+        // background re-discovery and answers immediately — one silent re-read
+        // a moment later picks up whatever landed. The list refreshes itself.
+        if (d.syncTriggered && resyncTimer.current === null) {
+          resyncTimer.current = window.setTimeout(() => {
+            resyncTimer.current = null;
+            void load(false);
+          }, 2500);
+        }
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       } finally {
@@ -826,8 +842,9 @@ function SourcesCard({
   );
 
   React.useEffect(() => {
-    // Initial load reads the stored list only — a network sync happens when the
-    // user presses "Sync chats", not on every visit.
+    // Initial load reads the stored list; the backend auto-syncs in the
+    // background when that list is stale (D19) and the re-read above picks
+    // up the results. "Sync chats" stays for an immediate refresh.
     void load(false);
   }, [load]);
 

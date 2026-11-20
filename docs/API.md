@@ -55,7 +55,7 @@ Conventions:
 | Method & Path | Behavior |
 |---|---|
 | GET `/api/inbox?status=` | **owner-scoped only**; status NEW \| PROCESSING \| PROCESSED \| ARCHIVED \| ALL |
-| POST `/api/inbox` | `{ content (required), channel? (MANUAL\|WHATSAPP\|TELEGRAM\|VOICE\|EMAIL\|DOCUMENT), senderName?, senderInfo?, subject?, originalRef?, contactId?, receivedAt? }`; **idempotent** per `(ownerId, originalRef)` → `deduplicated: true`; audits `inbox.capture` |
+| POST `/api/inbox` | `{ content (required), channel? (MANUAL\|WHATSAPP\|TELEGRAM\|VOICE\|EMAIL\|DOCUMENT), senderName?, senderInfo?, senderRef? (stable WA JID / TG user id), subject?, originalRef?, contactId?, receivedAt? }`; **idempotent** per `(ownerId, originalRef)` → `deduplicated: true`; audits `inbox.capture`. WHATSAPP/TELEGRAM captures auto-reconcile the sender into People (D19: match by externalRef → phone → create PRIVATE when allowed) and link `contactId` |
 | PATCH `/api/inbox/[id]` | owner-only; `{ status }`; audits `inbox.status` |
 | DELETE `/api/inbox/[id]` | owner-only; audits `inbox.delete` |
 | POST `/api/inbox/[id]/extract` | owner-only; AI strict-JSON extraction → Evidence (AI_EXTRACTED, **UNVERIFIED**, confidence informational); item → PROCESSED (retry-safe). Response `{ evidence, parsed }`; audits `inbox.extract` |
@@ -150,18 +150,27 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 | PATCH `/api/connections/[id]` | session (owner) | `{ phone }` → WhatsApp pairing-code flow |
 | DELETE `/api/connections/[id]?wipe=true` | session (owner) | disconnect; `wipe=true` also deletes on-disk WhatsApp session files |
 | GET `/api/connections/[id]/qr` | session (owner) | live link state (QR data URL, expiry, pairing code); mirrors service status into the row |
-| GET `/api/connections/[id]/sources?sync=1` | session (owner) | watched chats/groups; `sync=1` re-discovers from the service first |
+| GET `/api/connections/[id]/sources?sync=1` | session (owner) | watched chats/groups; `sync=1` re-discovers from the service first. **Without `sync=1` (D19)**: when the owner's `autoSyncSources` pref is on and the stored list is stale (never synced or > 10 min), a background re-discovery is triggered fire-and-forget and the response carries `syncTriggered: true` (the UI re-reads once); newly discovered chats start in the owner's `defaultWatchMode` |
 | PATCH `/api/connections/[id]/sources` | session (owner) | `{ sourceId, enabled?, mode? (ALL\|MENTIONS\|SUMMARY) }`; nudges the service |
-| POST `/api/connections/events` | **internal token** | service→NEXORA callbacks (`status` / `sources` / `source-message`); unknown connectionId → **410 Gone** (service drops the runtime) |
+| POST `/api/connections/events` | **internal token** | service→NEXORA callbacks (`status` / `sources` / `source-message`); unknown connectionId → **410 Gone** (service drops the runtime). **D19**: `status: CONNECTED` fires a background source re-discovery; a `sources` payload upserts (existing rows keep the user's enabled/mode) and refreshes `lastSyncAt` |
 | GET `/api/connections/watched?connectionId=` | **internal token** | owner identity + ingestion token + enabled sources for the service; unknown id → 410 |
 
 ## Integrations
 
 | Method & Path | Auth | Behavior |
 |---|---|---|
-| POST `/api/integrations/webhook` (`Authorization: Bearer nxt_…`; `?token=` kept for legacy clients) | per-partner token | universal ingestion: `{ content (required), channel?, senderName?, senderInfo?, subject?, originalRef?, receivedAt? }` → CAPTURE → EXTRACT → EVIDENCE pipeline; idempotent on `originalRef` → `{ item, deduplicated: true }` |
+| POST `/api/integrations/webhook` (`Authorization: Bearer nxt_…`; `?token=` kept for legacy clients) | per-partner token | universal ingestion: `{ content (required), channel?, senderName?, senderInfo?, senderRef? (stable WA JID / TG user id — reconciles the sender into People, D19), subject?, originalRef?, receivedAt? }` → CAPTURE → EXTRACT → EVIDENCE pipeline; idempotent on `originalRef` → `{ item, deduplicated: true }` |
 | GET `/api/integrations/token` | session | lazily provisions + returns the personal ingestion token (`nxt_…`) |
 | POST `/api/integrations/token` | session | rotates (old token stops working immediately); audits `integrations.token.rotate` |
+
+## Preferences
+
+Server-side automation preferences (D19) — channels are the source of truth. The `UserPrefs` row is **lazy-provisioned on first GET with schema defaults** (no setup screens); the Settings UI auto-saves every control change (optimistic update → PATCH → "Saved" indicator, rollback + destructive toast on failure).
+
+| Method & Path | Auth | Behavior |
+|---|---|---|
+| GET `/api/preferences` | session | `{ prefs }` — provisions with defaults on first read: `autoSyncSources` true, `defaultWatchMode` ALL, `autoCreateContacts` true, `defaultCaptureChannel` MANUAL, `notifyOverdueTasks`/`notifyNewCaptures` true |
+| PATCH `/api/preferences` | session | partial update `{ autoSyncSources?, defaultWatchMode? (ALL\|MENTIONS\|SUMMARY), autoCreateContacts?, defaultCaptureChannel? (MANUAL\|WHATSAPP\|TELEGRAM\|VOICE\|EMAIL\|DOCUMENT), notifyOverdueTasks?, notifyNewCaptures? }` — enums validated server-side (400); returns the updated `{ prefs }` |
 
 ## Mission Control (opt-in dev tooling)
 

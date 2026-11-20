@@ -349,7 +349,8 @@ async function forwardText(
   originalRef: string,
   groupName: string | null,
   senderInfo?: string,
-  receivedAt?: Date
+  receivedAt?: Date,
+  senderRef?: string
 ): Promise<void> {
   if (!rt.webhookToken) return
   try {
@@ -363,6 +364,9 @@ async function forwardText(
         channel: rt.provider === 'WHATSAPP' ? 'WHATSAPP' : 'TELEGRAM',
         senderName: senderInfo ?? source.name,
         senderInfo,
+        // Stable sender id (WA JID / TG user id) — NEXORA reconciles the
+        // sender into People from it (D19). Optional for legacy callers.
+        senderRef,
         subject: source.type === 'GROUP' ? groupName ?? source.name : null,
         originalRef,
         receivedAt: receivedAt ? receivedAt.toISOString() : undefined,
@@ -669,7 +673,9 @@ async function handleWhatsAppMessage(rt: Runtime, msg: WAMessage): Promise<void>
       const content = doc
         ? `[document: ${doc.fileName ?? 'file'}] ${text}`
         : text
-      await forwardText(rt, source, content, ref, source.name, senderName, receivedAt)
+      // senderRef = the message author's stable JID (group participant, or the
+      // chat partner's JID in DMs) — People reconciliation anchors on it.
+      await forwardText(rt, source, content, ref, source.name, senderName, receivedAt, msg.key.participant ?? chatId)
       io.to(rt.connectionId).emit('source-message', {
         connectionId: rt.connectionId,
         externalId: source.externalId,
@@ -825,7 +831,9 @@ async function handleTelegramMessage(rt: Runtime, bot: Bot, ctx: Context): Promi
         bufferSummary(rt, source, senderName, text)
         return
       }
-      await forwardText(rt, source, text, ref, isGroup ? chatName : null, senderName, receivedAt)
+      // senderRef = the Telegram user id — stable across chats, unlike names.
+      const senderRef = msg.from?.id ? String(msg.from.id) : undefined
+      await forwardText(rt, source, text, ref, isGroup ? chatName : null, senderName, receivedAt, senderRef)
       io.to(rt.connectionId).emit('source-message', {
         connectionId: rt.connectionId,
         externalId: source.externalId,

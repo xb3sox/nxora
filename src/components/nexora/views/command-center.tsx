@@ -15,7 +15,7 @@ import {
 import { Stagger, StaggerItem, CountUp, Shimmer } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import {
-  ArrowRight, ArrowLeftRight, CalendarClock, Check, Handshake, Inbox, Sparkles, Target,
+  ArrowRight, ArrowLeftRight, CalendarClock, Check, Handshake, Inbox, MessagesSquare, Sparkles, Target, X, Zap,
 } from "lucide-react";
 
 /* =====================================================================
@@ -52,6 +52,94 @@ interface Dash {
     byCurrency: Array<{ currency: string; totalCents: number }>;
   };
   suggestedMatches: MatchRow[];
+}
+
+/* =====================================================================
+   Setup card — one-time automation onboarding (D19).
+   Appears only while no channel is linked; every step lights up by itself
+   as the system does its work. Dismissible, and it never comes back once a
+   channel is connected — onboarding completes itself.
+   ===================================================================== */
+
+const SETUP_DISMISS_KEY = "nexora-setup-dismissed";
+
+function SetupCard({ hasCaptures }: { hasCaptures: boolean }) {
+  const { lang, setView } = useNexora();
+  const t = makeT(lang);
+  // Hidden until the stored dismissal is checked — never flashes on reload.
+  const [dismissed, setDismissed] = React.useState(true);
+  const [stats, setStats] = React.useState<{ connections: number; watched: number } | null>(null);
+
+  React.useEffect(() => {
+    try {
+      setDismissed(window.localStorage.getItem(SETUP_DISMISS_KEY) === "1");
+    } catch {
+      setDismissed(false);
+    }
+    api<{ stats: { connections: number; watchedSources: number } }>("/api/connections")
+      .then((d) => setStats({ connections: d.stats.connections, watched: d.stats.watchedSources }))
+      .catch(() => setStats({ connections: 0, watched: 0 }));
+  }, []);
+
+  const dismiss = () => {
+    setDismissed(true);
+    try {
+      window.localStorage.setItem(SETUP_DISMISS_KEY, "1");
+    } catch {
+      /* storage unavailable — the dismissal just won't persist */
+    }
+  };
+
+  // Once ANY channel is linked the card is gone for good — the workspace is
+  // automated and the card's job is done.
+  if (dismissed || !stats || stats.connections > 0) return null;
+
+  const steps = [
+    { label: t("setupStep1"), done: false }, // this card only exists while 0 channels are linked
+    { label: t("setupStep2"), done: stats.watched > 0 },
+    { label: t("setupStep3"), done: hasCaptures },
+  ];
+
+  return (
+    <section aria-label={t("setupCardTitle")} className="rounded-xl border border-primary/25 bg-primary/[0.04] p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-[14px] font-semibold">
+            <Zap className="h-4 w-4 text-primary" aria-hidden />
+            {t("setupCardTitle")}
+          </h2>
+          <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{t("setupCardSub")}</p>
+        </div>
+        <Button variant="ghost" size="icon" className="press h-7 w-7 shrink-0" onClick={dismiss} aria-label={t("setupDismiss")}>
+          <X className="h-3.5 w-3.5" aria-hidden />
+        </Button>
+      </div>
+      <ol className="mt-3 grid gap-2 sm:grid-cols-3">
+        {steps.map((s, i) => (
+          <li key={s.label} className="flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5">
+            <span
+              aria-hidden
+              className={cn(
+                "grid size-5 shrink-0 place-items-center rounded-full border text-[10.5px] font-semibold",
+                s.done
+                  ? "border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
+                  : "border-border bg-muted text-muted-foreground tnum"
+              )}
+            >
+              {s.done ? <Check className="h-3 w-3" aria-hidden /> : localDigits(lang, i + 1)}
+            </span>
+            <span className={cn("text-[12px] leading-snug", s.done ? "text-muted-foreground" : "font-medium")}>{s.label}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-3 flex items-center justify-end">
+        <Button size="sm" className="press h-8 gap-1.5 text-[12.5px]" onClick={() => setView("channels")}>
+          <MessagesSquare className="h-3.5 w-3.5" aria-hidden />
+          {t("setupCta")}
+        </Button>
+      </div>
+    </section>
+  );
 }
 
 export function CommandCenterView() {
@@ -131,6 +219,9 @@ export function CommandCenterView() {
         eyebrow={dateLine}
         title={`${greeting}${firstName ? (lang === "ar" ? `، ${firstName}` : `, ${firstName}`) : ""}`}
       />
+
+      {/* One-time automation onboarding — only while no channel is linked */}
+      <SetupCard hasCaptures={(data?.recentCaptures?.length ?? 0) > 0} />
 
       {/* KPI band — the day's pulse, one number per business question. */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

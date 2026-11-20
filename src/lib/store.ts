@@ -54,13 +54,26 @@ export interface DealDraft {
   currency?: string;
 }
 
+/** Server-side automation preferences (D19) — lazy-provisioned with sensible
+ *  defaults by GET /api/preferences, auto-saved from Settings with optimistic
+ *  UI. Mirrors the Prisma UserPrefs model (src/lib/prefs.ts owns the enums). */
+export interface UserPrefs {
+  autoSyncSources: boolean;
+  defaultWatchMode: "ALL" | "MENTIONS" | "SUMMARY";
+  autoCreateContacts: boolean;
+  defaultCaptureChannel: string;
+  notifyOverdueTasks: boolean;
+  notifyNewCaptures: boolean;
+}
+
 interface NexoraState {
   user: SessionUser | null;
   partners: SessionUser[];
   sessionLoading: boolean;
   lang: Lang;
-  theme: "light" | "dark";
   view: ViewKey;
+  /** Server-synced automation prefs (D19); null until /api/preferences loads. */
+  prefs: UserPrefs | null;
   cmdkOpen: boolean;
   captureOpen: boolean;
   /** Record to open once the target view mounts (consumed on read). */
@@ -71,7 +84,7 @@ interface NexoraState {
   dealDraft: DealDraft | null;
   setSession: (user: SessionUser | null, partners: SessionUser[]) => void;
   setLang: (lang: Lang) => void;
-  setTheme: (theme: "light" | "dark") => void;
+  setPrefs: (prefs: UserPrefs) => void;
   setView: (view: ViewKey) => void;
   setCmdk: (open: boolean) => void;
   setCapture: (open: boolean) => void;
@@ -189,8 +202,8 @@ export const useNexora = create<NexoraState>()(
       partners: [],
       sessionLoading: true,
       lang: detectInitialLang(),
-      theme: "light",
       view: "command",
+      prefs: null,
       cmdkOpen: false,
       captureOpen: false,
       focus: null,
@@ -198,7 +211,7 @@ export const useNexora = create<NexoraState>()(
       dealDraft: null,
       setSession: (user, partners) => set({ user, partners, sessionLoading: false }),
       setLang: (lang) => set({ lang }),
-      setTheme: (theme) => set({ theme }),
+      setPrefs: (prefs) => set({ prefs }),
       setView: (view) => set({ view }),
       setCmdk: (cmdkOpen) => set({ cmdkOpen }),
       setCapture: (captureOpen) => set({ captureOpen }),
@@ -212,10 +225,13 @@ export const useNexora = create<NexoraState>()(
     {
       name: "nexora-prefs",
       storage: createJSONStorage(() => sharedLangStorage),
-      partialize: (s) => ({ lang: s.lang, theme: s.theme, view: s.view }),
+      // Theme is intentionally NOT here: next-themes owns it (single source of
+      // truth, D19 cleanup) and persists under its own key. Only lang + view
+      // are app-local prefs.
+      partialize: (s) => ({ lang: s.lang, view: s.view }),
       // Legacy stored views (e.g. removed "evidence") must never brick the app.
       merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<Pick<NexoraState, "lang" | "theme" | "view">>;
+        const p = (persisted ?? {}) as Partial<Pick<NexoraState, "lang" | "view">>;
         const validViews = new Set<ViewKey>([
           "command", "inbox", "opportunities", "network", "channels", "deals", "actions", "ai", "settings",
         ]);

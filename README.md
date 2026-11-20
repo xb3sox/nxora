@@ -61,7 +61,7 @@ Renames (2026-11-18 IA pass): Connections→**Channels**, Action Center→**Foll
 - **Assistant**: Nexora AI
 - **System**: Settings
 
-1. **Command Center** — "what deserves attention": KPI tiles, priority opportunities, overdue/due-soon/upcoming follow-ups (inline-completable), recent captures, active deals, currency-grouped commission totals, suggested-match queue (top 10 from the dashboard) with per-criterion explanations.
+1. **Command Center** — "what deserves attention": KPI tiles, priority opportunities, overdue/due-soon/upcoming follow-ups (inline-completable), recent captures, active deals, currency-grouped commission totals, suggested-match queue (top 10 from the dashboard) with per-criterion explanations. A one-time setup card (D19) appears only while no channel is linked — steps complete themselves as the system works; dismissible, never returns once a channel connects.
 2. **Inbox** — capture anything (manual/WhatsApp/Telegram/voice/email/document); AI extraction produces a structured draft card (summary/person/opportunity signals/suggested follow-ups/confidence) with inline Verify/Dispute and **Create opportunity from draft**. Original content, sender and `originalRef` preserved; capture idempotent.
 3. **Opportunities** — categories BUYER | SELLER | INVESTOR | PARTNERSHIP | INTERMEDIARY | OTHER; structured requirements/offer; budget in integer minor units; status/priority; PRIVATE/SHARED; owner status transitions, edit, sort, legend filters.
 4. **People** — contacts, companies, relationships (kind, strength 1–5, owner-only notes), introductions ("who can introduce me"), BFS path-finding (depth ≤ 2) that never leaks hidden contacts.
@@ -69,7 +69,7 @@ Renames (2026-11-18 IA pass): Connections→**Channels**, Action Center→**Foll
 6. **Deals** — participants (LEAD/INTRODUCER/CONTRIBUTOR), commission agreements (integer percent, collected/earned basis), append-only ledger (EXPECTED/AGREEMENT/EARNED/PAYMENT/PAYOUT/ADJUSTMENT/NOTE), live "Unassigned %" in the split dialog, settlement statements.
 7. **Follow-ups** — tasks with due dates, priority, related entities; assignee-only completion; full CRUD.
 8. **Nexora AI** — permission-aware, streaming, markdown-rendering; error turns styled destructive with Retry and excluded from model context; never autonomously approves financial actions.
-9. **Settings** — session/sign-out, language, theme, ingestion token (reveal/copy/rotate), audit trail with humanized bilingual action labels.
+9. **Settings** — session/sign-out, language, theme (System supported), **auto-save preferences (D19: channel auto-sync, default watch mode, people auto-creation, default capture channel, notification kinds — toggles and dropdowns, no save button)**, honest live channel status + Bearer-auth webhook panel, ingestion token (reveal/copy/rotate), audit trail with humanized bilingual action labels.
 
 Global: permission-aware search (⌘K), Quick Capture, notifications, light/dark, EN/AR native RTL.
 
@@ -94,11 +94,11 @@ Next.js 16 (App Router, two routes) · TypeScript 5 (strict) · React 19 · Tail
 | [AGENTS.md](AGENTS.md) | Engineering constitution & agent protocol |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Topology, auth, permissions, matching, AI, connector, i18n, Mission Control |
 | [docs/API.md](docs/API.md) | Complete endpoint reference |
-| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | All 28 models + seed data reference |
+| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | All 29 models + seed data reference |
 | [docs/SECURITY.md](docs/SECURITY.md) | Controls, threats, PDPL notes, limitations |
 | [docs/DESIGN.md](docs/DESIGN.md) | Brand + identity + design system (one source of truth) |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phases, current verified state, QA verdict, prioritized next-steps register |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (D1–D18, ADR-style) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (D1–D19, ADR-style) |
 | [mini-services/connector-service/README.md](mini-services/connector-service/README.md) | Connector service: topology, internal API, env, honest limitations |
 
 ## Repo layout

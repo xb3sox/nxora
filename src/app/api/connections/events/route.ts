@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { handleError } from '@/lib/session'
-import { assertInternalToken } from '@/lib/connector-client'
+import { assertInternalToken, connectorNotify } from '@/lib/connector-client'
+import { getOrCreatePrefs, safeWatchMode } from '@/lib/prefs'
 
 /**
  * POST /api/connections/events — service-to-NEXORA callbacks (internal token
@@ -50,25 +51,42 @@ export async function POST(req: NextRequest) {
           ...(status === 'CONNECTED' ? { connectedAt: connection.connectedAt ?? new Date() } : {}),
         },
       })
+      // D19 — a freshly linked channel starts working on its own: chats and
+      // groups are discovered in the background without a manual "Sync chats".
+      if (status === 'CONNECTED') {
+        connectorNotify(`/sources/sync/${connection.id}`, { method: 'POST' })
+      }
       return NextResponse.json({ ok: true })
     }
 
     if (body.type === 'sources') {
       const list = Array.isArray(body.sources) ? (body.sources as SourcePayload[]) : []
-      for (const s of list) {
-        if (!s.externalId || !s.name) continue
-        const type = s.type === 'DM' ? 'DM' : 'GROUP'
-        await db.watchedSource.upsert({
-          where: { connectionId_externalId: { connectionId: connection.id, externalId: s.externalId } },
-          // enabled/mode are user decisions — preserve them on re-discovery.
-          update: { name: s.name, type, ...(s.lastMessageAt ? { lastMessageAt: new Date(s.lastMessageAt) } : {}) },
-          create: {
-            connectionId: connection.id,
-            externalId: s.externalId,
-            name: s.name,
-            type,
-            ...(s.lastMessageAt ? { lastMessageAt: new Date(s.lastMessageAt) } : {}),
-          },
+      if (list.length > 0) {
+        // Newly discovered chats start in the owner's default watch mode (D19);
+        // re-discovered rows keep the user's enabled/mode decisions.
+        const prefs = await getOrCreatePrefs(connection.ownerId)
+        const defaultMode = safeWatchMode(prefs.defaultWatchMode)
+        for (const s of list) {
+          if (!s.externalId || !s.name) continue
+          const type = s.type === 'DM' ? 'DM' : 'GROUP'
+          await db.watchedSource.upsert({
+            where: { connectionId_externalId: { connectionId: connection.id, externalId: s.externalId } },
+            update: { name: s.name, type, ...(s.lastMessageAt ? { lastMessageAt: new Date(s.lastMessageAt) } : {}) },
+            create: {
+              connectionId: connection.id,
+              externalId: s.externalId,
+              name: s.name,
+              type,
+              mode: defaultMode,
+              ...(s.lastMessageAt ? { lastMessageAt: new Date(s.lastMessageAt) } : {}),
+            },
+          })
+        }
+        // A landed sync is the honest lastSyncAt — beats the optimistic bump
+        // the auto-trigger writes when it fires the background discovery.
+        await db.integrationConnection.update({
+          where: { id: connection.id },
+          data: { lastSyncAt: new Date() },
         })
       }
       return NextResponse.json({ ok: true, count: list.length })

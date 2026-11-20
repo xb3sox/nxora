@@ -4,6 +4,7 @@ import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { processInBackground } from '@/lib/extract'
 import { queueTriage } from '@/lib/ai/triage'
+import { reconcileChannelContact } from '@/lib/contact-sync'
 
 /**
  * GET /api/inbox — unified inbox.
@@ -73,10 +74,28 @@ export async function POST(req: NextRequest) {
       },
     })
     await audit(user.id, 'inbox.capture', 'InboxItem', item.id, { channel })
+
+    // D19 — channels are the source of truth: a WhatsApp/Telegram sender is
+    // reconciled against People automatically (match by stable channel ref or
+    // phone; create PRIVATE when allowed) and the capture links to them.
+    let contactId = item.contactId
+    if (!contactId && (channel === 'WHATSAPP' || channel === 'TELEGRAM')) {
+      contactId = await reconcileChannelContact({
+        ownerId: user.id,
+        channel,
+        senderName: item.senderName,
+        senderInfo: item.senderInfo,
+        senderRef: typeof body.senderRef === 'string' ? body.senderRef : null,
+      })
+      if (contactId) {
+        await db.inboxItem.update({ where: { id: item.id }, data: { contactId } })
+      }
+    }
+
     // Automatic processing — the response returns immediately; the AI
     // extraction + evidence record land a few seconds later.
     processInBackground(item.id, user.id)
     queueTriage(item.id, user.id)
-    return NextResponse.json({ item, processing: true }, { status: 201 })
+    return NextResponse.json({ item: contactId ? { ...item, contactId } : item, processing: true }, { status: 201 })
   } catch (e) { return handleError(e) }
 }

@@ -2,17 +2,24 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { connectorJson, connectorNotify } from '@/lib/connector-client'
+import { getOrCreatePrefs } from '@/lib/prefs'
 
 /**
  * GET   /api/connections/[id]/sources — watched chats/groups for a connection.
  *       ?sync=1 asks the connector service to re-discover sources first
  *       (WhatsApp groups + chats / Telegram chats seen by the bot) and push
  *       them into NEXORA before returning the fresh list.
+ *       Without ?sync, D19 auto-sync applies: when the owner allows it and the
+ *       stored list is stale (never synced or older than 10 minutes) a
+ *       background re-discovery is kicked off fire-and-forget and the response
+ *       carries syncTriggered so the UI re-reads once. "Sync chats" remains
+ *       the explicit, immediate path.
  * PATCH /api/connections/[id]/sources — { sourceId, enabled?, mode? }.
  *       Persists the toggle and nudges the service to refresh its watched
  *       list so the change takes effect immediately.
  */
 const MODES = ['ALL', 'MENTIONS', 'SUMMARY'] as const
+const AUTO_SYNC_STALE_MS = 10 * 60 * 1000
 
 async function ownedConnection(userId: string, id: string) {
   const connection = await db.integrationConnection.findUnique({ where: { id } })
@@ -26,6 +33,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     const { id } = await ctx.params
     const connection = await ownedConnection(user.id, id)
 
+    let syncTriggered = false
     if (req.nextUrl.searchParams.get('sync') === '1') {
       try {
         await connectorJson(`/sources/sync/${connection.id}`, { method: 'POST' }, 20000)
@@ -36,13 +44,30 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       } catch {
         // Sync is best-effort: return what NEXORA has on record.
       }
+    } else if (connection.status === 'CONNECTED') {
+      // D19 auto-sync — the owner's preference (default on). The timestamp is
+      // bumped optimistically at trigger time so an in-flight sync can't be
+      // re-triggered on every read; a landed sync refreshes it again via the
+      // events route, and the manual button always remains.
+      const prefs = await getOrCreatePrefs(user.id)
+      const stale =
+        !connection.lastSyncAt ||
+        Date.now() - new Date(connection.lastSyncAt).getTime() > AUTO_SYNC_STALE_MS
+      if (prefs.autoSyncSources && stale) {
+        connectorNotify(`/sources/sync/${connection.id}`, { method: 'POST' })
+        await db.integrationConnection.update({
+          where: { id: connection.id },
+          data: { lastSyncAt: new Date() },
+        })
+        syncTriggered = true
+      }
     }
 
     const sources = await db.watchedSource.findMany({
       where: { connectionId: connection.id },
       orderBy: { name: 'asc' },
     })
-    return NextResponse.json({ sources })
+    return NextResponse.json({ sources, ...(syncTriggered ? { syncTriggered } : {}) })
   } catch (e) { return handleError(e) }
 }
 

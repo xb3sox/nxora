@@ -1,6 +1,6 @@
 # NEXORA — Database Schema Reference
 
-Source of truth: `prisma/schema.prisma` (SQLite via Prisma 6). Database file: `db/custom.db`. **28 models**: 16 core product + 2 connector (IntegrationConnection, WatchedSource) + 10 Mission Control (`Mc*` — condensed below).
+Source of truth: `prisma/schema.prisma` (SQLite via Prisma 6). Database file: `db/custom.db`. **29 models**: 17 core product + 2 connector (IntegrationConnection, WatchedSource) + 10 Mission Control (`Mc*` — condensed below).
 
 Global conventions:
 
@@ -27,9 +27,11 @@ Match (opportunityAId, opportunityBId unique)
 
 **User** — `id`, `email` (unique), `name`, `title` (default "Partner"), `hue` (avatar hue), `webhookToken?` (unique — personal ingestion token `nxt_…`, lazily provisioned), timestamps. Relations to all owned entities.
 
+**UserPrefs** (D19) — `userId` (unique), `autoSyncSources` (default true — background source re-discovery on link + stale lists), `defaultWatchMode` (default ALL — applied to newly discovered chats), `autoCreateContacts` (default true — channel senders reconciled into People), `defaultCaptureChannel` (default MANUAL — Quick Capture preselect), `notifyOverdueTasks` / `notifyNewCaptures` (default true — bell-menu notification kinds), timestamps. **Lazy-provisioned on first read with schema defaults** — no setup screens; auto-saved from Settings (optimistic UI, no save button).
+
 **Company** — `name`, `industry?`, `location?`, `website?`, `ownerId`, `visibility` default SHARED (PRIVATE | SHARED), timestamps.
 
-**Contact** — `name`, `title?`, `email?/phone?/city?`, `tags` (JSON array), `notes?` (**owner-only**, masked for non-owners), `companyId?`, `language` (EN | AR), `ownerId`, `visibility` default PRIVATE, timestamps. Indexes `ownerId`, `companyId`.
+**Contact** — `name`, `title?`, `email?/phone?/city?`, `tags` (JSON array), `notes?` (**owner-only**, masked for non-owners), `companyId?`, `language` (EN | AR), `source?` (WHATSAPP | TELEGRAM — channel attribution, D19; null = manually created), `externalRef?` (`wa:<jid>` | `tg:<id>` — stable channel id), `ownerId`, `visibility` default PRIVATE, timestamps. Indexes `ownerId`, `companyId`; unique `(ownerId, externalRef)` (channel-sourced identities dedupe per owner). Human-entered names/phones are never overwritten by channel data; channel display names win only for channel-sourced contacts.
 
 **Relationship** — `fromContactId`, `toContactId`, `kind` (colleague|client|supplier|investor|friend|partner|other), `strength` (1..5), `ownerUserId`, `note?`. Edges are only traversed by path/introduction endpoints when BOTH endpoint contacts are visible to the requester.
 

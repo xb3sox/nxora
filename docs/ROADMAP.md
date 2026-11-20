@@ -18,6 +18,7 @@ Phased delivery with honest statuses, the current verified state, and ONE priori
 | Dependencies | next 16.1.7, zod 4.6.7; next-auth removed (2 critical advisories) |
 | Backup / restore | Online `VACUUM INTO` snapshot + integrity drill; scheduled daily 03:00 Asia/Riyadh ([SECURITY.md](SECURITY.md) §10) |
 | Deletion cascades | Contact delete clears introductions; opportunity delete cascades evidence, clears task relations, reverts counterpart MATCHED→OPEN ([API.md](API.md)) |
+| Channel automation (D19) | Prefs lazy-provisioned + auto-saved (server-persisted, verified); auto source-sync on CONNECTED + stale (>10 min) lists with `syncTriggered` re-read; webhook `senderRef` → contact create/dedupe/phone-adoption verified live; setup card + honest tiles + Bearer panel browser-verified EN/AR × light/dark × 390px |
 | Mission Control | 14 probes → 12 PASS / 2 FAIL (no test suite, no CI — honest gaps); status honestly **"Not production ready"** |
 
 ## 2. QA verdict & scenario verification

@@ -231,12 +231,10 @@ const dict = {
   chVoiceDesc: { en: "Audio is transcribed automatically (Arabic & English) and captured with its original reference.", ar: "يُنسَّخ الصوت تلقائيًا (عربي وإنجليزي) ويُلتقط مع مرجعه الأصلي." },
   chDocument: { en: "Documents", ar: "المستندات" },
   chDocumentDesc: { en: "PDF, DOCX and text files are parsed and preserved — original first, extraction second.", ar: "تُحلَّل ملفات PDF وDOCX والنصوص وتُحفظ — الأصل أولًا ثم الاستخراج." },
-  chWhatsappDirect: { en: "WhatsApp Business API (direct)", ar: "واجهة واتساب للأعمال (مباشر)" },
-  chWhatsappDirectDesc: { en: "Requires Meta Business credentials. Until connected, bridge WhatsApp through the webhook endpoint.", ar: "تتطلب بيانات اعتماد Meta Business. حتى يتم الاتصال، استخدم جسر واتساب عبر نقطة نهاية الويب هوك." },
-  chEmailDirect: { en: "Direct mailbox (IMAP)", ar: "البريد المباشر (IMAP)" },
-  chEmailDirectDesc: { en: "Requires mailbox credentials. Until connected, forward email to NEXORA via the webhook endpoint.", ar: "تتطلب بيانات اعتماد صندوق البريد. حتى يتم الاتصال، حوِّل البريد إلى نيكسورا عبر الويب هوك." },
   webhookUrl: { en: "Webhook endpoint", ar: "نقطة نهاية الويب هوك" },
-  webhookTokenLabel: { en: "Ingestion token", ar: "رمز الالتقاط" },
+  bearerLabel: { en: "Authorization header", ar: "ترويسة المصادقة" },
+  copyEndpoint: { en: "Copy endpoint", ar: "نسخ نقطة النهاية" },
+  copyHeader: { en: "Copy header", ar: "نسخ الترويسة" },
   copy: { en: "Copy", ar: "نسخ" },
   copied: { en: "Copied to clipboard", ar: "تم النسخ إلى الحافظة" },
   rotate: { en: "Rotate", ar: "تجديد الرمز" },
@@ -346,12 +344,12 @@ const dict = {
   modeSummary: { en: "Summary only", ar: "الملخص فقط" },
   lastMessage: { en: "Last message", ar: "آخر رسالة" },
   watchedEmptyWa: {
-    en: "No chats on record yet. WhatsApp groups arrive on their own after linking — or send any message in a chat, then press Sync.",
-    ar: "لا توجد محادثات بعد. تصل مجموعات واتساب تلقائيًا بعد الربط — أو أرسل أي رسالة في المحادثة ثم اضغط مزامنة.",
+    en: "No chats on record yet. Groups are discovered automatically after linking — send any message in a chat to make it appear, or press Sync now.",
+    ar: "لا توجد محادثات بعد. تُكتشف المجموعات تلقائيًا بعد الربط — أرسل أي رسالة في محادثة لتظهر، أو اضغط المزامنة الآن.",
   },
   watchedEmptyTg: {
-    en: "The bot cannot see any chat yet. Add it to a group or send it any message, then press Sync so the chat appears here.",
-    ar: "لا يرى البوت أي محادثة بعد. أضفه إلى مجموعة أو أرسل له أي رسالة، ثم اضغط مزامنة لتظهر المحادثة هنا.",
+    en: "The bot cannot see any chat yet. Add it to a group or send it any message — chats are picked up automatically, or press Sync now.",
+    ar: "لا يرى البوت أي محادثة بعد. أضفه إلى مجموعة أو أرسل له أي رسالة — تُلتقط المحادثات تلقائيًا، أو اضغط المزامنة الآن.",
   },
   watchedEmptyFiltered: { en: "No chat matches this filter.", ar: "لا توجد محادثة مطابقة للتصفية." },
   sourcesLoadFailed: { en: "Could not load the chat list.", ar: "تعذر تحميل قائمة المحادثات." },
@@ -436,9 +434,63 @@ const dict = {
   setupRequired: { en: "Link a channel first to get a token", ar: "اربط قناة أولاً للحصول على رمز" },
   tokenFetchFailed: { en: "Could not load the token. Try again.", ar: "تعذّر تحميل الرمز. حاول مجددًا." },
   automationNote: {
-    en: "n8n / Make / Zapier: use an HTTP Request node — method POST, the URL above, JSON body { content, channel, senderName, originalRef }. Duplicates are ignored automatically.",
-    ar: "n8n / Make / Zapier: استخدم عقدة HTTP Request بالأسلوب POST والرابط أعلاه ومحتوى JSON: { content, channel, senderName, originalRef }. تُتجاهل النسخ المكررة تلقائيًا.",
+    en: "Automations authenticate with the Authorization: Bearer header — tokens in URLs leak into access logs. n8n / Make / Zapier: HTTP Request node, method POST, JSON body { content, channel, senderName, originalRef }. Duplicates are ignored automatically.",
+    ar: "تتم مصادقة الأتمتة عبر ترويسة Authorization: Bearer — فالرموز في الروابط تتسرب إلى سجلات الوصول. n8n / Make / Zapier: استخدم عقدة HTTP Request بالأسلوب POST ومحتوى JSON: { content, channel, senderName, originalRef }. تُتجاهل النسخ المكررة تلقائيًا.",
   },
+
+  // D19 — automation-first preferences (auto-save) + one-time setup card
+  prefsSection: { en: "Preferences", ar: "التفضيلات" },
+  prefsSub: {
+    en: "Saved automatically — every change applies instantly.",
+    ar: "تُحفظ تلقائيًا — وكل تغيير يُطبَّق فورًا.",
+  },
+  prefAutoSync: { en: "Sync channels automatically", ar: "مزامنة القنوات تلقائيًا" },
+  prefAutoSyncDesc: {
+    en: "Chats and groups are discovered after linking and kept fresh — no button to press.",
+    ar: "تُكتشف المحادثات والمجموعات بعد الربط ويُحدَّث تلقائيًا — دون أي زر.",
+  },
+  prefWatchMode: { en: "Watch mode for new chats", ar: "وضع المتابعة للمحادثات الجديدة" },
+  prefWatchModeDesc: {
+    en: "Applied to every chat discovered from your channels.",
+    ar: "يُطبَّق على كل محادثة تُكتشف من قنواتك.",
+  },
+  prefAutoContacts: { en: "Create people from messages", ar: "إنشاء الأشخاص من الرسائل" },
+  prefAutoContactsDesc: {
+    en: "Senders on WhatsApp and Telegram are matched and added to People automatically — your channels are the source of truth.",
+    ar: "يُطابَق مرسلو واتساب وتيليجرام ويُضافون إلى الأشخاص تلقائيًا — قنواتك هي مصدر الحقيقة.",
+  },
+  prefDefaultChannel: { en: "Default capture channel", ar: "قناة الالتقاط الافتراضية" },
+  prefDefaultChannelDesc: {
+    en: "The channel Quick Capture opens with.",
+    ar: "القناة التي يبدأ بها الالتقاط السريع.",
+  },
+  prefsNotifications: { en: "Notifications", ar: "الإشعارات" },
+  prefNotifyOverdue: { en: "Overdue follow-ups", ar: "المتابعات المتأخرة" },
+  prefNotifyOverdueDesc: {
+    en: "Show overdue follow-ups in the bell menu.",
+    ar: "إظهار المتابعات المتأخرة في قائمة الجرس.",
+  },
+  prefNotifyCaptures: { en: "New captures", ar: "الالتقاطات الجديدة" },
+  prefNotifyCapturesDesc: {
+    en: "Show fresh captures in the bell menu.",
+    ar: "إظهار الالتقاطات الجديدة في قائمة الجرس.",
+  },
+  prefSaving: { en: "Saving…", ar: "جارٍ الحفظ…" },
+  prefSaved: { en: "Saved", ar: "تم الحفظ" },
+  prefSaveFailed: {
+    en: "Couldn't save — the previous value was restored.",
+    ar: "تعذّر الحفظ — أُعيدت القيمة السابقة.",
+  },
+  setupCardTitle: { en: "Let NEXORA work for you", ar: "دع نيكسورا تعمل لأجلك" },
+  setupCardSub: {
+    en: "Connect WhatsApp or Telegram — watching, capture and extraction run on their own.",
+    ar: "اربط واتساب أو تيليجرام — فالمتابعة والالتقاط والاستخراج تعمل من تلقاء نفسها.",
+  },
+  setupStep1: { en: "Link a channel", ar: "اربط قناة" },
+  setupStep2: { en: "Chats are watched automatically", ar: "تُراقب المحادثات تلقائيًا" },
+  setupStep3: { en: "Captures structure themselves", ar: "تُهيكل الالتقاطات نفسها" },
+  setupCta: { en: "Connect a channel", ar: "اربط قناة" },
+  setupDismiss: { en: "Dismiss", ar: "إخفاء" },
 
   // Journey/core-loop remediation (T3-A)
   matchesSection: { en: "Matches", ar: "المطابقات" },

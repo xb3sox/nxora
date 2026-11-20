@@ -2,19 +2,20 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { useNexora } from "@/lib/store";
+import { useNexora, type UserPrefs } from "@/lib/store";
 import { makeT, langMeta, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
-import { SPRINGS, useMotionSafe } from "@/lib/motion";
+import { SPRINGS, springTransition, useMotionSafe } from "@/lib/motion";
 import { UserAvatar, LoadingRows, InlineSpinner, Segmented, ViewHeader, SectionTitle, EmptyState, ErrorState, PageContainer, actionTone, relativeTime } from "../shared";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTheme } from "next-themes";
 import { useToast } from "@/hooks/use-toast";
-import { Moon, Sun, Monitor, Languages, ScrollText, Database, PenLine, Webhook, Mic, FileText, MessageSquare, Mail, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert, Check, ShieldCheck, Lock, Bot, ArrowRight } from "lucide-react";
+import { Moon, Sun, Monitor, Languages, ScrollText, Database, PenLine, Webhook, Mic, FileText, MessageCircle, Send, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert, Check, ShieldCheck, Lock, Bot, Users, Bell } from "lucide-react";
 
 interface AuditEntry {
   id: string;
@@ -40,11 +41,6 @@ const L = {
   copyEmail: { en: "Copy email", ar: "نسخ البريد الإلكتروني" },
   copiedCheck: { en: "Copied", ar: "تم النسخ" },
   title: { en: "Title", ar: "المسمى" },
-  liveChannelsHint: {
-    en: "Live WhatsApp and Telegram channels are linked and managed in Channels.",
-    ar: "قنوات واتساب وتيليجرام المباشرة تُربط وتُدار من صفحة «القنوات».",
-  },
-  goToChannels: { en: "Go to Channels", ar: "الانتقال إلى القنوات" },
 } as const;
 
 function lt(map: (typeof L)[keyof typeof L], lang: Lang): string {
@@ -147,7 +143,221 @@ function CopyMorphButton({ value, label, className }: { value: string; label: st
   );
 }
 
+/* ================= Preferences (D19 — auto-save, zero buttons) ================= */
+
+type PrefStatus = "idle" | "saving" | "saved";
+
+/** Quiet save state in the section header — a fixed-width slot so the layout
+ *  never shifts between idle/saving/saved. */
+function SaveIndicator({ status, t }: { status: PrefStatus; t: ReturnType<typeof makeT> }) {
+  const safe = useMotionSafe();
+  return (
+    <span role="status" aria-live="polite" className="flex w-[64px] shrink-0 items-center justify-end gap-1.5 text-[11.5px] font-medium text-muted-foreground">
+      {status === "saving" && (
+        <>
+          <InlineSpinner className="h-3 w-3" />
+          <span>{t("prefSaving")}</span>
+        </>
+      )}
+      {status === "saved" &&
+        (safe ? (
+          <motion.span
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={springTransition(SPRINGS.snappy)}
+            className="flex items-center gap-1.5"
+          >
+            <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden />
+            <span>{t("prefSaved")}</span>
+          </motion.span>
+        ) : (
+          <span className="flex items-center gap-1.5">
+            <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden />
+            <span>{t("prefSaved")}</span>
+          </span>
+        ))}
+    </span>
+  );
+}
+
+function PrefRow({
+  icon: Icon,
+  title,
+  desc,
+  control,
+}: {
+  icon?: React.ComponentType<{ className?: string }>;
+  title: string;
+  desc: string;
+  control: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      {Icon && (
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted" aria-hidden>
+          <Icon className="h-4 w-4 text-muted-foreground" />
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] font-medium">{title}</p>
+        <p className="text-[11.5px] leading-relaxed text-muted-foreground">{desc}</p>
+      </div>
+      {control}
+    </div>
+  );
+}
+
+/** Server-synced automation preferences. Every control saves itself —
+ *  optimistic update → PATCH → "Saved" morph, rollback + destructive toast on
+ *  failure. There is no Save button anywhere. */
+function PreferencesSection() {
+  const { lang, prefs, setPrefs } = useNexora();
+  const t = makeT(lang);
+  const { toast } = useToast();
+  const [status, setStatus] = React.useState<PrefStatus>("idle");
+  const fadeTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (fadeTimer.current) clearTimeout(fadeTimer.current);
+    };
+  }, []);
+
+  const save = async (patch: Partial<UserPrefs>) => {
+    if (!prefs) return;
+    const prev = prefs;
+    setPrefs({ ...prev, ...patch }); // optimistic — the control responds instantly
+    setStatus("saving");
+    try {
+      const d = await api<{ prefs: UserPrefs }>("/api/preferences", { method: "PATCH", json: patch });
+      setPrefs(d.prefs);
+      setStatus("saved");
+      if (fadeTimer.current) clearTimeout(fadeTimer.current);
+      fadeTimer.current = setTimeout(() => setStatus("idle"), 1800);
+    } catch {
+      setPrefs(prev); // rollback — the UI never claims a save that failed
+      setStatus("idle");
+      toast({ title: t("errorTitle"), description: t("prefSaveFailed"), variant: "destructive" });
+    }
+  };
+
+  return (
+    <section aria-label={t("prefsSection")} className="mt-6 border-b border-border pb-6">
+      <SectionTitle title={t("prefsSection")} sub={t("prefsSub")} action={<SaveIndicator status={status} t={t} />} />
+      <div className="mt-4 space-y-4">
+        {prefs === null ? (
+          <LoadingRows rows={3} />
+        ) : (
+          <>
+            <PrefRow
+              icon={RefreshCcw}
+              title={t("prefAutoSync")}
+              desc={t("prefAutoSyncDesc")}
+              control={
+                <Switch
+                  checked={prefs.autoSyncSources}
+                  onCheckedChange={(v) => void save({ autoSyncSources: v })}
+                  aria-label={t("prefAutoSync")}
+                />
+              }
+            />
+            <PrefRow
+              icon={MessageCircle}
+              title={t("prefWatchMode")}
+              desc={t("prefWatchModeDesc")}
+              control={
+                <Select
+                  value={prefs.defaultWatchMode}
+                  onValueChange={(v) => void save({ defaultWatchMode: v as UserPrefs["defaultWatchMode"] })}
+                >
+                  <SelectTrigger size="sm" className="w-[150px] shrink-0 text-[12px]" aria-label={t("prefWatchMode")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">{t("modeAll")}</SelectItem>
+                    <SelectItem value="MENTIONS">{t("modeMentions")}</SelectItem>
+                    <SelectItem value="SUMMARY">{t("modeSummary")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              }
+            />
+            <PrefRow
+              icon={Users}
+              title={t("prefAutoContacts")}
+              desc={t("prefAutoContactsDesc")}
+              control={
+                <Switch
+                  checked={prefs.autoCreateContacts}
+                  onCheckedChange={(v) => void save({ autoCreateContacts: v })}
+                  aria-label={t("prefAutoContacts")}
+                />
+              }
+            />
+            <PrefRow
+              icon={PenLine}
+              title={t("prefDefaultChannel")}
+              desc={t("prefDefaultChannelDesc")}
+              control={
+                <Select
+                  value={prefs.defaultCaptureChannel}
+                  onValueChange={(v) => void save({ defaultCaptureChannel: v })}
+                >
+                  <SelectTrigger size="sm" className="w-[150px] shrink-0 text-[12px]" aria-label={t("prefDefaultChannel")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="MANUAL">{t("manual")}</SelectItem>
+                    <SelectItem value="WHATSAPP">{t("whatsapp")}</SelectItem>
+                    <SelectItem value="TELEGRAM">{t("telegram")}</SelectItem>
+                    <SelectItem value="VOICE">{t("voice")}</SelectItem>
+                    <SelectItem value="DOCUMENT">{t("document")}</SelectItem>
+                    <SelectItem value="EMAIL">{t("emailChannel")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              }
+            />
+            {/* Notifications — one quiet sub-group, same auto-save contract */}
+            <div className="space-y-4 rounded-lg border border-border bg-muted/40 p-3.5">
+              <p className="flex items-center gap-1.5 text-[12px] font-semibold text-muted-foreground">
+                <Bell className="h-3.5 w-3.5" aria-hidden />
+                {t("prefsNotifications")}
+              </p>
+              <PrefRow
+                title={t("prefNotifyCaptures")}
+                desc={t("prefNotifyCapturesDesc")}
+                control={
+                  <Switch
+                    checked={prefs.notifyNewCaptures}
+                    onCheckedChange={(v) => void save({ notifyNewCaptures: v })}
+                    aria-label={t("prefNotifyCaptures")}
+                  />
+                }
+              />
+              <PrefRow
+                title={t("prefNotifyOverdue")}
+                desc={t("prefNotifyOverdueDesc")}
+                control={
+                  <Switch
+                    checked={prefs.notifyOverdueTasks}
+                    onCheckedChange={(v) => void save({ notifyOverdueTasks: v })}
+                    aria-label={t("prefNotifyOverdue")}
+                  />
+                }
+              />
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /* ================= Integrations (zero-manual-work ingestion) ================= */
+
+/** Live channel link state for the honest status grid — CONNECTED/LINKING
+ *  straight from the database via /api/connections, never a hard-coded badge. */
+type TileState = "active" | "linking" | "setup";
+
 function IntegrationsSection() {
   const { lang, setView } = useNexora();
   const t = makeT(lang);
@@ -157,6 +367,7 @@ function IntegrationsSection() {
   const [revealed, setRevealed] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [rotating, setRotating] = React.useState(false);
+  const [channelState, setChannelState] = React.useState<Record<string, string> | null>(null);
 
   React.useEffect(() => {
     api<{ token: string }>("/api/integrations/token")
@@ -168,17 +379,17 @@ function IntegrationsSection() {
       .finally(() => setLoading(false));
   }, []);
 
-  const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
-  const webhookUrl = token ? `${baseUrl}/api/integrations/webhook?token=${token}` : "";
+  React.useEffect(() => {
+    api<{ connections: Array<{ provider: string; status: string }> }>("/api/connections")
+      .then((d) => {
+        const byProvider: Record<string, string> = {};
+        for (const c of d.connections) byProvider[c.provider] = c.status;
+        setChannelState(byProvider);
+      })
+      .catch(() => setChannelState({}));
+  }, []);
 
-  const copy = async (text: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast({ title: t("copied"), description: label });
-    } catch {
-      toast({ title: t("errorTitle"), description: t("clipboardUnavailable"), variant: "destructive" });
-    }
-  };
+  const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
 
   const rotate = async () => {
     setRotating(true);
@@ -194,22 +405,31 @@ function IntegrationsSection() {
     }
   };
 
-  const channels: Array<{ icon: React.ComponentType<{ className?: string }>; name: string; desc: string; active: boolean; hint?: string; channelsCta?: boolean }> = [
-    { icon: PenLine, name: t("chManual"), desc: t("chManualDesc"), active: true },
-    { icon: Webhook, name: t("chWebhook"), desc: t("chWebhookDesc"), active: !!token, hint: token ? undefined : t("setupRequired") },
-    { icon: Mic, name: t("chVoice"), desc: t("chVoiceDesc"), active: true },
-    { icon: FileText, name: t("chDocument"), desc: t("chDocumentDesc"), active: true },
-    { icon: MessageSquare, name: t("chWhatsappDirect"), desc: t("chWhatsappDirectDesc"), active: false, channelsCta: true },
-    { icon: Mail, name: t("chEmailDirect"), desc: t("chEmailDirectDesc"), active: false, channelsCta: true },
+  const liveTile = (status: string | undefined): TileState =>
+    status === "CONNECTED" ? "active" : status === "LINKING" ? "linking" : "setup";
+
+  const tiles: Array<{
+    icon: React.ComponentType<{ className?: string }>;
+    name: string;
+    desc: string;
+    state: TileState;
+    channelsCta?: boolean;
+  }> = [
+    { icon: PenLine, name: t("chManual"), desc: t("chManualDesc"), state: "active" },
+    { icon: Mic, name: t("chVoice"), desc: t("chVoiceDesc"), state: "active" },
+    { icon: FileText, name: t("chDocument"), desc: t("chDocumentDesc"), state: "active" },
+    { icon: Webhook, name: t("chWebhook"), desc: t("chWebhookDesc"), state: token ? "active" : "setup" },
+    { icon: MessageCircle, name: t("whatsapp"), desc: t("chWhatsappDesc"), state: liveTile(channelState?.WHATSAPP), channelsCta: true },
+    { icon: Send, name: t("telegram"), desc: t("chTelegramDesc"), state: liveTile(channelState?.TELEGRAM_BOT), channelsCta: true },
   ];
 
   return (
     <section aria-label={t("integrations")} className="mt-6 border-b border-border pb-6">
       <SectionTitle title={t("integrations")} sub={t("integrationsSub")} />
 
-      {/* Channel status grid */}
+      {/* Honest channel status grid — every badge reflects real state */}
       <div className="mt-4 grid sm:grid-cols-2 gap-3">
-        {channels.map((ch) => {
+        {tiles.map((ch) => {
           const Icon = ch.icon;
           return (
             <div key={ch.name} className="min-w-0 flex items-start gap-2.5 rounded-xl border border-border bg-card p-4">
@@ -221,22 +441,34 @@ function IntegrationsSection() {
                   <p className="truncate text-[13px] font-medium">{ch.name}</p>
                   <Badge
                     variant="outline"
-                    className={`ms-auto shrink-0 gap-1 text-[11px] ${ch.active ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400" : "border-border bg-muted text-muted-foreground"}`}
+                    className={cn(
+                      "ms-auto shrink-0 gap-1 text-[11px]",
+                      ch.state === "active"
+                        ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
+                        : ch.state === "linking"
+                          ? "border-amber-600/25 bg-amber-600/10 text-amber-700 dark:text-amber-400"
+                          : "border-border bg-muted text-muted-foreground"
+                    )}
                   >
-                    {ch.active ? <CheckCircle2 className="h-3 w-3" aria-hidden /> : <CircleAlert className="h-3 w-3" aria-hidden />}
-                    {ch.active ? t("channelActive") : t("channelSetupRequired")}
+                    {ch.state === "active" ? (
+                      <CheckCircle2 className="h-3 w-3" aria-hidden />
+                    ) : ch.state === "linking" ? (
+                      <InlineSpinner className="h-3 w-3" />
+                    ) : (
+                      <CircleAlert className="h-3 w-3" aria-hidden />
+                    )}
+                    {ch.state === "active" ? t("channelActive") : ch.state === "linking" ? t("statusLinking") : t("channelSetupRequired")}
                   </Badge>
                 </div>
                 <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{ch.desc}</p>
-                {ch.channelsCta && (
+                {ch.channelsCta && ch.state !== "active" && (
                   <Button
                     variant="ghost"
                     size="sm"
                     className="press -ms-2 mt-1 h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
                     onClick={() => setView("channels")}
                   >
-                    {lt(L.goToChannels, lang)}
-                    <ArrowRight className="h-3 w-3 rtl:-scale-x-100" aria-hidden />
+                    {t("connect")}
                   </Button>
                 )}
               </div>
@@ -245,21 +477,7 @@ function IntegrationsSection() {
         })}
       </div>
 
-      {/* Live channel links — the Channels view owns linking, so point there by name */}
-      <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-dashed border-border bg-muted/50 px-3 py-2.5">
-        <p className="min-w-0 text-[11.5px] leading-relaxed text-muted-foreground">{lt(L.liveChannelsHint, lang)}</p>
-        <Button
-          variant="outline"
-          size="sm"
-          className="press h-7 shrink-0 gap-1.5 text-[11.5px]"
-          onClick={() => setView("channels")}
-        >
-          {t("channelsSection")}
-          <ArrowRight className="h-3 w-3 rtl:-scale-x-100" aria-hidden />
-        </Button>
-      </div>
-
-      {/* Webhook endpoint + token — the one technical anchor panel */}
+      {/* Webhook endpoint + Bearer auth — the one technical anchor panel */}
       <div className="mt-4 rounded-xl border border-border bg-card p-4">
         <div className="flex items-center gap-2">
           <Webhook className="h-4 w-4 text-primary" aria-hidden />
@@ -272,22 +490,15 @@ function IntegrationsSection() {
           <>
             <div className="mt-3 flex items-center gap-2">
               <code className="min-w-0 flex-1 truncate rounded-md border border-border bg-muted/70 px-2.5 py-1.5 font-mono text-[11.5px]" dir="ltr">
-                POST /api/integrations/webhook?token=••••••••••••
+                POST /api/integrations/webhook
               </code>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="outline" size="icon" className="press h-8 w-8 shrink-0" onClick={() => copy(webhookUrl, t("webhookUrl"))} aria-label={t("copy")}>
-                    <Copy className="h-3.5 w-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{t("copy")}</TooltipContent>
-              </Tooltip>
+              <CopyMorphButton value={`${baseUrl}/api/integrations/webhook`} label={t("copyEndpoint")} className="h-8 w-8" />
             </div>
             <div className="mt-2.5 flex items-center gap-2">
-              <p className="shrink-0 text-[12px] text-muted-foreground">{t("webhookTokenLabel")}:</p>
               <code className="min-w-0 flex-1 truncate rounded-md border border-border bg-muted/70 px-2.5 py-1.5 font-mono text-[11.5px]" dir="ltr">
-                {revealed ? token : `${token.slice(0, 8)}${"•".repeat(20)}`}
+                Authorization: Bearer {revealed ? token : "•".repeat(24)}
               </code>
+              <CopyMorphButton value={`Bearer ${token}`} label={t("copyHeader")} className="h-8 w-8" />
               <Button variant="ghost" size="icon" className="press h-8 w-8 shrink-0" onClick={() => setRevealed((r) => !r)} aria-label={revealed ? t("hide") : t("reveal")}>
                 {revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               </Button>
@@ -311,7 +522,7 @@ function IntegrationsSection() {
               </AlertDialog>
             </div>
 
-            {/* One-line automation hint — the URL and token above are the whole contract */}
+            {/* Bearer-first guidance — the header above is the whole contract */}
             <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
               {t("automationNote")}
             </p>
@@ -426,6 +637,9 @@ export function SettingsView() {
           </div>
         </div>
       </section>
+
+      {/* Preferences — automation defaults, auto-saved on every change (D19) */}
+      <PreferencesSection />
 
       {/* Integrations — feed the pipeline from anywhere */}
       <IntegrationsSection />

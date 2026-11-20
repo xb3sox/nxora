@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion, useAnimation } from "framer-motion";
-import { useNexora, type ViewKey } from "@/lib/store";
+import { useNexora, type ViewKey, type UserPrefs } from "@/lib/store";
 import { makeT, langMeta, localDigits, serverMessage } from "@/lib/i18n";
 import { api, setSessionToken, clearSessionToken, type Person, type Opportunity, type DealRow, type InboxRow, type TaskRow } from "@/lib/api-client";
 import { DURATIONS_S, EASINGS, SPRINGS, springTransition, staggerItems, useMotionSafe } from "@/lib/motion";
@@ -90,13 +90,24 @@ const NAV_GROUPS: Array<{ id: string; label: { en: string; ar: string }; items: 
 const NAV_FLAT: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
 export function NexoraApp() {
-  const { user, sessionLoading, lang, view, setSession, partners } = useNexora();
+  const { user, sessionLoading, lang, view, setSession, partners, setPrefs } = useNexora();
 
   React.useEffect(() => {
     api<{ user: unknown; partners: unknown[] }>("/api/session")
       .then((d) => setSession(d.user as never, d.partners as never))
       .catch(() => setSession(null, []));
   }, [setSession]);
+
+  // Server-synced automation preferences (D19) — lazy-provisioned with
+  // sensible defaults on first read; there is nothing to configure before
+  // first use. A failed load leaves prefs null and views fall back to the
+  // same defaults the server would have returned.
+  React.useEffect(() => {
+    if (!user) return;
+    api<{ prefs: UserPrefs }>("/api/preferences")
+      .then((d) => setPrefs(d.prefs))
+      .catch(() => { /* prefs stay null = default behavior */ });
+  }, [user?.id, setPrefs]);
 
   // Any API 401 (expired cookie, signed out in another tab) returns the user to
   // the sign-in gate instead of a broken authenticated shell.
@@ -350,7 +361,7 @@ const isApple =
   /Mac|iPhone|iPad/.test(navigator.userAgent || navigator.platform || "");
 
 function TopBar() {
-  const { user, lang, setLang, setCmdk, setCapture, setSession, setView, openRecord } = useNexora();
+  const { user, lang, setLang, setCmdk, setCapture, setSession, setView, openRecord, prefs } = useNexora();
   const { theme, setTheme } = useTheme();
   const t = makeT(lang);
   const safe = useMotionSafe();
@@ -367,13 +378,19 @@ function TopBar() {
         ]);
         if (!alive) return;
         const items: Array<{ kind: string; id?: string; label: string; sub?: string }> = [];
-        for (const c of dash.recentCaptures ?? []) {
-          items.push({ kind: "inbox", id: c.id, label: c.senderName, sub: c.content.slice(0, 70) });
+        // Notification kinds respect the owner's preferences (D19); a null
+        // prefs payload (not loaded / load failed) means "all defaults on".
+        if (prefs === null || prefs.notifyNewCaptures) {
+          for (const c of dash.recentCaptures ?? []) {
+            items.push({ kind: "inbox", id: c.id, label: c.senderName, sub: c.content.slice(0, 70) });
+          }
         }
         const now = Date.now();
-        for (const tk of tasks.tasks ?? []) {
-          if (tk.status === "OPEN" && tk.dueAt && new Date(tk.dueAt).getTime() < now) {
-            items.push({ kind: "task", id: tk.id, label: tk.title, sub: t("overdue") });
+        if (prefs === null || prefs.notifyOverdueTasks) {
+          for (const tk of tasks.tasks ?? []) {
+            if (tk.status === "OPEN" && tk.dueAt && new Date(tk.dueAt).getTime() < now) {
+              items.push({ kind: "task", id: tk.id, label: tk.title, sub: t("overdue") });
+            }
           }
         }
         setNotifications(items);
@@ -384,7 +401,7 @@ function TopBar() {
     load();
     const timer = setInterval(load, 30000);
     return () => { alive = false; clearInterval(timer); };
-  }, [t]);
+  }, [t, prefs]);
 
   const signOut = async () => {
     try {
@@ -935,7 +952,7 @@ function GlobalSearch() {
 /* ================= Quick Capture ================= */
 
 function QuickCaptureDialog() {
-  const { captureOpen, setCapture, lang, user } = useNexora();
+  const { captureOpen, setCapture, lang, user, prefs } = useNexora();
   const t = makeT(lang);
   const { toast } = useToast();
   const [channel, setChannel] = React.useState("MANUAL");
@@ -944,6 +961,14 @@ function QuickCaptureDialog() {
   const [originalRef, setOriginalRef] = React.useState("");
   const [contentError, setContentError] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+
+  // The owner's default capture channel (D19) preselects itself — one less
+  // decision on every capture. TELEGRAM is a first-class channel here too.
+  const defaultChannel = prefs?.defaultCaptureChannel ?? "MANUAL";
+
+  React.useEffect(() => {
+    if (captureOpen) setChannel(defaultChannel);
+  }, [captureOpen, defaultChannel]);
 
   const submit = async () => {
     // Client-side required validation — the message names the actual problem,
@@ -965,7 +990,7 @@ function QuickCaptureDialog() {
       });
       toast({ title: t("quickCapture"), description: t("captureSaved") });
       setCapture(false);
-      setChannel("MANUAL");
+      setChannel(defaultChannel);
       setSenderName("");
       setContent("");
       setOriginalRef("");
@@ -994,6 +1019,7 @@ function QuickCaptureDialog() {
                 <SelectContent>
                   <SelectItem value="MANUAL">{t("manual")}</SelectItem>
                   <SelectItem value="WHATSAPP">{t("whatsapp")}</SelectItem>
+                  <SelectItem value="TELEGRAM">{t("telegram")}</SelectItem>
                   <SelectItem value="VOICE">{t("voice")}</SelectItem>
                   <SelectItem value="DOCUMENT">{t("document")}</SelectItem>
                   <SelectItem value="EMAIL">{t("emailChannel")}</SelectItem>

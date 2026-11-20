@@ -116,11 +116,11 @@ Ten files, one authority per topic — no append-only session logs (history live
 | [AGENTS.md](AGENTS.md) | This constitution — engineering rules and agent protocol |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System: topology, auth, permissions, matching, AI, connector, i18n, Mission Control |
 | [docs/API.md](docs/API.md) | Complete endpoint reference |
-| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | All 28 models + seed data reference |
+| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | All 29 models + seed data reference |
 | [docs/SECURITY.md](docs/SECURITY.md) | Controls, threats, limitations, PDPL notes |
 | [docs/DESIGN.md](docs/DESIGN.md) | Brand + identity + design system (single design source of truth) |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phases, current verified state, QA verdict, prioritized next-steps register |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (ADR-style, D1–D18) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (ADR-style, D1–D19) |
 | [mini-services/connector-service/README.md](mini-services/connector-service/README.md) | Connector service: topology, internal API, env, honest limitations |
 
 Classify important information as VERIFIED, DOCUMENTED, ASSUMED, CONFLICTING, or UNKNOWN. Never invent missing requirements, metrics, capabilities, approvals, or test results.

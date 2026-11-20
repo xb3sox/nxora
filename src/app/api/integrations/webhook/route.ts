@@ -4,6 +4,7 @@ import { handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { processInBackground } from '@/lib/extract'
 import { queueTriage } from '@/lib/ai/triage'
+import { reconcileChannelContact } from '@/lib/contact-sync'
 
 /**
  * POST /api/integrations/webhook  (Authorization: Bearer nxt_… preferred;
@@ -20,6 +21,8 @@ import { queueTriage } from '@/lib/ai/triage'
  *   channel      string   optional — WHATSAPP | TELEGRAM | EMAIL | DOCUMENT | VOICE | MANUAL (default MANUAL)
  *   senderName   string   optional
  *   senderInfo   string   optional — phone / email / account
+ *   senderRef    string   optional — stable channel id (WA JID / TG user id);
+ *                         used to reconcile the sender into People (D19)
  *   subject      string   optional
  *   originalRef  string   optional — idempotency key (wa:msg:…, email:…)
  *   receivedAt   string   optional — ISO timestamp
@@ -73,8 +76,25 @@ export async function POST(req: NextRequest) {
       },
     })
     await audit(user.id, 'inbox.capture', 'InboxItem', item.id, { channel, via: 'webhook' })
+
+    // D19 — channels are the source of truth: reconcile the sender against
+    // People and link the capture to the matched/created contact.
+    let contactId = item.contactId
+    if (!contactId && (channel === 'WHATSAPP' || channel === 'TELEGRAM')) {
+      contactId = await reconcileChannelContact({
+        ownerId: user.id,
+        channel,
+        senderName: item.senderName,
+        senderInfo: item.senderInfo,
+        senderRef: typeof body.senderRef === 'string' ? body.senderRef : null,
+      })
+      if (contactId) {
+        await db.inboxItem.update({ where: { id: item.id }, data: { contactId } })
+      }
+    }
+
     processInBackground(item.id, user.id)
     queueTriage(item.id, user.id)
-    return NextResponse.json({ item, processing: true }, { status: 201 })
+    return NextResponse.json({ item: contactId ? { ...item, contactId } : item, processing: true }, { status: 201 })
   } catch (e) { return handleError(e) }
 }
