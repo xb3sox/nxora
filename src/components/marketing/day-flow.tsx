@@ -74,7 +74,7 @@ export function DayFlow() {
         <div className="flex flex-wrap items-end justify-between gap-4 pb-12">
           <SectionHeading
             id="day-title"
-            index={5}
+            index={4}
             eyebrow={copy.dayEyebrow[lang]}
             title={copy.dayTitle[lang]}
             description={copy.dayDesc[lang]}

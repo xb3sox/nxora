@@ -8,7 +8,6 @@ import { FinalCta } from "./final-cta";
 import { Footer } from "./footer";
 import { Hero } from "./hero";
 import { HowItWorks } from "./how-it-works";
-import { Integrations } from "./integrations";
 import { Nav } from "./nav";
 import { Pricing } from "./pricing";
 import { Showcase } from "./showcase";
@@ -51,13 +50,13 @@ export function MarketingSite() {
       <div className="relative flex min-h-screen flex-col overflow-x-clip bg-background text-foreground">
         <Nav />
         <main id="main" className="flex-1">
-          {/* Tight premium narrative: proof → how → product → channels → price → FAQ.
+          {/* Tight premium narrative: proof → how → product (channels folded
+              into the Showcase strip) → price → FAQ.
               Cut for focus (kept in repo): PrinciplesStrip, Operators, CapabilityStats. */}
           <Hero />
           <FeaturesBento />
           <HowItWorks />
           <Showcase />
-          <Integrations />
           <DayFlow />
           <Pricing />
           <Faq />

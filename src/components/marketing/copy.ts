@@ -168,8 +168,9 @@ export const copy = {
   showcaseCardBDesc: { en: "One card with everything you need to move.", ar: "بطاقة واحدة فيها كل ما تحتاجه للتحرك." },
   showcaseNote: { en: "You confirm before anything becomes a fact.", ar: "تؤكد أنت قبل أن يصبح أي شيء حقيقة." },
 
-  // ---------- Channels ----------
-  channelsEyebrow: { en: "Channels", ar: "القنوات" },
+  // ---------- Channels (inputs strip inside the Showcase section) ----------
+  // The standalone Integrations section was merged into Showcase; these keys
+  // now drive the compact #channels strip at the end of that section.
   channelsTitle: { en: "Works where your network already is.", ar: "يعمل حيث تكون شبكتك الآن." },
   channelsDesc: { en: "Connect once. From then on, the right pieces find you.", ar: "اربط مرة واحدة، وبعدها يصلك المهم من تلقاء نفسه." },
   statusReady: { en: "Ready", ar: "جاهز" },

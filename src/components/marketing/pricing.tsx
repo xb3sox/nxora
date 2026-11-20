@@ -39,7 +39,7 @@ export function Pricing() {
       <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 md:px-8 md:py-24">
         <SectionHeading
           id="pricing-title"
-          index={6}
+          index={5}
           eyebrow={copy.pricingEyebrow[lang]}
           title={copy.pricingTitle[lang]}
           description={copy.pricingDesc[lang]}
