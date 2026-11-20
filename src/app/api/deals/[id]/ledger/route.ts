@@ -3,10 +3,15 @@ import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 
+/** Ledger entry types accepted by POST (the DB type column is a plain string). */
+const LEDGER_TYPES = ['EXPECTED', 'EARNED', 'PAYMENT', 'PAYOUT', 'ADJUSTMENT', 'NOTE']
+
 /**
  * POST /api/deals/[id]/ledger — append an immutable ledger entry.
- * Allowed types: EXPECTED | EARNED | PAYMENT | ADJUSTMENT | NOTE.
- * Entries are never updated or deleted. Historical integrity is absolute.
+ * Allowed types: EXPECTED | EARNED | PAYMENT | PAYOUT | ADJUSTMENT | NOTE.
+ * PAYOUT = money actually paid out to partners (distinct from PAYMENT =
+ * collected from the counterparty). Entries are never updated or deleted.
+ * Historical integrity is absolute.
  */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   try {
@@ -22,7 +27,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
 
     const body = await req.json()
     const type = body.type
-    if (!['EXPECTED', 'EARNED', 'PAYMENT', 'ADJUSTMENT', 'NOTE'].includes(type)) {
+    if (!LEDGER_TYPES.includes(type)) {
       throw new HttpError(400, 'Invalid ledger type')
     }
     const amountCents = Math.round(parseFloat(body.amount ?? 0) * 100)

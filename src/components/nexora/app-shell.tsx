@@ -175,7 +175,9 @@ function Sidebar() {
           <div key={group.id}>
             {/* Rail mode: quiet divider instead of the eyebrow */}
             {gi > 0 && <div aria-hidden className="mx-auto my-2.5 h-px w-6 bg-sidebar-border lg:hidden" />}
-            <p className={cn("hidden lg:block px-2.5 pb-1.5 pt-4", eyebrowClass(lang), "text-[10px] font-semibold text-muted-foreground/70")}>
+            {/* Eyebrow sizes come from eyebrowClass (11px EN / 11.5px AR — the
+                type floor); no smaller per-group override. */}
+            <p className={cn("hidden lg:block px-2.5 pb-1.5 pt-4", eyebrowClass(lang), "font-semibold text-muted-foreground/70")}>
               {group.label[lang]}
             </p>
             <div className="space-y-0.5">
@@ -462,8 +464,15 @@ function TopBar() {
               className="flex-col items-start gap-0.5 py-2.5"
               onSelect={() => {
                 // Deep link: a capture notification opens Inbox + that capture's sheet.
-                if (n.kind === "inbox" && n.id) openRecord("inbox", n.id);
-                else setView("actions");
+                // Deferred past the dropdown's ~100ms close animation so the
+                // view swap + sheet portal never mount while the menu portal
+                // is still exiting — overlapping portal transitions are the
+                // one observed source of a stuck, invisible blocking overlay.
+                setNotifOpen(false);
+                window.setTimeout(() => {
+                  if (n.kind === "inbox" && n.id) openRecord("inbox", n.id);
+                  else setView("actions");
+                }, 120);
               }}
             >
               <span className="w-full truncate text-[12.5px] font-medium">{n.label}</span>
@@ -478,7 +487,7 @@ function TopBar() {
           <button
             onClick={() => setLang(lang === "en" ? "ar" : "en")}
             aria-label={t("language")}
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/60 px-2.5 text-[11.5px] font-semibold text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/60 px-2.5 text-[11.5px] font-semibold text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             <Languages className="h-3.5 w-3.5" aria-hidden />
             <span>{lang === "en" ? "عربي" : "EN"}</span>
@@ -548,7 +557,8 @@ function TopBar() {
 /* ================= Sign-in gate ================= */
 
 function SignInGate() {
-  const { setSession, partners, lang } = useNexora();
+  const { setSession, partners, lang, setLang } = useNexora();
+  const t = makeT(lang);
   const { toast } = useToast();
   const safe = useMotionSafe();
   const shake = useAnimation();
@@ -643,9 +653,24 @@ function SignInGate() {
           {...enter(0.22)}
           className="rounded-xl border border-border bg-card p-5"
         >
-          <p className="mb-3 text-[12.5px] font-medium text-muted-foreground">
-            {ar ? "تسجيل الدخول كشريك" : "Sign in as a partner"}
-          </p>
+          {/* Card header — partner-picker label + the pre-login language
+              toggle (same affordance as the topbar, available BEFORE sign-in
+              so an Arabic partner lands on an Arabic RTL gate). */}
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <p className="text-[12.5px] font-medium text-muted-foreground">
+              {ar ? "تسجيل الدخول كشريك" : "Sign in as a partner"}
+            </p>
+            <button
+              type="button"
+              onClick={() => setLang(lang === "en" ? "ar" : "en")}
+              aria-label={t("language")}
+              title={lang === "en" ? "العربية" : "English"}
+              className="press flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/60 px-2.5 text-[11.5px] font-semibold text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <Languages className="h-3.5 w-3.5" aria-hidden />
+              <span>{lang === "en" ? "عربي" : "EN"}</span>
+            </button>
+          </div>
           <div className="space-y-2">
             {partners.map((p, i) => {
               const busy = signingIn === p.id;
@@ -656,7 +681,15 @@ function SignInGate() {
                   {...enter(0.3 + staggerItems(i, 0.06))}
                 >
                   <button
-                    onClick={() => signIn(p)}
+                    onClick={() => {
+                      // Clicking a card SELECTS the partner and focuses the
+                      // access-code field — it never submits. The arrow reads
+                      // as "go", but an empty-code POST would flash a false
+                      // "Incorrect code" error before anything was typed.
+                      // Sign-in submits only from the code form (Enter).
+                      setSelectedPartner(p.id);
+                      requestAnimationFrame(() => codeRef.current?.focus());
+                    }}
                     onFocus={() => setSelectedPartner(p.id)}
                     disabled={!!signingIn || succeeded !== null}
                     className={cn(
@@ -930,7 +963,7 @@ function QuickCaptureDialog() {
           originalRef: originalRef.trim() || undefined,
         },
       });
-      toast({ title: t("quickCapture"), description: t("recentCaptures") });
+      toast({ title: t("quickCapture"), description: t("captureSaved") });
       setCapture(false);
       setChannel("MANUAL");
       setSenderName("");
@@ -950,7 +983,7 @@ function QuickCaptureDialog() {
       <DialogContent className="sm:max-w-md" dir={langMeta[lang].dir}>
         <DialogHeader>
           <DialogTitle className="text-[15px]">{t("quickCapture")}</DialogTitle>
-          <DialogDescription className="text-[12.5px]">{t("captureContent")}</DialogDescription>
+          <DialogDescription className="text-[12.5px]">{t("captureDialogSub")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3.5">
           <div className="grid grid-cols-2 gap-3">
@@ -990,7 +1023,7 @@ function QuickCaptureDialog() {
           </div>
           <div className="space-y-1.5">
             <Label className="text-[12.5px]">{t("referenceOptional")}</Label>
-            <Input value={originalRef} onChange={(e) => setOriginalRef(e.target.value)} placeholder="wa:msg:… / doc:…" className="h-9 text-[12.5px] font-mono" />
+            <Input value={originalRef} onChange={(e) => setOriginalRef(e.target.value)} placeholder={t("referencePlaceholder")} className="h-9 text-[13px]" />
           </div>
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="ghost" size="sm" className="press" onClick={() => setCapture(false)}>{t("cancel")}</Button>

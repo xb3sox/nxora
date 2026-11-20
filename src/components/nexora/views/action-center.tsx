@@ -2,12 +2,12 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT, localDigits } from "@/lib/i18n";
+import { makeT, localDigits, type Lang } from "@/lib/i18n";
 import { api, type TaskRow, type Opportunity } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { DURATIONS_S, EASINGS, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
-import { PriorityBadge, LoadingRows, ErrorState, EmptyState, Segmented, ViewHeader, PageContainer, priorityLabels, DueChip, relativeTime, InlineSpinner, Eyebrow, eyebrowClass } from "../shared";
+import { PriorityBadge, LoadingRows, ErrorState, EmptyState, Segmented, ViewHeader, PageContainer, priorityLabels, relativeTime, InlineSpinner, Eyebrow, eyebrowClass, DueChip } from "../shared";
 import { ProgressRing, CountUp, Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -121,8 +121,10 @@ export function ActionCenterView() {
   const [opportunities, setOpportunities] = React.useState<Opportunity[]>([]);
   const [saving, setSaving] = React.useState(false);
 
-  const load = React.useCallback(async () => {
-    setLoading(true);
+  const load = React.useCallback(async (silent = false) => {
+    // `silent` refreshes without skeletons — used on window focus so returning
+    // to the tab never blanks the list the user was reading.
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const d = await api<{ tasks: TaskRow[] }>("/api/tasks");
@@ -130,7 +132,7 @@ export function ActionCenterView() {
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -145,8 +147,15 @@ export function ActionCenterView() {
   React.useEffect(() => {
     load();
     const onRefresh = () => load();
+    // Refetch on window focus — silent, so returning to the tab never flashes
+    // skeletons. Idle polling stays the shell's job, not the view's.
+    const onFocus = () => load(true);
     window.addEventListener("nexora:refresh", onRefresh);
-    return () => window.removeEventListener("nexora:refresh", onRefresh);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("nexora:refresh", onRefresh);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [load]);
 
   const toggle = async (task: TaskRow) => {
@@ -259,9 +268,9 @@ export function ActionCenterView() {
   const dueSoonAll = openAll.filter((tk) => tk.dueAt && new Date(tk.dueAt).getTime() >= now);
   const laterAll = openAll.filter((tk) => !tk.dueAt);
   const rhythmSegments = [
-    { count: overdueAll.length, className: "bg-destructive/70" },
-    { count: dueSoonAll.length, className: "bg-amber-500/70" },
-    { count: laterAll.length, className: "bg-primary/45" },
+    { label: t("overdue"), count: overdueAll.length, className: "bg-destructive/70" },
+    { label: t("dueSoon"), count: dueSoonAll.length, className: "bg-amber-500/70" },
+    { label: t("noDueDate"), count: laterAll.length, className: "bg-primary/45" },
   ].filter((s) => s.count > 0);
 
   return (
@@ -302,15 +311,20 @@ export function ActionCenterView() {
           {openAll.length > 0 && (
             <div className="mt-3.5 border-t border-border pt-3">
               <Eyebrow className="mb-1.5">{lt(L.rhythmLabel, lang)}</Eyebrow>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label={lt(L.rhythmAria, lang)}>
+              <div
+                className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                role="img"
+                aria-label={`${lt(L.rhythmAria, lang)} — ${rhythmSegments.map((s) => `${s.label}: ${localDigits(lang, s.count)}`).join(" · ")}`}
+              >
                 <div className="flex h-full">
                   {rhythmSegments.map((s, i) => {
                     const width = `${(s.count / openAll.length) * 100}%`;
+                    const segTitle = `${s.label}: ${localDigits(lang, s.count)}`;
                     if (!safe) {
-                      return <span key={i} aria-hidden className={cn("h-full", s.className)} style={{ width }} />;
+                      return <span key={i} aria-hidden title={segTitle} className={cn("h-full", s.className)} style={{ width }} />;
                     }
                     return (
-                      <span key={i} aria-hidden className="h-full overflow-hidden" style={{ width }}>
+                      <span key={i} aria-hidden title={segTitle} className="h-full overflow-hidden" style={{ width }}>
                         {/* draw-in via scaleX only — origin follows the reading direction */}
                         <motion.span
                           className={cn("block h-full", s.className)}
@@ -439,7 +453,9 @@ export function ActionCenterView() {
             </div>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="sm" className="press" onClick={() => setDialogOpen(false)}>{t("cancel")}</Button>
-              <Button size="sm" className="press" onClick={editing ? saveEdit : create} disabled={saving}>{saving ? t("loading") : editing ? lt(L.saveChanges, lang) : t("create")}</Button>
+              <Button size="sm" className="press gap-1.5" onClick={editing ? saveEdit : create} disabled={saving}>
+                {saving ? <><InlineSpinner className="h-3.5 w-3.5" /> {t("loading")}</> : editing ? lt(L.saveChanges, lang) : t("create")}
+              </Button>
             </div>
           </div>
         </DialogContent>
@@ -447,6 +463,8 @@ export function ActionCenterView() {
     </PageContainer>
   );
 }
+
+/* Due-date chips come from shared DueChip — relativeTime() is future-aware. */
 
 function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hideCount }: {
   title: string;
@@ -489,8 +507,6 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
         {tasks.map((tk) => {
           const isDone = tk.status === "DONE";
           const related = tk.relatedType ? RELATED_LABELS[tk.relatedType]?.[lang] ?? tk.relatedType : null;
-          // Event time for the row: completion stamp once done, creation stamp while open.
-          const ts = isDone ? tk.completedAt ?? tk.createdAt : tk.createdAt;
           return (
             <StaggerItem key={tk.id} as="li">
               <div className="group/row flex items-center gap-3 px-3 py-2.5 transition-colors duration-200 hover:bg-accent/50">
@@ -544,14 +560,18 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
                   )}
                   {/* Completed rows drop priority/due metadata — history stays quiet. */}
                   {!isDone && <PriorityBadge priority={tk.priority} />}
-                  {!isDone && tk.dueAt && <DueChip iso={tk.dueAt} lang={lang} />}
+                  {!isDone && <DueChip iso={tk.dueAt} lang={lang} />}
                 </span>
-                <time
-                  dateTime={ts}
-                  className="tnum hidden shrink-0 text-[10.5px] text-muted-foreground sm:block"
-                >
-                  {relativeTime(ts, lang)}
-                </time>
+                {/* Completion stamp on done rows only — open rows surface the
+                    DUE date (chip above), not the creation time. */}
+                {isDone && (
+                  <time
+                    dateTime={tk.completedAt ?? tk.createdAt}
+                    className="tnum hidden shrink-0 text-[11px] text-muted-foreground sm:block"
+                  >
+                    {relativeTime(tk.completedAt ?? tk.createdAt, lang)}
+                  </time>
+                )}
               </div>
             </StaggerItem>
           );

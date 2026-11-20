@@ -10,9 +10,9 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import {
   StatusBadge, PriorityBadge, LoadingRows, ErrorState, SectionTitle, ScoreRing, Money, EmptyState, UserAvatar,
-  InlineSpinner, ViewHeader, PageContainer, Chip, channelSpec, ChannelTile, relativeTime, DueChip, StatTile,
+  InlineSpinner, ViewHeader, PageContainer, Chip, channelSpec, ChannelTile, relativeTime, StatTile, DueChip,
 } from "../shared";
-import { Stagger, StaggerItem, CountUp } from "../motion-primitives";
+import { Stagger, StaggerItem, CountUp, Shimmer } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import {
   ArrowRight, ArrowLeftRight, CalendarClock, Check, Handshake, Inbox, Sparkles, Target,
@@ -79,8 +79,15 @@ export function CommandCenterView() {
   React.useEffect(() => {
     load();
     const onRefresh = () => load();
+    // Refetch on window focus — silent, so returning to the tab never flashes
+    // skeletons. Idle polling stays the shell's job, not the view's.
+    const onFocus = () => load(true);
     window.addEventListener("nexora:refresh", onRefresh);
-    return () => window.removeEventListener("nexora:refresh", onRefresh);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("nexora:refresh", onRefresh);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [load]);
 
   const hour = new Date().getHours();
@@ -128,28 +135,35 @@ export function CommandCenterView() {
       {/* KPI band — the day's pulse, one number per business question. */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpis.map((k) => (
-          <StatTile
+          /* Clickable stat card — the app's card-hover affordance recipe
+             (cursor + hover border/bg) applied to StatTile's button from the
+             outside; the focus-visible ring already comes from StatTile. */
+          <div
             key={k.label}
-            label={k.label}
-            value={k.value}
-            icon={k.icon}
-            tone={k.tone}
-            onClick={k.onClick}
-            loading={loading}
-          />
+            className="[&>button]:h-full [&>button]:w-full [&>button]:cursor-pointer [&>button:hover]:border-primary/40 [&>button:hover]:bg-accent/40"
+          >
+            <StatTile
+              label={k.label}
+              value={k.value}
+              icon={k.icon}
+              tone={k.tone}
+              onClick={k.onClick}
+              loading={loading}
+            />
+          </div>
         ))}
       </div>
 
       {/* Today's focus — the match queue. The core intelligent action. */}
-      <section aria-label={t("suggestedMatches")} className="min-w-0 rounded-xl border border-border bg-card p-4 md:p-5">
+      <section aria-label={t("suggestedMatches")} className="min-w-0 rounded-xl border border-border bg-card p-4">
         <SectionTitle
           title={t("ccFocus")}
           sub={matchCount > 0 ? t("ccMatchesSub") : undefined}
           action={
             matchCount > 0 ? (
-              <span className="tnum rounded-full bg-primary/10 px-2.5 py-1 text-[11.5px] font-semibold text-primary">
+              <Chip className="tnum border-primary/20 bg-primary/10 font-semibold text-primary">
                 {localDigits(lang, matchCount)}
-              </span>
+              </Chip>
             ) : undefined
           }
         />
@@ -170,7 +184,7 @@ export function CommandCenterView() {
 
       <div className="grid gap-3 lg:grid-cols-3">
         {/* Priority pipeline */}
-        <section className="min-w-0 rounded-xl border border-border bg-card p-4 md:p-5 lg:col-span-2" aria-label={t("priorityOpportunities")}>
+        <section className="min-w-0 rounded-xl border border-border bg-card p-4 lg:col-span-2" aria-label={t("priorityOpportunities")}>
           <SectionTitle
             title={t("priorityOpportunities")}
             action={
@@ -197,7 +211,7 @@ export function CommandCenterView() {
         </section>
 
         {/* Follow-ups — completable in place */}
-        <section className="min-w-0 rounded-xl border border-border bg-card p-4 md:p-5" aria-label={t("followUps")}>
+        <section className="min-w-0 rounded-xl border border-border bg-card p-4" aria-label={t("followUps")}>
           <SectionTitle
             title={t("followUps")}
             action={
@@ -218,7 +232,7 @@ export function CommandCenterView() {
 
       <div className="grid gap-3 lg:grid-cols-3">
         {/* Recent captures — each row opens the actual capture */}
-        <section className="min-w-0 rounded-xl border border-border bg-card p-4 md:p-5 lg:col-span-2" aria-label={t("recentCaptures")}>
+        <section className="min-w-0 rounded-xl border border-border bg-card p-4 lg:col-span-2" aria-label={t("recentCaptures")}>
           <SectionTitle
             title={t("recentCaptures")}
             action={
@@ -243,12 +257,12 @@ export function CommandCenterView() {
         </section>
 
         {/* Commissions — currency-safe totals */}
-        <section className="min-w-0 rounded-xl border border-border bg-card p-4 md:p-5" aria-label={t("commissionSummary")}>
+        <section className="min-w-0 rounded-xl border border-border bg-card p-4" aria-label={t("commissionSummary")}>
           <SectionTitle title={t("commissionSummary")} />
           <div className="mt-3 rounded-xl border border-border bg-muted/40 p-4">
             <p className="text-[11.5px] font-medium text-muted-foreground">{t("ccCommissionsByCurrency")}</p>
             {loading ? (
-              <span className="shimmer mt-2 block h-8 w-32 rounded-md" />
+              <Shimmer className="mt-2 h-8 w-32 rounded-md" />
             ) : data && data.commissionSummary.byCurrency.length > 0 ? (
               data.commissionSummary.byCurrency.map((c) => (
                 <p key={c.currency} className="tnum mt-1 text-[26px] font-semibold leading-tight text-foreground first:mt-0">
@@ -286,7 +300,7 @@ export function CommandCenterView() {
 
       {/* Active deals strip — each card opens the deal */}
       {data && data.activeDeals.length > 0 && (
-        <section className="rounded-xl border border-border bg-card p-4 md:p-5" aria-label={t("activeDeals")}>
+        <section className="rounded-xl border border-border bg-card p-4" aria-label={t("activeDeals")}>
           <SectionTitle
             title={t("activeDeals")}
             action={
@@ -311,7 +325,7 @@ export function CommandCenterView() {
 /* ================= Match card — optimistic decide, explainable ================= */
 
 function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => void }) {
-  const { lang } = useNexora();
+  const { lang, openRecord } = useNexora();
   const t = makeT(lang);
   const { toast } = useToast();
   const [busy, setBusy] = React.useState(false);
@@ -331,10 +345,19 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
       });
       toast({
         title: status === "ACCEPTED" ? t("ccMatchAccepted") : t("ccMatchDismissed"),
-        // The accepted match is no longer a dead end — say where the deal is born.
+        // The accepted match is no longer a dead end — say where the deal is
+        // born AND take the user there (toast action deep-links via the same
+        // openRecord mechanism the notification bell uses).
         description: status === "ACCEPTED"
           ? `${match.a.title} ↔ ${match.b.title} · ${t("matchAcceptedDealHint")}`
           : undefined,
+        action:
+          status === "ACCEPTED"
+            ? {
+                label: lang === "ar" ? "عرض" : "View",
+                onClick: () => openRecord("opportunity", match.a.id),
+              }
+            : undefined,
       });
       onDecided(); // silent refresh — counts/pipeline may have shifted
     } catch (e) {
@@ -355,7 +378,14 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
   return (
     <article className="animate-fade-in rounded-xl border border-border bg-card p-3.5">
       <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
-        <ScoreRing score={match.score} size={46} />
+        <div className="flex shrink-0 flex-col items-center gap-0.5">
+          <ScoreRing score={match.score} size={46} />
+          {/* Visible scale cue — the ring's bare number reads as "80 of 100"
+              to screen readers only; sighted users get the same context. */}
+          <span className="tnum text-[11px] leading-none text-muted-foreground">
+            {lang === "ar" ? `من ${localDigits(lang, 100)}` : "of 100"}
+          </span>
+        </div>
         <div className="min-w-0 flex-1">
           <MatchSide opp={match.a} />
           <div className="my-1 flex items-center gap-2" aria-hidden>
@@ -368,7 +398,7 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
         <div className="flex w-full shrink-0 gap-2 sm:w-auto sm:flex-col">
           <Button
             size="sm"
-            className="press h-8 flex-1 gap-1.5 text-[12px] sm:w-[104px]"
+            className="press h-8 max-sm:h-11 flex-1 gap-1.5 text-[12px] sm:w-[104px]"
             disabled={busy}
             onClick={() => decide("ACCEPTED")}
           >
@@ -378,7 +408,7 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
           <Button
             size="sm"
             variant="outline"
-            className="press h-8 flex-1 text-[12px] sm:w-[104px]"
+            className="press h-8 max-sm:h-11 flex-1 text-[12px] sm:w-[104px]"
             disabled={busy}
             onClick={() => decide("DISMISSED")}
           >
@@ -391,19 +421,22 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
           breakdown lives in the expandable details. */}
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {matchedReasons.slice(0, 4).map((r) => (
-          <span key={r.key ?? r.name} className="rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+          <Chip key={r.key ?? r.name} className="border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400">
             {matchCriterionLabel(r.key, lang, r.name)}
-          </span>
+          </Chip>
         ))}
         {matchedReasons.length > 4 && (
-          <span className="tnum rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+          <Chip
+            className="tnum border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
+            title={lang === "ar" ? `${localDigits(lang, matchedReasons.length - 4)} أسباب تطابق إضافية` : `${matchedReasons.length - 4} more matching reasons`}
+          >
             +{localDigits(lang, matchedReasons.length - 4)}
-          </span>
+          </Chip>
         )}
         {missingReasons.length > 0 && (
-          <span className="tnum rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+          <Chip className="tnum">
             {localDigits(lang, missingReasons.length)} {lang === "ar" ? "غير متطابقة" : "not matched"}
-          </span>
+          </Chip>
         )}
       </div>
       <details className="group mt-2">
@@ -593,9 +626,9 @@ function DealCard({ deal, lang, onOpen }: { deal: DealRow; lang: Lang; onOpen: (
         <span dir="auto" className="min-w-0 truncate text-[13.5px] font-medium text-foreground">{deal.title}</span>
         <StatusBadge status={deal.status} />
       </div>
-      <p className="text-[18px] font-semibold text-foreground">
-        <Money cents={deal.valueCents} currency={deal.currency} />
-      </p>
+      {/* Card money anchor — hero tier per the design spec (muted symbol,
+          amount at 1.5×; base 12px keeps the amount at the previous 18px). */}
+      <Money hero cents={deal.valueCents} currency={deal.currency} className="text-[12px] text-foreground" />
       <div className="flex items-center gap-2 text-[11.5px] text-muted-foreground">
         {deal.counterparty && <span className="min-w-0 truncate">{deal.counterparty}</span>}
         <span className="tnum ms-auto shrink-0">{relativeTime(deal.createdAt, lang)}</span>

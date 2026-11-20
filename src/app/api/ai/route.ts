@@ -28,6 +28,11 @@ export async function POST(req: NextRequest) {
     const body = await req.json()
     const message: string = body?.message?.trim()
     const history: ChatTurn[] = Array.isArray(body?.history) ? body.history.slice(-6) : []
+    // The client sends the UI language; the answer follows the UI, not the
+    // message's language (an AR interface asked in English answers in AR).
+    // Absent lang (older clients / curl) falls back to message-language —
+    // backwards compatible.
+    const uiLang: 'ar' | 'en' | null = body?.lang === 'ar' || body?.lang === 'en' ? body.lang : null
     if (!message) return NextResponse.json({ error: 'Message required' }, { status: 400 })
 
     // ---- Permission-aware context assembly ----
@@ -68,7 +73,11 @@ export async function POST(req: NextRequest) {
       '- Never invent people, companies, numbers, or opportunities.',
       '- Never recommend executing financial transactions or approvals autonomously; suggest as next steps requiring human approval.',
       '- If asked about data you cannot see (e.g., private records of the other partner), state that access is restricted.',
-      '- Reply in the language of the user message (Arabic or English). Be concise and structured.',
+      uiLang === 'ar'
+        ? '- Reply in Arabic regardless of the language of the user message. Be concise and structured.'
+        : uiLang === 'en'
+          ? '- Reply in English. Be concise and structured.'
+          : '- Reply in the language of the user message (Arabic or English). Be concise and structured.',
       '- When replying in Arabic, write all numbers (counts, amounts, percentages, dates) using Arabic-Indic digits (٠١٢٣٤٥٦٧٨٩), e.g. ٥ فرص، ١٣٬٢٠٠٬٠٠٠ ريال.',
     ].join('\n')
 

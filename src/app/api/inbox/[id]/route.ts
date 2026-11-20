@@ -29,6 +29,9 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     const user = await requireUser(req)
     const { id } = await ctx.params
     const item = await ownedItem(id, user.id)
+    // Cascade like the opportunities DELETE: evidence rows carry no FK to
+    // InboxItem, so orphans are removed explicitly before the parent goes.
+    await db.evidence.deleteMany({ where: { subjectType: 'INBOX', subjectId: id } })
     await db.inboxItem.delete({ where: { id } })
     await audit(user.id, 'inbox.delete', 'InboxItem', id, { channel: item.channel })
     return NextResponse.json({ ok: true })

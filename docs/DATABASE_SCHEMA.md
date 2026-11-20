@@ -55,7 +55,7 @@ Match (opportunityAId, opportunityBId unique)
 
 **CommissionAgreement** — `dealId`, `userId`, `percent` (0..100), `basis` (collected | earned), `status` (DRAFT|ACTIVE|SETTLED). Unique `(dealId, userId)`; set by the deal owner; each change appends an AGREEMENT ledger row.
 
-**LedgerEntry — append-only** — `dealId`, `type` (EXPECTED|EARNED|PAYMENT|ADJUSTMENT|NOTE|AGREEMENT), `amountCents` (0 for NOTE/AGREEMENT), `currency`, `note?`, `actorId`, `createdAt`. No update/delete endpoints exist; commission state is recomputed from ledger sums at read time; EARNED requires an existing agreement (409).
+**LedgerEntry — append-only** — `dealId`, `type` (EXPECTED|EARNED|PAYMENT|PAYOUT|ADJUSTMENT|NOTE|AGREEMENT), `amountCents` (0 for NOTE/AGREEMENT), `currency`, `note?`, `actorId`, `createdAt`. No update/delete endpoints exist; commission state is recomputed from ledger sums at read time; EARNED requires an existing agreement (409). Settlement math: COLLECTED = Σ PAYMENT, EARNED = Σ EARNED, PAID OUT = Σ PAYOUT (money disbursed to partners — distinct from collection), OUTSTANDING PAYOUT = EARNED − PAID OUT; a deal is "Settled" only when EARNED > 0 and PAID OUT ≥ EARNED.
 
 **Introduction** — `fromUserId` (requester-scoped), `targetContactId`, `viaContactId`, `opportunityId?`, `message?`, `status` (REQUESTED|MADE|ACCEPTED|DECLINED). Creation validates both contacts visible + a real Relationship edge (422) — no indirect discovery.
 

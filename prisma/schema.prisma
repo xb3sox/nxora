@@ -297,7 +297,7 @@ model CommissionAgreement {
 model LedgerEntry {
   id          String   @id @default(cuid())
   dealId      String
-  type        String // EXPECTED | EARNED | PAYMENT | ADJUSTMENT | NOTE
+  type        String // EXPECTED | EARNED | PAYMENT | PAYOUT | ADJUSTMENT | NOTE
   amountCents Int
   currency    String
   note        String?

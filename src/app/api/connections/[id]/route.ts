@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
-import { connectorJson } from '@/lib/connector-client'
+import { connectorJson, connectorNotify } from '@/lib/connector-client'
 
 /**
  * PATCH  /api/connections/[id] — trigger WhatsApp phone-number pairing.
@@ -12,6 +12,11 @@ import { connectorJson } from '@/lib/connector-client'
  * DELETE /api/connections/[id]?wipe=true — disconnect. With wipe=true the
  *        service also deletes the on-disk WhatsApp session files (next link
  *        requires a fresh QR scan). Without it, sessions are kept for relink.
+ * DELETE /api/connections/[id]?remove=true — remove the channel record
+ *        entirely (dead DISCONNECTED/ERROR rows only): watched sources and the
+ *        integration row are deleted; captured inbox items keep their records.
+ *        The service-side session wipe is best-effort so removal also works
+ *        while the connector service is offline.
  */
 async function ownedConnection(userId: string, id: string) {
   const connection = await db.integrationConnection.findUnique({ where: { id } })
@@ -50,6 +55,25 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     const { id } = await ctx.params
     const connection = await ownedConnection(user.id, id)
     const wipe = req.nextUrl.searchParams.get('wipe') === 'true'
+    const remove = req.nextUrl.searchParams.get('remove') === 'true'
+
+    // Remove the channel record entirely — only dead rows qualify; live or
+    // in-flight channels must be disconnected first.
+    if (remove) {
+      if (!['DISCONNECTED', 'ERROR'].includes(connection.status)) {
+        throw new HttpError(400, 'Disconnect the channel before removing it')
+      }
+      // Best-effort service cleanup (stop any runtime, wipe session files) —
+      // fire-and-forget so removal succeeds even with the service offline.
+      connectorNotify(`/session/${connection.id}`, { method: 'DELETE' })
+      await db.watchedSource.deleteMany({ where: { connectionId: connection.id } })
+      await db.integrationConnection.delete({ where: { id: connection.id } })
+      await audit(user.id, 'connections.remove', 'IntegrationConnection', connection.id, {
+        provider: connection.provider,
+        status: connection.status,
+      })
+      return NextResponse.json({ ok: true })
+    }
 
     if (wipe) {
       await connectorJson(`/session/${connection.id}`, { method: 'DELETE' })

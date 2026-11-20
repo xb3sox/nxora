@@ -72,10 +72,35 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     const { id } = await ctx.params
     const opp = await loadVisible(id, user.id)
     if (opp.ownerId !== user.id) throw new HttpError(403, 'Only the owner can delete this opportunity')
+    // Counterparts of ACCEPTED matches pointing at this opportunity — their
+    // MATCHED status may need re-evaluation once those matches disappear.
+    const accepted = await db.match.findMany({
+      where: { status: 'ACCEPTED', OR: [{ opportunityAId: id }, { opportunityBId: id }] },
+      select: { opportunityAId: true, opportunityBId: true },
+    })
+    const counterpartIds = [...new Set(accepted.map((m) => (m.opportunityAId === id ? m.opportunityBId : m.opportunityAId)))]
     await db.opportunityCollaborator.deleteMany({ where: { opportunityId: id } })
     await db.match.deleteMany({ where: { OR: [{ opportunityAId: id }, { opportunityBId: id }] } })
     await db.opportunity.delete({ where: { id } })
     await audit(user.id, 'opportunity.delete', 'Opportunity', id, { title: opp.title })
+    // Counterpart re-evaluation: an opportunity whose ONLY accepted match was
+    // the deleted one is no longer matched — revert MATCHED → OPEN. Later
+    // pipeline stages (NEGOTIATION/WON/LOST/ARCHIVED) are never touched, and a
+    // counterpart that keeps another accepted match stays MATCHED.
+    for (const counterpartId of counterpartIds) {
+      const counterpart = await db.opportunity.findUnique({ where: { id: counterpartId } })
+      if (!counterpart || counterpart.status !== 'MATCHED') continue
+      const remaining = await db.match.count({
+        where: { status: 'ACCEPTED', OR: [{ opportunityAId: counterpartId }, { opportunityBId: counterpartId }] },
+      })
+      if (remaining === 0) {
+        await db.opportunity.update({ where: { id: counterpartId }, data: { status: 'OPEN' } })
+        await audit(user.id, 'opportunity.update', 'Opportunity', counterpartId, {
+          status: 'OPEN',
+          reason: 'accepted match counterpart deleted',
+        })
+      }
+    }
     return NextResponse.json({ ok: true })
   } catch (e) { return handleError(e) }
 }

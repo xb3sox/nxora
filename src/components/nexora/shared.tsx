@@ -108,17 +108,26 @@ export function hueFromString(name: string): number {
 /**
  * Relative time, locale-aware, consistent thresholds everywhere:
  * moments → minutes → hours → days → full date after 30 days.
+ * Symmetric: past ("2 hours ago") AND future ("in 2 days" / "tomorrow") —
+ * due dates are future-dated, and a future-blind formatter collapsed them
+ * all to "just now".
  */
 export function relativeTime(date: string | Date, lang: "en" | "ar"): string {
   const d = typeof date === "string" ? new Date(date) : date;
-  const diff = Date.now() - d.getTime();
+  const diff = Date.now() - d.getTime(); // positive = past, negative = future
   const rtf = new Intl.RelativeTimeFormat(lang === "ar" ? "ar-SA" : "en", { numeric: "auto" });
   const min = 60_000, hour = 3_600_000, day = 86_400_000;
-  if (diff < min) return lang === "ar" ? "الآن" : "just now";
-  if (diff < hour) return rtf.format(-Math.floor(diff / min), "minute");
-  if (diff < day) return rtf.format(-Math.floor(diff / hour), "hour");
-  if (diff < 30 * day) return rtf.format(-Math.floor(diff / day), "day");
-  return new Intl.DateTimeFormat(lang === "ar" ? "ar-SA" : "en", { day: "numeric", month: "short", year: "numeric" }).format(d);
+  const a = Math.abs(diff);
+  if (a < min) return lang === "ar" ? "الآن" : "just now";
+  // Past rounds DOWN ("2 hours ago" = it happened ≥2h ago); future rounds UP
+  // ("in 2 days" countdown) — the rounding a due-date chip was verified with.
+  const round = (n: number) => (diff >= 0 ? -Math.floor(n) : Math.ceil(n));
+  if (a < hour) return rtf.format(round(a / min), "minute");
+  if (a < day) return rtf.format(round(a / hour), "hour");
+  if (a < 30 * day) return rtf.format(round(a / day), "day");
+  // calendar:"gregory" — every other date site in the app pins the Gregorian
+  // calendar for ar-SA; without it this fallback can surface Hijri dates.
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar-SA" : "en", { day: "numeric", month: "short", year: "numeric", calendar: "gregory" }).format(d);
 }
 
 /* ---------- Money (tabular numerals, hierarchical currency styling) ---------- */

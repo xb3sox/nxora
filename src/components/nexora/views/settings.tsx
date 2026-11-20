@@ -204,15 +204,15 @@ function IntegrationsSection() {
   ];
 
   return (
-    <section aria-label={t("integrations")} className="mt-7 border-b border-border pb-7">
+    <section aria-label={t("integrations")} className="mt-6 border-b border-border pb-6">
       <SectionTitle title={t("integrations")} sub={t("integrationsSub")} />
 
       {/* Channel status grid */}
-      <div className="mt-4 grid sm:grid-cols-2 gap-2.5">
+      <div className="mt-4 grid sm:grid-cols-2 gap-3">
         {channels.map((ch) => {
           const Icon = ch.icon;
           return (
-            <div key={ch.name} className="min-w-0 flex items-start gap-2.5 rounded-xl border border-border bg-card p-3">
+            <div key={ch.name} className="min-w-0 flex items-start gap-2.5 rounded-xl border border-border bg-card p-4">
               <div className="rounded-md bg-muted p-1.5 shrink-0">
                 <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
               </div>
@@ -360,7 +360,7 @@ export function SettingsView() {
       />
 
       {/* Profile & session — hairline document section (section rhythm hangs on inner sections) */}
-      <section aria-label={t("session")} className="mt-7 border-b border-border pb-7">
+      <section aria-label={t("session")} className="mt-6 border-b border-border pb-6">
         <SectionTitle title={t("session")} />
         <div className="mt-4 flex items-center gap-3">
           {user && (
@@ -384,7 +384,7 @@ export function SettingsView() {
       </section>
 
       {/* Appearance & language — segmented controls with layoutId pill */}
-      <section aria-label={t("appearance")} className="mt-7 border-b border-border pb-7">
+      <section aria-label={t("appearance")} className="mt-6 border-b border-border pb-6">
         <SectionTitle title={t("appearance")} />
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="flex items-center gap-3">
@@ -431,7 +431,7 @@ export function SettingsView() {
       <IntegrationsSection />
 
       {/* Data policies */}
-      <section aria-label={t("dataPolicies")} className="mt-7 border-b border-border pb-7">
+      <section aria-label={t("dataPolicies")} className="mt-6 border-b border-border pb-6">
         <SectionTitle title={t("dataPolicies")} />
         <div className="mt-4 flex gap-2.5 rounded-lg border border-border bg-muted/50 px-3 py-2.5">
           <Database className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -452,7 +452,7 @@ export function SettingsView() {
       </section>
 
       {/* Audit trail */}
-      <section aria-label={t("auditTrail")} className="mt-7">
+      <section aria-label={t("auditTrail")} className="mt-6">
         <SectionTitle title={t("auditTrail")} sub={t("auditSub")} />
         <div className="nexora-scroll mt-4 max-h-72 overflow-y-auto rounded-xl border border-border">
           {loading && <div className="p-3"><LoadingRows rows={4} /></div>}
@@ -472,7 +472,7 @@ export function SettingsView() {
                   {AUDIT_ACTION_LABELS[e.action]?.[lang] ?? e.action}
                 </Badge>
                 {/* governance log voice — entities read as machine refs, never prose */}
-                <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted-foreground/70" dir="ltr">
+                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground/70" dir="ltr">
                   {e.entity}
                 </span>
                 <time

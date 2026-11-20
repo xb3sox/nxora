@@ -4,11 +4,11 @@ import * as React from "react";
 import { useNexora, type DealDraft } from "@/lib/store";
 import { makeT, localDigits } from "@/lib/i18n";
 import { api, type DealRow, type LedgerRow, type Opportunity } from "@/lib/api-client";
-import { currencyLabel } from "@/lib/money";
+import { currencyLabel, percentOf } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { SPRINGS, staggerItems, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
-import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, Eyebrow, UserAvatar, ViewHeader, StatTile, PageContainer, hueFromString, relativeTime, statusLabels } from "../shared";
+import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, Eyebrow, UserAvatar, ViewHeader, StatTile, PageContainer, hueFromString, relativeTime, statusLabels, InlineSpinner } from "../shared";
 import { Reveal, Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,9 +17,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Handshake, Link2, Users, TrendingUp, ArrowUpRight, CheckCircle2, FileText } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Plus, Handshake, Link2, Users, TrendingUp, ArrowUpRight, CheckCircle2, FileText, HandCoins } from "lucide-react";
 
-const ENTRY_TYPES = ["EXPECTED", "EARNED", "PAYMENT", "ADJUSTMENT", "NOTE"] as const;
+const ENTRY_TYPES = ["EXPECTED", "EARNED", "PAYMENT", "PAYOUT", "ADJUSTMENT", "NOTE"] as const;
 
 /** Commission basis (CommissionAgreement.basis) → bilingual label. */
 const BASIS_LABELS: Record<string, { en: string; ar: string }> = {
@@ -40,6 +41,17 @@ function arCount(n: number, one: string, two: string, few: string, many: string)
   return `${localDigits("ar", n)} ${n >= 3 && n <= 10 ? few : many}`;
 }
 
+/** Localized percent — Arabic-Indic digits with the Arabic percent sign. */
+function pct(lang: "en" | "ar", n: number): string {
+  return `${localDigits(lang, n)}${lang === "ar" ? "٪" : "%"}`;
+}
+
+/** "1 agreement / 3 agreements" in EN; natural Arabic plurals via arCount. */
+function agreementsLabel(n: number, lang: "en" | "ar"): string {
+  if (lang === "ar") return arCount(n, "اتفاقية", "اتفاقيتان", "اتفاقيات", "اتفاقية");
+  return `${localDigits("en", n)} ${n === 1 ? lt(L.agreementsOne, lang) : lt(L.agreementsShort, lang)}`;
+}
+
 /* ---------------- local bilingual strings (view-scoped) ---------------- */
 
 const L = {
@@ -49,9 +61,31 @@ const L = {
     ar: "مواقف العمولات الحية عبر محفظة صفقاتك.",
   },
   unassigned: { en: "Unassigned", ar: "غير مُخصَّصة" },
-  splitOverLimit: {
-    en: "Total exceeds 100% — reduce a share before saving.",
-    ar: "المجموع يتجاوز 100٪ — خفّض أحد الأنصبة قبل الحفظ.",
+  overBy: { en: "Over by", ar: "زيادة بمقدار" },
+  splitComplete: { en: "Fully assigned", ar: "مُوزَّعة بالكامل" },
+  splitDialogNote: {
+    en: "Split the commission between participants — entitlements are computed from the collected amount.",
+    ar: "وزّع العمولة بين المشاركين — تُحسب الاستحقاقات من المبلغ المُحصَّل.",
+  },
+  previewBasisNote: {
+    en: "Preview = participant % × collected amount",
+    ar: "المعاينة = نسبة الشريك × المبلغ المُحصَّل",
+  },
+  payout: { en: "Payout", ar: "صرف" },
+  paidOut: { en: "Paid out", ar: "المصروف" },
+  outstandingPayout: { en: "Outstanding payout", ar: "مستحق الصرف" },
+  settlementHint: {
+    en: "Collected from the deal · commission recorded · paid out to partners. “Settled” means all recorded commission has been paid out.",
+    ar: "المُحصَّل من الصفقة · العمولة المسجّلة · المصروف للشركاء. «مسوّاة» تعني صرف كامل العمولة المسجّلة.",
+  },
+  participantsHint: {
+    en: "Entitlement is computed on the agreement basis; record EARNED entries as commission is confirmed.",
+    ar: "يُحسب الاستحقاق على أساس الاتفاقية؛ سجّل قيود «مكتسبة» عند تأكيد العمولة.",
+  },
+  agreementsOne: { en: "agreement", ar: "اتفاقية" },
+  createDealNote: {
+    en: "Create a deal — its ledger and commission tracking start here.",
+    ar: "أنشئ صفقة — يبدأ من هنا سجلّها وتتبّع عمولاتها.",
   },
   activeDeals: { en: "Active deals", ar: "صفقات نشطة" },
   portfolioValue: { en: "Portfolio value", ar: "قيمة المحفظة" },
@@ -86,6 +120,17 @@ function lt(map: (typeof L)[keyof typeof L], lang: "en" | "ar"): string {
   return map[lang];
 }
 
+/** Ledger-type labels the shared dictionary does not carry (PAYOUT — money
+ *  actually paid out to partners); everything else falls through to the
+ *  shared statusLabels. */
+const ENTRY_TYPE_LABELS: Record<string, { en: string; ar: string }> = {
+  PAYOUT: L.payout,
+};
+
+function entryTypeLabel(type: string, lang: "en" | "ar"): string {
+  return ENTRY_TYPE_LABELS[type]?.[lang] ?? statusLabels[type]?.[lang] ?? type;
+}
+
 /* ---------------- hero money + ledger chip: shared vocabulary ----------------
    Hero amounts render through <Money hero> (muted symbol + large semibold
    amount, static by design — money never counts up); ledger type chips
@@ -97,7 +142,22 @@ const LEDGER_AMOUNT_TEXT: Record<string, string> = {
   EARNED: "text-emerald-700 dark:text-emerald-400",
 };
 
-function LedgerTypeChip({ type }: { type: LedgerRow["type"] }) {
+/** Ledger types that never count toward "net received". PAYOUT rows arrive
+ *  at runtime even though the shared LedgerRow union pre-dates them, so this
+ *  is a Set lookup rather than literal comparisons. */
+const NET_RECEIVED_EXCLUDED = new Set(["EXPECTED", "NOTE", "AGREEMENT", "PAYOUT"]);
+
+function LedgerTypeChip({ type, lang }: { type: LedgerRow["type"] | "PAYOUT"; lang: "en" | "ar" }) {
+  // PAYOUT post-dates the shared dictionaries — rendered locally, inside the
+  // same visual grammar as the PAYMENT statement chip.
+  if (type === "PAYOUT") {
+    return (
+      <Badge variant="outline" className="shrink-0 gap-1.5 border-foreground/15 bg-secondary text-[11px] font-medium text-secondary-foreground">
+        <HandCoins className="h-3 w-3 shrink-0" aria-hidden />
+        {lt(L.payout, lang)}
+      </Badge>
+    );
+  }
   const icon = type === "AGREEMENT" ? Handshake : type === "EARNED" ? TrendingUp : undefined;
   return <StatusBadge status={type} icon={icon} className="shrink-0" />;
 }
@@ -109,7 +169,7 @@ export function DealRoomView() {
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [selected, setSelected] = React.useState<DealRow | null>(null);
-  const [commission, setCommission] = React.useState<{ collectedCents: number; earnedPoolCents: number; outstandingCents: number; perUser: Array<{ userId: string; percent: number; basis: string; entitledCents: number; user: { name: string; hue: number } }> } | null>(null);
+  const [commission, setCommission] = React.useState<{ collectedCents: number; earnedPoolCents: number; paidOutCents: number; outstandingCents: number; perUser: Array<{ userId: string; percent: number; basis: string; entitledCents: number; user: { name: string; hue: number } }> } | null>(null);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [entryOpen, setEntryOpen] = React.useState(false);
   const [splitOpen, setSplitOpen] = React.useState(false);
@@ -190,6 +250,10 @@ export function DealRoomView() {
     }, {});
   const portfolioEntries = Object.entries(portfolioByCurrency);
   const collectedEntries = Object.entries(collectedByCurrency);
+
+  // Settlement = commission actually paid OUT to partners (PAYOUT entries),
+  // never money collected from the counterparty (PAYMENT entries).
+  const settled = !!commission && commission.earnedPoolCents > 0 && commission.paidOutCents >= commission.earnedPoolCents;
 
   return (
     <PageContainer>
@@ -316,7 +380,7 @@ export function DealRoomView() {
                   {/* top row: title + status */}
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="min-w-0">
-                      <p dir="auto" className="tracking-tight truncate text-[14px] font-semibold leading-snug">{d.title}</p>
+                      <p dir="auto" title={d.title} className="tracking-tight truncate text-[14px] font-semibold leading-snug">{d.title}</p>
                       <div className="mt-0.5 flex min-w-0 items-center gap-2">
                         {d.counterparty && (
                           <p dir="auto" className="min-w-0 truncate text-[11.5px] text-muted-foreground">
@@ -382,6 +446,7 @@ export function DealRoomView() {
                             setView("opportunities");
                           }}
                           aria-label={`${lt(L.opportunityChip, lang)}: ${d.opportunity.title}`}
+                          title={d.opportunity.title}
                           className="press inline-flex max-w-[220px] items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                         >
                           <Link2 className="h-3 w-3 shrink-0 text-primary" aria-hidden />
@@ -392,8 +457,7 @@ export function DealRoomView() {
                       {d.agreements.length > 0 && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
                           <Handshake className="h-3 w-3" aria-hidden />
-                          <span className="tnum">{localDigits(lang, d.agreements.length)}</span>
-                          {lt(L.agreementsShort, lang)}
+                          <span className="tnum">{agreementsLabel(d.agreements.length, lang)}</span>
                           <span className="tnum text-emerald-700/80 dark:text-emerald-400/80">
                             · {localDigits(lang, d.agreements.slice(0, 3).map((a) => `${a.percent}%`).join(" / "))}
                             {d.agreements.length > 3 ? " …" : ""}
@@ -432,6 +496,7 @@ export function DealRoomView() {
                   type="button"
                   onClick={() => openRecord("opportunity", selected.opportunity!.id)}
                   aria-label={`${lt(L.sourceOpportunity, lang)}: ${selected.opportunity.title}`}
+                  title={selected.opportunity.title}
                   className="press inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   <Link2 className="size-3 shrink-0 text-primary" aria-hidden />
@@ -453,9 +518,10 @@ export function DealRoomView() {
                           {lt(L.settlementDoc, lang)}
                         </Eyebrow>
                         <span
+                          title={lt(L.settlementHint, lang)}
                           className={cn(
                             "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
-                            commission.outstandingCents === 0 && commission.collectedCents > 0
+                            settled
                               ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
                               : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
                           )}
@@ -464,52 +530,63 @@ export function DealRoomView() {
                             aria-hidden
                             className={cn(
                               "size-1.5 rounded-full",
-                              commission.outstandingCents === 0 && commission.collectedCents > 0 ? "bg-emerald-600" : "bg-amber-500 motion-safe:animate-pulse"
+                              settled ? "bg-emerald-600" : "bg-amber-500 motion-safe:animate-pulse"
                             )}
                           />
-                          {commission.outstandingCents === 0 && commission.collectedCents > 0
-                            ? lt(L.settledChip, lang)
-                            : lt(L.openChip, lang)}
+                          {settled ? lt(L.settledChip, lang) : lt(L.openChip, lang)}
                         </span>
                       </div>
 
-                      {/* settlement columns — hairline-divided figures, stacked on narrow sheets */}
-                      <div className="grid grid-cols-1 divide-y divide-border px-3 py-3.5 sm:grid-cols-3 sm:divide-x sm:divide-y-0 rtl:sm:divide-x-reverse">
-                        <div className="px-2.5 pb-2 sm:pb-0">
+                      {/* settlement figures — 2×2 statement grid at the 26px stat tier;
+                          amounts wrap (symbol above value) on very narrow sheets instead of colliding */}
+                      <div className="grid grid-cols-2 px-3 py-3.5">
+                        <div className="min-w-0 border-b border-e border-border px-2.5 pb-3.5">
                           <Eyebrow>{t("collected")}</Eyebrow>
-                          <p className=" tracking-tight mt-2 text-[21px] leading-none text-foreground">
-                            <Money cents={commission.collectedCents} currency={selected.currency} />
+                          <p className="tnum mt-2 text-[26px] font-semibold leading-tight tracking-tight text-foreground">
+                            <Money cents={commission.collectedCents} currency={selected.currency} className="flex-wrap" />
                           </p>
                         </div>
-                        <div className="px-2.5 py-2 sm:py-0">
+                        <div className="min-w-0 border-b border-border px-2.5 pb-3.5">
                           <Eyebrow>{t("earned")}</Eyebrow>
-                          <p className=" tracking-tight mt-2 text-[21px] leading-none text-foreground">
-                            <Money cents={commission.earnedPoolCents} currency={selected.currency} />
+                          <p className="tnum mt-2 text-[26px] font-semibold leading-tight tracking-tight text-foreground">
+                            <Money cents={commission.earnedPoolCents} currency={selected.currency} className="flex-wrap" />
                           </p>
                         </div>
-                        <div className="px-2.5 pt-2 sm:pt-0">
-                          <Eyebrow>{t("outstanding")}</Eyebrow>
-                          <p className=" tracking-tight mt-2 text-[21px] leading-none text-foreground">
+                        <div className="min-w-0 border-e border-border px-2.5 pt-3.5">
+                          <Eyebrow>{lt(L.paidOut, lang)}</Eyebrow>
+                          <p className="tnum mt-2 text-[26px] font-semibold leading-tight tracking-tight text-foreground">
+                            <Money cents={commission.paidOutCents} currency={selected.currency} className="flex-wrap" />
+                          </p>
+                        </div>
+                        <div className="min-w-0 px-2.5 pt-3.5">
+                          <Eyebrow>{lt(L.outstandingPayout, lang)}</Eyebrow>
+                          <p className="tnum mt-2 text-[26px] font-semibold leading-tight tracking-tight text-foreground">
                             <Money
-                              cents={commission.outstandingCents}
+                              cents={Math.max(0, commission.outstandingCents)}
                               currency={selected.currency}
-                              className={commission.outstandingCents > 0 ? "text-amber-700 dark:text-amber-400" : undefined}
+                              className={cn("flex-wrap", commission.outstandingCents > 0 ? "text-amber-700 dark:text-amber-400" : undefined)}
                             />
                           </p>
                         </div>
                       </div>
+
+                      {/* how to read this statement */}
+                      <p className="border-t border-border px-4 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                        {lt(L.settlementHint, lang)}
+                      </p>
 
                       {commission.perUser.length > 0 && (
                         <div className="border-t border-border p-4 pt-3">
                           <Eyebrow className="mb-1 flex items-center gap-1.5">
                             <Users className="h-3 w-3" aria-hidden /> {lt(L.participants, lang)}
                           </Eyebrow>
+                          <p className="mb-1 text-[11px] leading-relaxed text-muted-foreground">{lt(L.participantsHint, lang)}</p>
                           <ul className="divide-y divide-border">
                             {commission.perUser.map((pu) => (
                               <li key={pu.userId} className="flex items-center gap-2.5 py-2 text-[12.5px] text-foreground/90">
                                 <UserAvatar name={pu.user.name} hue={pu.user.hue} size={22} />
                                 <span className="min-w-0 flex-1 truncate">{pu.user.name}</span>
-                                <span className="tnum shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{localDigits(lang, pu.percent)}%</span>
+                                <span className="tnum shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{pct(lang, pu.percent)}</span>
                                 <span className="w-[96px] shrink-0 text-end tracking-tight">
                                   <Money cents={pu.entitledCents} currency={selected.currency} className="text-[12.5px]" />
                                 </span>
@@ -538,7 +615,7 @@ export function DealRoomView() {
               {/* Agreements */}
               {selected.agreements.length > 0 && (
                 <section aria-label={t("commissionAgreements")}>
-                  <SectionTitle eyebrow={t("commissionAgreements")} title={lang === "ar" ? arCount(selected.agreements.length, "اتفاقية واحدة", "اتفاقيتان", "اتفاقيات", "اتفاقية") : `${localDigits(lang, selected.agreements.length)} ${lt(L.agreementsShort, lang)}`} className="pb-2.5" />
+                  <SectionTitle eyebrow={t("commissionAgreements")} title={agreementsLabel(selected.agreements.length, lang)} className="pb-2.5" />
                   <ul className="mt-3 flex flex-wrap gap-1.5">
                     {selected.agreements.map((a) => (
                       <li
@@ -578,9 +655,9 @@ export function DealRoomView() {
                           <span aria-hidden className="tnum w-5 shrink-0 select-none self-start pt-0.5 text-end font-mono text-[11px] text-muted-foreground/50">
                             {localDigits(lang, String(idx + 1).padStart(2, "0"))}
                           </span>
-                          <LedgerTypeChip type={e.type} />
+                          <LedgerTypeChip type={e.type} lang={lang} />
                           <div className="min-w-0 flex-1">
-                            <p dir="auto" className="break-words text-[12.5px] leading-snug">{e.note ?? statusLabels[e.type]?.[lang] ?? e.type}</p>
+                            <p dir="auto" className="break-words text-[12.5px] leading-snug">{e.note ?? entryTypeLabel(e.type, lang)}</p>
                             <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                               {e.actor && (
                                 <span className="shrink-0">
@@ -630,7 +707,7 @@ export function DealRoomView() {
         onCreated={load}
       />
       {selected && <LedgerEntryDialog open={entryOpen} onOpenChange={setEntryOpen} dealId={selected.id} currency={selected.currency} onDone={() => { openDeal(selected); load(); }} />}
-      {selected && <SplitDialog open={splitOpen} onOpenChange={setSplitOpen} deal={selected} onDone={() => { openDeal(selected); load(); }} />}
+      {selected && <SplitDialog key={selected.id} open={splitOpen} onOpenChange={setSplitOpen} deal={selected} onDone={() => { openDeal(selected); load(); }} />}
     </PageContainer>
   );
 }
@@ -638,15 +715,18 @@ export function DealRoomView() {
 /** Running-total footer for the ledger: earned + payments − adjustments, deal currency only. */
 function LedgerFooter({ ledger, currency, lang }: { ledger: LedgerRow[]; currency: string; lang: "en" | "ar" }) {
   const safe = useMotionSafe();
+  // Net received = earned + payments − adjustments. PAYOUT is money leaving
+  // the deal (paid to partners) — excluded from "received"; it is reported
+  // in the settlement statement instead.
   const total = ledger
-    .filter((e) => e.currency === currency && e.type !== "EXPECTED" && e.type !== "NOTE" && e.type !== "AGREEMENT")
+    .filter((e) => e.currency === currency && !NET_RECEIVED_EXCLUDED.has(e.type))
     .reduce((sum, e) => sum + (e.type === "ADJUSTMENT" ? -e.amountCents : e.amountCents), 0);
   return (
     <div className="border-t-2 border-foreground/20 bg-muted/40 px-3 py-2.5">
       {/* grand total under a heavy rule — single hairline below */}
       <div className="flex items-end justify-between gap-3 pb-2.5">
         <Eyebrow as="span">{lt(L.netReceived, lang)}</Eyebrow>
-        <span className=" tracking-tight tnum text-[17px] font-semibold leading-none">
+        <span className="tracking-tight tnum text-[17px] font-semibold leading-none">
           {safe ? (
             <motion.span
               key={total}
@@ -662,7 +742,7 @@ function LedgerFooter({ ledger, currency, lang }: { ledger: LedgerRow[]; currenc
         </span>
       </div>
       <div aria-hidden className="hairline" />
-      <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground/80">{lt(L.netReceivedHint, lang)}</p>
+      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground/80">{lt(L.netReceivedHint, lang)}</p>
     </div>
   );
 }
@@ -730,7 +810,7 @@ function NewDealDialog({ open, onOpenChange, prefill, onCreated }: { open: boole
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="tracking-tight text-[15px]">{t("newDeal")}</DialogTitle>
-          <DialogDescription className="text-[12.5px]">{t("immutableNote")}</DialogDescription>
+          <DialogDescription className="text-[12.5px]">{lt(L.createDealNote, lang)}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3.5">
           <div className="space-y-1.5">
@@ -755,6 +835,12 @@ function NewDealDialog({ open, onOpenChange, prefill, onCreated }: { open: boole
             <div className="space-y-1.5">
               <Label className="text-[12.5px]">{t("dealValue")}</Label>
               <Input type="number" min="0" value={form.value} onChange={(e) => setForm((f) => ({ ...f, value: e.target.value }))} className="tnum h-9 text-[13px]" aria-label={t("dealValue")} />
+              {/* live formatted preview — the input stays raw, the money reads human */}
+              {Number(form.value) > 0 && (
+                <p className="tnum text-[11.5px] text-muted-foreground">
+                  ≈ <Money cents={Math.round(Number(form.value) * 100)} currency={form.currency} className="text-[11.5px]" />
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label className="text-[12.5px]">{t("currency")}</Label>
@@ -766,7 +852,7 @@ function NewDealDialog({ open, onOpenChange, prefill, onCreated }: { open: boole
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" className="press" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
-            <Button size="sm" className="press" onClick={submit} disabled={saving}>{saving ? t("loading") : t("create")}</Button>
+            <Button size="sm" className="press" onClick={submit} disabled={saving}>{saving ? <><InlineSpinner className="h-3.5 w-3.5" /> {t("loading")}</> : t("create")}</Button>
           </div>
         </div>
       </DialogContent>
@@ -787,7 +873,7 @@ function LedgerEntryDialog({ open, onOpenChange, dealId, currency, onDone }: { o
     setSaving(true);
     try {
       await api(`/api/deals/${dealId}/ledger`, { method: "POST", json: { type, amount: amount || undefined, note: note || undefined, currency } });
-      toast({ title: t("appendEntry"), description: `${statusLabels[type]?.[lang] ?? type} ${t("entryRecorded")}` });
+      toast({ title: t("appendEntry"), description: `${entryTypeLabel(type, lang)} ${t("entryRecorded")}` });
       onOpenChange(false);
       setAmount("");
       setNote("");
@@ -812,7 +898,7 @@ function LedgerEntryDialog({ open, onOpenChange, dealId, currency, onDone }: { o
               <Label className="text-[12.5px]">{t("entryType")}</Label>
               <Select value={type} onValueChange={setType}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
-                <SelectContent>{ENTRY_TYPES.map((ty) => <SelectItem key={ty} value={ty}>{statusLabels[ty]?.[lang] ?? ty}</SelectItem>)}</SelectContent>
+                <SelectContent>{ENTRY_TYPES.map((ty) => <SelectItem key={ty} value={ty}>{entryTypeLabel(ty, lang)}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
@@ -826,7 +912,7 @@ function LedgerEntryDialog({ open, onOpenChange, dealId, currency, onDone }: { o
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" className="press" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
-            <Button size="sm" className="press" onClick={submit} disabled={saving}>{saving ? t("loading") : t("save")}</Button>
+            <Button size="sm" className="press" onClick={submit} disabled={saving}>{saving ? <><InlineSpinner className="h-3.5 w-3.5" /> {t("loading")}</> : t("save")}</Button>
           </div>
         </div>
       </DialogContent>
@@ -839,11 +925,21 @@ function SplitDialog({ open, onOpenChange, deal, onDone }: { open: boolean; onOp
   const t = makeT(lang);
   const { toast } = useToast();
   const [splits, setSplits] = React.useState<Array<{ userId: string; percent: number }>>(
-    deal.participants.map((p) => ({ userId: p.userId, percent: deal.agreements.find((a) => a.userId === p.userId)?.percent ?? 0 }))
+    deal.participants.map((p) => ({
+      userId: p.userId,
+      // Sole participant defaults to the whole commission; existing agreements always win.
+      percent: deal.agreements.find((a) => a.userId === p.userId)?.percent ?? (deal.participants.length === 1 ? 100 : 0),
+    }))
   );
   const [saving, setSaving] = React.useState(false);
   const total = splits.reduce((s, x) => s + Number(x.percent || 0), 0);
   const unassigned = Math.max(0, 100 - total);
+  const over = Math.max(0, total - 100);
+  // Entitlement preview basis mirrors the settlement statement (collected + adjustments).
+  const basisCents = (deal.ledger ?? []).reduce(
+    (sum, e) => sum + (e.type === "PAYMENT" || e.type === "ADJUSTMENT" ? e.amountCents : 0),
+    0
+  );
 
   const submit = async () => {
     setSaving(true);
@@ -854,8 +950,8 @@ function SplitDialog({ open, onOpenChange, deal, onDone }: { open: boolean; onOp
         title: t("commissionAgreements"),
         description:
           total < 100
-            ? `${t("splitSaved")} (${localDigits(lang, total)}% · ${lt(L.unassigned, lang)} ${localDigits(lang, unassigned)}%)`
-            : `${t("splitSaved")} (${localDigits(lang, total)}%)`,
+            ? `${t("splitSaved")} (${pct(lang, total)} · ${lt(L.unassigned, lang)} ${pct(lang, unassigned)})`
+            : `${t("splitSaved")} (${pct(lang, total)})`,
       });
       onOpenChange(false);
       onDone();
@@ -871,44 +967,56 @@ function SplitDialog({ open, onOpenChange, deal, onDone }: { open: boolean; onOp
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="tracking-tight text-[15px]">{t("commissionAgreements")}</DialogTitle>
-          <DialogDescription className="text-[12.5px]">{t("splitNote")}</DialogDescription>
+          <DialogDescription className="text-[12.5px]">{lt(L.splitDialogNote, lang)}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           {splits.map((s, i) => {
             const p = deal.participants.find((x) => x.userId === s.userId);
             return (
-              <div key={s.userId} className="flex items-center gap-3">
-                {p && <UserAvatar name={p.user.name} hue={p.user.hue} size={26} />}
-                <span className="min-w-0 flex-1 truncate text-[13px]">{p?.user.name}</span>
-                <Input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={String(s.percent)}
-                  onChange={(e) => setSplits((prev) => prev.map((x, xi) => (xi === i ? { ...x, percent: Number(e.target.value) } : x)))}
-                  className="tnum h-9 w-24 text-[13px]"
-                />
-                <span className="tnum text-[12px] text-muted-foreground">%</span>
+              <div key={s.userId} className="space-y-1">
+                <div className="flex items-center gap-3">
+                  {p && <UserAvatar name={p.user.name} hue={p.user.hue} size={26} />}
+                  <span className="min-w-0 flex-1 truncate text-[13px]">{p?.user.name}</span>
+                  <Input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={String(s.percent)}
+                    onChange={(e) => setSplits((prev) => prev.map((x, xi) => (xi === i ? { ...x, percent: Number(e.target.value) } : x)))}
+                    className="tnum h-9 w-24 text-[13px]"
+                  />
+                  <span className="tnum text-[12px] text-muted-foreground">%</span>
+                </div>
+                {/* live entitlement preview — split % × collected amount */}
+                <p className="tnum ps-9 text-[11.5px] text-muted-foreground" title={lt(L.previewBasisNote, lang)}>
+                  ≈ <Money cents={percentOf(basisCents, Math.max(0, Number(s.percent) || 0))} currency={deal.currency} className="text-[11.5px]" />
+                </p>
               </div>
             );
           })}
-          <p className={`tnum text-[12px] ${total > 100 ? "text-destructive" : "text-muted-foreground"}`}>
-            {t("total")}: <span className="font-semibold">{localDigits(lang, total)}%</span>
+          <p className="tnum text-[12px] text-muted-foreground">
+            {t("total")}: <span className="font-semibold">{pct(lang, total)}</span>
           </p>
-          {/* Live remainder — a partial split is valid, but never silent */}
+          {/* One coherent state at a time — never contradictory strings. This
+              line is also WHY Save is disabled; it sits right beside the button. */}
           {total < 100 && (
             <p className="tnum text-[12px] text-amber-700 dark:text-amber-400" aria-live="polite">
-              {lt(L.unassigned, lang)}: <span className="font-semibold">{localDigits(lang, unassigned)}%</span>
+              {lt(L.unassigned, lang)}: <span className="font-semibold">{pct(lang, unassigned)}</span>
             </p>
           )}
           {total > 100 && (
-            <p role="alert" className="text-[11.5px] text-destructive">
-              {lt(L.splitOverLimit, lang)}
+            <p role="alert" className="tnum text-[12px] text-destructive">
+              {lt(L.overBy, lang)}: <span className="font-semibold">{pct(lang, over)}</span>
+            </p>
+          )}
+          {total === 100 && (
+            <p className="flex items-center gap-1 text-[11.5px] text-emerald-700 dark:text-emerald-400">
+              <CheckCircle2 className="size-3.5" aria-hidden /> {lt(L.splitComplete, lang)}
             </p>
           )}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" className="press" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
-            <Button size="sm" className="press" onClick={submit} disabled={saving || total > 100 || total <= 0}>{saving ? t("loading") : t("save")}</Button>
+            <Button size="sm" className="press" onClick={submit} disabled={saving || total > 100 || total <= 0}>{saving ? <><InlineSpinner className="h-3.5 w-3.5" /> {t("loading")}</> : t("save")}</Button>
           </div>
         </div>
       </DialogContent>

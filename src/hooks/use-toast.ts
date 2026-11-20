@@ -14,7 +14,8 @@ export interface ToastOptions {
   title?: React.ReactNode
   description?: React.ReactNode
   variant?: "default" | "destructive"
-  action?: React.ReactNode
+  /** Sonner action button — rendered inline-end, dismisses on click. */
+  action?: { label: string; onClick: () => void }
   duration?: number
 }
 

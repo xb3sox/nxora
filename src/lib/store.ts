@@ -101,6 +101,24 @@ const FOCUS_VIEW: Record<FocusKind, ViewKey> = {
  *  `nexora-prefs`. */
 const SHARED_LANG_KEY = "nexora-lang";
 
+/** First-visit browser-language detection — this is an Arabic-first product.
+ *  A persisted choice ALWAYS wins: zustand persist overwrites the initial
+ *  value with the stored one (nexora-prefs, or the shared nexora-lang key via
+ *  sharedLangStorage) whenever any choice exists, so detection only applies
+ *  on a TRUE first visit with nothing stored anywhere. Mirrors the pre-paint
+ *  langBoot script in src/app/page.tsx and src/app/app/page.tsx so the
+ *  document direction and the store language can never disagree. */
+function detectInitialLang(): Lang {
+  if (typeof window === "undefined") return "en";
+  try {
+    const stored = window.localStorage.getItem(SHARED_LANG_KEY);
+    if (stored === "en" || stored === "ar") return stored;
+  } catch {
+    /* storage unavailable (private mode) — fall through to detection */
+  }
+  return (navigator.language || "").toLowerCase().startsWith("ar") ? "ar" : "en";
+}
+
 /** Zustand storage that keeps `nexora-prefs` as the app-preferences blob while
  *  syncing `lang` with the shared `nexora-lang` key in BOTH directions:
  *  - read: a shared language choice overrides stored app prefs (landing wins
@@ -170,7 +188,7 @@ export const useNexora = create<NexoraState>()(
       user: null,
       partners: [],
       sessionLoading: true,
-      lang: "en",
+      lang: detectInitialLang(),
       theme: "light",
       view: "command",
       cmdkOpen: false,

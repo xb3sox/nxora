@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora, type OpportunityDraft, type DealDraft } from "@/lib/store";
-import { makeT, localDigits } from "@/lib/i18n";
+import { makeT, localDigits, type Lang } from "@/lib/i18n";
 import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person, type ScopedMatchRow } from "@/lib/api-client";
 import { currencyLabel } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -37,6 +37,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -45,6 +46,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
+  AlertTriangle,
   ArrowLeftRight,
   ArrowUpRight,
   Banknote,
@@ -107,8 +109,31 @@ const SORT_RECENT: { en: string; ar: string } = { en: "Recent", ar: "الأحد�
 const SORT_BUDGET: { en: string; ar: string } = { en: "Budget", ar: "الميزانية" };
 const SORT_PRIORITY: { en: string; ar: string } = { en: "Priority", ar: "الأولوية" };
 const FILTER_STATUS_ARIA: { en: string; ar: string } = { en: "Filter by status", ar: "تصفية حسب الحالة" };
+/** Match-summary chip (opportunity sheet) — "Matches: 3 · best 80/100";
+ *  counts in Arabic-Indic digits in AR. */
+function matchSummaryLabel(count: number, best: number, lang: Lang): string {
+  if (lang === "ar") return `المطابقات: ${localDigits("ar", count)} · الأفضل ${localDigits("ar", best)} من ${localDigits("ar", 100)}`;
+  return `Matches: ${count} · best ${best}/100`;
+}
+const MATCH_CHIP_TITLE: { en: string; ar: string } = { en: "Jump to matches", ar: "الانتقال إلى المطابقات" };
+/** Duplicate-title soft warning — bilingual, date pre-localized by the caller. */
+function dupTitleWarning(dateLabel: string, lang: Lang): string {
+  return lang === "ar"
+    ? `توجد فرصة بهذا العنوان بالفعل — أُنشئت في ${dateLabel}. تابع فقط إذا كان ذلك مقصودًا.`
+    : `An opportunity with this title already exists — created ${dateLabel}. Continue only if this is intentional.`;
+}
+const DUP_ACK_LABEL: { en: string; ar: string } = { en: "Continue anyway", ar: "المتابعة على أي حال" };
+/** Medium Gregorian date — the app's standard date treatment (ar-SA stays Gregorian). */
+function mediumDate(iso: string, lang: Lang): string {
+  return new Date(iso).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "medium" });
+}
 
 /* ---------- Local building blocks ---------- */
+
+/** Localized percent — Arabic-Indic digits with the Arabic percent sign (deal-room pattern). */
+function pct(lang: Lang, n: number): string {
+  return `${localDigits(lang, n)}${lang === "ar" ? "٪" : "%"}`;
+}
 
 /** updatedAt, newest first — the list's default order. */
 function byUpdatedDesc(a: Opportunity, b: Opportunity): number {
@@ -142,6 +167,8 @@ export function OpportunitiesView() {
   const [prefill, setPrefill] = React.useState<OpportunityDraft | null>(null);
   /** Monotonic token so a stale detail fetch can never paint the wrong sheet. */
   const detailReq = React.useRef(0);
+  /** Scroll target for the match-summary chip — jumps the sheet to MATCHES. */
+  const matchesRef = React.useRef<HTMLDivElement>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -586,6 +613,21 @@ export function OpportunitiesView() {
                     <span className="text-[12px] text-muted-foreground">{t("owner")}: {selected.owner.name}</span>
                   </div>
                 )}
+                {/* Match summary up top — MATCHES lives below the fold; this chip
+                    is the shortcut to it (keyboard-focusable native button). */}
+                {detail && detail.matches.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => matchesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                    title={MATCH_CHIP_TITLE[lang]}
+                    className="press inline-flex w-fit items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    <Sparkles className="size-3 shrink-0 text-primary" aria-hidden />
+                    <span className="tnum">
+                      {matchSummaryLabel(detail.matches.length, Math.max(...detail.matches.map((m) => m.score)), lang)}
+                    </span>
+                  </button>
+                )}
               </SheetHeader>
 
               {selected.budgetCents != null && selected.budgetCents > 0 && (
@@ -686,7 +728,7 @@ export function OpportunitiesView() {
                         <div className="mb-1 flex items-center gap-1.5 flex-wrap">
                           <OriginBadge origin={ev.origin} label={ev.origin === "AI_EXTRACTED" ? t("aiExtracted") : t("userProvided")} />
                           <StatusBadge status={ev.status} />
-                          {ev.confidence != null && <span className="tnum text-[11px] text-muted-foreground">{t("confidenceShort")} {ev.confidence}%</span>}
+                          {ev.confidence != null && <span className="tnum text-[11px] text-muted-foreground">{t("confidenceShort")} {pct(lang, ev.confidence)}</span>}
                         </div>
                         <p dir="auto" className="text-[12.5px] leading-relaxed text-foreground/90 line-clamp-3">{ev.content.slice(0, 200)}</p>
                       </div>
@@ -713,7 +755,7 @@ export function OpportunitiesView() {
               {/* Matches — accepted + suggested pairs this opportunity participates in.
                   The accepted-match dead-end ends here: a deal can be created in one tap. */}
               {detail && (
-                <div className="mt-5">
+                <div ref={matchesRef} className="mt-5 scroll-mt-2">
                   <Eyebrow className="mb-2">{t("matchesSection")}</Eyebrow>
                   {detail.matches.length === 0 ? (
                     <EmptyState compact icon={Sparkles} title={t("matchesEmptySheet")} />
@@ -764,6 +806,7 @@ export function OpportunitiesView() {
         onOpenChange={handleDialog}
         editing={editing}
         prefill={prefill}
+        existing={opps ?? []}
         onCreated={load}
         onUpdated={(o) => {
           setOpps((prev) => prev?.map((x) => (x.id === o.id ? { ...x, ...o } : x)) ?? null);
@@ -799,6 +842,7 @@ function OpportunityFormDialog({
   onOpenChange,
   editing,
   prefill,
+  existing,
   onCreated,
   onUpdated,
 }: {
@@ -808,6 +852,8 @@ function OpportunityFormDialog({
   editing: Opportunity | null;
   /** One-shot create prefill (Inbox AI-extracted draft). */
   prefill: OpportunityDraft | null;
+  /** Loaded opportunities — powers the duplicate-title soft warning. */
+  existing: Opportunity[];
   onCreated: () => void;
   onUpdated: (o: Opportunity) => void;
 }) {
@@ -821,12 +867,18 @@ function OpportunityFormDialog({
   /** Person name extracted from the capture (Inbox draft) — matched to an
    *  existing contact when possible, otherwise shown as an honest hint chip. */
   const [personHint, setPersonHint] = React.useState<string | null>(null);
+  /** Duplicate-title watch: the existing record matching the typed title
+   *  (case-insensitive) + whether the user acknowledged the soft warning. */
+  const [dupMatch, setDupMatch] = React.useState<Opportunity | null>(null);
+  const [dupAck, setDupAck] = React.useState(false);
 
   // Every open starts from a known state: edit prefill, draft prefill, or blank.
   React.useEffect(() => {
     if (!open) return;
     setTitleError(false);
     setPersonHint(null);
+    setDupMatch(null);
+    setDupAck(false);
     const extractedName = prefill?.personName?.trim() || "";
     if (editing) {
       setForm({
@@ -873,6 +925,25 @@ function OpportunityFormDialog({
 
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
+  /** Exact case-insensitive title twin among the loaded opportunities
+   *  (the record being edited never counts as its own duplicate). */
+  const findDuplicate = React.useCallback(
+    (title: string): Opportunity | null => {
+      const needle = title.trim().toLowerCase();
+      if (!needle) return null;
+      return existing.find((o) => o.id !== editing?.id && o.title.trim().toLowerCase() === needle) ?? null;
+    },
+    [existing, editing]
+  );
+
+  // Duplicate-title watch — debounced while typing so the warning appears
+  // before the user can hit Create. A soft signal, never field validation.
+  React.useEffect(() => {
+    if (!open) return;
+    const id = setTimeout(() => setDupMatch(findDuplicate(form.title)), 300);
+    return () => clearTimeout(id);
+  }, [form.title, open, findDuplicate]);
+
   // A record created elsewhere may carry a currency outside the standard set — keep it selectable.
   const currencyOptions = (CURRENCIES as readonly string[]).includes(form.currency)
     ? [...CURRENCIES]
@@ -883,6 +954,12 @@ function OpportunityFormDialog({
       setTitleError(true); // inline hint only — one feedback channel, no duplicate toast
       return;
     }
+    // Duplicate-title soft gate: re-check synchronously (typing can outrun the
+    // debounce) and require the acknowledgment — creating a duplicate stays
+    // possible once the amber warning is acknowledged. Not a validation error.
+    const dup = findDuplicate(form.title);
+    setDupMatch(dup);
+    if (dup && !dupAck) return;
     setSaving(true);
     try {
       const payload = { ...form, budget: form.budget || null, contactId: form.contactId || null };
@@ -920,12 +997,30 @@ function OpportunityFormDialog({
               <Label className="text-[12.5px]">{t("name")} *</Label>
               <Input
                 value={form.title}
-                onChange={(e) => { setTitleError(false); set("title")(e.target.value); }}
+                onChange={(e) => { setTitleError(false); setDupAck(false); set("title")(e.target.value); }}
                 className={`h-9 text-[13px] ${fieldGlow}`}
                 aria-invalid={titleError || undefined}
                 placeholder={t("oppTitlePlaceholder")}
               />
               {titleError && <p className="text-[11.5px] text-destructive">{t("titleRequired")}</p>}
+              {/* Duplicate-title soft warning — informational amber, acknowledgment
+                  via checkbox; never blocks creating an intentional duplicate. */}
+              {dupMatch && (
+                <div role="alert" className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2">
+                  <p className="flex items-start gap-1.5 text-[11.5px] leading-relaxed text-amber-700 dark:text-amber-400">
+                    <AlertTriangle className="size-3.5 shrink-0 translate-y-px" aria-hidden />
+                    <span>{dupTitleWarning(mediumDate(dupMatch.createdAt, lang), lang)}</span>
+                  </p>
+                  <label className="mt-1.5 flex cursor-pointer items-center gap-2 text-[11.5px] font-medium text-amber-800 dark:text-amber-300">
+                    <Checkbox
+                      checked={dupAck}
+                      onCheckedChange={(v) => setDupAck(v === true)}
+                      className="border-amber-600/40 data-checked:border-primary data-checked:bg-primary"
+                    />
+                    {DUP_ACK_LABEL[lang]}
+                  </label>
+                </div>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">

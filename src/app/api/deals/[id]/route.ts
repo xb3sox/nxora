@@ -27,15 +27,16 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     const { id } = await ctx.params
     const deal = await visibleDeal(id, user.id)
 
-    // Commission math — integer only.
+    // Commission math — integer only. PAYOUT entries are money actually paid
+    // OUT to partners (distinct from PAYMENT = collected from the counterparty).
     const earnedPool = deal.ledger.filter(e => e.type === 'EARNED').reduce((s, e) => s + e.amountCents, 0)
     const collected = deal.ledger.filter(e => e.type === 'PAYMENT').reduce((s, e) => s + e.amountCents, 0)
     const adjustments = deal.ledger.filter(e => e.type === 'ADJUSTMENT').reduce((s, e) => s + e.amountCents, 0)
+    const paidOut = deal.ledger.filter(e => e.type === 'PAYOUT').reduce((s, e) => s + e.amountCents, 0)
     const perUser = deal.agreements.map(a => {
       const basis = a.basis === 'earned' ? earnedPool : collected + adjustments
       return { ...a, entitledCents: percentOf(basis, a.percent) }
     })
-    const paid = deal.ledger.filter(e => e.type === 'PAYMENT').reduce((s, e) => s + e.amountCents, 0)
     const settledCents = perUser.reduce((s, u) => s + u.entitledCents, 0)
 
     return NextResponse.json({
@@ -44,7 +45,10 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
         earnedPoolCents: earnedPool,
         collectedCents: collected,
         adjustmentsCents: adjustments,
-        outstandingCents: Math.max(earnedPool - paid, 0),
+        paidOutCents: paidOut,
+        // Exact outstanding payout (may be negative on over-payment; clients
+        // floor for display). "Settled" = earned > 0 && paidOut >= earned.
+        outstandingCents: earnedPool - paidOut,
         perUser,
         settledCents,
       },

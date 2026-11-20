@@ -56,7 +56,7 @@ Renames (2026-11-18 IA pass): Connections→**Channels**, Action Center→**Foll
 3. **Opportunities** — categories BUYER | SELLER | INVESTOR | PARTNERSHIP | INTERMEDIARY | OTHER; structured requirements/offer; budget in integer minor units; status/priority; PRIVATE/SHARED; owner status transitions, edit, sort, legend filters.
 4. **People** — contacts, companies, relationships (kind, strength 1–5, owner-only notes), introductions ("who can introduce me"), BFS path-finding (depth ≤ 2) that never leaks hidden contacts.
 5. **Channels** — WhatsApp (QR + phone-pairing) and Telegram (bot token) linking with honest liveness states, watched chats/groups (ALL/MENTIONS/SUMMARY modes), health tiles; connector mini-service on :3031.
-6. **Deals** — participants (LEAD/INTRODUCER/CONTRIBUTOR), commission agreements (integer percent, collected/earned basis), append-only ledger (EXPECTED/AGREEMENT/EARNED/PAYMENT/ADJUSTMENT/NOTE), live "Unassigned %" in the split dialog, settlement statements.
+6. **Deals** — participants (LEAD/INTRODUCER/CONTRIBUTOR), commission agreements (integer percent, collected/earned basis), append-only ledger (EXPECTED/AGREEMENT/EARNED/PAYMENT/PAYOUT/ADJUSTMENT/NOTE), live "Unassigned %" in the split dialog, settlement statements.
 7. **Follow-ups** — tasks with due dates, priority, related entities; assignee-only completion; full CRUD.
 8. **Nexora AI** — permission-aware, streaming, markdown-rendering; error turns styled destructive with Retry and excluded from model context; never autonomously approves financial actions.
 9. **Settings** — session/sign-out, language, theme, ingestion token (reveal/copy/rotate), audit trail with humanized bilingual action labels.

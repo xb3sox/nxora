@@ -91,7 +91,7 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 | GET `/api/deals/[id]` | owner/participant else 404; returns deal + `commission` (earnedPool/collected/adjustments/outstanding/perUser entitlements via `percentOf`, settled) — integer math from ledger sums |
 | PATCH `/api/deals/[id]` | **owner-only**; `{ title?, counterparty?, status? (ACTIVE\|WON\|SETTLED\|LOST) }`; never mutates ledger; audits `deal.update` |
 | DELETE `/api/deals/[id]` | owner-only; **409** when ledger has > 1 entry; audits `deal.delete` |
-| POST `/api/deals/[id]/ledger` | owner or participant; `{ type: EXPECTED\|EARNED\|PAYMENT\|ADJUSTMENT\|NOTE, amount?, currency?, note? }` — **append-only**; EARNED requires an existing agreement (409); audits `ledger.append` |
+| POST `/api/deals/[id]/ledger` | owner or participant; `{ type: EXPECTED\|EARNED\|PAYMENT\|PAYOUT\|ADJUSTMENT\|NOTE, amount?, currency?, note? }` — **append-only**; EARNED requires an existing agreement (409); PAYOUT records money disbursed to partners (distinct from PAYMENT collection); audits `ledger.append` |
 | PUT `/api/deals/[id]/ledger` | **owner-only**; `{ splits: [{ userId, percent, basis? }] }` (total ≤ 100); upserts CommissionAgreements; appends an AGREEMENT row; audits `agreement.set` |
 
 ## Evidence

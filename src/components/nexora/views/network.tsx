@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT } from "@/lib/i18n";
+import { makeT, localDigits } from "@/lib/i18n";
 import { api, type Person, type CompanyRow, type IntroRow } from "@/lib/api-client";
 import { Stagger, StaggerItem } from "../motion-primitives";
 import {
@@ -27,8 +27,10 @@ import {
   ArrowRight,
   Building2,
   ChevronRight,
+  ListPlus,
   MapPin,
   Network as NetworkIcon,
+  Pencil,
   Plus,
   Search,
   Trash2,
@@ -83,7 +85,29 @@ const TAGS_PLACEHOLDER: { en: string; ar: string } = { en: "logistics, key-accou
 /** Quiet legend for the 1–5 relationship-strength dots (1 = new · 5 = trusted). */
 const STRENGTH_LEGEND: { en: string; ar: string } = {
   en: "Strength 1–5: 1 = new acquaintance · 5 = trusted",
-  ar: "القوة 1–5: 1 = معرفة جديدة · 5 = علاقة موثوقة",
+  ar: "القوة ١–٥: ١ = معرفة جديدة · ٥ = علاقة موثوقة",
+};
+
+/* ---------- Edit + follow-up strings (view-local, bilingual) ---------- */
+const EDIT_ACTION: { en: string; ar: string } = { en: "Edit", ar: "تعديل" };
+const EDIT_CONTACT_TITLE: { en: string; ar: string } = { en: "Edit contact", ar: "تعديل جهة الاتصال" };
+const CONTACT_UPDATED: { en: string; ar: string } = { en: "Contact updated", ar: "تم تحديث جهة الاتصال" };
+const CREATE_FOLLOWUP: { en: string; ar: string } = { en: "Create follow-up", ar: "إنشاء متابعة" };
+const FOLLOWUP_CREATED: { en: string; ar: string } = { en: "Follow-up created", ar: "تم إنشاء المتابعة" };
+
+/** Dead-end guidance for another partner's contact with no visible path —
+ *  keeps the "who can introduce us" promise actionable instead of a wall. */
+function noPathHint(lang: "en" | "ar", ownerFirst: string, contactFirst: string): string {
+  return lang === "ar"
+    ? `لا يوجد مسار مسجّل بعد. اسأل ${ownerFirst} — فقد يعرف كيفية التواصل مع ${contactFirst}.`
+    : `No recorded path yet. Ask ${ownerFirst} — they may know how to reach ${contactFirst}.`;
+}
+
+/** Follow-up task title — bilingual-appropriate, stored as one string. */
+function followUpTitle(lang: "en" | "ar", ownerName: string, contactName: string): string {
+  return lang === "ar"
+    ? `اطلب من ${ownerName} تعريفك بـ${contactName}`
+    : `Ask ${ownerName} to introduce ${contactName}`;
 };
 
 interface ContactDetail {
@@ -138,9 +162,11 @@ export function NetworkView() {
   const [detail, setDetail] = React.useState<ContactDetail | null>(null);
   const [detailLoading, setDetailLoading] = React.useState(false);
   const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [editOpen, setEditOpen] = React.useState(false);
   const [requesting, setRequesting] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+  const [followUpBusy, setFollowUpBusy] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -174,9 +200,12 @@ export function NetworkView() {
     setDetailLoading(true);
     try {
       const [d, paths] = await Promise.all([
-        api<ContactDetail>(`/api/contacts/${p.id}`),
+        api<ContactDetail & { contact: Person }>(`/api/contacts/${p.id}`),
         api<{ paths: PathResult[] }>(`/api/relationships/paths?targetContactId=${p.id}`),
       ]);
+      // The detail payload carries the fresh row (incl. company/owner) — merge
+      // it over the list entry so the sheet never shows stale fields.
+      setSelected({ ...p, ...d.contact });
       setDetail({ ...d, paths: paths.paths });
     } catch {
       setDetail({ relationships: [], paths: [] });
@@ -227,6 +256,32 @@ export function NetworkView() {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
       setDeleting(false);
+    }
+  };
+
+  /** Owner-only edit landed — re-open the sheet from the server row, refresh the list. */
+  const handleEdited = (updated: Person) => {
+    void openDetail(updated);
+    load();
+  };
+
+  /** Dead-end rescue: ask the owning partner for an intro, tracked as a follow-up
+   *  task linked to the contact (Task.relatedType CONTACT — schema-supported). */
+  const createFollowUp = async (p: Person) => {
+    if (!p.owner) return;
+    setFollowUpBusy(true);
+    try {
+      const title = followUpTitle(lang, p.owner.name, p.name);
+      await api("/api/tasks", {
+        method: "POST",
+        json: { title, priority: "MEDIUM", relatedType: "CONTACT", relatedId: p.id },
+      });
+      toast({ title: FOLLOWUP_CREATED[lang], description: title });
+      window.dispatchEvent(new Event("nexora:refresh"));
+    } catch (e) {
+      toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setFollowUpBusy(false);
     }
   };
 
@@ -331,7 +386,7 @@ export function NetworkView() {
                         <div className="flex items-baseline gap-2">
                           <p dir="auto" className="truncate text-sm font-medium tracking-tight">{c.name}</p>
                           {!mine && c.owner && (
-                            <span dir="auto" className="truncate text-[10.5px] text-muted-foreground">{" · "}{c.owner.name}</span>
+                            <span dir="auto" className="truncate text-[11px] text-muted-foreground">{" · "}{c.owner.name}</span>
                           )}
                         </div>
                         <p dir="auto" className="mt-0.5 truncate text-[12px] text-muted-foreground">{c.title ?? "—"}</p>
@@ -343,7 +398,7 @@ export function NetworkView() {
                             </span>
                           )}
                           {c.city && (
-                            <span className="inline-flex items-center gap-1 text-[10.5px] text-muted-foreground">
+                            <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                               <MapPin className="size-2.5" aria-hidden /> {c.city}
                             </span>
                           )}
@@ -382,7 +437,7 @@ export function NetworkView() {
                         <span dir="auto" className="font-medium">{it.target?.name}</span> <span className="text-muted-foreground">{t("viaLabel")}</span>{" "}
                         <span dir="auto" className="font-medium">{it.via?.name}</span>
                       </p>
-                      <span className="tnum hidden shrink-0 text-[10.5px] text-muted-foreground sm:block">
+                      <span className="tnum hidden shrink-0 text-[11px] text-muted-foreground sm:block">
                         {relativeTime(it.createdAt, lang)}
                       </span>
                       <StatusBadge status={it.status} className="shrink-0" />
@@ -418,7 +473,7 @@ export function NetworkView() {
                     <p dir="auto" className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
                       {co.contacts.slice(0, 2).map((c) => c.name).join(" · ")}
                       {co.contacts.length > 2 && (
-                        <span className="tnum">{" · "}+{co.contacts.length - 2} {t("moreContacts")}</span>
+                        <span className="tnum">{" · "}+{localDigits(lang, co.contacts.length - 2)} {t("moreContacts")}</span>
                       )}
                     </p>
                   </div>
@@ -427,7 +482,7 @@ export function NetworkView() {
                   <div className="hairline" />
                   <div className="mt-2.5 flex items-center gap-1.5">
                     <span className="tnum text-[11.5px] font-medium text-foreground/80">
-                      {co.contacts.length} {CONTACTS_COUNT[lang]}
+                      {localDigits(lang, co.contacts.length)} {CONTACTS_COUNT[lang]}
                     </span>
                     <span className="ms-auto flex items-center gap-1.5">
                       <VisibilityBadge visibility={co.visibility} label={t(co.visibility === "PRIVATE" ? "private" : "shared")} />
@@ -447,7 +502,7 @@ export function NetworkView() {
       )}
 
       {/* Contact detail */}
-      <Sheet open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
+      <Sheet open={!!selected} onOpenChange={(open) => { if (!open) { setEditOpen(false); setSelected(null); } }}>
         <SheetContent className="w-full overflow-y-auto p-0 nexora-scroll sm:max-w-lg" side={lang === "ar" ? "left" : "right"}>
           {selected && (
             <div className="p-5">
@@ -459,14 +514,24 @@ export function NetworkView() {
                     <p className="mt-0.5 text-[12.5px] text-muted-foreground">{selected.title ?? "—"}{selected.company ? ` · ${selected.company.name}` : ""}</p>
                   </div>
                   {selected.ownerId === user?.id && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="press h-8 shrink-0 gap-1.5 border-destructive/25 px-2.5 text-[12px] text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      onClick={() => setDeleteOpen(true)}
-                    >
-                      <Trash2 className="size-3" aria-hidden /> {t("deleteTitle")}
-                    </Button>
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="press h-8 shrink-0 gap-1.5 px-2.5 text-[12px]"
+                        onClick={() => setEditOpen(true)}
+                      >
+                        <Pencil className="size-3" aria-hidden /> {EDIT_ACTION[lang]}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="press h-8 shrink-0 gap-1.5 border-destructive/25 px-2.5 text-[12px] text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => setDeleteOpen(true)}
+                      >
+                        <Trash2 className="size-3" aria-hidden /> {t("deleteTitle")}
+                      </Button>
+                    </span>
                   )}
                 </div>
               </SheetHeader>
@@ -525,7 +590,7 @@ export function NetworkView() {
                             <p dir="auto" className="truncate text-[12.5px] font-medium">{other.name}</p>
                             <p className="text-[11px] text-muted-foreground">{RELATIONSHIP_KINDS[r.kind]?.[lang] ?? r.kind}</p>
                           </div>
-                          <div className="flex gap-0.5" aria-label={`${t("strengthLabel")} ${r.strength}/5`}>
+                          <div className="flex gap-0.5" aria-label={`${t("strengthLabel")} ${localDigits(lang, r.strength)}/${localDigits(lang, 5)}`}>
                             {Array.from({ length: 5 }).map((_, i) => (
                               <span
                                 key={i}
@@ -547,7 +612,30 @@ export function NetworkView() {
                     })}
                   </div>
                 ) : (
-                  <EmptyState compact title={t("noRelationships")} />
+                  /* Dead-end rescue — only for another partner's contact with no visible path. */
+                  <EmptyState
+                    compact
+                    icon={UsersIcon}
+                    title={t("noRelationships")}
+                    sub={
+                      selected.ownerId !== user?.id && selected.owner && detail && detail.paths.length === 0
+                        ? noPathHint(lang, selected.owner.name.split(" ")[0], selected.name.split(" ")[0])
+                        : undefined
+                    }
+                    action={
+                      selected.ownerId !== user?.id && selected.owner && detail && detail.paths.length === 0 ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="press h-8 gap-1.5 text-[12px]"
+                          disabled={followUpBusy}
+                          onClick={() => void createFollowUp(selected)}
+                        >
+                          {followUpBusy ? <InlineSpinner className="h-3.5 w-3.5" /> : <ListPlus className="h-3.5 w-3.5" aria-hidden />} {CREATE_FOLLOWUP[lang]}
+                        </Button>
+                      ) : undefined
+                    }
+                  />
                 )}
               </div>
 
@@ -592,7 +680,13 @@ export function NetworkView() {
         </SheetContent>
       </Sheet>
 
-      <NewContactDialog open={dialogOpen} onOpenChange={setDialogOpen} onCreated={load} />
+      {/* Create — the create/edit form is one component (single field source). */}
+      <ContactFormDialog open={dialogOpen} onOpenChange={setDialogOpen} onSaved={() => load()} />
+
+      {/* Edit — same form, prefilled from the open contact (owner-only entry point). */}
+      {selected && (
+        <ContactFormDialog contact={selected} open={editOpen} onOpenChange={setEditOpen} onSaved={handleEdited} />
+      )}
 
       {/* Delete confirm — destructive, explicit consequences, server messages surfaced. */}
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
@@ -617,21 +711,53 @@ export function NetworkView() {
   );
 }
 
-function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (v: boolean) => void; onCreated: () => void }) {
+const EMPTY_CONTACT_FORM = { name: "", title: "", email: "", phone: "", city: "", companyId: "", notes: "", tags: "", visibility: "PRIVATE" };
+
+/** Create/edit contact form — one implementation, one field set. Pass `contact`
+ *  to edit (PATCH /api/contacts/[id], owner-only server-side); omit it to create. */
+function ContactFormDialog({
+  contact,
+  open,
+  onOpenChange,
+  onSaved,
+}: {
+  /** Present → edit mode (prefilled from this row). */
+  contact?: Person;
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  /** Receives the saved row (create → list reload; edit → sheet refresh). */
+  onSaved: (contact: Person) => void;
+}) {
   const { lang } = useNexora();
   const t = makeT(lang);
   const { toast } = useToast();
+  const editing = !!contact;
   const [saving, setSaving] = React.useState(false);
   const [nameError, setNameError] = React.useState(false);
-  const [form, setForm] = React.useState({ name: "", title: "", email: "", phone: "", city: "", companyId: "", notes: "", tags: "", visibility: "PRIVATE" });
+  const [form, setForm] = React.useState(EMPTY_CONTACT_FORM);
   const [companies, setCompanies] = React.useState<CompanyRow[]>([]);
 
   React.useEffect(() => {
-    if (open) {
-      setNameError(false);
-      api<{ companies: CompanyRow[] }>("/api/companies").then((d) => setCompanies(d.companies)).catch(() => {});
-    }
-  }, [open]);
+    if (!open) return;
+    setNameError(false);
+    // Edit mode prefills every create-form field from the current row.
+    setForm(
+      contact
+        ? {
+            name: contact.name,
+            title: contact.title ?? "",
+            email: contact.email ?? "",
+            phone: contact.phone ?? "",
+            city: contact.city ?? "",
+            companyId: contact.companyId ?? "",
+            notes: contact.notes ?? "",
+            tags: parseTags(contact.tags).join(", "),
+            visibility: contact.visibility,
+          }
+        : { ...EMPTY_CONTACT_FORM }
+    );
+    api<{ companies: CompanyRow[] }>("/api/companies").then((d) => setCompanies(d.companies)).catch(() => {});
+  }, [open, contact]);
 
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -645,15 +771,14 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
       return;
     }
     setSaving(true);
+    const payload = { ...form, tags: form.tags ? form.tags.split(",").map((s) => s.trim()).filter(Boolean) : [] };
     try {
-      await api("/api/contacts", {
-        method: "POST",
-        json: { ...form, tags: form.tags ? form.tags.split(",").map((s) => s.trim()).filter(Boolean) : [] },
-      });
-      toast({ title: t("newContact"), description: form.name });
+      const d = await (editing && contact
+        ? api<{ contact: Person }>(`/api/contacts/${contact.id}`, { method: "PATCH", json: payload })
+        : api<{ contact: Person }>("/api/contacts", { method: "POST", json: payload }));
+      toast({ title: editing ? CONTACT_UPDATED[lang] : t("newContact"), description: form.name });
       onOpenChange(false);
-      setForm({ name: "", title: "", email: "", phone: "", city: "", companyId: "", notes: "", tags: "", visibility: "PRIVATE" });
-      onCreated();
+      onSaved(d.contact);
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
@@ -667,7 +792,7 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto nexora-scroll sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-[15px] tracking-tight">{t("addContact")}</DialogTitle>
+          <DialogTitle className="text-[15px] tracking-tight">{editing ? EDIT_CONTACT_TITLE[lang] : t("addContact")}</DialogTitle>
           <DialogDescription className="text-[12.5px]">{t("nameOnlyHint")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-5">
@@ -752,7 +877,7 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="ghost" size="sm" className="press" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
             <Button size="sm" className="press gap-1.5" onClick={submit} disabled={saving}>
-              {saving ? <><InlineSpinner className="h-3.5 w-3.5" /> {t("loading")}</> : t("create")}
+              {saving ? <><InlineSpinner className="h-3.5 w-3.5" /> {t("loading")}</> : editing ? t("save") : t("create")}
             </Button>
           </div>
         </div>

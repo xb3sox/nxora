@@ -217,7 +217,7 @@ export interface ScopedMatchRow {
 export interface LedgerRow {
   id: string
   dealId: string
-  type: "EXPECTED" | "EARNED" | "PAYMENT" | "ADJUSTMENT" | "NOTE" | "AGREEMENT"
+  type: "EXPECTED" | "EARNED" | "PAYMENT" | "PAYOUT" | "ADJUSTMENT" | "NOTE" | "AGREEMENT"
   amountCents: number
   currency: string
   note?: string | null

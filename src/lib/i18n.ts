@@ -159,8 +159,8 @@ const dict = {
 
   // AI
   aiDisclaimer: {
-    en: "Nexora AI distinguishes facts from assumptions and cites your data. It never approves deals or financial commitments.",
-    ar: "نيكسورا الذكي يميز الحقائق عن الافتراضات ويستشهد ببياناتك. لا يوافق على الصفقات أو الالتزامات المالية أبدًا.",
+    en: "Nexora AI distinguishes facts from assumptions and is grounded in your workspace data. It never approves deals or financial commitments.",
+    ar: "نيكسورا الذكي يميز الحقائق عن الافتراضات ومستند إلى بيانات مساحتك. لا يوافق على الصفقات أو الالتزامات المالية أبدًا.",
   },
 
   // Settings
@@ -200,12 +200,13 @@ const dict = {
   amount: { en: "Amount", ar: "المبلغ" },
   note: { en: "Note", ar: "ملاحظة" },
   ledgerNotePlaceholder: { en: "Second client payment received", ar: "استلام الدفعة الثانية من العميل" },
-  splitNote: { en: "Percentages of collected commissions. Total must not exceed 100%.", ar: "نِسب من العمولات المُحصَّلة. يجب ألا يتجاوز الإجمالي 100%." },
+  splitNote: { en: "Percentages of collected commissions. Total must not exceed 100%.", ar: "نِسب من العمولات المُحصَّلة. يجب ألا يتجاوز الإجمالي ١٠٠٪." },
   total: { en: "Total", ar: "الإجمالي" },
   splitSaved: { en: "Split saved", ar: "تم حفظ تقسيم العمولة" },
   entryRecorded: { en: "recorded — immutable", ar: "تم تسجيله — غير قابل للتغيير" },
   send: { en: "Send", ar: "إرسال" },
-  aiFootnote: { en: "Permission-aware · cites your data · requires human approval for consequential actions", ar: "يراعي الصلاحيات · يستشهد ببياناتك · يتطلب موافقة بشرية للإجراءات الجوهرية" },
+  aiFootnote: { en: "Permission-aware · grounded in your workspace data · requires human approval for consequential actions", ar: "يراعي الصلاحيات · مستند إلى بيانات مساحتك · يتطلب موافقة بشرية للإجراءات الجوهرية" },
+  captureSaved: { en: "Capture saved and processed.", ar: "تم حفظ الالتقاط ومعالجته." },
   suggestIntro: { en: "Who in my network can introduce me to Tamkeen Metals?", ar: "من في شبكتي يمكنه تعريفي بشركة تمكين للمعادن؟" },
   suggestPriority: { en: "Summarize my open opportunities by priority", ar: "لخِّص فرصي المفتوحة حسب الأولوية" },
   suggestCommissions: { en: "What deals have outstanding commissions?", ar: "ما الصفقات التي لديها عمولات متبقية؟" },
@@ -216,7 +217,6 @@ const dict = {
 
   // Task 2-a additions — automatic pipeline & integrations
   autoPipeline: { en: "Automatic pipeline", ar: "الخط الآلي" },
-  autoPipelineSub: { en: "Everything you capture is extracted, linked and organized automatically — no manual steps.", ar: "كل ما تلتقطه يُستخرج ويُربط ويُنظَّم تلقائيًا — بلا خطوات يدوية." },
   processing: { en: "Processing", ar: "قيد المعالجة" },
   rerunExtraction: { en: "Re-run extraction", ar: "إعادة الاستخراج" },
   integrations: { en: "Integrations", ar: "التكاملات" },
@@ -248,8 +248,8 @@ const dict = {
   captureIngested: { en: "Ingested — AI processing started", ar: "تم الالتقاط — بدأت المعالجة الآلية" },
   captureDeduped: { en: "Already captured — duplicate ignored", ar: "مُلتقط مسبقًا — تم تجاهل التكرار" },
   uploadFailed: { en: "Upload failed", ar: "فشل الرفع" },
-  audioTooLarge: { en: "Audio too large (max 20 MB)", ar: "الصوت كبير جدًا (الحد 20 م.ب)" },
-  fileTooLarge: { en: "File too large (max 15 MB)", ar: "الملف كبير جدًا (الحد 15 م.ب)" },
+  audioTooLarge: { en: "Audio too large (max 20 MB)", ar: "الصوت كبير جدًا (الحد ٢٠ م.ب)" },
+  fileTooLarge: { en: "File too large (max 15 MB)", ar: "الملف كبير جدًا (الحد ١٥ م.ب)" },
   refresh: { en: "Refresh", ar: "تحديث" },
 
   // Task 3-b additions — connector channels (WhatsApp / Telegram linking)
@@ -378,6 +378,8 @@ const dict = {
   tasks: { en: "Tasks", ar: "المهام" },
   deals: { en: "Deals", ar: "الصفقات" },
   referenceOptional: { en: "Reference (optional)", ar: "مرجع (اختياري)" },
+  referencePlaceholder: { en: "Optional — auto-filled for WhatsApp and documents", ar: "اختياري — يُملأ تلقائيًا لواتساب والمستندات" },
+  captureDialogSub: { en: "Paste or type what you heard, read, or received — it lands in your inbox and extraction runs automatically.", ar: "الصق أو اكتب ما سمعته أو قرأته أو استلمته — يصل إلى صندوق الوارد وتعمل المعالجة الآلية تلقائيًا." },
 
   // Task T-i18n additions — Network
   networkSub: {
@@ -450,12 +452,10 @@ const dict = {
     en: "Next step: open either opportunity and create the deal from its Matches section.",
     ar: "الخطوة التالية: افتح إحدى الفرصتين وأنشئ الصفقة من قسم المطابقات فيها.",
   },
-  sourceOpportunity: { en: "Source opportunity", ar: "الفرصة المصدر" },
   linkOpportunity: { en: "Source opportunity (optional)", ar: "الفرصة المصدر (اختياري)" },
   selectOpportunityNone: { en: "No linked opportunity", ar: "بدون فرصة مرتبطة" },
   dealLinkedToast: { en: "Deal created and linked to the opportunity", ar: "أُنشئت الصفقة ورُبطت بالفرصة" },
   deleteTitle: { en: "Delete", ar: "حذف" },
-  deleteTaskTitle: { en: "Delete this follow-up?", ar: "حذف هذه المتابعة؟" },
   deleteTaskBody: { en: "The follow-up is removed permanently. This cannot be undone.", ar: "تُحذف المتابعة نهائيًا. لا يمكن التراجع عن هذا الإجراء." },
   deleteOpportunityTitle: { en: "Delete this opportunity?", ar: "حذف هذه الفرصة؟" },
   deleteOpportunityBody: {
@@ -485,8 +485,20 @@ const dict = {
 
 export type DictKey = keyof typeof dict;
 
-export function makeT(lang: Lang) {
-  return (key: DictKey): string => dict[key][lang];
+/** Stable per-language translator cache. `makeT` used to return a fresh
+ *  closure per call, which made any `useEffect` keyed on `t` re-fire on
+ *  every render (the TopBar notification effect became a ~22 req/s
+ *  fetch loop). With the cache, `makeT(lang)` returns the SAME function
+ *  reference for a given language, so `[t]` deps are stable. */
+const T_CACHE = new Map<Lang, (key: DictKey) => string>();
+
+export function makeT(lang: Lang): (key: DictKey) => string {
+  let fn = T_CACHE.get(lang);
+  if (!fn) {
+    fn = (key: DictKey): string => dict[key][lang];
+    T_CACHE.set(lang, fn);
+  }
+  return fn;
 }
 
 /** Arabic-Indic digits — the display-script counterpart of money.ts's ar-SA

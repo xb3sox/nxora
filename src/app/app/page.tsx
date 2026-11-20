@@ -14,6 +14,22 @@ export const metadata: Metadata = {
   },
 };
 
+/**
+ * Runs before React hydrates: Arabic visitors (persisted choice, or an Arabic
+ * browser on a true first visit) get the RTL frame (<html lang/dir>) set
+ * before first paint, so a hard load of /app never flashes LTR→RTL. Same
+ * pre-paint contract as src/app/page.tsx and lib/store.ts's detectInitialLang.
+ */
+const langBoot = `try{var l=localStorage.getItem("nexora-lang");if(l==="ar"||(!l&&(navigator.language||"").toLowerCase().indexOf("ar")===0)){document.documentElement.lang="ar";document.documentElement.dir="rtl";}}catch(e){}`;
+
 export default function AppPage() {
-  return <AppClient />;
+  return (
+    <>
+      <script
+        id="nexora-lang-boot"
+        dangerouslySetInnerHTML={{ __html: langBoot }}
+      />
+      <AppClient />
+    </>
+  );
 }

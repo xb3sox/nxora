@@ -59,6 +59,12 @@ export async function processInboxItem(itemId: string, userId: string): Promise<
       parsed = { summary: raw, confidence: 40 }
     }
 
+    // Re-check before persisting: the capture may have been deleted while the
+    // AI call was in flight (fire-and-forget + user DELETE race) — writing
+    // evidence for a dead subject is exactly how orphaned rows happen.
+    const stillExists = await db.inboxItem.findUnique({ where: { id: itemId }, select: { id: true } })
+    if (!stillExists) return
+
     const evidence = await db.evidence.create({
       data: {
         subjectType: 'INBOX',

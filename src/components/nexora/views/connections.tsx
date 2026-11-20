@@ -39,7 +39,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { EmptyState, ErrorState, InlineSpinner, LoadingCards, LoadingRows, PageContainer, Segmented, StatTile, StatusBadge, ViewHeader, eyebrowClass } from "../shared";
+import { ChannelTile, EmptyState, ErrorState, InlineSpinner, LoadingCards, LoadingRows, PageContainer, Segmented, StatTile, StatusBadge, ViewHeader, eyebrowClass } from "../shared";
 import {
   ArrowRight,
   Check,
@@ -55,6 +55,7 @@ import {
   Send,
   Smartphone,
   QrCode,
+  Trash2,
   Unlink,
 } from "lucide-react";
 
@@ -191,6 +192,53 @@ const VIEW_EYEBROW: Record<Lang, string> = {
   ar: "القنوات والموصلات",
 };
 
+/* ---------- view-local bilingual strings (channel states, Telegram help) ---------- */
+
+/** One-line trust note in the WhatsApp connect flow — factual per the connector
+ *  service docs: only chats explicitly marked as watched are bridged, and the
+ *  link can be severed at any time. Never promise more than the service does. */
+const WA_TRUST_LINE: Record<Lang, string> = {
+  en: "Nexora reads only the chats you mark as watched — you can disconnect at any time.",
+  ar: "يقرأ نيكسورا المحادثات التي تعلّمها كمرصودة فقط — ويمكنك إلغاء الربط في أي وقت.",
+};
+
+/** Muted identity line for a disconnected channel — kept for relink context. */
+const PREVIOUSLY_LINKED: Record<Lang, string> = {
+  en: "Previously linked as",
+  ar: "كان مرتبطًا بـ",
+};
+
+const REMOVE_CHANNEL: Record<Lang, string> = { en: "Remove channel", ar: "إزالة القناة" };
+const REMOVE_CONFIRM_TITLE: Record<Lang, string> = { en: "Remove this channel?", ar: "إزالة هذه القناة؟" };
+const REMOVE_CONFIRM_BODY: Record<Lang, string> = {
+  en: "The channel record and its watched-chats list are removed from Nexora. Messages already captured stay in your inbox. Linking again starts from scratch.",
+  ar: "يُحذف سجل القناة وقائمة محادثاتها المرصودة من نيكسورا. الرسائل الملتقطة سابقًا تبقى في صندوق الوارد، والربط لاحقًا يبدأ من جديد.",
+};
+const CHANNEL_REMOVED: Record<Lang, string> = { en: "Channel removed", ar: "تمت إزالة القناة" };
+
+/** Telegram bot-token shape from BotFather: 8–10 digits, colon, 35 token chars. */
+const TG_TOKEN_RE = /^\d{8,10}:[A-Za-z0-9_-]{35}$/;
+const TG_TOKEN_INVALID: Record<Lang, string> = {
+  en: "This doesn't look like a BotFather token — expected the form 123456789:AA… (8–10 digits, a colon, then 35 characters).",
+  ar: "هذا لا يشبه رمز BotFather — الصيغة المتوقعة 123456789:AA… (٨–١٠ أرقام ثم نقطتان ثم ٣٥ حرفًا).",
+};
+const TG_TOKEN_REJECTED: Record<Lang, string> = {
+  en: "Telegram rejected this token. Regenerate it with @BotFather (/token) and paste the new one.",
+  ar: "رفض تيليجرام هذا الرمز. أنشئ رمزًا جديدًا عبر @BotFather (الأمر /token) والصقه هنا.",
+};
+const TG_STEP4: Record<Lang, string> = {
+  en: "If the bot stops working later, send /token to @BotFather for a fresh token and paste it here.",
+  ar: "إذا توقف البوت لاحقًا، أرسل الأمر /token إلى @BotFather للحصول على رمز جديد والصقه هنا.",
+};
+
+/** Raw connector-service errors → friendly bilingual copy. The service speaks
+ *  grammY ("Call to 'getMe' failed! (401: Unauthorized)") — users should not
+ *  have to. Unknown strings pass through unchanged — never guess. */
+function friendlyTgError(message: string, lang: Lang): string {
+  if (/\(401:\s*Unauthorized\)/i.test(message)) return TG_TOKEN_REJECTED[lang];
+  return message;
+}
+
 /* ============================ WhatsApp link dialog ============================ */
 
 function WaLinkDialog({
@@ -207,6 +255,7 @@ function WaLinkDialog({
   onConnected: () => void;
 }) {
   const { toast } = useToast();
+  const { lang } = useNexora();
   const [status, setStatus] = React.useState<LinkStatus>("LINKING");
   const [qr, setQr] = React.useState<{ dataUrl: string; expiresAt: string | null } | null>(null);
   const [qrLoading, setQrLoading] = React.useState(true);
@@ -399,6 +448,9 @@ function WaLinkDialog({
               ]}
             />
 
+            {/* One-line trust note — what linking means, plainly. */}
+            <p className="text-center text-[11.5px] leading-relaxed text-muted-foreground">{WA_TRUST_LINE[lang]}</p>
+
             {(lastError || inlineError) && (
               <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/[0.05] px-3 py-2 text-[12px] text-destructive break-words">
                 {inlineError ?? lastError}
@@ -443,7 +495,7 @@ function WaLinkDialog({
                     aria-live="off"
                   >
                     <Clock className="h-3 w-3" aria-hidden />
-                    {t("qrExpiresIn")} {secondsLeft}
+                    {t("qrExpiresIn")} {localDigits(lang, secondsLeft)}
                     {t("secondsShort")}
                   </p>
                 )}
@@ -478,7 +530,13 @@ function WaLinkDialog({
 
                 {formattedCode && (
                   <div className="rounded-xl border border-emerald-600/30 bg-emerald-600/[0.06] px-4 py-3 text-center">
-                    <p className="text-[11.5px] uppercase tracking-wide text-emerald-700 dark:text-emerald-400 font-medium">
+                    {/* RTL rule: no uppercase/letter-spacing on Arabic — EN keeps the eyebrow recipe. */}
+                    <p
+                      className={cn(
+                        "text-[11.5px] text-emerald-700 dark:text-emerald-400",
+                        lang === "ar" ? "font-arabic font-semibold" : "font-medium uppercase tracking-wide"
+                      )}
+                    >
                       {t("pairingCodeLabel")}
                     </p>
                     <div className="mt-1.5 flex items-center justify-center gap-2">
@@ -534,12 +592,15 @@ function TgLinkDialog({
   onClose: () => void;
   onConnected: () => void;
 }) {
+  const { lang } = useNexora();
   const [token, setToken] = React.useState("");
   const [showToken, setShowToken] = React.useState(false);
   const [phase, setPhase] = React.useState<"input" | "watching" | "linked">("input");
   const [inlineError, setInlineError] = React.useState<string | null>(null);
   const [accountName, setAccountName] = React.useState<string | null>(null);
   const [watchId, setWatchId] = React.useState<string | null>(null);
+
+  const tokenOk = TG_TOKEN_RE.test(token.trim());
 
   const onConnectedRef = React.useRef(onConnected);
   React.useEffect(() => {
@@ -568,7 +629,7 @@ function TgLinkDialog({
     };
     const finishError = (message: string) => {
       stop();
-      setInlineError(message);
+      setInlineError(friendlyTgError(message, lang));
       setPhase("input");
     };
     const poll = async (connectionId: string) => {
@@ -603,9 +664,14 @@ function TgLinkDialog({
     }, 2000);
 
     return stop;
-  }, [open, watchId, phase, t]);
+  }, [open, watchId, phase, t, lang]);
 
   const submit = async () => {
+    // Friendly gate before the wire: the BotFather token has a known shape.
+    if (!tokenOk) {
+      setInlineError(TG_TOKEN_INVALID[lang]);
+      return;
+    }
     setInlineError(null);
     setPhase("watching");
     try {
@@ -615,12 +681,12 @@ function TgLinkDialog({
       });
       setWatchId(d.connection.id);
     } catch (e) {
-      setInlineError(e instanceof Error ? e.message : String(e));
+      setInlineError(friendlyTgError(e instanceof Error ? e.message : String(e), lang));
       setPhase("input");
     }
   };
 
-  const steps = [t("tgStep1"), t("tgStep2"), t("tgStep3")];
+  const steps = [t("tgStep1"), t("tgStep2"), t("tgStep3"), TG_STEP4[lang]];
 
   return (
     <Dialog open={open} onOpenChange={(v) => (!v ? onClose() : undefined)}>
@@ -677,10 +743,15 @@ function TgLinkDialog({
                     autoComplete="off"
                     placeholder={t("tgTokenPlaceholder")}
                     value={token}
-                    onChange={(e) => setToken(e.target.value)}
+                    onChange={(e) => {
+                      setToken(e.target.value);
+                      // The format hint clears the moment the shape is right.
+                      if (!tokenOk && TG_TOKEN_RE.test(e.target.value.trim())) setInlineError(null);
+                    }}
                     className="h-9 pe-10 font-mono text-[12px]"
+                    aria-invalid={(token.trim().length > 0 && !tokenOk) || undefined}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" && token.trim().length > 20 && phase !== "watching") void submit();
+                      if (e.key === "Enter" && tokenOk && phase !== "watching") void submit();
                     }}
                   />
                   <button
@@ -692,11 +763,17 @@ function TgLinkDialog({
                     {showToken ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
                   </button>
                 </div>
-                <Button className="gap-1.5 shrink-0" disabled={token.trim().length <= 20 || phase === "watching"} onClick={() => void submit()}>
+                <Button className="gap-1.5 shrink-0" disabled={!tokenOk || phase === "watching"} onClick={() => void submit()}>
                   {phase === "watching" ? <InlineSpinner className="h-4 w-4" /> : <Send className="h-4 w-4" aria-hidden />}
                   {t("linkBot")}
                 </Button>
               </div>
+              {/* Live format hint — why the button is disabled, in plain words. */}
+              {token.trim().length > 0 && !tokenOk && phase === "input" && (
+                <p role="alert" className="text-[11.5px] leading-relaxed text-destructive">
+                  {TG_TOKEN_INVALID[lang]}
+                </p>
+              )}
               {phase === "watching" && (
                 <p className="text-[11.5px] text-muted-foreground" aria-live="polite">
                   {t("statusLinking")}
@@ -921,6 +998,7 @@ export function ConnectionsView() {
   const [waDialogFor, setWaDialogFor] = React.useState<string | null>(null);
   const [tgDialogOpen, setTgDialogOpen] = React.useState(false);
   const [confirmFor, setConfirmFor] = React.useState<ConnRow | null>(null);
+  const [removeFor, setRemoveFor] = React.useState<ConnRow | null>(null);
   const [busy, setBusy] = React.useState(false);
 
   const load = React.useCallback(async () => {
@@ -939,7 +1017,7 @@ export function ConnectionsView() {
     void load();
   }, [load]);
 
-  const dialogBusy = waDialogFor !== null || tgDialogOpen || confirmFor !== null;
+  const dialogBusy = waDialogFor !== null || tgDialogOpen || confirmFor !== null || removeFor !== null;
   React.useEffect(() => {
     if (dialogBusy) return;
     const timer = setInterval(() => void load(), 20000);
@@ -985,11 +1063,32 @@ export function ConnectionsView() {
     }
   };
 
+  /** Remove a dead channel record (DISCONNECTED/ERROR) — the row and its
+   *  watched-chats list are deleted; captured inbox items are untouched. */
+  const removeChannel = async (conn: ConnRow) => {
+    setBusy(true);
+    try {
+      await api(`/api/connections/${conn.id}?remove=true`, { method: "DELETE" });
+      setRemoveFor(null);
+      await load();
+      toast({ title: CHANNEL_REMOVED[lang] });
+      window.dispatchEvent(new Event("nexora:refresh"));
+    } catch (e) {
+      toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const connections = data?.connections ?? [];
   const wa = connections.find((c) => c.provider === "WHATSAPP") ?? null;
   const tg = connections.find((c) => c.provider === "TELEGRAM_BOT") ?? null;
   const stats = data?.stats ?? null;
+  // "X connected" counts only genuinely live channels; the Channels value
+  // additionally ignores dead DISCONNECTED residue so the two numbers can't
+  // contradict each other ("Channels 1 / 0 connected" for a dead row).
   const connectedCount = connections.filter((c) => c.status === "CONNECTED").length;
+  const channelsValue = connections.filter((c) => c.status !== "DISCONNECTED").length;
 
   const offlineBanner = !online && !loading;
 
@@ -1021,7 +1120,7 @@ export function ConnectionsView() {
       <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile
           label={t("statChannels")}
-          value={stats ? stats.connections : "—"}
+          value={stats ? channelsValue : "—"}
           hint={stats ? `${localDigits(lang, connectedCount)} ${t("connectedShort")}` : undefined}
           icon={Send}
           tone="positive"
@@ -1060,13 +1159,11 @@ export function ConnectionsView() {
         <div className="hairline flex-1" aria-hidden />
       </div>
       <div className="grid gap-3 lg:grid-cols-2">
-        {/* WhatsApp — channel identity is icon-only; status lives in the StatusBadge */}
+        {/* WhatsApp — one channel identity system (ChannelTile); status lives in the StatusBadge */}
         <section className="rounded-xl border border-border bg-card" aria-label={t("whatsapp")}>
           <div className="p-4">
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground ring-1 ring-inset ring-border">
-                <MessageCircle className="h-5 w-5" aria-hidden />
-              </span>
+              <ChannelTile channel="WHATSAPP" size={40} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-[14px] font-semibold">{t("whatsapp")}</h4>
@@ -1076,7 +1173,19 @@ export function ConnectionsView() {
               </div>
             </div>
 
-            {wa && (
+            {wa && wa.status === "DISCONNECTED" ? (
+              /* Dead record — muted context only: no live "Linked as", no "Last sync — Never". */
+              (wa.phone || wa.accountName) && (
+                <div className="mt-3 overflow-hidden rounded-lg border border-border divide-y divide-border">
+                  <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
+                    <span className="shrink-0 text-muted-foreground">{PREVIOUSLY_LINKED[lang]}</span>
+                    <span dir="ltr" className="tnum min-w-0 truncate text-muted-foreground/80">
+                      {wa.phone ?? wa.accountName}
+                    </span>
+                  </div>
+                </div>
+              )
+            ) : wa && (
               <div className="mt-3 overflow-hidden rounded-lg border border-border divide-y divide-border">
                 {(wa.phone || wa.accountName) && (
                   <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
@@ -1126,7 +1235,8 @@ export function ConnectionsView() {
                   <QrCode className="h-3.5 w-3.5" aria-hidden /> {t("continueLabel")}
                 </Button>
               )}
-              {(wa?.status === "CONNECTED" || wa?.status === "LINKING" || wa?.status === "ERROR") && (
+              {/* Live/broken states: Disconnect stops the link but keeps the record for relink. */}
+              {(wa?.status === "CONNECTED" || wa?.status === "LINKING") && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -1137,17 +1247,27 @@ export function ConnectionsView() {
                   <Unlink className="h-3.5 w-3.5" aria-hidden /> {t("disconnect")}
                 </Button>
               )}
+              {/* Dead rows get a quiet destructive out — removes the record for good. */}
+              {(wa?.status === "DISCONNECTED" || wa?.status === "ERROR") && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="press h-8 gap-1.5 text-[12px] text-muted-foreground hover:text-destructive"
+                  disabled={busy}
+                  onClick={() => setRemoveFor(wa)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden /> {REMOVE_CHANNEL[lang]}
+                </Button>
+              )}
             </div>
           </div>
         </section>
 
-        {/* Telegram — channel identity is icon-only; status lives in the StatusBadge */}
+        {/* Telegram — one channel identity system (ChannelTile); status lives in the StatusBadge */}
         <section className="rounded-xl border border-border bg-card" aria-label={t("telegram")}>
           <div className="p-4">
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground ring-1 ring-inset ring-border">
-                <Send className="h-5 w-5" aria-hidden />
-              </span>
+              <ChannelTile channel="TELEGRAM" size={40} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-[14px] font-semibold">{t("telegram")}</h4>
@@ -1157,7 +1277,19 @@ export function ConnectionsView() {
               </div>
             </div>
 
-            {tg && (
+            {tg && tg.status === "DISCONNECTED" ? (
+              /* Dead record — muted context only: no live "Linked as", no "Last sync — Never". */
+              tg.accountName && (
+                <div className="mt-3 overflow-hidden rounded-lg border border-border divide-y divide-border">
+                  <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
+                    <span className="shrink-0 text-muted-foreground">{PREVIOUSLY_LINKED[lang]}</span>
+                    <span dir="ltr" className="min-w-0 truncate text-muted-foreground/80">
+                      {tg.accountName}
+                    </span>
+                  </div>
+                </div>
+              )
+            ) : tg && (
               <div className="mt-3 overflow-hidden rounded-lg border border-border divide-y divide-border">
                 {tg.accountName && (
                   <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
@@ -1174,7 +1306,7 @@ export function ConnectionsView() {
                 {tg.status === "ERROR" && tg.lastError && (
                   <div className="px-3 py-2">
                     <p role="alert" className="text-[11.5px] leading-relaxed text-destructive break-words">
-                      {tg.lastError}
+                      {friendlyTgError(tg.lastError, lang)}
                     </p>
                   </div>
                 )}
@@ -1201,7 +1333,8 @@ export function ConnectionsView() {
                   <Link2 className="h-3.5 w-3.5" aria-hidden /> {tg?.status === "ERROR" ? t("reconnect") : t("connect")}
                 </Button>
               )}
-              {(tg?.status === "CONNECTED" || tg?.status === "LINKING" || tg?.status === "ERROR") && (
+              {/* Live/broken states: Disconnect stops the link but keeps the record for relink. */}
+              {(tg?.status === "CONNECTED" || tg?.status === "LINKING") && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -1210,6 +1343,18 @@ export function ConnectionsView() {
                   onClick={() => setConfirmFor(tg)}
                 >
                   <Unlink className="h-3.5 w-3.5" aria-hidden /> {t("disconnect")}
+                </Button>
+              )}
+              {/* Dead rows get a quiet destructive out — removes the record for good. */}
+              {(tg?.status === "DISCONNECTED" || tg?.status === "ERROR") && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="press h-8 gap-1.5 text-[12px] text-muted-foreground hover:text-destructive"
+                  disabled={busy}
+                  onClick={() => setRemoveFor(tg)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden /> {REMOVE_CHANNEL[lang]}
                 </Button>
               )}
             </div>
@@ -1279,6 +1424,28 @@ export function ConnectionsView() {
               }}
             >
               {t("disconnect")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Remove channel confirmation — the record is deleted, spelled out bilingually. */}
+      <AlertDialog open={removeFor !== null} onOpenChange={(v) => (!v ? setRemoveFor(null) : undefined)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{REMOVE_CONFIRM_TITLE[lang]}</AlertDialogTitle>
+            <AlertDialogDescription>{REMOVE_CONFIRM_BODY[lang]}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-white hover:bg-destructive/90"
+              onClick={(e) => {
+                e.preventDefault();
+                if (removeFor) void removeChannel(removeFor);
+              }}
+            >
+              {busy ? <InlineSpinner className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" aria-hidden />} {REMOVE_CHANNEL[lang]}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

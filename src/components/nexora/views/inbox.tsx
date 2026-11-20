@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT, type Lang } from "@/lib/i18n";
+import { makeT, localDigits, type Lang } from "@/lib/i18n";
+import { categoryLabel } from "@/lib/matching-i18n";
 import { api, getSessionToken, type InboxRow, type EvidenceRow } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { Stagger, StaggerItem, Shimmer } from "../motion-primitives";
@@ -33,10 +34,21 @@ const MAX_DOC_BYTES = 15 * 1024 * 1024;
 const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
 
 const EMPTY_FILTER_TITLE: { en: string; ar: string } = { en: "Nothing under this filter", ar: "لا شيء تحت هذا التصنيف" };
-const EMPTY_FILTER_SUB = (total: number): { en: string; ar: string } => ({
-  en: `All ${total} ${total === 1 ? "capture is" : "captures are"} outside this filter.`,
-  ar: `جميع الالتقاطات (${total}) خارج هذا التصنيف.`,
-});
+/** Count of captures excluded by the active filter — Arabic-Indic digits in AR. */
+function emptyFilterSub(total: number, lang: Lang): string {
+  if (lang === "ar") return `جميع الالتقاطات (${localDigits("ar", total)}) خارج هذا التصنيف.`;
+  return `All ${total} ${total === 1 ? "capture is" : "captures are"} outside this filter.`;
+}
+/** Inbox subtitle — capture is automatic, confirming creation is human
+ *  (reconciled with the draft panel's "Nothing is created until you confirm"). */
+const INBOX_SUB: { en: string; ar: string } = {
+  en: "Captures are extracted and organized automatically — you confirm what becomes an opportunity.",
+  ar: "تُستخرج الالتقاطات وتُنظَّم تلقائيًا — وأنت من يؤكّد ما يتحوّل إلى فرصة.",
+};
+/** Localized percent — Arabic-Indic digits with the Arabic percent sign (deal-room pattern). */
+function pct(lang: Lang, n: number): string {
+  return `${localDigits(lang, n)}${lang === "ar" ? "٪" : "%"}`;
+}
 
 /* ---------- Structured extraction draft (shape produced by lib/extract.ts) ---------- */
 
@@ -262,7 +274,7 @@ export function InboxView() {
       <ViewHeader
         eyebrow={t("autoPipeline")}
         title={t("inbox")}
-        sub={t("autoPipelineSub")}
+        sub={INBOX_SUB[lang]}
       />
 
       {/* Toolbar — the standard row: status tabs at the inline start (the one
@@ -321,7 +333,7 @@ export function InboxView() {
           <EmptyState
             icon={InboxIcon}
             title={t("emptyTitle")}
-            sub={t("integrationsSub")}
+            sub={t("inboxZeroHint")}
             action={
               <div className="flex gap-2">
                 <Button size="sm" variant="outline" className="press" onClick={() => useNexora.getState().setCapture(true)}>{t("quickCapture")}</Button>
@@ -334,7 +346,7 @@ export function InboxView() {
           <EmptyState
             icon={Search}
             title={EMPTY_FILTER_TITLE[lang]}
-            sub={EMPTY_FILTER_SUB(items.length)[lang]}
+            sub={emptyFilterSub(items.length, lang)}
             action={
               <Button size="sm" variant="outline" className="press" onClick={() => setFilter("ALL")}>
                 {t("all")}
@@ -569,7 +581,7 @@ function DraftPanel({
         {/* The verification verdict, visible — no silent state changes. */}
         <StatusBadge status={evidence.status} className="shrink-0" />
         {evidence.confidence != null && (
-          <Badge variant="outline" className="tnum ms-auto text-[11px]">{t("confidenceShort")} {evidence.confidence}%</Badge>
+          <Badge variant="outline" className="tnum ms-auto text-[11px]">{t("confidenceShort")} {pct(lang, evidence.confidence)}</Badge>
         )}
       </div>
       <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">{t("inboxDraftSub")}</p>
@@ -600,7 +612,7 @@ function DraftPanel({
           <Eyebrow className="mb-2">{t("inboxDraftOpportunity")}</Eyebrow>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12.5px]">
             {o.title && <p dir="auto" className="col-span-2 font-medium">{o.title}</p>}
-            {o.category && <p><span className="text-muted-foreground">{t("category")}: </span>{o.category}</p>}
+            {o.category && <p><span className="text-muted-foreground">{t("category")}: </span>{categoryLabel(o.category, lang)}</p>}
             {o.budget != null && (
               <p className="tnum"><span className="text-muted-foreground">{t("budget")}: </span>{formatMoney(Math.round(o.budget * 100), o.currency ?? "SAR", lang === "ar" ? "ar" : "en")}</p>
             )}

@@ -53,6 +53,8 @@ Semantic CSS custom properties in `globals.css` for `:root`/`.dark`, wired to Ta
 ### Width system (single tier)
 `PageContainer` (`shared.tsx`): `mx-auto w-full max-w-[1440px] p-4 md:p-6` — used by **all 9 views** (DOM-measured: 0px variance at 1440, uniform cap at 1920). Documented inner reading columns: Settings body `max-w-3xl`; AI chat column `max-w-3xl`. There is intentionally **no** multi-tier width system.
 
+**Sanctioned density tiers** (deliberate, not drift): section cards `p-4`; row-tier cards inside dense sections `p-3.5` (command-center rows, inbox rows, network rows, AI sources); sheet bodies `p-5`; Settings integrations grid `gap-3`, channel cards `p-4`. **Side-sheet widths**: the base `ui/sheet.tsx` default is a PLAIN `sm:max-w-sm` so caller-passed `sm:max-w-lg` (standard record sheets) and `sm:max-w-xl` (Deal Room ledger sheet) win via tailwind-merge — never re-qualify the default with `data-[side=*]:` (variant classes would pin every sheet to 384px).
+
 ### Shared component standards
 - **ViewHeader** — every view's page header: eyebrow (lang-aware `Eyebrow` micro), title, sub, action slot. TopBar keeps only an sr-only heading.
 - **Segmented** — radiogroup semantics with RTL-aware arrow keys for binary/ternary filters; `max-w-full overflow-x-auto` safe.
@@ -61,12 +63,15 @@ Semantic CSS custom properties in `globals.css` for `:root`/`.dark`, wired to Ta
 - **Badges** — ONE chip tier at 11px (semantic outline badges + all hand-rolled chips; `Chip` for non-semantic tags). Status (OPEN/ACTIVE/NEW blue; MATCHED/WON/SETTLED/PROCESSED/DONE/VERIFIED/ACCEPTED teal; NEGOTIATION/SUGGESTED/REQUESTED/EXPECTED amber; LOST/DISPUTED/DECLINED destructive; ARCHIVED/UNVERIFIED/OUTDATED/NOTE/ADJUSTMENT muted; ledger types via the same dictionary), priority, visibility, origin. Self-translating via the store; audit verbs tone via shared `actionTone`. Only exemption: 9.5px inside circular/stacked elements (notification badge, avatar "+N" overflow). `kbd` keys are a distinct 10px pattern.
 - **ScoreRing** — color by score (≥70 teal / ≥45 amber (caution) / else muted), tabular numeral.
 
-### Current spec — five active standards (in implementation)
+### Current spec — eight active standards (in implementation)
 1. **Inner eyebrow tier**: one lang-aware recipe via shared `Eyebrow`/`eyebrowClass` — EN `text-[11px] font-medium uppercase tracking-[0.14em]`; AR `font-arabic text-[11.5px] font-semibold` (no case, no tracking). Includes `ViewHeader`, `SectionTitle.eyebrow`, `KV`, `FormSection` and every inline copy.
 2. **Arabic numeral rule**: in AR mode every user-facing digit renders Arabic-Indic via a shared `localDigits` helper (money formatting already does).
 3. **Money renders final values immediately** — no count-up animation on money (counts may animate). `Money` supports a `hero` variant (muted symbol ≥9px + amount at 1.5× the inherited size) used for all card/stat anchors; localization (ر.س/SAR + Arabic-Indic) is identical to the base variant.
-4. **KPI StatTile band**: `p-4`, `gap-3` standard.
+4. **KPI StatTile band**: `p-4`, `gap-3` standard. Clickable KPI tiles get the affordance wrapper (cursor-pointer + `hover:border-primary/40 hover:bg-accent/40`) — `StatTile` itself stays static.
 5. **Engine output is keys, not prose**: the matching engine (`matching.ts`) emits stable template keys + params (criteria, details, missing items, next actions); views localize at render time via `matching-i18n.ts` (`matchCriterionLabel` / `matchDetailText` / `matchActionText`) with category enums, currency codes (SAR→ر.س) and amounts localized per-param. Legacy persisted rows with pre-rendered English fall back to their stored strings until the next recompute.
+6. **Dates are symmetric**: `relativeTime` renders past ("2 hours ago") AND future ("in 2 days" / "tomorrow" / «خلال ٥ أيام») — due dates are future-dated. Past rounds down, future rounds up (countdown semantics); >30d renders a short Gregorian date. `DueChip` (shared) is the one due-date chip — no view-local copies.
+7. **Toasts can act**: `use-toast` passes Sonner `action: { label, onClick }` through — deep-link toasts (e.g. accepted match → "View" opens the opportunity) instead of prose instructions.
+8. **`makeT` is reference-stable** (per-language cache in `i18n.ts`): effects may key on `t` without re-firing per render. Never return a fresh closure from a hook-shaped factory used in dependency arrays.
 
 ### Icon conventions
 `RefreshCcw` = data refresh (sync, token re-provision); `RotateCcw` = action retry (ErrorState, regenerate). Link affordances use `Link2` (never `Link`) — matching `Unlink` for disconnects. Lucide only.
@@ -78,11 +83,11 @@ Every list implements the trio from `shared.tsx`: `LoadingRows` (skeletons), `Em
 Desktop: fixed sidebar `w-[232px]`, brand header + scrollable nav; content column with sticky topbar `h-14`. Mobile: horizontal pill nav under a border-b bar. Sticky footer `h-10` with brand caption + Arabic tagline (`dir="rtl"`) + safe-area padding — the v1.0 chip and tagline are deliberate (deployment identity). Sign-in: full-screen navy scene, mark, tagline pair, partner chooser + access code.
 
 ### RTL rules
-Logical properties only (`ms-/me-/ps-/pe-/start-/end-`, `text-start`); directional icons flip via `rtl:-scale-x-100` (semantic icons never flip); `dir="auto"` on mixed-direction content; Arabic dates Gregorian (`calendar: "gregory"`). **Arabic typography rule: NEVER `uppercase`, `tracking-*` or `font-mono` on Arabic** (letter-spacing breaks ligatures; Arabic has no case) — eyebrows/KV labels/nav group labels switch to clean Arabic semibold via the shared `Eyebrow` recipe (implemented, not aspirational).
+Logical properties only (`ms-/me-/ps-/pe-/start-/end-`, `text-start`); directional icons flip via `rtl:-scale-x-100` (semantic icons never flip); `dir="auto"` on mixed-direction content; Arabic dates Gregorian (`calendar: "gregory"`) at EVERY `Intl` date site. **Arabic typography rule: NEVER `uppercase`, `tracking-*` or `font-mono` on Arabic** (letter-spacing breaks ligatures; Arabic has no case) — eyebrows/KV labels/nav group labels switch to clean Arabic semibold via the shared `Eyebrow` recipe (implemented, not aspirational). Toasts mirror in RTL (Sonner `dir="rtl"` + `bottom-left`); the language toggle on the sign-in gate lets partners flip BEFORE login; first visit detects the browser language (`navigator.language` → AR when `ar-*`, persisted choice always wins) — the pre-paint `langBoot` scripts on `/` and `/app` use the same rule so direction never flashes.
 
 ### Motion & accessibility checklists
 - Motion: transform/opacity only; `prefers-reduced-motion` forces near-zero durations globally (CSS clamp + framer-motion `reducedMotion="user"` + `motion-reduce:` utilities); reveals use `whileInView once: true`.
-- A11y: ≥44px interactive targets; `aria-label` on all icon-only buttons/landmarks (including the icon-only nav rail at 768–1023px); keyboard via shadcn primitives; ⌘K palette; focus-visible rings; headings in order; AA contrast (navy-on-cloud, white-on-blue/teal); no auto-playing media.
+- A11y: ≥44px interactive targets on mobile-primary actions (match Accept/Dismiss, dialog primaries); compact `h-8/h-9` actions are sanctioned inside dense desktop rows where adjacent spacing prevents mis-taps; `aria-label` on all icon-only buttons/landmarks (including the icon-only nav rail at 768–1023px); keyboard via shadcn primitives; ⌘K palette; focus-visible rings (`ring-2` everywhere — never ring-3); headings in order; AA contrast (navy-on-cloud, white-on-blue/teal); no auto-playing media.
 
 ### Marketing conventions (`src/components/marketing/`)
 Same tokens as the product; monochrome + one accent rationed to verified states/pipeline; pure-CSS ambience (dot grids, gradient washes, drifting orbs) — zero raster assets; every "screenshot" is a real HTML/CSS miniature of a real UI state labeled **"Illustrative"**; JSON-LD mirrors visible FAQ content; no fabricated logos/testimonials/traction/pricing; bilingual copy deck (`copy.ts`) — zero invented strings; client language store with pre-paint `<html lang/dir>` script.
