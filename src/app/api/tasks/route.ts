@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireUser, handleError, HttpError } from '@/lib/session'
+import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 
 /** GET /api/tasks — assignee-scoped action center. */
@@ -17,8 +17,9 @@ export async function GET(req: NextRequest) {
     const visible = status && status !== 'ALL' ? rows.filter(t => t.status === status) : rows
     // Resolve linked-opportunity titles so chips can name the record (not just its type).
     const oppIds = [...new Set(visible.filter(t => t.relatedType === 'OPPORTUNITY' && t.relatedId).map(t => t.relatedId as string))]
-    const opps = oppIds.length ? await db.opportunity.findMany({ where: { id: { in: oppIds } }, select: { id: true, title: true } }) : []
-    const titleById = new Map(opps.map(o => [o.id, o.title]))
+    const opps = oppIds.length ? await db.opportunity.findMany({ where: { id: { in: oppIds } }, select: { id: true, title: true, ownerId: true, visibility: true } }) : []
+    const partners = await orgPartnerIds()
+    const titleById = new Map(opps.filter(o => canSee(o, user.id, partners)).map(o => [o.id, o.title]))
     const tasks = visible.map(t => ({ ...t, relatedTitle: t.relatedType === 'OPPORTUNITY' && t.relatedId ? titleById.get(t.relatedId) ?? null : null }))
     return NextResponse.json({ tasks })
   } catch (e) { return handleError(e) }

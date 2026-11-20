@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireUser, orgPartnerIds, handleError, HttpError } from '@/lib/session'
+import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 
 /** GET /api/deals — deal room list with computed commission state. */
@@ -39,10 +39,22 @@ export async function POST(req: NextRequest) {
     const valueCents = body.value != null ? Math.round(parseFloat(body.value) * 100) : 0
     if (!Number.isFinite(valueCents) || valueCents < 0) throw new HttpError(400, 'Invalid value')
 
+    // A linked opportunity must exist and be visible to the creator.
+    let opportunityId: string | null = null
+    if (body.opportunityId) {
+      const partners = await orgPartnerIds()
+      const opp = await db.opportunity.findUnique({
+        where: { id: body.opportunityId },
+        select: { id: true, ownerId: true, visibility: true },
+      })
+      if (!opp || !canSee(opp, user.id, partners)) throw new HttpError(400, 'Invalid opportunity reference')
+      opportunityId = opp.id
+    }
+
     const deal = await db.deal.create({
       data: {
         title: body.title.trim(),
-        opportunityId: body.opportunityId || null,
+        opportunityId,
         ownerId: user.id,
         counterparty: body.counterparty?.trim() || null,
         valueCents,

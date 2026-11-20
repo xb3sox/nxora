@@ -86,6 +86,8 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     const { contact } = await loadVisibleContact(id, user.id)
     if (contact.ownerId !== user.id) throw new HttpError(403, 'Only the owner can delete this contact')
     await db.relationship.deleteMany({ where: { OR: [{ fromContactId: id }, { toContactId: id }] } })
+    // Introductions are meaningless without their contacts (FK is RESTRICT) — remove them with the contact.
+    await db.introduction.deleteMany({ where: { OR: [{ targetContactId: id }, { viaContactId: id }] } })
     await db.contact.delete({ where: { id } })
     await audit(user.id, 'contact.delete', 'Contact', id, { name: contact.name })
     return NextResponse.json({ ok: true })

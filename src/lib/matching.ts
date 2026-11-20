@@ -9,8 +9,10 @@
  * emitted as STABLE KEYS + interpolation params — never pre-rendered English.
  * Views localize them at display time through src/lib/matching-i18n.ts.
  * Match rows persisted before this shape carry pre-rendered English strings;
- * the renderer falls back to those (rows refresh to the structured shape on
- * the next recompute — no schema change needed, the columns are JSON).
+ * the renderer falls back to those (SUGGESTED rows refresh to the structured
+ * shape on the next recompute; ACCEPTED rows are never recomputed, so their
+ * stored shape persists and the fallback handles them — no schema change
+ * needed, the columns are JSON).
  */
 
 export const CATEGORIES: Record<string, string> = {

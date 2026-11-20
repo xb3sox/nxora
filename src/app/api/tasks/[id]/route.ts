@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
+import { visibleRelatedId } from '@/lib/related'
 import { audit } from '@/lib/audit'
 
 async function visibleTask(id: string, userId: string) {
@@ -32,10 +33,16 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         data.relatedType = null
         data.relatedId = null
       } else if (['OPPORTUNITY', 'CONTACT', 'DEAL', 'INBOX'].includes(body.relatedType)) {
+        if (body.relatedId && !(await visibleRelatedId(body.relatedType, body.relatedId, user.id))) {
+          throw new HttpError(400, 'Invalid related record')
+        }
         data.relatedType = body.relatedType
         data.relatedId = body.relatedId || null
       }
     } else if ('relatedId' in body) {
+      if (body.relatedId && task.relatedType && !(await visibleRelatedId(task.relatedType, body.relatedId, user.id))) {
+        throw new HttpError(400, 'Invalid related record')
+      }
       data.relatedId = body.relatedId || null
     }
     if (Object.keys(data).length === 0) throw new HttpError(400, 'Nothing to update')
