@@ -1,6 +1,6 @@
 # NEXORA — Security
 
-Security posture for a private two-partner deployment, proportionate to deployment size, aligned to OWASP practices. Controls reflect what is implemented in code; limitations are explicit and tracked in [PROGRESS.md](PROGRESS.md) / [ROADMAP.md](ROADMAP.md).
+Security posture for a private two-partner deployment, proportionate to deployment size, aligned to OWASP practices. Controls reflect what is implemented in code; limitations are explicit and tracked in [ROADMAP.md](ROADMAP.md).
 
 ## 1. Authentication (implemented)
 
@@ -27,7 +27,7 @@ Security posture for a private two-partner deployment, proportionate to deployme
 
 ## 3. Input validation (implemented)
 
-Hand-written typed guards in every route (`HttpError` → JSON via `handleError`); money parsing bounded (`Math.round(parseFloat(v)×100)`, rejects non-finite/negative); channel/enum/percent whitelists; webhook channel allowlist; upload caps (voice 20 MB, document 15 MB + 40k chars, image 10 MB + MIME allowlist). No schema-validation library in routes (zod installed but unused) — revisit if endpoints multiply.
+Hand-written typed guards in every route (`HttpError` → JSON via `handleError`); money parsing bounded (`Math.round(parseFloat(v)×100)`, rejects non-finite/negative); channel/enum/percent whitelists; webhook channel allowlist; upload caps (voice 20 MB, document 15 MB + 40k chars, image 10 MB + MIME allowlist). zod schemas are used in the AI triage layer (`src/lib/ai/triage.ts`); revisit if endpoints multiply.
 
 ## 4. Audit logging (implemented)
 

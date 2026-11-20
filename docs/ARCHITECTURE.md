@@ -26,21 +26,21 @@ connector-service (mini-services/connector-service, :3031)   ← reached via ?XT
 ```
 
 - **Dev self-provisioning**: `bun run dev` runs `prisma/provision.ts` first (idempotent: healthy DB untouched, empty/missing → db push + seeds); `src/lib/bootstrap.ts ensureSeeded()` additionally self-heals an empty DB on the first `/api/session` call in dev (production excludes runtime auto-seed by design — build-time provisioning covers fresh deploys).
-- **Mission Control** is opt-in dev tooling: widget + panel mount only with `NEXT_PUBLIC_MISSION_CONTROL=1` (not in the product shell).
+- Mission Control (opt-in dev tooling): see §12.
 - `bun run build` must not be run in this sandbox (AGENTS.md §7); the build chain itself is verified (D15).
 
 ## 2. Application structure
 
 | Layer | Location | Notes |
 |---|---|---|
-| Marketing | `src/app/page.tsx` + `src/components/marketing/*` | 9 rendered sections; imports zero app code |
+| Marketing | `src/app/page.tsx` + `src/components/marketing/*` | 8 rendered content sections + nav/footer; imports zero app code |
 | Product page | `src/app/app/page.tsx` → `app-client.tsx` | dynamic import, `ssr:false` |
 | App shell | `src/components/nexora/app-shell.tsx` | sign-in gate, sidebar/topbar, mobile pill nav, ⌘K palette, Quick Capture, sticky footer |
 | Views (9) | `src/components/nexora/views/*.tsx` | command-center, inbox, opportunities, deal-room, action-center, network, connections, ai, settings — **no evidence.tsx**. Legacy filenames: action-center=Follow-ups, connections=Channels, network=People |
 | Shared UI | `shared.tsx` (ViewHeader, Segmented, StatTile, PageContainer, badges, states), `logo.tsx`, `motion-primitives.tsx`, `src/components/ui/*` (shadcn) | |
 | API routes | `src/app/api/**/route.ts` | all permission checks + validation live here |
-| Lib | `session.ts`, `match-service.ts` + `matching.ts`, `money.ts`, `i18n.ts` (~418 keys), `store.ts`, `db.ts`, `bootstrap.ts`, `extract.ts`, `audit.ts`, `connector-client.ts`, `mc-fingerprint.ts`, `ai/provider.ts` + `ai/triage.ts` | AI SDK bridge (`ai` v7, openai-compatible) over z-ai |
-| Data | `prisma/schema.prisma` (29 models), `seed.ts`, `seed-mission-control.ts`, `provision.ts` | |
+| Lib | `session.ts`, `money.ts`, `i18n.ts` (~340 keys), `store.ts`, `db.ts`, `bootstrap.ts`, `extract.ts`, `audit.ts`, `api-client.ts` (typed fetch layer), `connector-client.ts`, `related.ts` (server-side related-entity visibility), `matching.ts` + `match-service.ts` + `matching-i18n.ts` (engine, persistence, bilingual render), `mission-control.ts` + `mc-fingerprint.ts`, `motion.ts`, `utils.ts`, `ai/provider.ts` + `ai/triage.ts` | AI SDK bridge (`ai` v7, openai-compatible) over z-ai |
+| Data | `prisma/schema.prisma` (28 models), `seed.ts`, `seed-mission-control.ts`, `provision.ts` | |
 | Connector | `mini-services/connector-service/` | independent Bun project (excluded from root tsconfig) |
 
 ## 3. Session & identity
@@ -74,7 +74,7 @@ Invisible/inexistent records → **404** (never 403) to avoid existence leaks. O
 
 - `src/lib/matching.ts` — 7 weighted criteria (total 100): category 25, budget 15, currency 10, location 15, timeline 10, both-active 15, requirements↔offer fit 10. Score = round(earned/possible × 100); pairs ≥ 40 surface. Non-complementary pairs (e.g. BUYER↔BUYER) are structurally capped below threshold.
 - `src/lib/match-service.ts recomputeMatches()` runs on opportunity **POST and PATCH**: prunes stale SUGGESTED rows, upserts honest engine scores. **User decisions (ACCEPTED/DISMISSED) are never overwritten.**
-- The queue is uncapped (dashboard serves up to 10; Command Center renders the whole queue).
+- Persistence caps at 40 SUGGESTED rows (`MAX_PERSISTED`); `GET /api/matches` returns the top 24; the dashboard serves 10 and Command Center renders those.
 - Every result carries per-criterion `reasons`, `missing`, and a rule-based `next action`. Semantic/AI matching deliberately deferred (D6).
 
 ## 6. AI integration
@@ -105,7 +105,7 @@ Append-only `AuditLog` for consequential actions (signin, CRUD, share/unshare, c
 
 ## 10. i18n & theming
 
-- Single EN/AR dictionary (`src/lib/i18n.ts`, ~418 keys), `makeT(lang)`; app shell sets `document.documentElement.dir/lang`; marketing uses a client language store + pre-paint `<html lang/dir>` script (SSR always EN) with `localStorage["nexora-lang"]` persistence.
+- Single EN/AR dictionary (`src/lib/i18n.ts`, ~340 keys), `makeT(lang)`; app shell sets `document.documentElement.dir/lang`; marketing uses a client language store + pre-paint `<html lang/dir>` script (SSR always EN) with `localStorage["nexora-lang"]` persistence.
 - Arabic dates use Gregorian (`calendar: "gregory"`), Arabic-Indic numerals for user-facing digits (money already; general digit rendering via the shared `localDigits` helper).
 - `globals.css` switches the font stack to IBM Plex Sans Arabic for `[dir="rtl"]`; logical properties (`ms-/me-/start-/end-`) throughout; `dir="auto"` on mixed-direction content.
 - Theming: `next-themes` (class attribute); preferences persist via Zustand `nexora-prefs` (lang, theme, view only).
@@ -113,3 +113,14 @@ Append-only `AuditLog` for consequential actions (signin, CRUD, share/unshare, c
 ## 11. Frontend state
 
 Zustand `useNexora` (session, lang, theme, view, cmdkOpen, captureOpen, focus/oppDraft cross-view record focus); data fetching via typed `api-client.ts`; refreshes coordinate on the `nexora:refresh` event; polling intervals documented in ROADMAP (M5).
+
+## 12. Mission Control (opt-in dev tooling)
+
+Opt-in developer tooling, not product surface: the floating widget + side panel mount only with `NEXT_PUBLIC_MISSION_CONTROL=1`; never depends on conversation memory — the `Mc*` tables are the source of truth and survive restarts.
+
+- **Four responsibilities**: (1) agents execute work in the NEXORA app; (2) independent verification via executable probes (`PROBES` in `src/lib/mission-control.ts`) re-checking the real product (DB integrity, ledger invariants, permission helpers, idempotent capture, matching, integer money, route surface, i18n/RTL, secrets hygiene, backups…); (3) persistent state in the `Mc*` models ([DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)); (4) the MC UI (`/api/mission-control/*` — [API.md](API.md)).
+- **Progress model** — four independent dimensions (delivery, verification, production readiness, evidence confidence with 90-day decay); never one misleading percentage. Status vocabulary never conflates `COMPLETE_VERIFIED` with `IMPLEMENTED_UNVERIFIED`; unknown never passes.
+- **Self-verification ban**: the building agent cannot approve its own work — verified status comes only from recorded evidence or probe runs; a FAIL on a verified milestone reopens it (regression).
+- **Reconcile after UI work**: `POST /api/mission-control/reconcile` compares a content fingerprint of 19 watched sources against the last pass — changed sources stale scoped evidence and reopen affected milestones (by design).
+- **Live state comes from the MC panel, not this doc**: run verify/reconcile for current numbers. Baseline rebuild: `bun prisma/seed-mission-control.ts` (touches only `Mc*` tables); `scripts/mc-unblock.ts` corrects baseline data (never grants verified status).
+- Single-node SQLite — do not add horizontal-scaling assumptions to MC or the app.

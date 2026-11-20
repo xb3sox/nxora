@@ -63,7 +63,7 @@ Match (opportunityAId, opportunityBId unique)
 
 ## Mission Control models (condensed)
 
-Eight `Mc*` tables persist delivery/readiness state in the same SQLite DB (source of truth; survives restarts; never conversation memory):
+Ten `Mc*` tables persist delivery/readiness state in the same SQLite DB (source of truth; survives restarts; never conversation memory):
 
 - **McProduct** — singleton (`key` unique): name, tagline, `currentActivity`, `codeVersion` (fingerprint at last reconcile), `lastReconciledAt`, `lastAuditWatermark`.
 - **McArea** — lifecycle domain (`key`, `name`, `sortOrder`); unique `(productId, key)`.
@@ -75,10 +75,10 @@ Eight `Mc*` tables persist delivery/readiness state in the same SQLite DB (sourc
 - **McReleaseGate** — mandatory release gates; `status` (PASS|FAIL|PARTIAL|UNVERIFIED|NOT_APPLICABLE), `requiresHumanApproval`, immutable `approvedBy/approvedAt`.
 - **McStatusChange** (append-only history) and **McActivity** (feed: VERIFICATION|STATUS_CHANGE|RECONCILIATION|BLOCKER|GATE|NOTE|AUDIT_DETECTED).
 
-Mission Control behavior: [MISSION_CONTROL.md](MISSION_CONTROL.md).
+Mission Control behavior: [ARCHITECTURE.md](ARCHITECTURE.md) §12 — Mission Control (opt-in dev tooling).
 
 ## Seed data
 
-`prisma/seed.ts` (wipes all tables, pinned principal ids so sessions survive reseeds) inserts a realistic Gulf business dataset: **2 partners** (Ibrahem Darmosh, Basem Sufan), **14 companies**, **29 contacts** (mixed PRIVATE/SHARED, EN/AR), **45 relationships**, **12 opportunities** (all categories, deterministic-matchable pairs), **14 inbox items** (WhatsApp/Telegram/voice/email/document refs), evidence across all lifecycle states, **10 tasks**, **2 deals** (participants, 40%/20% commission agreements, full ledger history), 1 introduction, audit entries, and **28 SUGGESTED + 1 ACCEPTED matches** (all engine-computed — no fabricated scores). `prisma/seed-mission-control.ts` rebuilds the MC baseline (11 areas, 43+ milestones, 11 gates) — touches only `Mc*` tables.
+`prisma/seed.ts` (wipes all tables, pinned principal ids so sessions survive reseeds) inserts a realistic Gulf business dataset: **2 partners** (Ibrahem Darmosh, Basem Sufan), **14 companies**, **29 contacts** (mixed PRIVATE/SHARED, EN/AR), **45 relationships**, **12 opportunities** (all categories, deterministic-matchable pairs), **14 inbox items** (WhatsApp/Telegram/voice/email/document refs), evidence across all lifecycle states, **10 tasks**, **2 deals** (participants, 40%/20% commission agreements, full ledger history), 2 introductions, audit entries, and **3 curated matches** (1 ACCEPTED + 2 SUGGESTED, structured criterion keys — the engine runs only on API writes, never at seed time; `recomputeMatches` upserts engine scores when opportunities change via the API). `prisma/seed-mission-control.ts` rebuilds the MC baseline (11 areas, 43+ milestones, 11 gates) — touches only `Mc*` tables.
 
-Rebuild: `bun run db:seed`. Demo-state provenance: match scores come from the live engine (`recomputeMatches` runs on opportunity create/update).
+Rebuild: `bun run db:seed`.

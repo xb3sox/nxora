@@ -103,3 +103,10 @@ Numbered, ADR-style. Statuses: ACCEPTED (in force), SUPERSEDED (replaced by a la
 - **Status**: REVERTED
 - **Decision was**: Fraunces display serif (`--font-display`), `.horizon-band` hero surfaces (navy gradient + glows + grain), `.glass-tile` KPI tiles — one hero moment per screen.
 - **Why reverted**: the expressive identity conflicted with the calm, tokenized product system; it was rolled back in favor of the single-tier `PageContainer` width system, quiet Command Center and semantic-token discipline (see docs/DESIGN.md). Recorded so the experiment is not re-attempted blind and the font-variable pitfall (next/font variables must sit on `<html>`, not `<body>`, or `:root` chains silently fail) is not repeated.
+
+## D17 — Documentation consolidation: 13 → 11 files
+
+- **Status**: ACCEPTED
+- **Context**: Docs had scattered into 13 files with duplicated status content; docs/PROGRESS.md had accumulated dated session-log narratives (violating AGENTS.md's "no append-only session logs" rule) and docs/MISSION_CONTROL.md carried stale live-state snapshots that the MC panel renders live from the DB.
+- **Decision**: One authority per topic. PROGRESS.md merged into ROADMAP.md (durable verified state + QA verdict + scenario summary + limitations + deferred items; narratives stay in git history). MISSION_CONTROL.md folded into ARCHITECTURE.md §12 as a compact subsystem section. All cross-references updated; both doc maps (README, AGENTS §9) list the connector README.
+- **Consequences**: Status questions start at ROADMAP.md; MC mechanics live in ARCHITECTURE.md §12; live MC numbers come from the MC panel, never a doc snapshot.

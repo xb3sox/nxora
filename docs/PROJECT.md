@@ -51,7 +51,7 @@ Renames (2026-11-18 IA pass): Connections→**Channels**, Action Center→**Foll
 
 ### Modules
 
-1. **Command Center** — "what deserves attention": KPI tiles, priority opportunities, overdue/due-soon/upcoming follow-ups (inline-completable), recent captures, active deals, currency-grouped commission totals, full suggested-match queue with per-criterion explanations.
+1. **Command Center** — "what deserves attention": KPI tiles, priority opportunities, overdue/due-soon/upcoming follow-ups (inline-completable), recent captures, active deals, currency-grouped commission totals, suggested-match queue (top 10 from the dashboard) with per-criterion explanations.
 2. **Inbox** — capture anything (manual/WhatsApp/Telegram/voice/email/document); AI extraction produces a structured draft card (summary/person/opportunity signals/suggested follow-ups/confidence) with inline Verify/Dispute and **Create opportunity from draft**. Original content, sender and `originalRef` preserved; capture idempotent.
 3. **Opportunities** — categories BUYER | SELLER | INVESTOR | PARTNERSHIP | INTERMEDIARY | OTHER; structured requirements/offer; budget in integer minor units; status/priority; PRIVATE/SHARED; owner status transitions, edit, sort, legend filters.
 4. **People** — contacts, companies, relationships (kind, strength 1–5, owner-only notes), introductions ("who can introduce me"), BFS path-finding (depth ≤ 2) that never leaks hidden contacts.

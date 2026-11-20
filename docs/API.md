@@ -30,7 +30,7 @@ Conventions:
 | POST `/api/contacts` | `{ name (required), title?, email?, phone?, city?, companyId?, tags?, notes?, language?, visibility? }` → 201; audits `contact.create` |
 | GET `/api/contacts/[id]` | `canSee` else 404; returns contact + relationship edges (hidden endpoints filtered) + linked visible opportunities |
 | PATCH `/api/contacts/[id]` | visible; **owner-only** (403); audits `contact.update` |
-| DELETE `/api/contacts/[id]` | owner-only; cascades relationship edges; audits `contact.delete` |
+| DELETE `/api/contacts/[id]` | owner-only; cascades relationship edges + introductions referencing the contact; audits `contact.delete` |
 
 ## Companies
 
@@ -47,7 +47,7 @@ Conventions:
 | POST `/api/opportunities` | `{ title (required), category?, description?, requirements?, offer?, budget?, currency?, location?, timeline?, priority?, source?, contactId?, visibility? }`; status starts OPEN → 201; **recomputes matches**; audits `opportunity.create` |
 | GET `/api/opportunities/[id]` | `canSee` else 404; returns opportunity + evidence (subject OPPORTUNITY) + related tasks |
 | PATCH `/api/opportunities/[id]` | owner-only; any editable field incl. status (OPEN/MATCHED/NEGOTIATION/WON/LOST/ARCHIVED); **recomputes matches**; audits `opportunity.update` |
-| DELETE `/api/opportunities/[id]` | owner-only; removes collaborators + Match rows; audits `opportunity.delete` |
+| DELETE `/api/opportunities/[id]` | owner-only; cascades OPPORTUNITY evidence, clears task relations, reverts the counterpart MATCHED→OPEN when its only accepted match disappears, removes collaborators + Match rows; audits `opportunity.delete` |
 | POST `/api/opportunities/[id]/share` | owner-only; `{ visibility: SHARED\|PRIVATE, role? }`; upserts/removes collaborator rows; audits `opportunity.share`/`unshare` |
 
 ## Inbox (Capture)
@@ -127,7 +127,7 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 
 | Method & Path | Behavior |
 |---|---|
-| GET `/api/dashboard` | personalized: `{ counts: { openOpportunities, pendingFollowUps, newInbox, activeDeals, suggestedMatches }, priorityOpportunities (top 8), tasks: { overdue, dueSoon, upcoming (deduplicated) }, recentCaptures (latest 5, any status), activeDeals, commissionSummary (currency-grouped), suggestedMatches (take 10 — full queue rendered by Command Center) }` |
+| GET `/api/dashboard` | personalized: `{ counts: { openOpportunities, pendingFollowUps, newInbox, activeDeals, suggestedMatches }, priorityOpportunities (top 8), tasks: { overdue, dueSoon, upcoming (deduplicated) }, recentCaptures (latest 5, any status), activeDeals, commissionSummary (currency-grouped), suggestedMatches (take 10 — what Command Center renders) }` |
 
 ## Audit
 

@@ -37,15 +37,14 @@ Next.js 16 (App Router, two routes) · TypeScript 5 (strict) · React 19 · Tail
 |---|---|
 | [AGENTS.md](AGENTS.md) | Engineering constitution & agent protocol |
 | [docs/PROJECT.md](docs/PROJECT.md) | Product: vision, partners/personas, terminology, modules, requirements |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Topology, auth, permissions, matching, AI, connector, i18n |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Topology, auth, permissions, matching, AI, connector, i18n, Mission Control |
 | [docs/API.md](docs/API.md) | Complete endpoint reference |
 | [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | All 28 models + seed data reference |
 | [docs/SECURITY.md](docs/SECURITY.md) | Controls, threats, PDPL notes, limitations |
 | [docs/DESIGN.md](docs/DESIGN.md) | Brand + identity + design system (one source of truth) |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Phases + prioritized next-steps register |
-| [docs/PROGRESS.md](docs/PROGRESS.md) | Verified status, QA verdict, limitations, deferred items |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (D1–D16, ADR-style) |
-| [docs/MISSION_CONTROL.md](docs/MISSION_CONTROL.md) | MC subsystem + current verified state |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Phases, current verified state, QA verdict, prioritized next-steps register |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (D1–D17, ADR-style) |
+| [mini-services/connector-service/README.md](mini-services/connector-service/README.md) | Connector service: topology, internal API, env, honest limitations |
 
 ## Repo layout
 

@@ -2,10 +2,8 @@
  * Mission Control baseline seed — NEXORA.
  *
  * Every status, evidence record, blocker and gate below is grounded in the
- * Stage-1 audit of this repository: docs/ROADMAP.md (Phase 0–6 statuses),
- * docs/PROGRESS.md (verified completion table + blockers), docs/POC_TEST_RESULTS.md
- * (9 PASS / 2 PARTIAL / 1 NOT EXECUTED), docs/DECISIONS.md (D1–D10),
- * docs/SECURITY.md and direct code inspection.
+ * Stage-1 audit of this repository: docs/ROADMAP.md (phases + verified state),
+ * docs/DECISIONS.md, docs/SECURITY.md and direct code inspection.
  *
  * Run: bun prisma/seed-mission-control.ts
  * Only touches Mc* tables — never wipes product data.
@@ -17,7 +15,7 @@ const db = new PrismaClient();
 const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
 
 const J = (arr: string[]) => JSON.stringify(arr);
-const POC_REF = "docs/POC_TEST_RESULTS.md";
+const POC_REF = "git history (POC/QA session logs, since deleted)";
 const COMMIT = "d1fe6fc"; // last repository commit at audit time
 
 async function main() {
@@ -721,12 +719,12 @@ async function main() {
   await milestone(a10.id, 1, {
     key: "docs-arch",
     name: "Architecture & API documentation",
-    objective: "12-document knowledge base (PROJECT, ARCHITECTURE, DATABASE_SCHEMA, API, SECURITY, DESIGN_SYSTEM, ROADMAP, PROGRESS, DECISIONS…) kept current with code (R8).",
+    objective: "11-document knowledge base (PROJECT, ARCHITECTURE, DATABASE_SCHEMA, API, SECURITY, DESIGN, ROADMAP, DECISIONS + root README/AGENTS) kept current with code (R8).",
     criteria: ["Docs match implementation", "Every consequential change updates docs"],
     status: "COMPLETE_VERIFIED",
     weight: 2,
     ownerName: "build-agent",
-    tasks: [["Author 12 docs", "DONE"], ["Cross-check claims against code", "DONE"]],
+    tasks: [["Author 11 docs", "DONE"], ["Cross-check claims against code", "DONE"]],
     evidence: [
       { kind: "DOC", title: "Docs audit", whatWasChecked: "Docs claims cross-checked against code during Stage-1 audit — they hold", result: "PASS", reference: "docs/", daysBack: 7 },
     ],
@@ -833,7 +831,7 @@ async function main() {
     note: "Probe-verified 2026-11-15: scripts/backup.ts online snapshot + restore drill PASSED (integrity ok, counts match), scheduled daily 03:00 Asia/Riyadh, retention 14. Off-site storage pending.",
   });
   await gate("g-documentation", "Documentation & ownership", "Operational docs current; ownership explicit.", "PASS", 10, {
-    note: "12 docs + ADRs + AGENTS.md constitution verified against code.",
+    note: "11 docs + ADRs + AGENTS.md constitution verified against code.",
   });
   await gate("g-release-approval", "Human release approval", "Product owners explicitly approve the production release decision.", "UNVERIFIED", 11, {
     human: true,
@@ -869,7 +867,7 @@ async function main() {
   await blocker({
     key: "b-no-tests",
     title: "No automated test suite or CI pipeline",
-    detail: "Zero test files, no test runner, no CI. The only verification net is a manual POC session (docs/POC_TEST_RESULTS.md). The strict type gate (bunx tsc --noEmit + build-time type checking) is in place since 2026-11-15, but no automated behavioral tests exist.",
+    detail: "Zero test files, no test runner, no CI. The only verification net is manual scenario verification (git history). The strict type gate (bunx tsc --noEmit + build-time type checking) is in place since 2026-11-15, but no automated behavioral tests exist.",
     criticality: "CRITICAL",
     impactScore: 95,
     businessImpact: "Regressions reach the partners silently; verified flows (privacy, ledger math, idempotency) can break unnoticed with every change; mandatory gate g-testing fails.",

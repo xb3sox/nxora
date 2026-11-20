@@ -1,8 +1,37 @@
-# NEXORA — Roadmap
+# NEXORA — Roadmap & Status
 
-Phased delivery with honest statuses, plus ONE prioritized register of everything open. Task lifecycle: BACKLOG → READY → IN_PROGRESS → IN_REVIEW → VERIFIED → DONE (+ BLOCKED). Companion status: [PROGRESS.md](PROGRESS.md).
+Phased delivery with honest statuses, the current verified state, and ONE prioritized register of everything open. Session-level detail and history live in git history; durable decisions live in [DECISIONS.md](DECISIONS.md).
 
-## Phases
+## 1. Current verified state
+
+| Area | Verified state |
+|---|---|
+| Static gates | `bunx tsc --noEmit` 0 errors repo-wide; `bun run lint` clean |
+| Runtime | `/api/health` 200 (DB connected); dev script auto-provisions + seeds; dev-only self-heal restores an empty DB |
+| Sign-in | Partner roster + access code (`nexora` in dev); wrong code → inline error; 429 after 10 attempts/5 min; header-token transport works cookie-less |
+| Core loop | Verified end-to-end: Quick Capture → Inbox → auto-process → AI structured draft → Verify/Dispute → Create opportunity → engine matches (recompute on POST/PATCH) → accept/dismiss persisted → deal settlement math exact (integer halalas) |
+| Nav IA | DOM-verified: 4 groups, 9 views; Evidence view removed — verification lives in the Inbox draft panel |
+| Width system | DOM-measured: single tier — `PageContainer` `max-w-[1440px]` on all 9 views |
+| AI | Streaming (TTFB ~0.9s) + inline markdown; error turns styled destructive and excluded from context; AR answers use Arabic-Indic numerals (live-verified) |
+| Responsive / RTL / dark | 390→1920 × EN/AR × light/dark sweeps — zero horizontal overflow |
+| Security hardening | Production fails closed without required env secrets ([SECURITY.md](SECURITY.md)) |
+| Dependencies | next 16.1.7, zod 4.6.7; next-auth removed (2 critical advisories) |
+| Backup / restore | Online `VACUUM INTO` snapshot + integrity drill; scheduled daily 03:00 Asia/Riyadh ([SECURITY.md](SECURITY.md) §10) |
+| Deletion cascades | Contact delete clears introductions; opportunity delete cascades evidence, clears task relations, reverts counterpart MATCHED→OPEN ([API.md](API.md)) |
+| Mission Control | 14 probes → 12 PASS / 2 FAIL (no test suite, no CI — honest gaps); status honestly **"Not production ready"** |
+
+## 2. QA verdict & scenario verification
+
+- **QA verdict**: no known P0/P1 defects remain open.
+- **Audit history**: independent audits (2026-11-16→19) found and browser-verified fixes for broken sign-in (500), stale seed identities, mobile/tablet overflow, matching-engine dead path + fabricated seed scores, Evidence IDOR, session fallback secret, ~40 i18n leaks, deal-split stranding, nav a11y, task edit/delete, and more — full registers in git history.
+- **VLM design rating after fixes**: 7.5/10.
+
+**12 mandate scenarios — 10 PASS · 2 PARTIAL:**
+
+- **PASS (10)**: privacy boundaries (both directions); share-retaining-ownership; collaboration + audit; document→traceable evidence; matching with explanations; relationship paths; exact commission math; history preservation; webhook idempotency; backup/restore drill (executed + scheduled daily).
+- **PARTIAL (2)**: WhatsApp Cloud API webhook — needs Meta credentials (register #5); external Arabic ASR — code path wired (`/api/inbox/voice`), external service credentials are a human decision (register #6).
+
+## 3. Phases
 
 **Phase 0 — Discovery & due diligence — DONE.** Repo audit, stack assessment, CRM comparison (D1: keep Next.js), brand strategy, UX research, data model/security assessment, engineering constitution.
 
@@ -12,7 +41,7 @@ Phased delivery with honest statuses, plus ONE prioritized register of everythin
 
 **Phase 3 — Capture & Inbox — DONE.** Quick Capture, unified Inbox (MANUAL/WHATSAPP/TELEGRAM/VOICE/EMAIL/DOCUMENT), idempotent `originalRef` capture, source preservation. Connector bridge shipped (WhatsApp QR/pairing + Telegram via connector service :3031); the official WhatsApp Business Cloud API webhook remains BLOCKED on Meta credentials (human decision).
 
-**Phase 4 — Intelligence — DONE.** AI extraction (strict JSON, UNVERIFIED evidence), deterministic matching engine with live recompute on opportunity POST/PATCH, relationship paths, permission-aware streaming AI assistant. Voice-note ASR **is wired** (`/api/inbox/voice` + `/api/inbox/image` vision) — correcting the old "not wired" note; external ASR/Arabic capability depends on the provider credentials decision.
+**Phase 4 — Intelligence — DONE.** AI extraction (strict JSON, UNVERIFIED evidence), deterministic matching engine with live recompute on opportunity POST/PATCH, relationship paths, permission-aware streaming AI assistant. Voice-note ASR **is wired** (`/api/inbox/voice` + `/api/inbox/image` vision); external ASR/Arabic capability depends on the provider credentials decision.
 
 **Phase 5 — Commercial operations — DONE.** Deal Room, participants, commission agreements, append-only ledger, exact integer commission math, 409 delete guard. External payment integrations out of scope by mandate.
 
@@ -29,10 +58,12 @@ Phased delivery with honest statuses, plus ONE prioritized register of everythin
 | Test suite + CI | BLOCKED (environment; largest MC blocker) |
 | Endpoint-wide rate limiting, CSRF token, revocable sessions | OPEN (P1/P2 below) |
 
-## Next-steps register (single, prioritized)
+## 4. Next-steps register (single, prioritized)
+
+One prioritized list of everything open; numbering is continuous across tiers.
 
 ### P0 — production blockers
-| # | Item | Type |
+| # | Item | Notes |
 |---|---|---|
 | 1 | Automated test suite (unit: matching engine, money math; E2E: privacy boundaries, deal flows) + CI (lint + tsc + smoke probes) | Environment-blocked; retires MC's top blocker (impact 95) |
 | 2 | Re-run platform Publish; confirm production 200s (build chain verified locally) | User action |
@@ -40,34 +71,51 @@ Phased delivery with honest statuses, plus ONE prioritized register of everythin
 ### P1 — high value
 | # | Item | Notes |
 |---|---|---|
-| 4 | Persistent rate limiting (DB/file-backed, survives restarts) + endpoint-wide limiter | Sign-in limiter is in-memory only |
-| 5 | Revocable sessions (invalidate before token expiry) | Currently valid until exp |
-| 6 | WhatsApp Business Cloud API credentials | Human decision (Meta app + phone + verify token) |
-| 7 | Arabic-capable ASR service credentials/confirmation | Human decision; code path verified |
-| 9 | Normalize opportunity `timeline` values | Seed mixes "2027"/"Immediate"/"الربع الأول 2027"/"H1 2027"/"Rolling"; needs an enum + migration |
-| 10 | Connector socket.io per-connection ticket auth | QR credential flows over socket; CORS allowlist + fail-closed token shipped; ticket binds room join to an authenticated API call |
+| 3 | Persistent rate limiting (DB/file-backed, survives restarts) + endpoint-wide limiter | Sign-in limiter is in-memory only |
+| 4 | Revocable sessions (invalidate before token expiry) | Currently valid until exp |
+| 5 | WhatsApp Business Cloud API credentials | Human decision (Meta app + phone + verify token) |
+| 6 | Arabic-capable ASR service credentials/confirmation | Human decision; code path verified |
+| 7 | Normalize opportunity `timeline` values | Seed mixes "2027"/"Immediate"/"الربع الأول 2027"/"H1 2027"/"Rolling"; needs an enum + migration |
+| 8 | Connector socket.io per-connection ticket auth | QR credential flows over socket; CORS allowlist + fail-closed token shipped; ticket binds room join to an authenticated API call |
 
 ### P2 — polish & hygiene
 | # | Item | Notes |
 |---|---|---|
-| 11 | Cursor pagination before data growth | M4 |
-| 12 | SSE single refresh orchestrator (replace polling shell: 30s dashboard/tasks, 20s connections, 3s inbox) | M5 — accepted at current scale |
-| 13 | Dead-code sweep: marketing PrinciplesStrip/Operators/CapabilityStats (unrendered) + ~30 scaffold packages + 27 unused ui components | M10 — coupled: unused ui comps import the packages; scaffold policy keeps them until decision |
-| 14 | People/Channels cards: last-activity timestamps | Needs semantic data (deferred) |
-| 15 | Match-reason chips bilingual label map (English labels render in AR) | QA 2026-11-19 |
-| 16 | Human sign-off on passwordless access-code sign-in for production | MC gate g-release-approval dependency |
-| 17 | Error tracking / uptime monitoring decision | Lightweight in-MC counter vs third-party |
-| 18 | Brand validation: domain availability + trademark search | Human action (BRAND validation pending) |
-| 19 | OG/Twitter image + `metadataBase` for marketing | Needs founder-supplied domain/asset |
-| 20 | Off-site backup storage | Snapshots currently same-host |
+| 9 | Cursor pagination before data growth | M4 |
+| 10 | SSE single refresh orchestrator (replace polling shell: 30s dashboard/tasks, 20s connections, 3s inbox) | M5 — accepted at current scale |
+| 11 | Dead-code sweep: marketing PrinciplesStrip/Operators/CapabilityStats (unrendered) + ~30 scaffold packages + 27 unused ui components | M10 — coupled: unused ui comps import the packages; scaffold policy keeps them until decision |
+| 12 | People/Channels cards: last-activity timestamps | Needs semantic data (deferred) |
+| 13 | Human sign-off on passwordless access-code sign-in for production | MC gate g-release-approval dependency |
+| 14 | Error tracking / uptime monitoring decision | Lightweight in-MC counter vs third-party |
+| 15 | Brand validation: domain availability + trademark search | Human action (BRAND validation pending) |
+| 16 | OG/Twitter image + `metadataBase` for marketing | Needs founder-supplied domain/asset |
+| 17 | Off-site backup storage | Snapshots currently same-host |
 
 ### P3 — nice to have
 | # | Item | Notes |
 |---|---|---|
-| 21 | MC panel i18n (currently English-only dev tool) | Documented trade-off |
-| 22 | Legacy `#386BFF` splash inside `/app` palette migration | Cosmetic |
-| 23 | Native AR review of public marketing strings | Currently dictionary-sourced |
-| 24 | WhatsApp ToS risk: monitor Baileys breakage, plan Cloud API cutover | Ongoing watch (T1/T5) |
+| 18 | MC panel i18n (currently English-only dev tool) | Documented trade-off |
+| 19 | Legacy `#386BFF` splash inside `/app` palette migration | Cosmetic |
+| 20 | Native AR review of public marketing strings | Currently dictionary-sourced |
+| 21 | WhatsApp ToS risk: monitor Baileys breakage, plan Cloud API cutover | Ongoing watch (T1/T5) |
 
-### Deferred by design (not defects)
-UX-015 footer chrome · UX-016 AI 4-turn context budget (disclosed) · M4/M5 scale decisions · M10 churn-vs-gain trade-off. See PROGRESS.md.
+## 5. Known limitations
+
+1. No automated test suite / CI — largest blocker (impact 95), environment-blocked (register #1).
+2. No production build proof in-sandbox; build chain itself verified by fresh-clone simulation (register #2).
+3. Sign-in rate limiting is per-process in-memory (resets on restart) with no endpoint-wide limiting (register #3); session cookie is `SameSite=None; Partitioned` (sandbox preview requirement) with no CSRF token — Origin-check/CSRF hardening required before multi-user.
+4. No revocable sessions — token valid until expiry (register #4).
+5. Error tracking / uptime monitoring not wired; health endpoint shipped (register #14).
+6. Off-site backup storage not configured — snapshots on the same host (register #17).
+7. External credentials pending human decisions: WhatsApp Cloud API (register #5), Arabic ASR service (register #6).
+8. MC panel is English-only — dev tool, acceptable and documented (register #18).
+
+## 6. Deferred by design (not defects)
+
+| Item | Decision |
+|---|---|
+| UX-015 — footer tagline + v1.0 chip on every screen | Kept deliberately (deployment identity, required sticky footer) |
+| UX-016 — AI 4-turn context budget (client sends last 4 turns, server caps at 6) | Disclosed via composer tooltip rather than re-architected |
+| M4 — pagination | Scroll-capped lists are fine at SQLite two-partner volumes; cursor pagination before data grows (register #9) |
+| M5 — polling shell | 30s dashboard/tasks, 20s connections, 3s inbox — accepted at single-instance scale; SSE orchestrator is the recorded next step (register #10) |
+| M10 — dead deps/components | Removal risks import churn for zero user-visible gain; documented, swept later (register #11) |
