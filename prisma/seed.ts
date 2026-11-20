@@ -378,20 +378,22 @@ async function main() {
   })
 
   // ---------- Matches (seeded 3; the live engine recomputes and upserts more) ----------
-  // Reasons follow the deterministic engine's Criterion shape: { name, weight, matched, detail }.
-  const criterion = (name: string, weight: number, detail: string) => ({ name, weight, matched: true, detail })
+  // Reasons follow the deterministic engine's structured Criterion shape:
+  // { key, weight, matched, detail: { key, params } } — localized at render
+  // time (src/lib/matching-i18n.ts); never pre-rendered English.
+  const criterion = (key: string, weight: number, detail: { key: string; params?: Record<string, string | number> }) => ({ key, weight, matched: true, detail })
   const [m1a, m1b] = [oppBuyerHorizon.id, oppIceline.id].sort()
   const matchAccepted = await db.match.create({
     data: {
       opportunityAId: m1a, opportunityBId: m1b, score: 100,
       reasons: J([
-        criterion('Category compatibility', 25, 'BUYER complements SELLER'),
-        criterion('Budget alignment', 15, 'Budgets 8500000 / 6000000 SAR are compatible'),
-        criterion('Currency', 10, 'Shared currency SAR'),
-        criterion('Location', 15, 'Geographic overlap: Riyadh'),
-        criterion('Timeline', 10, 'Timelines align: Q1 2027 / Q1 2027'),
-        criterion('Both active', 15, 'Both opportunities are open'),
-        criterion('Requirements ↔ offer fit', 10, 'Structured offer satisfies stated requirements'),
+        criterion('categoryCompat', 25, { key: 'categoryComplements', params: { a: 'BUYER', b: 'SELLER' } }),
+        criterion('budgetAlign', 15, { key: 'budgetCompatible', params: { a: 8500000, b: 6000000, currency: 'SAR' } }),
+        criterion('currency', 10, { key: 'currencyShared', params: { currency: 'SAR' } }),
+        criterion('location', 15, { key: 'locationOverlap', params: { a: 'Riyadh' } }),
+        criterion('timeline', 10, { key: 'timelineAlign', params: { a: 'Q1 2027', b: 'Q1 2027' } }),
+        criterion('bothActive', 15, { key: 'bothOpen' }),
+        criterion('reqOfferFit', 10, { key: 'reqOfferSatisfies' }),
       ]),
       missing: J([]),
       status: 'ACCEPTED',
@@ -403,13 +405,13 @@ async function main() {
     data: {
       opportunityAId: m2a, opportunityBId: m2b, score: 100,
       reasons: J([
-        criterion('Category compatibility', 25, 'INVESTOR complements PARTNERSHIP'),
-        criterion('Budget alignment', 15, 'Budgets 4000000 / 4000000 SAR are compatible'),
-        criterion('Currency', 10, 'Shared currency SAR'),
-        criterion('Location', 15, 'Geographic overlap: Riyadh'),
-        criterion('Timeline', 10, 'Timelines align: Rolling / Rolling'),
-        criterion('Both active', 15, 'Both opportunities are open'),
-        criterion('Requirements ↔ offer fit', 10, 'Structured offer satisfies stated requirements'),
+        criterion('categoryCompat', 25, { key: 'categoryComplements', params: { a: 'INVESTOR', b: 'PARTNERSHIP' } }),
+        criterion('budgetAlign', 15, { key: 'budgetCompatible', params: { a: 4000000, b: 4000000, currency: 'SAR' } }),
+        criterion('currency', 10, { key: 'currencyShared', params: { currency: 'SAR' } }),
+        criterion('location', 15, { key: 'locationOverlap', params: { a: 'Riyadh' } }),
+        criterion('timeline', 10, { key: 'timelineAlign', params: { a: 'Rolling', b: 'Rolling' } }),
+        criterion('bothActive', 15, { key: 'bothOpen' }),
+        criterion('reqOfferFit', 10, { key: 'reqOfferSatisfies' }),
       ]),
       missing: J([]),
       status: 'SUGGESTED',
@@ -421,13 +423,13 @@ async function main() {
     data: {
       opportunityAId: m3a, opportunityBId: m3b, score: 100,
       reasons: J([
-        criterion('Category compatibility', 25, 'SELLER complements BUYER'),
-        criterion('Budget alignment', 15, 'Budgets 6000000 / 3000000 SAR are compatible'),
-        criterion('Currency', 10, 'Shared currency SAR'),
-        criterion('Location', 15, 'Geographic overlap: Jeddah / GCC'),
-        criterion('Timeline', 10, 'Timelines align: H1 2027 / H1 2027'),
-        criterion('Both active', 15, 'Both opportunities are open'),
-        criterion('Requirements ↔ offer fit', 10, 'Structured offer satisfies stated requirements'),
+        criterion('categoryCompat', 25, { key: 'categoryComplements', params: { a: 'SELLER', b: 'BUYER' } }),
+        criterion('budgetAlign', 15, { key: 'budgetCompatible', params: { a: 6000000, b: 3000000, currency: 'SAR' } }),
+        criterion('currency', 10, { key: 'currencyShared', params: { currency: 'SAR' } }),
+        criterion('location', 15, { key: 'locationOverlap', params: { a: 'Jeddah / GCC' } }),
+        criterion('timeline', 10, { key: 'timelineAlign', params: { a: 'H1 2027', b: 'H1 2027' } }),
+        criterion('bothActive', 15, { key: 'bothOpen' }),
+        criterion('reqOfferFit', 10, { key: 'reqOfferSatisfies' }),
       ]),
       missing: J([]),
       status: 'SUGGESTED',

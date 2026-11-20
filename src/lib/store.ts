@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import type { Lang } from "@/lib/i18n";
 
 export type ViewKey =
@@ -79,6 +79,75 @@ const FOCUS_VIEW: Record<FocusKind, ViewKey> = {
   contact: "network",
 };
 
+/** The ONE shared language key. The marketing site (marketing/lang.tsx) and
+ *  the app both read/write `nexora-lang`, so choosing العربية on the landing
+ *  page carries into the app and vice versa. Theme/view stay app-local under
+ *  `nexora-prefs`. */
+const SHARED_LANG_KEY = "nexora-lang";
+
+/** Zustand storage that keeps `nexora-prefs` as the app-preferences blob while
+ *  syncing `lang` with the shared `nexora-lang` key in BOTH directions:
+ *  - read: a shared language choice overrides stored app prefs (landing wins
+ *    over a stale app setting); if the shared key is absent it is bootstrapped
+ *    once from legacy app prefs (migration for pre-unification users).
+ *  - write: every persisted change mirrors the language into the shared key. */
+const sharedLangStorage: StateStorage = {
+  getItem: (name) => {
+    if (typeof window === "undefined") return null;
+    let raw: string | null = null;
+    let shared: string | null = null;
+    try {
+      raw = window.localStorage.getItem(name);
+      shared = window.localStorage.getItem(SHARED_LANG_KEY);
+    } catch {
+      return null;
+    }
+    if (shared !== "en" && shared !== "ar") {
+      // One-time migration: bootstrap the shared key from legacy app prefs so
+      // the landing page inherits a language chosen inside the app.
+      try {
+        const legacy = raw ? (JSON.parse(raw) as { state?: { lang?: unknown } }).state?.lang : undefined;
+        if (legacy === "en" || legacy === "ar") window.localStorage.setItem(SHARED_LANG_KEY, legacy);
+      } catch {
+        /* malformed prefs — nothing to bootstrap */
+      }
+      return raw;
+    }
+    // Shared key wins — a landing-page choice carries into the app.
+    if (!raw) return JSON.stringify({ state: { lang: shared }, version: 0 });
+    try {
+      const parsed = JSON.parse(raw) as { state?: { lang?: unknown } };
+      if (parsed?.state && parsed.state.lang !== shared) {
+        parsed.state.lang = shared;
+        return JSON.stringify(parsed);
+      }
+    } catch {
+      return JSON.stringify({ state: { lang: shared }, version: 0 });
+    }
+    return raw;
+  },
+  setItem: (name, value) => {
+    try {
+      window.localStorage.setItem(name, value);
+    } catch {
+      /* storage unavailable */
+    }
+    try {
+      const lang = (JSON.parse(value) as { state?: { lang?: unknown } }).state?.lang;
+      if (lang === "en" || lang === "ar") window.localStorage.setItem(SHARED_LANG_KEY, lang);
+    } catch {
+      /* ignore */
+    }
+  },
+  removeItem: (name) => {
+    try {
+      window.localStorage.removeItem(name);
+    } catch {
+      /* ignore */
+    }
+  },
+};
+
 export const useNexora = create<NexoraState>()(
   persist(
     (set) => ({
@@ -105,6 +174,7 @@ export const useNexora = create<NexoraState>()(
     }),
     {
       name: "nexora-prefs",
+      storage: createJSONStorage(() => sharedLangStorage),
       partialize: (s) => ({ lang: s.lang, theme: s.theme, view: s.view }),
       // Legacy stored views (e.g. removed "evidence") must never brick the app.
       merge: (persisted, current) => {

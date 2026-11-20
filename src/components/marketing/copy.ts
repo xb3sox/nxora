@@ -32,7 +32,6 @@ export const copy = {
   navFootnote: { en: "Private beta · Arabic & English", ar: "نسخة تجريبية خاصة · عربي وإنجليزي" },
 
   // ---------- Hero ----------
-  heroBadge: { en: "Private beta", ar: "نسخة تجريبية خاصة" },
   // Grounded in existing copy: pricingDesc ("runs as a private network") + ctaNote ("Riyadh").
   heroChip: { en: "Private business network · Riyadh", ar: "شبكة أعمال خاصة · الرياض" },
   heroTitle: { en: "Your next deal is already in your chats.", ar: "صفقتك القادمة موجودة بالفعل في محادثاتك." },
@@ -168,7 +167,6 @@ export const copy = {
   showcaseCardBTitle: { en: "What you get", ar: "ما تحصل عليه" },
   showcaseCardBDesc: { en: "One card with everything you need to move.", ar: "بطاقة واحدة فيها كل ما تحتاجه للتحرك." },
   showcaseNote: { en: "You confirm before anything becomes a fact.", ar: "تؤكد أنت قبل أن يصبح أي شيء حقيقة." },
-  showcaseTiming: { en: "This quarter", ar: "هذا الربع" },
 
   // ---------- Channels ----------
   channelsEyebrow: { en: "Channels", ar: "القنوات" },

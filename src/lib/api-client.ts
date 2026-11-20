@@ -1,5 +1,7 @@
 "use client";
 
+import { serverMessage, type Lang } from "@/lib/i18n";
+
 /**
  * Typed fetch wrapper. Cookie-based session with a localStorage-token fallback
  * (sent via x-nexora-session) for embedded contexts that block cookies.
@@ -7,6 +9,17 @@
  */
 
 const TOKEN_KEY = "nexora_session_token";
+
+/** UI language for error localization — the shared `nexora-lang` key is the
+ *  single language source (marketing + app both read/write it; see store.ts). */
+function currentLang(): Lang {
+  if (typeof window === "undefined") return "en";
+  try {
+    return window.localStorage.getItem("nexora-lang") === "ar" ? "ar" : "en";
+  } catch {
+    return "en";
+  }
+}
 
 export function getSessionToken(): string | null {
   try {
@@ -56,7 +69,9 @@ export async function api<T = unknown>(
     if (res.status === 401 && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("nexora:unauthorized"))
     }
-    throw new Error((data as { error?: string }).error || `Request failed (${res.status})`)
+    // Known server strings + the "Request failed (N)" pattern reach AR users in
+    // Arabic (serverMessage); unknown messages pass through unchanged.
+    throw new Error(serverMessage((data as { error?: string }).error || `Request failed (${res.status})`, currentLang()))
   }
   return data as T
 }
@@ -162,13 +177,26 @@ export interface TaskRow {
   completedAt?: string | null
 }
 
+/** A localizable string from the matching engine: structured key + params,
+ *  or the legacy pre-rendered English string (pre-structure persisted rows). */
+export type MatchText = string | { key: string; params?: Record<string, string | number> }
+
+/** Match criterion: structured (key + detail template) or legacy English shape. */
+export interface MatchCriterion {
+  key?: string
+  name?: string
+  weight: number
+  matched: boolean
+  detail: MatchText
+}
+
 export interface MatchRow {
   a: Opportunity
   b: Opportunity
   score: number
-  reasons: Array<{ name: string; weight: number; matched: boolean; detail: string }>
-  missing: string[]
-  action: string
+  reasons: MatchCriterion[]
+  missing: MatchText[]
+  action: MatchText
 }
 
 export interface LedgerRow {

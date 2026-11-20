@@ -6,6 +6,14 @@ import { Dialog as SheetPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
+import { useNexora } from "@/lib/store"
+import { makeT } from "@/lib/i18n"
+
+/** A11y strings follow the app language (same rationale as ui/dialog.tsx). */
+function useA11yCloseLabel(): string {
+  const lang = useNexora((s) => s.lang)
+  return makeT(lang)("close")
+}
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -55,6 +63,7 @@ function SheetContent({
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
 }) {
+  const closeLabel = useA11yCloseLabel()
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -77,7 +86,7 @@ function SheetContent({
             >
               <XIcon
               />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">{closeLabel}</span>
             </Button>
           </SheetPrimitive.Close>
         )}

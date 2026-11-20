@@ -7,12 +7,11 @@ const dict = {
   inbox: { en: "Inbox", ar: "صندوق الوارد" },
   opportunities: { en: "Opportunities", ar: "الفرص" },
   network: { en: "People", ar: "الأشخاص" },
-  connections: { en: "Channels", ar: "القنوات" },
   dealRoom: { en: "Deals", ar: "الصفقات" },
   actionCenter: { en: "Follow-ups", ar: "المتابعات" },
-  evidence: { en: "Evidence", ar: "الأدلة" },
   nexoraAI: { en: "Nexora AI", ar: "نيكسورا الذكي" },
   settings: { en: "Settings", ar: "الإعدادات" },
+  mainNav: { en: "Main navigation", ar: "التنقل الرئيسي" },
 
   // Common
   search: { en: "Search", ar: "بحث" },
@@ -33,21 +32,15 @@ const dict = {
   emptyTitle: { en: "Nothing here yet", ar: "لا يوجد شيء بعد" },
   errorTitle: { en: "Something went wrong", ar: "حدث خطأ ما" },
   retry: { en: "Retry", ar: "إعادة المحاولة" },
-  delete: { en: "Delete", ar: "حذف" },
   close: { en: "Close", ar: "إغلاق" },
   status: { en: "Status", ar: "الحالة" },
   priority: { en: "Priority", ar: "الأولوية" },
   due: { en: "Due", ar: "الاستحقاق" },
   overdue: { en: "Overdue", ar: "متأخرة" },
   dueSoon: { en: "Due soon", ar: "تستحق قريبًا" },
-  today: { en: "Today", ar: "اليوم" },
   askAnything: { en: "Ask Nexora AI anything about your network…", ar: "اسأل نيكسورا الذكي عن شبكتك…" },
 
   // Command Center
-  goodMorning: { en: "Welcome back", ar: "مرحبًا بعودتك" },
-  goodAfternoon: { en: "Good afternoon", ar: "مساء الخير" },
-  goodEvening: { en: "Good evening", ar: "مساء الخير" },
-  ccSubtitle: { en: "Here is what deserves your attention.", ar: "إليك ما يستحق اهتمامك." },
   openOpportunities: { en: "Open opportunities", ar: "فرص مفتوحة" },
   pendingFollowUps: { en: "Pending follow-ups", ar: "متابعات معلقة" },
   newInbox: { en: "New captures", ar: "التقاطات جديدة" },
@@ -57,22 +50,10 @@ const dict = {
   followUps: { en: "Follow-ups", ar: "المتابعات" },
   recentCaptures: { en: "Recent captures", ar: "أحدث الالتقاطات" },
   commissionSummary: { en: "Commission summary", ar: "ملخص العمولات" },
-  myEarnedCommissions: { en: "My earned commissions", ar: "عمولاتي المكتسبة" },
-  openDealRoom: { en: "Open Deal Room", ar: "فتح غرفة الصفقات" },
-  aiInsight: { en: "AI insight", ar: "رؤية ذكية" },
   noOpenOpportunities: { en: "No open opportunities right now.", ar: "لا توجد فرص مفتوحة حاليًا." },
   noPendingFollowUps: { en: "No pending follow-ups.", ar: "لا توجد متابعات معلقة." },
   inboxZeroHint: { en: "Inbox zero. New captures appear here.", ar: "الصندوق فارغ. الالتقاطات الجديدة تظهر هنا." },
   noCommissionEntries: { en: "No commission entries yet.", ar: "لا توجد قيود عمولات بعد." },
-  potentialMatches: { en: "potential matches found", ar: "مطابقة محتملة" },
-  overdueFollowUps: { en: "overdue follow-ups", ar: "متابعة متأخرة" },
-  followUpsOnSchedule: { en: "Follow-ups are on schedule.", ar: "المتابعات على المسار الصحيح." },
-  clearOverdueHint: { en: "Clear overdue items in the Action Center.", ar: "أنجز المتأخرات من مركز الإجراءات." },
-  aiPrivacyNote: { en: "Nexora AI only sees what you can see — and every answer points to its sources.", ar: "يرى نيكسورا الذكي ما تراه أنت فقط — وكل إجابة تشير إلى مصادرها." },
-  seeSources: { en: "Ask Nexora AI", ar: "اسأل نيكسورا الذكي" },
-  matchedCriteria: { en: "Matched criteria", ar: "معايير متطابقة" },
-  ofCriteria: { en: "of", ar: "من" },
-  viewAllMatchesHint: { en: "Accepting a match links the two opportunities as MATCHED.", ar: "قبول المطابقة يربط الفرصتين كـ«مطابَقة»." },
 
   // Command Center — focused redesign
   ccFocus: { en: "Today's focus", ar: "تركيز اليوم" },
@@ -112,7 +93,6 @@ const dict = {
   relationships: { en: "Relationships", ar: "العلاقات" },
   whoCanIntroduce: { en: "Who can introduce you", ar: "من يمكنه تعريفك" },
   requestIntro: { en: "Request introduction", ar: "طلب تعريف" },
-  viewProfile: { en: "View profile", ar: "عرض الملف" },
   onlyYouSee: { en: "Only you can see this record", ar: "أنت فقط من يرى هذا السجل" },
   partnerSeesToo: { en: "Visible to both partners", ar: "مرئي للشريكين" },
   evidenceNotes: { en: "Evidence", ar: "الأدلة" },
@@ -135,13 +115,11 @@ const dict = {
   other: { en: "Other", ar: "أخرى" },
 
   // Connections
-  matchingEngine: { en: "Deterministic matching engine", ar: "محرك المطابقة الحتمي" },
   whyMatch: { en: "Why it matches", ar: "لماذا تطابق" },
   missingInfo: { en: "Missing information", ar: "معلومات ناقصة" },
   nextAction: { en: "Recommended next action", ar: "الإجراء التالي المقترح" },
   acceptMatch: { en: "Accept match", ar: "قبول المطابقة" },
   dismiss: { en: "Dismiss", ar: "تجاهل" },
-  confidenceNote: { en: "A match is a suggestion, not a confirmed business fact.", ar: "المطابقة اقتراح وليست حقيقة عمل مؤكدة." },
 
   // Inbox
   captureContent: { en: "What did you hear, read or discuss?", ar: "ماذا سمعت أو قرأت أو ناقشت؟" },
@@ -158,25 +136,20 @@ const dict = {
 
   // Deal Room
   dealValue: { en: "Deal value", ar: "قيمة الصفقة" },
-  participants: { en: "Participants", ar: "المشاركون" },
   commissionAgreements: { en: "Commission agreements", ar: "اتفاقيات العمولة" },
   ledger: { en: "Transaction ledger", ar: "سجل المعاملات" },
   appendEntry: { en: "Append entry", ar: "إضافة قيد" },
   earned: { en: "Earned", ar: "مكتسبة" },
   collected: { en: "Collected", ar: "مُحصّلة" },
   outstanding: { en: "Outstanding", ar: "متبقية" },
-  entitled: { en: "Entitled", ar: "المستحق" },
   immutableNote: { en: "Ledger entries are immutable and fully auditable.", ar: "قيود السجل غير قابلة للتغيير وقابلة للتدقيق بالكامل." },
   counterparty: { en: "Counterparty", ar: "الطرف المقابل" },
 
   // Evidence
-  origin: { en: "Origin", ar: "المصدر" },
   aiExtracted: { en: "AI-extracted", ar: "مستخرج بالذكاء" },
   userProvided: { en: "User-provided", ar: "مقدم من المستخدم" },
-  unverified: { en: "Unverified", ar: "غير موثق" },
   verified: { en: "Verified", ar: "موثق" },
   disputed: { en: "Disputed", ar: "متنازع عليه" },
-  outdated: { en: "Outdated", ar: "قديم" },
   aiConfidenceNotVerification: {
     en: "AI confidence is not verification. A human must confirm.",
     ar: "ثقة الذكاء الاصطناعي ليست توثيقًا. يجب تأكيد الإنسان.",
@@ -185,10 +158,6 @@ const dict = {
   markDisputed: { en: "Mark disputed", ar: "منازعة" },
 
   // AI
-  aiIntro: {
-    en: "I can search your network, summarize conversations, find matches and recommend follow-ups. I only see what you are allowed to see, and I never invent facts.",
-    ar: "أستطيع البحث في شبكتك، وتلخيص المحادثات، وإيجاد المطابقات، واقتراح المتابعات. أرى فقط ما يُسمح لك برؤيته، ولا أخترع الحقائق أبدًا.",
-  },
   aiDisclaimer: {
     en: "Nexora AI distinguishes facts from assumptions and cites your data. It never approves deals or financial commitments.",
     ar: "نيكسورا الذكي يميز الحقائق عن الافتراضات ويستشهد ببياناتك. لا يوافق على الصفقات أو الالتزامات المالية أبدًا.",
@@ -196,7 +165,6 @@ const dict = {
 
   // Settings
   session: { en: "Session", ar: "الجلسة" },
-  switchPartner: { en: "Switch partner", ar: "تبديل الشريك" },
   auditTrail: { en: "Audit trail", ar: "سجل التدقيق" },
   appearance: { en: "Appearance", ar: "المظهر" },
   language: { en: "Language", ar: "اللغة" },
@@ -218,7 +186,6 @@ const dict = {
   relatedPerson: { en: "Related person", ar: "شخص مرتبط" },
   currency: { en: "Currency", ar: "العملة" },
   confidenceShort: { en: "conf", ar: "ثقة" },
-  reviewed: { en: "Reviewed", ar: "رُوجعت" },
   all: { en: "All", ar: "الكل" },
   openStatus: { en: "Open", ar: "مفتوحة" },
   doneStatus: { en: "Done", ar: "منجزة" },
@@ -227,7 +194,6 @@ const dict = {
   actionsEmpty: { en: "Follow-ups from opportunities, captures and your own tasks appear here.", ar: "تظهر هنا المتابعات من الفرص والالتقاطات ومهامك الخاصة." },
   followUpsNote: { en: "Follow-ups keep the network moving.", ar: "المتابعات تُبقي الشبكة في حركة دائمة." },
   taskTitlePlaceholder: { en: "Call Fahad about the candidate list", ar: "اتصل بفهد بخصوص قائمة المرشحين" },
-  connectionsEmpty: { en: "The engine compares structured requirements, offers, budgets, locations and timelines across open opportunities. Add more structured data to improve matches.", ar: "يقارن المحرك المتطلبات والعروض والميزانيات والمواقع والإطارات الزمنية المنظَّمة عبر الفرص المفتوحة. أضف بيانات منظَّمة أكثر لتحسين المطابقات." },
   dealsEmpty: { en: "Deals track commissions with an immutable, auditable ledger.", ar: "تتتبع الصفقات العمولات عبر سجل غير قابل للتغيير وقابل للتدقيق." },
   noEntries: { en: "No entries yet.", ar: "لا توجد قيود بعد." },
   entryType: { en: "Type", ar: "النوع" },
@@ -238,7 +204,6 @@ const dict = {
   total: { en: "Total", ar: "الإجمالي" },
   splitSaved: { en: "Split saved", ar: "تم حفظ تقسيم العمولة" },
   entryRecorded: { en: "recorded — immutable", ar: "تم تسجيله — غير قابل للتغيير" },
-  evidenceEmpty: { en: "Evidence is created from Inbox extractions and manual notes. Traceability runs back to the original message, document or recording.", ar: "تُنشأ الأدلة من استخراجات صندوق الوارد والملاحظات اليدوية، ويمكن تتبع كل دليل وصولاً إلى الرسالة أو المستند أو التسجيل الأصلي." },
   send: { en: "Send", ar: "إرسال" },
   aiFootnote: { en: "Permission-aware · cites your data · requires human approval for consequential actions", ar: "يراعي الصلاحيات · يستشهد ببياناتك · يتطلب موافقة بشرية للإجراءات الجوهرية" },
   suggestIntro: { en: "Who in my network can introduce me to Tamkeen Metals?", ar: "من في شبكتي يمكنه تعريفي بشركة تمكين للمعادن؟" },
@@ -253,8 +218,6 @@ const dict = {
   autoPipeline: { en: "Automatic pipeline", ar: "الخط الآلي" },
   autoPipelineSub: { en: "Everything you capture is extracted, linked and organized automatically — no manual steps.", ar: "كل ما تلتقطه يُستخرج ويُربط ويُنظَّم تلقائيًا — بلا خطوات يدوية." },
   processing: { en: "Processing", ar: "قيد المعالجة" },
-  processPending: { en: "Process pending", ar: "معالجة المعلَّق" },
-  processingQueued: { en: "items queued for automatic processing", ar: "عنصرًا في قائمة المعالجة الآلية" },
   rerunExtraction: { en: "Re-run extraction", ar: "إعادة الاستخراج" },
   integrations: { en: "Integrations", ar: "التكاملات" },
   integrationsSub: { en: "Feed NEXORA from any source. Captures are deduplicated and AI-processed automatically.", ar: "اجلب البيانات إلى نيكسورا من أي مصدر. تُزال التكرارات وتُعالَج الالتقاطات آليًا." },
@@ -281,18 +244,12 @@ const dict = {
   rotateConfirmBody: { en: "The current token stops working immediately and every automation using it must be updated.", ar: "يتوقف الرمز الحالي فورًا، ويجب تحديث كل الأتمتة التي تستخدمه." },
   reveal: { en: "Reveal", ar: "إظهار" },
   hide: { en: "Hide", ar: "إخفاء" },
-  webhookRecipeTitle: { en: "Recipe — curl / n8n", ar: "الوصفة — curl / n8n" },
-  docUpload: { en: "Upload document", ar: "رفع مستند" },
-  docUploadDesc: { en: "PDF, DOCX, TXT, MD, CSV — parsed automatically.", ar: "PDF وDOCX وTXT وMD وCSV — تحليل تلقائي." },
-  voiceUpload: { en: "Voice note", ar: "ملاحظة صوتية" },
-  voiceUploadDesc: { en: "MP3 / WAV / M4A — transcribed automatically.", ar: "MP3 / WAV / M4A — نسخ تلقائي." },
   uploading: { en: "Uploading", ar: "جارٍ الرفع" },
   captureIngested: { en: "Ingested — AI processing started", ar: "تم الالتقاط — بدأت المعالجة الآلية" },
   captureDeduped: { en: "Already captured — duplicate ignored", ar: "مُلتقط مسبقًا — تم تجاهل التكرار" },
   uploadFailed: { en: "Upload failed", ar: "فشل الرفع" },
   audioTooLarge: { en: "Audio too large (max 20 MB)", ar: "الصوت كبير جدًا (الحد 20 م.ب)" },
   fileTooLarge: { en: "File too large (max 15 MB)", ar: "الملف كبير جدًا (الحد 15 م.ب)" },
-  unsupportedFile: { en: "Unsupported file type", ar: "نوع ملف غير مدعوم" },
   refresh: { en: "Refresh", ar: "تحديث" },
 
   // Task 3-b additions — connector channels (WhatsApp / Telegram linking)
@@ -303,16 +260,10 @@ const dict = {
   },
   statChannels: { en: "Channels", ar: "القنوات" },
   statWatched: { en: "Watched chats", ar: "المحادثات المرصودة" },
-  statIngested24h: { en: "Ingested · 24h", ar: "استُقبل خلال 24 ساعة" },
-  statPipeline: { en: "Pipeline", ar: "خط المعالجة" },
   connectedShort: { en: "connected", ar: "متصلة" },
-  pipelineIdle: { en: "Idle — nothing waiting", ar: "خامل — لا شيء في الانتظار" },
   telegram: { en: "Telegram", ar: "تيليجرام" },
 
-  statusDisconnected: { en: "Disconnected", ar: "غير متصلة" },
   statusLinking: { en: "Linking…", ar: "جارٍ الربط…" },
-  statusConnected: { en: "Connected", ar: "متصلة" },
-  statusError: { en: "Error", ar: "خطأ" },
   lastSync: { en: "Last sync", ar: "آخر مزامنة" },
   never: { en: "Never", ar: "أبدًا" },
   linkedAs: { en: "Linked as", ar: "مرتبط بـ" },
@@ -410,7 +361,6 @@ const dict = {
     en: "Linking and live message flow are paused. Nothing was lost — check the service and retry.",
     ar: "توقفت عملية الربط وتدفق الرسائل المباشر. لم يُفقد شيء — تحقق من الخدمة ثم أعد المحاولة.",
   },
-  linkedToast: { en: "Channel linked", ar: "تم ربط القناة" },
   disconnectedToast: { en: "Channel disconnected", ar: "تم إلغاء ربط القناة" },
 
   // Task T-i18n additions — app shell & global search
@@ -428,7 +378,6 @@ const dict = {
   tasks: { en: "Tasks", ar: "المهام" },
   deals: { en: "Deals", ar: "الصفقات" },
   referenceOptional: { en: "Reference (optional)", ar: "مرجع (اختياري)" },
-  footerDeployment: { en: "Built for two partners · v1.0", ar: "مبني لشريكين · الإصدار 1.0" },
 
   // Task T-i18n additions — Network
   networkSub: {
@@ -512,3 +461,38 @@ export const langMeta: Record<Lang, { label: string; dir: "ltr" | "rtl" }> = {
   en: { label: "English", dir: "ltr" },
   ar: { label: "العربية", dir: "rtl" },
 };
+
+/* ---------------- server error messages (client-side i18n) ---------------- */
+
+/**
+ * KNOWN server/API error strings → bilingual. The server speaks English (API
+ * contract); AR users see these localized at the client boundary (api-client,
+ * the AI stream consumer and the sign-in gate route through this). Unknown
+ * messages pass through unchanged — never guess at a translation.
+ */
+const SERVER_ERRORS: Record<string, { en: string; ar: string }> = {
+  "Too many attempts. Try again in a few minutes.": {
+    en: "Too many attempts. Try again in a few minutes.",
+    ar: "محاولات كثيرة جدًا. حاول مجددًا بعد بضع دقائق.",
+  },
+  "Unknown user": { en: "Unknown user", ar: "مستخدم غير معروف" },
+  "Message required": { en: "Message required", ar: "الرسالة مطلوبة" },
+  "I could not process that. Please try again.": {
+    en: "I could not process that. Please try again.",
+    ar: "لم أتمكن من معالجة ذلك. حاول مرة أخرى.",
+  },
+  "Stream unavailable": { en: "Stream unavailable", ar: "البث غير متاح" },
+  "Invalid status": { en: "Invalid status", ar: "حالة غير صالحة" },
+  "Request failed": { en: "Request failed", ar: "فشل الطلب" },
+};
+
+export function serverMessage(msg: string, lang: Lang): string {
+  const known = SERVER_ERRORS[msg];
+  if (known) return known[lang];
+  // "Request failed (429)" → "فشل الطلب (٤٢٩)" — status digit localized in AR.
+  const failed = /^Request failed \((\d+)\)$/.exec(msg);
+  if (failed) {
+    return lang === "ar" ? `فشل الطلب (${localDigits("ar", failed[1])})` : msg;
+  }
+  return msg;
+}

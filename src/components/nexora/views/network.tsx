@@ -87,6 +87,7 @@ const FORM_REACH: { en: string; ar: string } = { en: "Reach", ar: "التواص�
 const FORM_DETAILS: { en: string; ar: string } = { en: "Details", ar: "التفاصيل" };
 /** Tags-input helper — commas are the separator, chips preview live as you type. */
 const TAGS_HINT: { en: string; ar: string } = { en: "Separate tags with commas", ar: "افصل الوسوم بفواصل" };
+const TAGS_PLACEHOLDER: { en: string; ar: string } = { en: "logistics, key-account", ar: "لوجستيات، حساب رئيسي" };
 /** Quiet legend for the 1–5 relationship-strength dots (1 = new · 5 = trusted). */
 const STRENGTH_LEGEND: { en: string; ar: string } = {
   en: "Strength 1–5: 1 = new acquaintance · 5 = trusted",
@@ -694,7 +695,7 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
             </div>
             <div className="space-y-1.5">
               <Label className="text-[12.5px]">{t("tags")}</Label>
-              <Input value={form.tags} onChange={(e) => set("tags")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} placeholder="logistics, key-account" />
+              <Input value={form.tags} onChange={(e) => set("tags")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} placeholder={TAGS_PLACEHOLDER[lang]} />
               <p className="text-[11px] text-muted-foreground">{TAGS_HINT[lang]}</p>
               {tagPreview.length > 0 && (
                 <div className="flex flex-wrap gap-1">

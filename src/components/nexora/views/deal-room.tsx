@@ -4,7 +4,7 @@ import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT, localDigits } from "@/lib/i18n";
 import { api, type DealRow, type LedgerRow } from "@/lib/api-client";
-import { formatMoney, formatMajor } from "@/lib/money";
+import { formatMoney, formatMajor, currencyLabel } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { SPRINGS, staggerItems, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
@@ -41,6 +41,25 @@ const LEDGER_TONES: Record<string, { chip: string; amount?: string }> = {
   NOTE: { chip: "bg-muted text-muted-foreground border-border" },
   AGREEMENT: { chip: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25" },
 };
+
+/** Commission basis (CommissionAgreement.basis) → bilingual label. */
+const BASIS_LABELS: Record<string, { en: string; ar: string }> = {
+  collected: { en: "collected", ar: "محصّلة" },
+  earned: { en: "earned", ar: "مكتسبة" },
+};
+
+function basisLabel(basis: string | undefined, lang: "en" | "ar"): string {
+  if (!basis) return "—";
+  return BASIS_LABELS[basis]?.[lang] ?? basis;
+}
+
+/** Arabic plural-aware count labels (agreements + ledger-entries surfaces):
+ *  ٢ اتفاقات → اتفاقيتان، ٤ قيدًا → ٤ قيود — natural Arabic counts. */
+function arCount(n: number, one: string, two: string, few: string, many: string): string {
+  if (n === 1) return one;
+  if (n === 2) return two;
+  return `${localDigits("ar", n)} ${n >= 3 && n <= 10 ? few : many}`;
+}
 
 /* ---------------- local bilingual strings (view-scoped) ---------------- */
 
@@ -381,7 +400,7 @@ export function DealRoomView() {
                         ))}
                         {d.participants.length > 4 && (
                           <span className="tnum grid size-6 place-items-center rounded-full bg-muted text-[9.5px] font-semibold text-muted-foreground ring-2 ring-card">
-                            +{d.participants.length - 4}
+                            +{localDigits(lang, d.participants.length - 4)}
                           </span>
                         )}
                       </div>
@@ -511,7 +530,7 @@ export function DealRoomView() {
                               <li key={pu.userId} className="flex items-center gap-2.5 py-2 text-[12.5px] text-foreground/90">
                                 <UserAvatar name={pu.user.name} hue={pu.user.hue} size={22} />
                                 <span className="min-w-0 flex-1 truncate">{pu.user.name}</span>
-                                <span className="tnum shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">{pu.percent}%</span>
+                                <span className="tnum shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">{localDigits(lang, pu.percent)}%</span>
                                 <span className="w-[96px] shrink-0 text-end tracking-tight">
                                   <Money cents={pu.entitledCents} currency={selected.currency} className="text-[12.5px]" />
                                 </span>
@@ -540,7 +559,7 @@ export function DealRoomView() {
               {/* Agreements */}
               {selected.agreements.length > 0 && (
                 <section aria-label={t("commissionAgreements")}>
-                  <SectionTitle eyebrow={t("commissionAgreements")} title={`${localDigits(lang, selected.agreements.length)} ${lt(L.agreementsShort, lang)}`} className="pb-2.5" />
+                  <SectionTitle eyebrow={t("commissionAgreements")} title={lang === "ar" ? arCount(selected.agreements.length, "اتفاقية واحدة", "اتفاقيتان", "اتفاقيات", "اتفاقية") : `${localDigits(lang, selected.agreements.length)} ${lt(L.agreementsShort, lang)}`} className="pb-2.5" />
                   <ul className="mt-3 flex flex-wrap gap-1.5">
                     {selected.agreements.map((a) => (
                       <li
@@ -549,12 +568,12 @@ export function DealRoomView() {
                       >
                         <UserAvatar name={a.user.name} hue={a.user.hue} size={16} />
                         <span dir="auto" className="max-w-[140px] truncate">{a.user.name}</span>
-                        <span className="tnum font-semibold">{a.percent}%</span>
-                        <span className="text-emerald-700/70 dark:text-emerald-400/70">· {a.basis}</span>
+                        <span className="tnum font-semibold">{localDigits(lang, a.percent)}%</span>
+                        <span className="text-emerald-700/70 dark:text-emerald-400/70">· {basisLabel(a.basis, lang)}</span>
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-1.5 text-[10.5px] text-muted-foreground">{lt(L.splitBasis, lang)}: {selected.agreements[0]?.basis ?? "—"}</p>
+                  <p className="mt-1.5 text-[10.5px] text-muted-foreground">{lt(L.splitBasis, lang)}: {basisLabel(selected.agreements[0]?.basis, lang)}</p>
                 </section>
               )}
 
@@ -566,7 +585,7 @@ export function DealRoomView() {
                     <div className="flex items-center justify-between border-b border-border bg-muted/40 px-3 py-2">
                       <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{lt(L.entriesLabel, lang)}</span>
                       <span className="tnum text-[10.5px] font-medium text-muted-foreground">
-                        {localDigits(lang, (selected.ledger ?? []).length)} {lt(L.entriesWord, lang)}
+                        {lang === "ar" ? arCount((selected.ledger ?? []).length, "قيد واحد", "قيدان", "قيود", "قيدًا") : `${localDigits(lang, (selected.ledger ?? []).length)} ${lt(L.entriesWord, lang)}`}
                       </span>
                     </div>
                   )}
@@ -578,7 +597,7 @@ export function DealRoomView() {
                         <li key={e.id} className="flex items-start gap-3 px-3 py-2.5 transition-colors hover:bg-accent/50">
                           {/* statement line number — the ledger reads as a numbered financial document */}
                           <span aria-hidden className="tnum w-5 shrink-0 select-none self-start pt-0.5 text-end font-mono text-[10px] text-muted-foreground/50">
-                            {String(idx + 1).padStart(2, "0")}
+                            {localDigits(lang, String(idx + 1).padStart(2, "0"))}
                           </span>
                           <LedgerTypeChip type={e.type} lang={lang} />
                           <div className="min-w-0 flex-1">
@@ -709,7 +728,7 @@ function NewDealDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpe
               <Label className="text-[12.5px]">{t("currency")}</Label>
               <Select value={form.currency} onValueChange={(v) => setForm((f) => ({ ...f, currency: v }))}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
-                <SelectContent>{["SAR", "USD", "EUR", "AED"].map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                <SelectContent>{["SAR", "USD", "EUR", "AED"].map((c) => <SelectItem key={c} value={c}>{currencyLabel(c, lang === "ar" ? "ar" : "en")}</SelectItem>)}</SelectContent>
               </Select>
             </div>
           </div>
@@ -765,7 +784,7 @@ function LedgerEntryDialog({ open, onOpenChange, dealId, currency, onDone }: { o
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12.5px]">{t("amount")} ({currency})</Label>
+              <Label className="text-[12.5px]">{t("amount")} ({currencyLabel(currency, lang === "ar" ? "ar" : "en")})</Label>
               <Input type="number" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} className="tnum h-9 text-[13px]" disabled={type === "NOTE"} />
             </div>
           </div>
@@ -803,8 +822,8 @@ function SplitDialog({ open, onOpenChange, deal, onDone }: { open: boolean; onOp
         title: t("commissionAgreements"),
         description:
           total < 100
-            ? `${t("splitSaved")} (${total}% · ${lt(L.unassigned, lang)} ${unassigned}%)`
-            : `${t("splitSaved")} (${total}%)`,
+            ? `${t("splitSaved")} (${localDigits(lang, total)}% · ${lt(L.unassigned, lang)} ${localDigits(lang, unassigned)}%)`
+            : `${t("splitSaved")} (${localDigits(lang, total)}%)`,
       });
       onOpenChange(false);
       onDone();
@@ -842,12 +861,12 @@ function SplitDialog({ open, onOpenChange, deal, onDone }: { open: boolean; onOp
             );
           })}
           <p className={`tnum text-[12px] ${total > 100 ? "text-destructive" : "text-muted-foreground"}`}>
-            {t("total")}: <span className="font-semibold">{total}%</span>
+            {t("total")}: <span className="font-semibold">{localDigits(lang, total)}%</span>
           </p>
           {/* Live remainder — a partial split is valid, but never silent */}
           {total < 100 && (
             <p className="tnum text-[12px] text-amber-700 dark:text-amber-400" aria-live="polite">
-              {lt(L.unassigned, lang)}: <span className="font-semibold">{unassigned}%</span>
+              {lt(L.unassigned, lang)}: <span className="font-semibold">{localDigits(lang, unassigned)}%</span>
             </p>
           )}
           {total > 100 && (

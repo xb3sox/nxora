@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { recomputeMatches } from '@/lib/match-service'
-import { scoreOpposites, nextAction, type Criterion } from '@/lib/matching'
+import { scoreOpposites, nextAction, type Criterion, type LocalizedKey } from '@/lib/matching'
 
 /**
  * NEXORA deterministic matching engine.
@@ -32,8 +32,8 @@ export async function GET(req: NextRequest) {
       b: typeof opps[number]
       score: number
       reasons: Criterion[]
-      missing: string[]
-      action: string
+      missing: LocalizedKey[]
+      action: LocalizedKey
     }> = []
 
     for (let i = 0; i < opps.length; i++) {

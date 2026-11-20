@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AnimatePresence, motion, useAnimation } from "framer-motion";
 import { useNexora, type ViewKey } from "@/lib/store";
-import { makeT, langMeta, localDigits } from "@/lib/i18n";
+import { makeT, langMeta, localDigits, serverMessage } from "@/lib/i18n";
 import { api, setSessionToken, clearSessionToken, type Person, type Opportunity, type DealRow, type InboxRow, type TaskRow } from "@/lib/api-client";
 import { DURATIONS_S, EASINGS, SPRINGS, springTransition, staggerItems, useMotionSafe } from "@/lib/motion";
 import { NexoraMark } from "./logo";
@@ -158,6 +158,7 @@ export function NexoraApp() {
 
 function Sidebar() {
   const { lang, view, setView, user } = useNexora();
+  const t = makeT(lang);
   return (
     <aside
       data-testid="sidebar"
@@ -169,7 +170,7 @@ function Sidebar() {
           NEXORA
         </span>
       </div>
-      <nav className="flex-1 overflow-y-auto nexora-scroll px-2 py-3 lg:px-2.5" aria-label="Main navigation">
+      <nav className="flex-1 overflow-y-auto nexora-scroll px-2 py-3 lg:px-2.5" aria-label={t("mainNav")}>
         {NAV_GROUPS.map((group, gi) => (
           <div key={group.id}>
             {/* Rail mode: quiet divider instead of the eyebrow */}
@@ -588,7 +589,7 @@ function SignInGate() {
       }
       toast({
         title: ar ? "تعذّر تسجيل الدخول" : "Sign-in failed",
-        description: msg,
+        description: serverMessage(msg, lang),
         variant: "destructive",
       });
     }

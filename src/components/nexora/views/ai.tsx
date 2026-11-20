@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT } from "@/lib/i18n";
+import { makeT, serverMessage } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { PageContainer, UserAvatar, ViewHeader } from "../shared";
 import { Shimmer, Stagger, StaggerItem } from "../motion-primitives";
@@ -299,13 +299,14 @@ export function AiView() {
         signal,
       });
       if (!res.ok || !res.body) {
-        // Error payloads are JSON — surface the server's message verbatim.
+        // Error payloads are JSON — surface the server's message verbatim
+        // (known strings localized for AR users via serverMessage).
         let detail = `Request failed (${res.status})`;
         try {
           const d = await res.json();
           if (d?.error) detail = d.error;
         } catch { /* non-JSON error body */ }
-        throw new Error(detail);
+        throw new Error(serverMessage(detail, lang));
       }
       // Token streaming: append deltas into the live assistant turn.
       setHistory([...next, { role: "assistant", content: "" }]);
@@ -320,13 +321,13 @@ export function AiView() {
       }
       setHistory([
         ...next,
-        { role: "assistant", content: acc || "I could not process that. Please try again." },
+        { role: "assistant", content: serverMessage(acc || "I could not process that. Please try again.", lang) },
       ]);
     } catch (e) {
       if (controller.signal.aborted) return; // unmounted — drop the turn
       setHistory([
         ...next,
-        { role: "assistant", content: `${t("errorTitle")}: ${e instanceof Error ? e.message : "Request failed"}`, isError: true },
+        { role: "assistant", content: `${t("errorTitle")}: ${serverMessage(e instanceof Error ? e.message : "Request failed", lang)}`, isError: true },
       ]);
     } finally {
       setBusy(false);

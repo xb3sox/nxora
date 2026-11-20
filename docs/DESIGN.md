@@ -61,11 +61,12 @@ Semantic CSS custom properties in `globals.css` for `:root`/`.dark`, wired to Ta
 - **Badges** — semantic outline badges at 11px: status (OPEN/ACTIVE/NEW blue; MATCHED/WON/SETTLED/PROCESSED/DONE/VERIFIED teal; NEGOTIATION/SUGGESTED amber; LOST/DISPUTED destructive; ARCHIVED/UNVERIFIED/OUTDATED muted), priority, visibility, origin. Self-translating via the store.
 - **ScoreRing** — color by score (≥70 teal / ≥45 blue / else muted), tabular numeral.
 
-### Current spec — four active standards (in implementation)
+### Current spec — five active standards (in implementation)
 1. **Inner eyebrow tier**: ALL small-uppercase eyebrows are `text-[11px] font-medium tracking-[0.14em]` (the ViewHeader spec).
 2. **Arabic numeral rule**: in AR mode every user-facing digit renders Arabic-Indic via a shared `localDigits` helper (money formatting already does).
 3. **Money renders final values immediately** — no count-up animation on money (counts may animate).
 4. **KPI StatTile band**: `p-4`, `gap-3` standard.
+5. **Engine output is keys, not prose**: the matching engine (`matching.ts`) emits stable template keys + params (criteria, details, missing items, next actions); views localize at render time via `matching-i18n.ts` (`matchCriterionLabel` / `matchDetailText` / `matchActionText`) with category enums, currency codes (SAR→ر.س) and amounts localized per-param. Legacy persisted rows with pre-rendered English fall back to their stored strings until the next recompute.
 
 ### States
 Every list implements the trio from `shared.tsx`: `LoadingRows` (skeletons), `EmptyState` (dashed-border card, icon, title/sub/action), `ErrorState` (destructive card + Retry wired to the fetch). Success feedback via toasts.

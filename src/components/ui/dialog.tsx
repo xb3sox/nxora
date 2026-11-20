@@ -6,6 +6,16 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
+import { useNexora } from "@/lib/store"
+import { makeT } from "@/lib/i18n"
+
+/** A11y strings follow the app language — this app is the only consumer of
+ *  these primitives, so reading the language store directly is the cleanest
+ *  shadcn-compatible localization (no prop drilling through every caller). */
+function useA11yCloseLabel(): string {
+  const lang = useNexora((s) => s.lang)
+  return makeT(lang)("close")
+}
 
 function Dialog({
   ...props
@@ -55,6 +65,7 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  const closeLabel = useA11yCloseLabel()
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -76,7 +87,7 @@ function DialogContent({
             >
               <XIcon
               />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">{closeLabel}</span>
             </Button>
           </DialogPrimitive.Close>
         )}

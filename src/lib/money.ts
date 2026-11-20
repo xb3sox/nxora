@@ -42,6 +42,15 @@ export function formatMoney(cents: number, currency = 'SAR', locale = 'en'): str
   return `${symbol}${formatted}`
 }
 
+/**
+ * Display label for a currency code in selection/annotation contexts (NOT
+ * money amounts — use formatMoney there): Arabic-script symbols in AR
+ * (SAR → ر.س), the ISO code otherwise.
+ */
+export function currencyLabel(code: string, locale: 'en' | 'ar' = 'en'): string {
+  return locale === 'ar' ? CURRENCY_SYMBOLS_AR[code] ?? code : code
+}
+
 /** Exact percentage of integer amount (banker-safe: floor to minor unit). */
 export function percentOf(amountCents: number, percent: number): number {
   return Math.floor((amountCents * percent) / 100)

@@ -4,6 +4,7 @@ import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT, localDigits, type Lang, type DictKey } from "@/lib/i18n";
 import { api, type Opportunity, type TaskRow, type InboxRow, type DealRow, type MatchRow } from "@/lib/api-client";
+import { matchCriterionLabel, matchDetailText, matchActionText } from "@/lib/matching-i18n";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -385,8 +386,8 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
           breakdown lives in the expandable details. */}
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {matchedReasons.slice(0, 4).map((r) => (
-          <span key={r.name} className="rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-            {r.name}
+          <span key={r.key ?? r.name} className="rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+            {matchCriterionLabel(r.key, lang, r.name)}
           </span>
         ))}
         {matchedReasons.length > 4 && (
@@ -407,23 +408,25 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
         </summary>
         <div className="mt-2 space-y-1.5 rounded-lg bg-muted/50 p-3">
           {match.reasons.map((r) => (
-            <p key={r.name} className={cn("flex items-start gap-2 text-[12px] leading-relaxed", r.matched ? "text-foreground" : "text-muted-foreground")}>
+            <p key={r.key ?? r.name} className={cn("flex items-start gap-2 text-[12px] leading-relaxed", r.matched ? "text-foreground" : "text-muted-foreground")}>
               <span
                 aria-hidden
                 className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", r.matched ? "bg-emerald-600" : "bg-muted-foreground/40")}
               />
               <span>
-                <span className="font-medium">{r.name}:</span> {r.detail}
+                <span className="font-medium">{matchCriterionLabel(r.key, lang, r.name)}:</span>{" "}
+                {typeof r.detail === "string" ? r.detail : matchDetailText(r.detail, lang)}
               </span>
             </p>
           ))}
           {match.missing.length > 0 && (
             <p className="text-[12px] leading-relaxed text-muted-foreground">
-              <span className="font-medium">{t("missingInfo")}:</span> {match.missing.join(" · ")}
+              <span className="font-medium">{t("missingInfo")}:</span>{" "}
+              {match.missing.map((m) => (typeof m === "string" ? m : matchDetailText(m, lang))).join(" · ")}
             </p>
           )}
           <p className="text-[12px] font-medium leading-relaxed text-foreground">
-            {t("nextAction")}: <span className="font-normal">{match.action}</span>
+            {t("nextAction")}: <span className="font-normal">{typeof match.action === "string" ? match.action : matchActionText(match.action, lang)}</span>
           </p>
         </div>
       </details>

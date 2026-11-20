@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError } from '@/lib/session'
-import { nextAction, type Criterion } from '@/lib/matching'
+import { nextAction, type Criterion, type LocalizedKey } from '@/lib/matching'
 
 /** GET /api/dashboard — Command Center aggregate, personalized by ownership. */
 export async function GET(req: NextRequest) {
@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
         const b = oppById.get(m.opportunityBId)
         if (!a || !b) return null
         let reasons: Criterion[] = []
-        let missing: string[] = []
+        let missing: LocalizedKey[] = []
         try { reasons = JSON.parse(m.reasons as string) ?? [] } catch { /* malformed rows degrade gracefully */ }
         try { missing = JSON.parse(m.missing as string) ?? [] } catch { /* malformed rows degrade gracefully */ }
         return { a, b, score: m.score, reasons, missing, action: nextAction(m.score, missing) }

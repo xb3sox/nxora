@@ -26,7 +26,6 @@ const L = {
   tasksWord: { en: "tasks", ar: "مهام" },
   completedRatio: { en: "Completion", ar: "الإنجاز" },
   allCaughtUp: { en: "All caught up — nothing open.", ar: "لا مهام مفتوحة — كل شيء منجز." },
-  overdueChip: { en: "Overdue", ar: "متأخرة" },
   filterLabel: { en: "Filter tasks", ar: "تصفية المهام" },
   rhythmLabel: { en: "Open tasks by due time", ar: "المهام المفتوحة حسب موعد الاستحقاق" },
   rhythmAria: {
