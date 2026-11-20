@@ -33,6 +33,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const amountCents = Math.round(parseFloat(body.amount ?? 0) * 100)
     if (!Number.isFinite(amountCents)) throw new HttpError(400, 'Invalid amount')
     if (type !== 'NOTE' && amountCents === 0) throw new HttpError(400, 'Amount required')
+    // Direction rule: money-flow types are strictly positive — a negative
+    // PAYMENT/PAYOUT would silently un-collect/un-settle a deal. Only
+    // ADJUSTMENT may be negative (that is its purpose as a correction type).
+    if (type !== 'ADJUSTMENT' && amountCents < 0) {
+      throw new HttpError(400, 'Amount must be positive')
+    }
 
     // Commission agreement required before EARNED entries (explicit split).
     if (type === 'EARNED' && deal.agreements.length === 0) {

@@ -81,6 +81,11 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     const counterpartIds = [...new Set(accepted.map((m) => (m.opportunityAId === id ? m.opportunityBId : m.opportunityAId)))]
     await db.opportunityCollaborator.deleteMany({ where: { opportunityId: id } })
     await db.match.deleteMany({ where: { OR: [{ opportunityAId: id }, { opportunityBId: id }] } })
+    // Cascade the same class of rows the inbox delete cascades: evidence rows
+    // belong to their subject (no orphans), and linked tasks keep existing but
+    // drop the dead relation (tasks are user work items, never deleted here).
+    await db.evidence.deleteMany({ where: { subjectType: 'OPPORTUNITY', subjectId: id } })
+    await db.task.updateMany({ where: { relatedType: 'OPPORTUNITY', relatedId: id }, data: { relatedType: null, relatedId: null } })
     await db.opportunity.delete({ where: { id } })
     await audit(user.id, 'opportunity.delete', 'Opportunity', id, { title: opp.title })
     // Counterpart re-evaluation: an opportunity whose ONLY accepted match was

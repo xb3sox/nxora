@@ -685,6 +685,7 @@ async function main() {
       { dealId: dealSettled.id, type: 'EARNED', amountCents: 6000000, currency: 'SAR', note: 'Commission pool earned on signed contract (5%)', actorId: basem.id, createdAt: daysAgo(5) },
       { dealId: dealSettled.id, type: 'PAYMENT', amountCents: 3000000, currency: 'SAR', note: 'First client payment received (50%)', actorId: basem.id, createdAt: daysAgo(4) },
       { dealId: dealSettled.id, type: 'PAYMENT', amountCents: 3000000, currency: 'SAR', note: 'Final client payment received — deal fully settled', actorId: basem.id, createdAt: daysAgo(2) },
+      { dealId: dealSettled.id, type: 'PAYOUT', amountCents: 6000000, currency: 'SAR', note: 'Commission pool disbursed to partners (Basem 40% / Ibrahem 20% of collected)', actorId: basem.id, createdAt: daysAgo(1) },
     ],
   })
 
