@@ -768,7 +768,7 @@ export function StatTile({
   return (
     <button
       onClick={onClick}
-      className="group text-start rounded-xl border border-border bg-card p-4 transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="group text-start h-full w-full rounded-xl border border-border bg-card p-4 transition-colors duration-150 hover:border-primary/40 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       {content}
     </button>

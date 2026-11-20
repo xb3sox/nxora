@@ -20,6 +20,7 @@ const dict = {
   newContact: { en: "New contact", ar: "جهة اتصال جديد" },
   newOpportunity: { en: "New opportunity", ar: "فرصة جديدة" },
   newTask: { en: "New task", ar: "مهمة جديدة" },
+  newTaskDesc: { en: "Add a title, due date and priority.", ar: "أضف عنوانًا وتاريخ استحقاق وأولوية." },
   newDeal: { en: "New deal", ar: "صفقة جديدة" },
   signOut: { en: "Sign out", ar: "تسجيل الخروج" },
   save: { en: "Save", ar: "حفظ" },
@@ -57,8 +58,8 @@ const dict = {
 
   // Command Center — focused redesign
   ccFocus: { en: "Today's focus", ar: "تركيز اليوم" },
-  ccMatchesSub: { en: "The engine pairs complementary opportunities across your network. Accept to link both sides.", ar: "يقترن المحرك بين الفرص المتكاملة في شبكتك. اقبل لربط الطرفين." },
-  ccMatchesEmpty: { en: "No suggested matches right now. Capture more opportunities — the engine pairs them automatically.", ar: "لا مطابقات مقترحة الآن. التقط فرصًا أكثر — يقترنها المحرك تلقائيًا." },
+  ccMatchesSub: { en: "Accept to link both sides.", ar: "اقبل لربط الطرفين." },
+  ccMatchesEmpty: { en: "No matches yet — capture more opportunities.", ar: "لا مطابقات بعد — التقط فرصًا أكثر." },
   ccMatchAccepted: { en: "Match accepted — both opportunities linked", ar: "تم قبول المطابقة — رُبطت الفرصتان" },
   ccMatchDismissed: { en: "Match dismissed", ar: "تم تجاهل المطابقة" },
   ccTaskDone: { en: "Follow-up completed", ar: "تمت المتابعة" },
@@ -68,7 +69,7 @@ const dict = {
 
   // Inbox — AI draft review
   inboxExtractedDraft: { en: "AI-extracted draft", ar: "مسودة مستخرجة بالذكاء" },
-  inboxDraftSub: { en: "Review before it becomes an opportunity. Nothing is created until you confirm.", ar: "راجع قبل أن تصبح فرصة. لا يُنشأ شيء قبل تأكيدك." },
+  inboxDraftSub: { en: "Nothing is created until you confirm.", ar: "لا يُنشأ شيء قبل تأكيدك." },
   inboxDraftSummary: { en: "Summary", ar: "الملخص" },
   inboxDraftPerson: { en: "Person", ar: "الشخص" },
   inboxDraftOpportunity: { en: "Opportunity signals", ar: "مؤشرات الفرصة" },
@@ -159,8 +160,8 @@ const dict = {
 
   // AI
   aiDisclaimer: {
-    en: "Nexora AI distinguishes facts from assumptions and is grounded in your workspace data. It never approves deals or financial commitments.",
-    ar: "نيكسورا الذكي يميز الحقائق عن الافتراضات ومستند إلى بيانات مساحتك. لا يوافق على الصفقات أو الالتزامات المالية أبدًا.",
+    en: "Ask about your network, deals and follow-ups.",
+    ar: "اسأل عن شبكتك وصفقاتك ومتابعاتك.",
   },
 
   // Settings
@@ -172,13 +173,9 @@ const dict = {
   themeLight: { en: "Light", ar: "فاتح" },
   themeDark: { en: "Dark", ar: "داكن" },
   dataPolicies: { en: "Data policies", ar: "سياسات البيانات" },
-  retentionNote: {
-    en: "Private records stay private. Ledger entries are append-only. All access is audited.",
-    ar: "السجلات الخاصة تبقى خاصة. قيود السجل تُضاف فقط. كل الوصول مسجل للتدقيق.",
-  },
 
   // Task 2-c additions
-  opportunitiesSub: { en: "Buyers, sellers, investors, partnerships — structured, not free-text.", ar: "مشترون وبائعون ومستثمرون وشراكات — منظَّمة لا نصًّا حرًّا." },
+  opportunitiesSub: { en: "Track buyers, sellers, investors and partnerships.", ar: "تتبّع المشترين والبائعين والمستثمرين والشراكات." },
   allStatuses: { en: "All statuses", ar: "كل الحالات" },
   allCategories: { en: "All categories", ar: "كل الفئات" },
   emptyOpportunities: { en: "Capture an opportunity from the Inbox, or create one now.", ar: "التقط فرصة من صندوق الوارد، أو أنشئ فرصة الآن." },
@@ -193,9 +190,8 @@ const dict = {
   noDueDate: { en: "No due date", ar: "بدون تاريخ استحقاق" },
   completed: { en: "Completed", ar: "مكتملة" },
   actionsEmpty: { en: "Follow-ups from opportunities, captures and your own tasks appear here.", ar: "تظهر هنا المتابعات من الفرص والالتقاطات ومهامك الخاصة." },
-  followUpsNote: { en: "Follow-ups keep the network moving.", ar: "المتابعات تُبقي الشبكة في حركة دائمة." },
   taskTitlePlaceholder: { en: "Call Fahad about the candidate list", ar: "اتصل بفهد بخصوص قائمة المرشحين" },
-  dealsEmpty: { en: "Deals track commissions with an immutable, auditable ledger.", ar: "تتتبع الصفقات العمولات عبر سجل غير قابل للتغيير وقابل للتدقيق." },
+  dealsEmpty: { en: "Create a deal to track its commissions.", ar: "أنشئ صفقة لتتبّع عمولاتها." },
   noEntries: { en: "No entries yet.", ar: "لا توجد قيود بعد." },
   entryType: { en: "Type", ar: "النوع" },
   amount: { en: "Amount", ar: "المبلغ" },
@@ -217,7 +213,7 @@ const dict = {
   offerPlaceholder: { en: "Structured: what is provided", ar: "منظَّم: ما هو مقدَّم" },
 
   // Task 2-a additions — automatic pipeline & integrations
-  autoPipeline: { en: "Automatic pipeline", ar: "الخط الآلي" },
+  autoPipeline: { en: "Automatic capture", ar: "الالتقاط الآلي" },
   processing: { en: "Processing", ar: "قيد المعالجة" },
   rerunExtraction: { en: "Re-run extraction", ar: "إعادة الاستخراج" },
   integrations: { en: "Integrations", ar: "التكاملات" },
@@ -227,7 +223,7 @@ const dict = {
   chManual: { en: "Manual capture", ar: "الالتقاط اليدوي" },
   chManualDesc: { en: "Quick capture from anywhere in the app.", ar: "التقاط سريع من أي مكان في التطبيق." },
   chWebhook: { en: "Webhook API", ar: "واجهة الويب هوك" },
-  chWebhookDesc: { en: "One endpoint for n8n, Make, Zapier, WhatsApp bridges, email forwarders and CRMs. Token-authenticated, idempotent.", ar: "نقطة نهاية واحدة لـ n8n وMake وZapier وجسور واتساب ومُعِدّي البريد وأنظمة إدارة العلاقات. مصادقة بالرمز، وغير قابلة للتكرار." },
+  chWebhookDesc: { en: "One webhook URL for n8n, Make, Zapier and other automation tools.", ar: "رابط ويب هوك واحد لـ n8n وMake وZapier وأدوات الأتمتة الأخرى." },
   chVoice: { en: "Voice notes", ar: "الملاحظات الصوتية" },
   chVoiceDesc: { en: "Audio is transcribed automatically (Arabic & English) and captured with its original reference.", ar: "يُنسَّخ الصوت تلقائيًا (عربي وإنجليزي) ويُلتقط مع مرجعه الأصلي." },
   chDocument: { en: "Documents", ar: "المستندات" },
@@ -244,22 +240,19 @@ const dict = {
   reveal: { en: "Reveal", ar: "إظهار" },
   hide: { en: "Hide", ar: "إخفاء" },
   uploading: { en: "Uploading", ar: "جارٍ الرفع" },
-  captureIngested: { en: "Ingested — AI processing started", ar: "تم الالتقاط — بدأت المعالجة الآلية" },
+  captureIngested: { en: "Captured — AI processing started", ar: "تم الالتقاط — بدأت المعالجة الآلية" },
   captureDeduped: { en: "Already captured — duplicate ignored", ar: "مُلتقط مسبقًا — تم تجاهل التكرار" },
   uploadFailed: { en: "Upload failed", ar: "فشل الرفع" },
   audioTooLarge: { en: "Audio too large (max 20 MB)", ar: "الصوت كبير جدًا (الحد ٢٠ م.ب)" },
   fileTooLarge: { en: "File too large (max 15 MB)", ar: "الملف كبير جدًا (الحد ١٥ م.ب)" },
-  refresh: { en: "Refresh", ar: "تحديث" },
 
   // Task 3-b additions — connector channels (WhatsApp / Telegram linking)
   channelsSection: { en: "Channels", ar: "القنوات" },
   channelsSub: {
-    en: "Link your WhatsApp and Telegram so conversations reach NEXORA on their own — no copying and pasting.",
-    ar: "اربط حسابيك في واتساب وتيليجرام لتصل المحادثات إلى نيكسورا من تلقاء نفسها — دون نسخ ولصق.",
+    en: "Link WhatsApp or Telegram — messages arrive on their own.",
+    ar: "اربط واتساب أو تيليجرام — تصل الرسائل من تلقاء نفسها.",
   },
-  statChannels: { en: "Channels", ar: "القنوات" },
   statWatched: { en: "Watched chats", ar: "المحادثات المرصودة" },
-  connectedShort: { en: "connected", ar: "متصلة" },
   telegram: { en: "Telegram", ar: "تيليجرام" },
 
   statusLinking: { en: "Linking…", ar: "جارٍ الربط…" },
@@ -268,12 +261,12 @@ const dict = {
   linkedAs: { en: "Linked as", ar: "مرتبط بـ" },
 
   chWhatsappDesc: {
-    en: "Your own WhatsApp as a linked device. Groups and chats you choose flow straight into the inbox — voice notes transcribed, images described.",
-    ar: "حساب واتساب الخاص بك كجهاز مرتبط. المجموعات والمحادثات التي تختارها تصل إلى صندوق الوارد مباشرة — الملاحظات الصوتية تُنسخ والصور تُوصف تلقائيًا.",
+    en: "Your WhatsApp as a linked device — chosen chats flow into the Inbox.",
+    ar: "حساب واتساب كجهاز مرتبط — المحادثات التي تختارها تصل إلى صندوق الوارد.",
   },
   chTelegramDesc: {
-    en: "A dedicated bot from @BotFather. Add it to any group or chat, mark that chat as watched, and its messages arrive here.",
-    ar: "بوت مخصص من @BotFather. أضفه إلى أي مجموعة أو محادثة، وعلّمها كمرصودة، فتصل رسائلها إلى هنا.",
+    en: "A @BotFather bot. Add it to a chat and mark it watched.",
+    ar: "بوت من @BotFather. أضفه إلى محادثة وعلّمها كمرصودة.",
   },
   connect: { en: "Connect", ar: "ربط" },
   continueLabel: { en: "Continue", ar: "متابعة" },
@@ -296,7 +289,6 @@ const dict = {
   qrExpired: { en: "Code expired — a fresh one is coming", ar: "انتهت صلاحية الرمز — يتم توليد رمز جديد" },
   qrExpiresIn: { en: "Expires in", ar: "تنتهي الصلاحية خلال" },
   secondsShort: { en: "s", ar: "ث" },
-  qrRefresh: { en: "Refresh code", ar: "تحديث الرمز" },
   waPhoneLabel: { en: "Phone number with country code", ar: "رقم الهاتف مع رمز الدولة" },
   waPhonePlaceholder: { en: "+966 5X XXX XXXX", ar: "+966 5X XXX XXXX" },
   getPairingCode: { en: "Get pairing code", ar: "أرسل رمز الاقتران" },
@@ -332,8 +324,8 @@ const dict = {
 
   watchedTitle: { en: "Watched sources", ar: "المصادر المرصودة" },
   watchedSub: {
-    en: "Only what you switch on here is read — every other chat stays untouched.",
-    ar: "يُقرأ فقط ما تفعّله هنا — وكل محادثة أخرى تبقى دون أي قراءة.",
+    en: "Only chats you switch on are read.",
+    ar: "تُقرأ فقط المحادثات التي تفعّلها.",
   },
   syncChats: { en: "Sync chats", ar: "مزامنة المحادثات" },
   syncing: { en: "Syncing…", ar: "جارٍ المزامنة…" },
@@ -345,12 +337,12 @@ const dict = {
   modeSummary: { en: "Summary only", ar: "الملخص فقط" },
   lastMessage: { en: "Last message", ar: "آخر رسالة" },
   watchedEmptyWa: {
-    en: "No chats on record yet. Groups are discovered automatically after linking — send any message in a chat to make it appear, or press Sync now.",
-    ar: "لا توجد محادثات بعد. تُكتشف المجموعات تلقائيًا بعد الربط — أرسل أي رسالة في محادثة لتظهر، أو اضغط المزامنة الآن.",
+    en: "No chats yet. Send a message in a chat, or press Sync now.",
+    ar: "لا محادثات بعد. أرسل رسالة في محادثة، أو اضغط المزامنة الآن.",
   },
   watchedEmptyTg: {
-    en: "The bot cannot see any chat yet. Add it to a group or send it any message — chats are picked up automatically, or press Sync now.",
-    ar: "لا يرى البوت أي محادثة بعد. أضفه إلى مجموعة أو أرسل له أي رسالة — تُلتقط المحادثات تلقائيًا، أو اضغط المزامنة الآن.",
+    en: "No chats yet. Add the bot to a group, or press Sync now.",
+    ar: "لا محادثات بعد. أضف البوت إلى مجموعة، أو اضغط المزامنة الآن.",
   },
   watchedEmptyFiltered: { en: "No chat matches this filter.", ar: "لا توجد محادثة مطابقة للتصفية." },
   sourcesLoadFailed: { en: "Could not load the chat list.", ar: "تعذر تحميل قائمة المحادثات." },
@@ -382,12 +374,12 @@ const dict = {
 
   // Task T-i18n additions — Network
   networkSub: {
-    en: "Who knows this person, who can introduce us, and how strong is the connection?",
-    ar: "من يعرف هذا الشخص، ومن يستطيع تعريفنا به، وما مدى قوة العلاقة؟",
+    en: "See who knows them and who can introduce you.",
+    ar: "اعرف من يعرفهم ومن يستطيع تعريفك بهم.",
   },
   networkEmptySub: {
-    en: "Add the people behind your relationships. Private contacts stay private.",
-    ar: "أضف الأشخاص الذين تقوم عليهم علاقاتك. جهات الاتصال الخاصة تبقى خاصة.",
+    en: "Add the people behind your relationships.",
+    ar: "أضف الأشخاص الذين تقوم عليهم علاقاتك.",
   },
   introRequests: { en: "Introduction requests", ar: "طلبات التعريف" },
   viaLabel: { en: "via", ar: "عبر" },
@@ -428,15 +420,15 @@ const dict = {
     en: "All consequential actions (sharing, verification, ledger writes) are recorded in the audit trail.",
     ar: "كل الإجراءات الجوهرية (المشاركة والتوثيق والكتابة في السجل) تُسجَّل في سجل التدقيق.",
   },
-  auditSub: { en: "Last 50 consequential actions", ar: "آخر ٥٠ إجراءً جوهريًا" },
+  auditSub: { en: "Last 50 actions", ar: "آخر ٥٠ إجراءً" },
   noAuditEntries: { en: "No audit entries yet.", ar: "لا توجد قيود تدقيق بعد." },
   auditFetchFailed: { en: "Could not load the audit trail. Try refreshing.", ar: "تعذّر تحميل سجل التدقيق. جرّب التحديث." },
   clipboardUnavailable: { en: "Clipboard unavailable", ar: "الحافظة غير متاحة" },
   setupRequired: { en: "Link a channel first to get a token", ar: "اربط قناة أولاً للحصول على رمز" },
   tokenFetchFailed: { en: "Could not load the token. Try again.", ar: "تعذّر تحميل الرمز. حاول مجددًا." },
   automationNote: {
-    en: "Automations authenticate with the Authorization: Bearer header — tokens in URLs leak into access logs. n8n / Make / Zapier: HTTP Request node, method POST, JSON body { content, channel, senderName, originalRef }. Duplicates are ignored automatically.",
-    ar: "تتم مصادقة الأتمتة عبر ترويسة Authorization: Bearer — فالرموز في الروابط تتسرب إلى سجلات الوصول. n8n / Make / Zapier: استخدم عقدة HTTP Request بالأسلوب POST ومحتوى JSON: { content, channel, senderName, originalRef }. تُتجاهل النسخ المكررة تلقائيًا.",
+    en: "Use the Bearer header (tokens in URLs leak into logs). POST JSON: { content, channel, senderName, originalRef }.",
+    ar: "استخدم ترويسة Bearer (الرموز في الروابط تتسرب إلى السجلات). أرسل POST بمحتوى JSON: ‏{ content, channel, senderName, originalRef }.",
   },
 
   // D19 — automation-first preferences (auto-save) + one-time setup card
@@ -496,8 +488,8 @@ const dict = {
   // Journey/core-loop remediation (T3-A)
   matchesSection: { en: "Matches", ar: "المطابقات" },
   matchesEmptySheet: {
-    en: "No matches for this opportunity yet — the engine pairs complementary opportunities automatically.",
-    ar: "لا مطابقات لهذه الفرصة بعد — يقترن المحرك بين الفرص المتكاملة تلقائيًا.",
+    en: "No matches yet for this opportunity.",
+    ar: "لا مطابقات بعد لهذه الفرصة.",
   },
   matchWithSide: { en: "Matched with", ar: "مطابقة مع" },
   createDealFromMatch: { en: "Create deal from this match", ar: "إنشاء صفقة من هذه المطابقة" },

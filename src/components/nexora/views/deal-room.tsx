@@ -64,8 +64,8 @@ const L = {
   overBy: { en: "Over by", ar: "زيادة بمقدار" },
   splitComplete: { en: "Fully assigned", ar: "مُوزَّعة بالكامل" },
   splitDialogNote: {
-    en: "Split the commission between participants — entitlements are computed from the collected amount.",
-    ar: "وزّع العمولة بين المشاركين — تُحسب الاستحقاقات من المبلغ المُحصَّل.",
+    en: "Split the commission between participants — shares are computed from the collected amount.",
+    ar: "وزّع العمولة بين المشاركين — تُحسب الحصص من المبلغ المُحصَّل.",
   },
   previewBasisNote: {
     en: "Preview = participant % × collected amount",
@@ -75,12 +75,12 @@ const L = {
   paidOut: { en: "Paid out", ar: "المصروف" },
   outstandingPayout: { en: "Outstanding payout", ar: "مستحق الصرف" },
   settlementHint: {
-    en: "Collected from the deal · commission recorded · paid out to partners. “Settled” means all recorded commission has been paid out.",
-    ar: "المُحصَّل من الصفقة · العمولة المسجّلة · المصروف للشركاء. «مسوّاة» تعني صرف كامل العمولة المسجّلة.",
+    en: "Collected → recorded → paid out. Settled = all commission paid out.",
+    ar: "محصَّل ← مسجَّل ← مصروف. «مسوّاة» = صرف كامل العمولة.",
   },
   participantsHint: {
-    en: "Entitlement is computed on the agreement basis; record EARNED entries as commission is confirmed.",
-    ar: "يُحسب الاستحقاق على أساس الاتفاقية؛ سجّل قيود «مكتسبة» عند تأكيد العمولة.",
+    en: "Add EARNED entries as commission is confirmed.",
+    ar: "سجّل قيود «مكتسبة» عند تأكيد العمولة.",
   },
   agreementsOne: { en: "agreement", ar: "اتفاقية" },
   createDealNote: {
@@ -635,7 +635,9 @@ export function DealRoomView() {
 
               {/* Ledger — append-only financial document */}
               <section aria-label={t("ledger")}>
-                <SectionTitle eyebrow={lt(L.ledger, lang)} title={t("ledger")} sub={t("immutableNote")} className="pb-2.5" />
+                {/* The immutability note lives once — in the append-entry dialog
+                    where the commitment is actually made (say it once). */}
+                <SectionTitle eyebrow={lt(L.ledger, lang)} title={t("ledger")} className="pb-2.5" />
                 <div className="mt-3 overflow-hidden rounded-xl border border-border bg-card">
                   {(selected.ledger ?? []).length > 0 && (
                     <div className="flex items-center justify-between border-b border-border bg-muted/40 px-3 py-2">

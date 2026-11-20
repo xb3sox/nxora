@@ -499,9 +499,6 @@ function WaLinkDialog({
                     {t("secondsShort")}
                   </p>
                 )}
-                <Button variant="outline" size="sm" className="h-8 gap-1.5 text-[12px]" onClick={() => void fetchQrRef.current()}>
-                  <RefreshCcw className="h-3.5 w-3.5" aria-hidden /> {t("qrRefresh")}
-                </Button>
                 <p className="text-[12px] text-muted-foreground text-center leading-relaxed max-w-xs">{t("waQrHint")}</p>
               </div>
             ) : (
@@ -911,10 +908,6 @@ function SourcesCard({
               {t("lastSync")}: {fmtTime(connection.lastSyncAt, lang)}
             </span>
           )}
-          <Button variant="outline" size="sm" className="press h-8 gap-1.5 text-[12px]" disabled={syncing} onClick={() => void load(true)}>
-            {syncing ? <InlineSpinner className="h-3.5 w-3.5" /> : <RefreshCcw className="h-3.5 w-3.5" aria-hidden />}
-            {syncing ? t("syncing") : t("syncChats")}
-          </Button>
         </div>
       </div>
 
@@ -931,8 +924,8 @@ function SourcesCard({
             title={t("emptyTitle")}
             sub={connection.provider === "WHATSAPP" ? t("watchedEmptyWa") : t("watchedEmptyTg")}
             action={
-              <Button variant="outline" size="sm" className="press h-8 gap-1.5 text-[12px]" onClick={() => void load(true)}>
-                <RefreshCcw className="h-3.5 w-3.5" aria-hidden /> {t("syncChats")}
+              <Button variant="outline" size="sm" className="press h-9 gap-1.5 text-[12.5px] sm:h-7 sm:text-[12px]" disabled={syncing} onClick={() => void load(true)}>
+                {syncing ? <InlineSpinner className="h-3.5 w-3.5" /> : <RefreshCcw className="h-3.5 w-3.5" aria-hidden />} {syncing ? t("syncing") : t("syncChats")}
               </Button>
             }
           />
@@ -1101,11 +1094,6 @@ export function ConnectionsView() {
   const wa = connections.find((c) => c.provider === "WHATSAPP") ?? null;
   const tg = connections.find((c) => c.provider === "TELEGRAM_BOT") ?? null;
   const stats = data?.stats ?? null;
-  // "X connected" counts only genuinely live channels; the Channels value
-  // additionally ignores dead DISCONNECTED residue so the two numbers can't
-  // contradict each other ("Channels 1 / 0 connected" for a dead row).
-  const connectedCount = connections.filter((c) => c.status === "CONNECTED").length;
-  const channelsValue = connections.filter((c) => c.status !== "DISCONNECTED").length;
 
   const offlineBanner = !online && !loading;
 
@@ -1115,11 +1103,6 @@ export function ConnectionsView() {
         eyebrow={VIEW_EYEBROW[lang]}
         title={t("channelsSection")}
         sub={t("channelsSub")}
-        action={
-          <Button variant="outline" size="sm" className="press h-8 shrink-0 gap-1.5 text-[12.5px]" onClick={() => void load()}>
-            <RefreshCcw className="h-3.5 w-3.5" aria-hidden /> {t("refresh")}
-          </Button>
-        }
       />
 
       {serviceOffline && error && (
@@ -1133,16 +1116,10 @@ export function ConnectionsView() {
         </div>
       )}
 
-      {/* Health tiles */}
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile
-          label={t("statChannels")}
-          value={stats ? channelsValue : "—"}
-          hint={stats ? `${localDigits(lang, connectedCount)} ${t("connectedShort")}` : undefined}
-          icon={Send}
-          tone="positive"
-          loading={loading || (!data && !error)}
-        />
+      {/* Health tiles — every tile earns its place: connection state lives on
+          the channel cards below (max 2), and the pipeline tile appears only
+          while there is work in flight (no steady-state "0 · up to date"). */}
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <StatTile
           label={t("statWatched")}
           value={stats ? stats.watchedSources : "—"}
@@ -1159,15 +1136,16 @@ export function ConnectionsView() {
           tone="attention"
           loading={loading || (!data && !error)}
         />
-        <StatTile
-          label={STAT_AUTO_PROCESSING[lang]}
-          value={stats ? stats.pipeline.pending : "—"}
-          hint={stats ? (stats.pipeline.working ? STAT_AUTO_WORKING[lang] : STAT_AUTO_IDLE[lang]) : undefined}
-          icon={RefreshCcw}
-          tone="positive"
-          loading={loading || (!data && !error)}
-          onClick={stats ? () => setView("inbox") : undefined}
-        />
+        {stats && stats.pipeline.pending > 0 && (
+          <StatTile
+            label={STAT_AUTO_PROCESSING[lang]}
+            value={stats.pipeline.pending}
+            hint={stats.pipeline.working ? STAT_AUTO_WORKING[lang] : STAT_AUTO_IDLE[lang]}
+            icon={RefreshCcw}
+            tone="positive"
+            onClick={() => setView("inbox")}
+          />
+        )}
       </div>
 
       {/* Channels */}

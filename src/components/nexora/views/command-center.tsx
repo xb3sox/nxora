@@ -223,25 +223,20 @@ export function CommandCenterView() {
       {/* One-time automation onboarding — only while no channel is linked */}
       <SetupCard hasCaptures={(data?.recentCaptures?.length ?? 0) > 0} />
 
-      {/* KPI band — the day's pulse, one number per business question. */}
+      {/* KPI band — the day's pulse, one number per business question.
+          Clickable affordance (cursor + hover border/bg + h/w fill) is baked
+          into StatTile's own button variant — no per-callsite wrappers. */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpis.map((k) => (
-          /* Clickable stat card — the app's card-hover affordance recipe
-             (cursor + hover border/bg) applied to StatTile's button from the
-             outside; the focus-visible ring already comes from StatTile. */
-          <div
+          <StatTile
             key={k.label}
-            className="[&>button]:h-full [&>button]:w-full [&>button]:cursor-pointer [&>button:hover]:border-primary/40 [&>button:hover]:bg-accent/40"
-          >
-            <StatTile
-              label={k.label}
-              value={k.value}
-              icon={k.icon}
-              tone={k.tone}
-              onClick={k.onClick}
-              loading={loading}
-            />
-          </div>
+            label={k.label}
+            value={k.value}
+            icon={k.icon}
+            tone={k.tone}
+            onClick={k.onClick}
+            loading={loading}
+          />
         ))}
       </div>
 

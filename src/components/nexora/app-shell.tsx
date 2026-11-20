@@ -385,8 +385,13 @@ function TopBar() {
         // Notification kinds respect the owner's preferences (D19); a null
         // prefs payload (not loaded / load failed) means "all defaults on".
         if (prefs === null || prefs.notifyNewCaptures) {
+          // Only captures still needing review are notifications — the badge
+          // must clear once the inbox is handled (one number, one meaning:
+          // "things awaiting you", matching the Inbox NEW/PROCESSING count).
           for (const c of dash.recentCaptures ?? []) {
-            items.push({ kind: "inbox", id: c.id, label: c.senderName, sub: c.content.slice(0, 70) });
+            if (c.status === "NEW" || c.status === "PROCESSING") {
+              items.push({ kind: "inbox", id: c.id, label: c.senderName, sub: c.content.slice(0, 70) });
+            }
           }
         }
         const now = Date.now();

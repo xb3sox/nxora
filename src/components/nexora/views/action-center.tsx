@@ -25,7 +25,7 @@ import { Plus, ListChecks, CircleDashed, CheckCircle2, CheckSquare, Check, Link2
 
 const L = {
   headerEyebrow: { en: "Tasks & follow-ups", ar: "المهام والمتابعات" },
-  headerSub: { en: "Follow-ups keep the network moving.", ar: "المتابعات تُبقي الشبكة في حركة دائمة." },
+  headerSub: { en: "Every follow-up in one place.", ar: "كل المتابعات في مكان واحد." },
   doneWord: { en: "done", ar: "منجزة" },
   tasksWord: { en: "tasks", ar: "مهام" },
   completedRatio: { en: "Completion", ar: "الإنجاز" },
@@ -416,7 +416,7 @@ export function ActionCenterView() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="tracking-tight text-[15px]">{editing ? lt(L.editTask, lang) : t("newTask")}</DialogTitle>
-            <DialogDescription className="text-[12.5px]">{editing ? lt(L.editTaskDesc, lang) : t("followUpsNote")}</DialogDescription>
+            <DialogDescription className="text-[12.5px]">{editing ? lt(L.editTaskDesc, lang) : t("newTaskDesc")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3.5">
             <div className="space-y-1.5">

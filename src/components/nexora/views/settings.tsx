@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useTheme } from "next-themes";
 import { useToast } from "@/hooks/use-toast";
-import { Moon, Sun, Monitor, Languages, ScrollText, Database, PenLine, Webhook, Mic, FileText, MessageCircle, Send, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert, Check, ShieldCheck, Lock, Bot, Users, Bell, LogOut } from "lucide-react";
+import { Moon, Sun, Monitor, Languages, ScrollText, ChevronDown, PenLine, Webhook, Mic, FileText, MessageCircle, Send, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert, Check, ShieldCheck, Lock, Bot, Users, Bell, LogOut } from "lucide-react";
 
 interface AuditEntry {
   id: string;
@@ -34,9 +34,10 @@ interface AuditEntry {
 const L = {
   eyebrowWorkspace: { en: "Workspace", ar: "مساحة العمل" },
   settingsSub: {
-    en: "Session, preferences, integrations and governance.",
-    ar: "الجلسة والتفضيلات والتكاملات والحوكمة.",
+    en: "Session, preferences, integrations and security.",
+    ar: "الجلسة والتفضيلات والتكاملات والأمان.",
   },
+  automationGuide: { en: "Automation setup guide", ar: "دليل إعداد الأتمتة" },
   themeSystem: { en: "System", ar: "النظام" },
   copyEmail: { en: "Copy email", ar: "نسخ البريد الإلكتروني" },
   copiedCheck: { en: "Copied", ar: "تم النسخ" },
@@ -708,10 +709,17 @@ function IntegrationsSection() {
               </AlertDialog>
             </div>
 
-            {/* Bearer-first guidance — the header above is the whole contract */}
-            <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
-              {t("automationNote")}
-            </p>
+            {/* Bearer-first guidance — reference material, collapsed by default
+                (progressive disclosure: the header above is the whole contract). */}
+            <details className="group mt-2">
+              <summary className="flex cursor-pointer select-none list-none items-center gap-1.5 rounded-md py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+                {lt(L.automationGuide, lang)}
+                <ChevronDown className="h-3 w-3 shrink-0 transition-transform duration-200 group-open:rotate-180" aria-hidden />
+              </summary>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                {t("automationNote")}
+              </p>
+            </details>
           </>
         ) : (
           <p className="mt-3 text-[12.5px] text-muted-foreground">{tokenError ? t("tokenFetchFailed") : t("setupRequired")}</p>
@@ -833,15 +841,12 @@ export function SettingsView() {
       {/* Integrations — feed the pipeline from anywhere */}
       <IntegrationsSection />
 
-      {/* Data policies */}
+      {/* Data policies — the four policy rows carry everything; the old
+          retention banner restated them and is retired (say it once). */}
       <section aria-label={t("dataPolicies")} className="mt-6 border-b border-border pb-6">
         <SectionTitle title={t("dataPolicies")} />
-        <div className="mt-4 flex gap-2.5 rounded-lg border border-border bg-muted/50 px-3 py-2.5">
-          <Database className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-          <p className="text-[12.5px] leading-relaxed text-muted-foreground">{t("retentionNote")}</p>
-        </div>
         {/* Policy ledger — icon rows on hairlines instead of a disc list */}
-        <ul className="mt-3 divide-y divide-border">
+        <ul className="mt-4 divide-y divide-border">
           {[t("policyPrivateRecords"), t("policyLedgerAppendOnly"), t("policyAiUnverified"), t("policyAuditTrail")].map((policy, i) => {
             const Icon = [ShieldCheck, Lock, Bot, ScrollText][i];
             return (

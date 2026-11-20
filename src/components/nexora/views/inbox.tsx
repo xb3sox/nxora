@@ -42,8 +42,8 @@ function emptyFilterSub(total: number, lang: Lang): string {
 /** Inbox subtitle — capture is automatic, confirming creation is human
  *  (reconciled with the draft panel's "Nothing is created until you confirm"). */
 const INBOX_SUB: { en: string; ar: string } = {
-  en: "Captures are extracted and organized automatically — you confirm what becomes an opportunity.",
-  ar: "تُستخرج الالتقاطات وتُنظَّم تلقائيًا — وأنت من يؤكّد ما يتحوّل إلى فرصة.",
+  en: "Everything you capture, ready for review.",
+  ar: "كل ما تلتقطه، جاهز للمراجعة.",
 };
 /** Localized percent — Arabic-Indic digits with the Arabic percent sign (deal-room pattern). */
 function pct(lang: Lang, n: number): string {
@@ -314,7 +314,7 @@ export function InboxView() {
           <Button
             variant="outline"
             size="sm"
-            className="press h-8 gap-1.5 text-[12px]"
+            className="press h-9 gap-1.5 text-[12.5px] sm:h-8 sm:text-[12px]"
             disabled={!!uploading}
             onClick={() => docInputRef.current?.click()}
           >
@@ -324,7 +324,7 @@ export function InboxView() {
           <Button
             variant="outline"
             size="sm"
-            className="press h-8 gap-1.5 text-[12px]"
+            className="press h-9 gap-1.5 text-[12.5px] sm:h-8 sm:text-[12px]"
             disabled={!!uploading}
             onClick={() => voiceInputRef.current?.click()}
           >
@@ -570,7 +570,7 @@ function DraftPanel({
           </p>
           <p className="mt-0.5 text-[12px] text-muted-foreground">{t("inboxDraftNoSignals")}</p>
         </div>
-        <Button size="sm" variant="outline" className="press h-8 shrink-0 text-[12px]" onClick={onRerun}>
+        <Button size="sm" variant="outline" className="press h-9 shrink-0 text-[12.5px] sm:h-8 sm:text-[12px]" onClick={onRerun}>
           <Sparkles className="h-3.5 w-3.5" aria-hidden /> {t("rerunExtraction")}
         </Button>
       </div>
@@ -649,21 +649,21 @@ function DraftPanel({
 
       {/* Verification + act */}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button size="sm" className="press h-8 gap-1.5 text-[12px]" onClick={createFromDraft} disabled={!hasSignals}>
+        <Button size="sm" className="press h-9 gap-1.5 text-[12.5px] sm:h-8 sm:text-[12px]" onClick={createFromDraft} disabled={!hasSignals}>
           <FileText className="h-3.5 w-3.5" aria-hidden /> {t("inboxCreateFromDraft")}
         </Button>
         {evidence.status !== "VERIFIED" && (
-          <Button size="sm" variant="outline" className="press h-8 gap-1.5 text-[12px]" onClick={() => verify("VERIFIED")}>
+          <Button size="sm" variant="outline" className="press h-9 gap-1.5 text-[12.5px] sm:h-8 sm:text-[12px]" onClick={() => verify("VERIFIED")}>
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> {t("markVerified")}
           </Button>
         )}
         {evidence.status !== "DISPUTED" && (
-          <Button size="sm" variant="ghost" className="press h-8 gap-1.5 text-[12px]" onClick={() => verify("DISPUTED")}>
+          <Button size="sm" variant="ghost" className="press h-9 gap-1.5 text-[12.5px] sm:h-8 sm:text-[12px]" onClick={() => verify("DISPUTED")}>
             <ShieldX className="h-3.5 w-3.5" aria-hidden /> {t("markDisputed")}
           </Button>
         )}
-        <Button size="sm" variant="ghost" className="press ms-auto h-8 text-[12px]" onClick={onRerun}>
-          <Bot className="h-3.5 w-3.5" aria-hidden /> {t("rerunExtraction")}
+        <Button size="sm" variant="outline" className="press ms-auto h-9 shrink-0 text-[12.5px] sm:h-8 sm:text-[12px]" onClick={onRerun}>
+          <Sparkles className="h-3.5 w-3.5" aria-hidden /> {t("rerunExtraction")}
         </Button>
       </div>
       <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{t("aiConfidenceNotVerification")}</p>
