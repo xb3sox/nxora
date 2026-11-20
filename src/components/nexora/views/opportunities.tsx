@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora, type OpportunityDraft, type DealDraft } from "@/lib/store";
-import { makeT, localDigits, type Lang } from "@/lib/i18n";
+import { makeT, localDigits, biText, type Lang } from "@/lib/i18n";
 import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person, type ScopedMatchRow } from "@/lib/api-client";
 import { currencyLabel } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -83,7 +83,6 @@ const BLANK_FORM = {
 type OppSort = "RECENT" | "BUDGET" | "PRIORITY";
 
 /* ---------- View-local bilingual strings ---------- */
-const EYEBROW: { en: string; ar: string } = { en: "Deal flow", ar: "تدفّق الفرص" };
 const RESULT_UNIT_ONE: { en: string; ar: string } = { en: "opportunity", ar: "فرصة" };
 const RESULT_UNIT_MANY: { en: string; ar: string } = { en: "opportunities", ar: "فرصة" };
 const TOTAL_VALUE_LABEL: { en: string; ar: string } = { en: "total value", ar: "إجمالي القيمة" };
@@ -232,7 +231,7 @@ export function OpportunitiesView() {
       await api(`/api/opportunities/${o.id}/share`, { method: "POST", json: { visibility: shared ? "SHARED" : "PRIVATE" } });
       setOpps((prev) => prev?.map((x) => (x.id === o.id ? { ...x, visibility: shared ? "SHARED" : "PRIVATE" } : x)) ?? null);
       setSelected((s) => (s?.id === o.id ? { ...s, visibility: shared ? "SHARED" : "PRIVATE" } : s));
-      toast({ title: shared ? t("shared") : t("private"), description: shared ? `${o.title} → ${t("partnerShort")}` : o.title });
+      toast({ title: shared ? t("shared") : t("private"), description: shared ? `${biText(lang, o.title, o.titleAr) ?? o.title} → ${t("partnerShort")}` : biText(lang, o.title, o.titleAr) ?? o.title });
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     }
@@ -251,7 +250,7 @@ export function OpportunitiesView() {
         setOpps((list) => list?.map((x) => (x.id === o.id ? { ...x, ...saved } : x)) ?? null);
         setSelected((s) => (s && s.id === o.id ? { ...s, ...saved } : s));
       }
-      toast({ title: STATUS_UPDATED[lang], description: `${o.title} — ${statusLabels[status]?.[lang] ?? status}` });
+      toast({ title: STATUS_UPDATED[lang], description: `${biText(lang, o.title, o.titleAr) ?? o.title} — ${statusLabels[status]?.[lang] ?? status}` });
     } catch (e) {
       setOpps((list) => list?.map((x) => (x.id === o.id ? { ...x, status: prev } : x)) ?? null);
       setSelected((s) => (s && s.id === o.id ? { ...s, status: prev } : s));
@@ -265,7 +264,7 @@ export function OpportunitiesView() {
     setDeleting(true);
     try {
       await api(`/api/opportunities/${selected.id}`, { method: "DELETE" });
-      toast({ title: t("opportunityDeleted"), description: selected.title });
+      toast({ title: t("opportunityDeleted"), description: biText(lang, selected.title, selected.titleAr) ?? selected.title });
       setDeleteOpen(false);
       setSelected(null);
       load();
@@ -333,9 +332,7 @@ export function OpportunitiesView() {
   return (
     <PageContainer>
       <ViewHeader
-        eyebrow={EYEBROW[lang]}
         title={t("opportunities")}
-        sub={t("opportunitiesSub")}
         action={
           <Button size="sm" className="press h-8 gap-1.5 text-[12.5px]" onClick={openCreate}>
             <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOpportunity")}
@@ -395,10 +392,10 @@ export function OpportunitiesView() {
         />
       </div>
 
-      {/* Results section — pulse line + grid, one rhythm (mt-6 after the
+      {/* Results section — pulse line + grid, one rhythm (mt-5 after the
           toolbar, space-y-3 inside). Bottom breathing room comes from the
           app shell's pb — nothing here may negate it. */}
-      <div className="mt-6 space-y-3">
+      <div className="mt-5 space-y-3">
       {/* Pipeline pulse — count, single-currency total and a status legend, all from visible data */}
       {!loading && !error && visible.length > 0 && (
         <Reveal y={8} className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -485,8 +482,8 @@ export function OpportunitiesView() {
               <StaggerItem key={o.id}>
                 <button
                   onClick={() => openDetail(o)}
-                  aria-label={o.title}
-                  className="group relative flex h-full w-full min-w-0 flex-col rounded-xl border border-border bg-card p-4 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  aria-label={biText(lang, o.title, o.titleAr) ?? o.title}
+                  className="group relative flex h-full w-full min-w-0 flex-col rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   <div className="flex min-w-0 items-center gap-1.5">
                     <CategoryChip label={t(o.category.toLowerCase() as never)} />
@@ -498,15 +495,15 @@ export function OpportunitiesView() {
                       <StatusBadge status={o.status} />
                     </span>
                   </div>
-                  <h3 dir="auto" className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug tracking-tight">{o.title}</h3>
+                  <h3 dir="auto" className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug tracking-tight">{biText(lang, o.title, o.titleAr) ?? ""}</h3>
                   {o.description && (
-                    <p dir="auto" className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-muted-foreground">{o.description}</p>
+                    <p dir="auto" className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-muted-foreground">{biText(lang, o.description, o.descriptionAr) ?? ""}</p>
                   )}
                   {/* Money-forward anchor — the budget is the card's hero.
                       Baseline-aligned with the timeline label; both sides can
                       shrink safely (min-w-0) so no value can push the grid wide. */}
                   {o.budgetCents != null && o.budgetCents > 0 && (
-                    <div className="mt-3 flex min-w-0 items-baseline justify-between gap-3">
+                    <div className="mt-2.5 flex min-w-0 items-baseline justify-between gap-3">
                       <Money hero cents={o.budgetCents} currency={o.currency} className="shrink-0 text-[13px] text-foreground" />
                       {o.timeline && (
                         <span className="inline-flex min-w-0 items-baseline gap-1 text-[11px] text-muted-foreground">
@@ -516,7 +513,7 @@ export function OpportunitiesView() {
                       )}
                     </div>
                   )}
-                  <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
+                  <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
                     {o.location && (
                       <span dir="auto" className="inline-flex items-center gap-1">
                         <MapPin className="size-3 shrink-0" aria-hidden /> {o.location}
@@ -529,21 +526,21 @@ export function OpportunitiesView() {
                     )}
                     {o.contact && (
                       <span dir="auto" className="inline-flex items-center gap-1">
-                        <User className="size-3 shrink-0" aria-hidden /> {o.contact.name}
+                        <User className="size-3 shrink-0" aria-hidden /> {biText(lang, o.contact.name, o.contact.nameAr) ?? ""}
                       </span>
                     )}
                   </div>
-                  <div className="mt-auto pt-3">
+                  <div className="mt-auto pt-2.5">
                     <div className="hairline" />
-                    <div className="mt-2.5 flex min-w-0 items-center gap-2">
+                    <div className="mt-2 flex min-w-0 items-center gap-2">
                       {o.owner && (
                         <>
                           {/* Owner + linked contact as an overlapping avatar cluster */}
                           <span className="flex shrink-0 -space-x-1.5 rtl:space-x-reverse">
-                            <UserAvatar name={o.owner.name} hue={o.owner.hue} size={22} />
-                            {o.contact && <UserAvatar name={o.contact.name} hue={hueFromString(o.contact.name)} size={22} />}
+                            <UserAvatar name={biText(lang, o.owner.name, o.owner.nameAr) ?? o.owner.name} hue={o.owner.hue} size={22} />
+                            {o.contact && <UserAvatar name={biText(lang, o.contact.name, o.contact.nameAr) ?? o.contact.name} hue={hueFromString(o.contact.name)} size={22} />}
                           </span>
-                          <span dir="auto" className="min-w-0 truncate text-[11.5px] text-muted-foreground">{o.owner.name}</span>
+                          <span dir="auto" className="min-w-0 truncate text-[11.5px] text-muted-foreground">{biText(lang, o.owner.name, o.owner.nameAr) ?? ""}</span>
                           <span aria-hidden className="shrink-0 text-[11.5px] text-muted-foreground/50">·</span>
                         </>
                       )}
@@ -606,11 +603,11 @@ export function OpportunitiesView() {
                     <span className="text-[11px] text-muted-foreground/70">{t(selected.visibility === "PRIVATE" ? "private" : "shared")}</span>
                   </span>
                 </div>
-                <SheetTitle dir="auto" className="text-[17px] leading-snug tracking-tight">{selected.title}</SheetTitle>
+                <SheetTitle dir="auto" className="text-[17px] leading-snug tracking-tight">{biText(lang, selected.title, selected.titleAr) ?? ""}</SheetTitle>
                 {selected.owner && (
                   <div className="flex items-center gap-2">
-                    <UserAvatar name={selected.owner.name} hue={selected.owner.hue} size={24} />
-                    <span className="text-[12px] text-muted-foreground">{t("owner")}: {selected.owner.name}</span>
+                    <UserAvatar name={biText(lang, selected.owner.name, selected.owner.nameAr) ?? selected.owner.name} hue={selected.owner.hue} size={24} />
+                    <span className="text-[12px] text-muted-foreground">{t("owner")}: <span dir="auto">{biText(lang, selected.owner.name, selected.owner.nameAr) ?? ""}</span></span>
                   </div>
                 )}
                 {/* Match summary up top — MATCHES lives below the fold; this chip
@@ -648,7 +645,7 @@ export function OpportunitiesView() {
               {selected.description && (
                 <div className="mt-4">
                   <KV label={t("description")}>
-                    <p dir="auto" className="text-[13px] leading-relaxed text-foreground/90">{selected.description}</p>
+                    <p dir="auto" className="text-[13px] leading-relaxed text-foreground/90">{biText(lang, selected.description, selected.descriptionAr) ?? ""}</p>
                   </KV>
                 </div>
               )}
@@ -730,7 +727,7 @@ export function OpportunitiesView() {
                           <StatusBadge status={ev.status} />
                           {ev.confidence != null && <span className="tnum text-[11px] text-muted-foreground">{t("confidenceShort")} {pct(lang, ev.confidence)}</span>}
                         </div>
-                        <p dir="auto" className="text-[12.5px] leading-relaxed text-foreground/90 line-clamp-3">{ev.content.slice(0, 200)}</p>
+                        <p dir="auto" className="text-[12.5px] leading-relaxed text-foreground/90 line-clamp-3">{(biText(lang, ev.content, ev.contentAr) ?? "").slice(0, 200)}</p>
                       </div>
                     ))}
                   </div>
@@ -744,7 +741,7 @@ export function OpportunitiesView() {
                     {detail.tasks.map((tk) => (
                       <div key={tk.id} className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-[12.5px]">
                         <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                        <span dir="auto" className="min-w-0 flex-1 truncate">{tk.title}</span>
+                        <span dir="auto" className="min-w-0 flex-1 truncate">{biText(lang, tk.title, tk.titleAr) ?? ""}</span>
                         <StatusBadge status={tk.status} />
                       </div>
                     ))}
@@ -771,10 +768,10 @@ export function OpportunitiesView() {
                                 <Eyebrow className="flex items-center gap-1">
                                   <ArrowLeftRight className="size-3 rtl:-scale-x-100" aria-hidden /> {t("matchWithSide")}
                                 </Eyebrow>
-                                <p dir="auto" className="mt-0.5 truncate text-[13.5px] font-semibold leading-snug">{other.title}</p>
+                                <p dir="auto" className="mt-0.5 truncate text-[13.5px] font-semibold leading-snug">{biText(lang, other.title, other.titleAr) ?? ""}</p>
                                 <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
-                                  {other.owner && <UserAvatar name={other.owner.name} hue={other.owner.hue} size={16} />}
-                                  <span dir="auto" className="truncate">{other.owner?.name}</span>
+                                  {other.owner && <UserAvatar name={biText(lang, other.owner.name, other.owner.nameAr) ?? other.owner.name} hue={other.owner.hue} size={16} />}
+                                  <span dir="auto" className="truncate">{biText(lang, other.owner?.name, other.owner?.nameAr) ?? ""}</span>
                                   <span aria-hidden className="text-muted-foreground/50">·</span>
                                   <StatusBadge status={m.status} className="shrink-0" />
                                 </p>

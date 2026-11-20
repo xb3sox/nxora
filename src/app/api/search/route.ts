@@ -18,13 +18,13 @@ export async function GET(req: NextRequest) {
     const [contacts, companies, opportunities, deals, tasks, inbox] = await Promise.all([
       db.contact.findMany({
         where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
-        include: { company: { select: { name: true } } },
+        include: { company: { select: { name: true, nameAr: true } } },
         take: 50,
       }),
       db.company.findMany({ where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] }, take: 20 }),
       db.opportunity.findMany({
         where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
-        include: { owner: { select: { name: true } } },
+        include: { owner: { select: { name: true, nameAr: true } } },
         take: 30,
       }),
       db.deal.findMany({

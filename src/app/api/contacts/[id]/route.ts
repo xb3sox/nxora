@@ -9,7 +9,7 @@ async function loadVisibleContact(id: string, userId: string) {
     where: { id },
     include: {
       company: true,
-      owner: { select: { id: true, name: true, hue: true } },
+      owner: { select: { id: true, name: true, nameAr: true, hue: true } },
     },
   })
   if (!contact || !canSee(contact, userId, partners)) {
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     const contactIds = [...new Set(rels.flatMap(r => [r.fromContactId, r.toContactId]))]
     const related = await db.contact.findMany({
       where: { id: { in: contactIds }, OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
-      select: { id: true, name: true, title: true, companyId: true, company: { select: { name: true } } },
+      select: { id: true, name: true, nameAr: true, title: true, titleAr: true, companyId: true, company: { select: { name: true, nameAr: true } } },
     })
     const nameOf = (cid: string) => related.find(r => r.id === cid)
     const edges = rels
@@ -41,7 +41,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
 
     const opportunities = await db.opportunity.findMany({
       where: { contactId: id, OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
-      select: { id: true, title: true, status: true, category: true },
+      select: { id: true, title: true, titleAr: true, status: true, category: true },
     })
 
     return NextResponse.json({

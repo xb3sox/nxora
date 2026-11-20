@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
     const status = req.nextUrl.searchParams.get('status')
     const rows = await db.inboxItem.findMany({
       where: { ownerId: user.id },
-      include: { contact: { select: { id: true, name: true } } },
+      include: { contact: { select: { id: true, name: true, nameAr: true } } },
       orderBy: { receivedAt: 'desc' },
     })
     const visible = status && status !== 'ALL' ? rows.filter(r => r.status === status) : rows

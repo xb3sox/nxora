@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AnimatePresence, motion, useAnimation } from "framer-motion";
 import { useNexora, type ViewKey, type UserPrefs } from "@/lib/store";
-import { makeT, langMeta, localDigits, serverMessage } from "@/lib/i18n";
+import { makeT, langMeta, localDigits, serverMessage, biText } from "@/lib/i18n";
 import { api, setSessionToken, clearSessionToken, type Person, type Opportunity, type DealRow, type InboxRow, type TaskRow } from "@/lib/api-client";
 import { DURATIONS_S, EASINGS, SPRINGS, springTransition, staggerItems, useMotionSafe } from "@/lib/motion";
 import { NexoraMark } from "./logo";
@@ -212,10 +212,10 @@ function Sidebar() {
       <div className="border-t border-sidebar-border px-4 py-3 lg:px-5">
         {user && (
           <div className="flex items-center justify-center gap-2.5 lg:justify-start">
-            <UserAvatar name={user.name} hue={user.hue} size={30} />
+            <UserAvatar name={biText(lang, user.name, user.nameAr) ?? user.name} hue={user.hue} size={30} />
             <div className="hidden min-w-0 lg:block">
-              <p className="truncate text-[13px] font-medium text-sidebar-accent-foreground">{user.name}</p>
-              <p className="truncate text-[11px] text-sidebar-foreground/70">{user.title}</p>
+              <p dir="auto" className="truncate text-[13px] font-medium text-sidebar-accent-foreground">{biText(lang, user.name, user.nameAr) ?? ""}</p>
+              <p dir="auto" className="truncate text-[11px] text-sidebar-foreground/70">{biText(lang, user.title, user.titleAr) ?? ""}</p>
             </div>
           </div>
         )}
@@ -390,7 +390,7 @@ function TopBar() {
           // "things awaiting you", matching the Inbox NEW/PROCESSING count).
           for (const c of dash.recentCaptures ?? []) {
             if (c.status === "NEW" || c.status === "PROCESSING") {
-              items.push({ kind: "inbox", id: c.id, label: c.senderName, sub: c.content.slice(0, 70) });
+              items.push({ kind: "inbox", id: c.id, label: biText(lang, c.senderName, c.senderNameAr) ?? c.senderName, sub: c.content.slice(0, 70) });
             }
           }
         }
@@ -398,7 +398,7 @@ function TopBar() {
         if (prefs === null || prefs.notifyOverdueTasks) {
           for (const tk of tasks.tasks ?? []) {
             if (tk.status === "OPEN" && tk.dueAt && new Date(tk.dueAt).getTime() < now) {
-              items.push({ kind: "task", id: tk.id, label: tk.title, sub: t("overdue") });
+              items.push({ kind: "task", id: tk.id, label: biText(lang, tk.title, tk.titleAr) ?? tk.title, sub: t("overdue") });
             }
           }
         }
@@ -558,12 +558,12 @@ function TopBar() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={t("profile")}>
-              <UserAvatar name={user.name} hue={user.hue} size={30} />
+              <UserAvatar name={biText(lang, user.name, user.nameAr) ?? user.name} hue={user.hue} size={30} />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel>
-              <p className="text-[13px] font-medium">{user.name}</p>
+              <p dir="auto" className="text-[13px] font-medium">{biText(lang, user.name, user.nameAr) ?? ""}</p>
               <p className="text-[11.5px] font-normal text-muted-foreground">{user.email ?? ""}</p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
@@ -725,10 +725,10 @@ function SignInGate() {
                         : "border-border bg-card hover:bg-accent disabled:hover:bg-card"
                     )}
                   >
-                    <UserAvatar name={p.name} hue={p.hue} size={34} />
+                    <UserAvatar name={biText(lang, p.name, p.nameAr) ?? p.name} hue={p.hue} size={34} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13.5px] font-medium text-foreground">{p.name}</p>
-                      <p className="truncate text-[11.5px] text-muted-foreground">{p.title}</p>
+                      <p dir="auto" className="truncate text-[13.5px] font-medium text-foreground">{biText(lang, p.name, p.nameAr) ?? ""}</p>
+                      <p dir="auto" className="truncate text-[11.5px] text-muted-foreground">{biText(lang, p.title, p.titleAr) ?? ""}</p>
                     </div>
                     {done ? (
                       <motion.span
@@ -902,8 +902,8 @@ function GlobalSearch() {
                 {results.contacts.map((c) => (
                   <CommandItem key={c.id} onSelect={() => go("network")} value={`c-${c.id}`}>
                     <Users className="h-4 w-4 text-muted-foreground" />
-                    <span>{c.name}</span>
-                    <span className="text-muted-foreground text-[12px]">{c.title ?? c.company?.name}</span>
+                    <span dir="auto">{biText(lang, c.name, c.nameAr) ?? ""}</span>
+                    <span dir="auto" className="text-muted-foreground text-[12px]">{biText(lang, c.title, c.titleAr) ?? biText(lang, c.company?.name, c.company?.nameAr) ?? ""}</span>
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -913,7 +913,7 @@ function GlobalSearch() {
                 {results.opportunities.map((o) => (
                   <CommandItem key={o.id} onSelect={() => go("opportunities")} value={`o-${o.id}`}>
                     <Target className="h-4 w-4 text-muted-foreground" />
-                    <span className="truncate">{o.title}</span>
+                    <span dir="auto" className="truncate">{biText(lang, o.title, o.titleAr) ?? ""}</span>
                     <StatusBadge status={o.status} />
                   </CommandItem>
                 ))}
@@ -924,7 +924,7 @@ function GlobalSearch() {
                 {results.deals.map((d) => (
                   <CommandItem key={d.id} onSelect={() => go("deals")} value={`d-${d.id}`}>
                     <Handshake className="h-4 w-4 text-muted-foreground" />
-                    <span className="truncate">{d.title}</span>
+                    <span dir="auto" className="truncate">{biText(lang, d.title, d.titleAr) ?? ""}</span>
                     <StatusBadge status={d.status} />
                   </CommandItem>
                 ))}
@@ -935,7 +935,7 @@ function GlobalSearch() {
                 {results.tasks.map((tk) => (
                   <CommandItem key={tk.id} onSelect={() => go("actions")} value={`t-${tk.id}`}>
                     <CheckSquare className="h-4 w-4 text-muted-foreground" />
-                    <span className="truncate">{tk.title}</span>
+                    <span dir="auto" className="truncate">{biText(lang, tk.title, tk.titleAr) ?? ""}</span>
                     <PriorityBadge priority={tk.priority} />
                   </CommandItem>
                 ))}
@@ -946,7 +946,7 @@ function GlobalSearch() {
                 {results.inbox.map((m) => (
                   <CommandItem key={m.id} onSelect={() => go("inbox")} value={`i-${m.id}`}>
                     <Inbox className="h-4 w-4 text-muted-foreground" />
-                    <span className="truncate">{m.senderName}: {m.content.slice(0, 50)}</span>
+                    <span dir="auto" className="truncate">{biText(lang, m.senderName, m.senderNameAr) ?? ""}: {m.content.slice(0, 50)}</span>
                   </CommandItem>
                 ))}
               </CommandGroup>

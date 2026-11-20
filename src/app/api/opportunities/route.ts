@@ -17,8 +17,8 @@ export async function GET(req: NextRequest) {
     const rows = await db.opportunity.findMany({
       where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
       include: {
-        contact: { select: { id: true, name: true } },
-        owner: { select: { id: true, name: true, hue: true } },
+        contact: { select: { id: true, name: true, nameAr: true } },
+        owner: { select: { id: true, name: true, nameAr: true, hue: true } },
         collaborators: { select: { userId: true, role: true } },
       },
       orderBy: { updatedAt: 'desc' },

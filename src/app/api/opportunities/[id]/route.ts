@@ -9,9 +9,9 @@ async function loadVisible(id: string, userId: string) {
   const opp = await db.opportunity.findUnique({
     where: { id },
     include: {
-      contact: { select: { id: true, name: true } },
-      owner: { select: { id: true, name: true, hue: true } },
-      collaborators: { include: { user: { select: { id: true, name: true, hue: true } } } },
+      contact: { select: { id: true, name: true, nameAr: true } },
+      owner: { select: { id: true, name: true, nameAr: true, hue: true } },
+      collaborators: { include: { user: { select: { id: true, name: true, nameAr: true, hue: true } } } },
     },
   })
   if (!opp || !canSee(opp, userId, partners)) throw new HttpError(404, 'Not found')

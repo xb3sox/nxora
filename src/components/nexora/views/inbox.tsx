@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT, localDigits, type Lang } from "@/lib/i18n";
+import { makeT, localDigits, biText, type Lang } from "@/lib/i18n";
 import { categoryLabel } from "@/lib/matching-i18n";
 import { api, getSessionToken, type InboxRow, type EvidenceRow } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
@@ -39,12 +39,6 @@ function emptyFilterSub(total: number, lang: Lang): string {
   if (lang === "ar") return `جميع الالتقاطات (${localDigits("ar", total)}) خارج هذا التصنيف.`;
   return `All ${total} ${total === 1 ? "capture is" : "captures are"} outside this filter.`;
 }
-/** Inbox subtitle — capture is automatic, confirming creation is human
- *  (reconciled with the draft panel's "Nothing is created until you confirm"). */
-const INBOX_SUB: { en: string; ar: string } = {
-  en: "Everything you capture, ready for review.",
-  ar: "كل ما تلتقطه، جاهز للمراجعة.",
-};
 /** Localized percent — Arabic-Indic digits with the Arabic percent sign (deal-room pattern). */
 function pct(lang: Lang, n: number): string {
   return `${localDigits(lang, n)}${lang === "ar" ? "٪" : "%"}`;
@@ -279,11 +273,7 @@ export function InboxView() {
 
   return (
     <PageContainer>
-      <ViewHeader
-        eyebrow={t("autoPipeline")}
-        title={t("inbox")}
-        sub={INBOX_SUB[lang]}
-      />
+      <ViewHeader title={t("inbox")} />
 
       {/* Toolbar — the standard row: status tabs at the inline start (the one
           counting layer, counts match the list exactly), capture uploads at the
@@ -369,7 +359,9 @@ export function InboxView() {
               const spec = channelSpec(item.channel);
               // Optional person mention folds into the preview line — never a
               // standalone chip, so the row anatomy never shifts.
-              const mention = item.contact && item.contact.name !== item.senderName ? item.contact.name : null;
+              const mention = item.contact && (biText(lang, item.contact.name, item.contact.nameAr) ?? item.contact.name) !== (biText(lang, item.senderName, item.senderNameAr) ?? item.senderName)
+                ? biText(lang, item.contact.name, item.contact.nameAr) ?? item.contact.name
+                : null;
               return (
                 <StaggerItem as="li" key={item.id}>
                   {/* UNIFORM row anatomy — ChannelTile | two text lines |
@@ -378,7 +370,7 @@ export function InboxView() {
                       badge, timestamps always relative. */}
                   <button
                     onClick={() => void openItem(item)}
-                    aria-label={`${lang === "ar" ? "فتح الالتقاط من" : "Open capture from"} ${item.senderName} ${lang === "ar" ? "عبر" : "via"} ${spec.label[lang]}`}
+                    aria-label={`${lang === "ar" ? "فتح الالتقاط من" : "Open capture from"} ${biText(lang, item.senderName, item.senderNameAr) ?? item.senderName} ${lang === "ar" ? "عبر" : "via"} ${spec.label[lang]}`}
                     className={cn(
                       "press group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                       open && "bg-accent/50 ring-1 ring-inset ring-border"
@@ -387,7 +379,7 @@ export function InboxView() {
                     <ChannelTile channel={item.channel} size={34} className="shrink-0" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-2">
-                        <p dir="auto" className="min-w-0 truncate text-[13.5px] font-medium tracking-tight">{item.senderName}</p>
+                        <p dir="auto" className="min-w-0 truncate text-[13.5px] font-medium tracking-tight">{biText(lang, item.senderName, item.senderNameAr) ?? ""}</p>
                         <span className={cn("hidden shrink-0 text-[11px] font-medium sm:inline", spec.text)}>{spec.label[lang]}</span>
                         <span className="tnum ms-auto shrink-0 text-[11px] text-muted-foreground">
                           {relativeTime(item.receivedAt, lang)}
@@ -397,10 +389,10 @@ export function InboxView() {
                         "mt-1 line-clamp-2 text-start text-[12.5px] leading-relaxed",
                         item.status === "NEW" ? "text-foreground/80" : "text-muted-foreground"
                       )}>
-                        {item.subject && <span className="font-medium">{item.subject}</span>}
+                        {item.subject && <span dir="auto" className="font-medium">{biText(lang, item.subject, item.subjectAr) ?? ""}</span>}
                         {item.subject && item.content && <span className="text-muted-foreground/60">{" —\u00A0"}</span>}
                         {item.content}
-                        {mention && <span className="text-muted-foreground/60">{" ·\u00A0"}{mention}</span>}
+                        {mention && <span dir="auto" className="text-muted-foreground/60">{" ·\u00A0"}{mention}</span>}
                       </p>
                     </div>
                     <span className="flex shrink-0 flex-col items-end gap-1">
@@ -428,9 +420,9 @@ export function InboxView() {
             <div className="p-5">
               <SheetHeader className="space-y-3 p-0">
                 <div className="flex items-start gap-3">
-                  <UserAvatar name={selected.senderName} hue={hueFromString(selected.senderName)} size={40} />
+                  <UserAvatar name={biText(lang, selected.senderName, selected.senderNameAr) ?? selected.senderName} hue={hueFromString(selected.senderName)} size={40} />
                   <div className="min-w-0 flex-1">
-                    <SheetTitle dir="auto" className="text-[17px] leading-snug tracking-tight">{selected.senderName}</SheetTitle>
+                    <SheetTitle dir="auto" className="text-[17px] leading-snug tracking-tight">{biText(lang, selected.senderName, selected.senderNameAr) ?? ""}</SheetTitle>
                     <SheetDescription className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px]">
                       <span className="inline-flex items-center gap-1">
                         <ChannelTile channel={selected.channel} size={20} />

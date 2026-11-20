@@ -66,6 +66,14 @@ const dict = {
   ccTaskMarkDone: { en: "Mark follow-up complete", ar: "وضع علامة إتمام المتابعة" },
   ccTaskFailed: { en: "Could not update the follow-up", ar: "تعذر تحديث المتابعة" },
   ccCommissionsByCurrency: { en: "My earned commissions", ar: "عمولاتي المكتسبة" },
+  viewAll: { en: "View all", ar: "عرض الكل" },
+  ccMatchScoreOf: { en: "of 100", ar: "من ١٠٠" },
+
+  // Settings — anchor tabs (D23)
+  tabAccount: { en: "Account", ar: "الحساب" },
+  tabAutomation: { en: "Automation", ar: "الأتمتة" },
+  tabData: { en: "Data & audit", ar: "البيانات والسجل" },
+  settingsTabsAria: { en: "Settings sections", ar: "أقسام الإعدادات" },
 
   // Inbox — AI draft review
   inboxExtractedDraft: { en: "AI-extracted draft", ar: "مسودة مستخرجة بالذكاء" },
@@ -562,6 +570,20 @@ export const langMeta: Record<Lang, { label: string; dir: "ltr" | "rtl" }> = {
   en: { label: "English", dir: "ltr" },
   ar: { label: "العربية", dir: "rtl" },
 };
+
+/** Bilingual record-content pick (D23). Records may carry an Arabic mirror
+ *  column (titleAr, nameAr…) next to the captured original. In AR views the
+ *  mirror wins when present; otherwise the original shows as captured —
+ *  user data is never machine-translated, and `dir="auto"` handles script
+ *  alignment at the render site. Null-safe on both sides. */
+export function biText(
+  lang: Lang,
+  base: string | null | undefined,
+  ar: string | null | undefined,
+): string | null {
+  if (lang === "ar" && ar) return ar;
+  return base ?? ar ?? null;
+}
 
 /* ---------------- server error messages (client-side i18n) ---------------- */
 

@@ -16,7 +16,9 @@ model User {
   id             String   @id @default(cuid())
   email          String   @unique
   name           String
+  nameAr         String?  // AR mirror (D23) — render-layer pick, never machine-translated
   title          String   @default("Partner")
+  titleAr        String?  // AR mirror (D23) — render-layer pick, never machine-translated
   hue            Int      @default(220) // avatar hue
   // Personal ingestion token for the generic webhook channel
   // (n8n / Zapier / WhatsApp bridges / email forwarders POST with it).
@@ -42,6 +44,7 @@ model User {
 model Company {
   id         String   @id @default(cuid())
   name       String
+  nameAr     String? // AR mirror (D23) — render-layer pick, never machine-translated
   industry   String?
   location   String?
   website    String?
@@ -56,7 +59,9 @@ model Company {
 model Contact {
   id        String   @id @default(cuid())
   name      String
+  nameAr    String? // AR mirror (D23) — render-layer pick, never machine-translated
   title     String? // professional role
+  titleAr   String? // AR mirror (D23) — render-layer pick, never machine-translated
   email     String?
   phone     String?
   city      String?
@@ -120,8 +125,10 @@ model Relationship {
 model Opportunity {
   id          String   @id @default(cuid())
   title       String
+  titleAr     String? // AR mirror (D23) — render-layer pick, never machine-translated
   category    String   @default("OTHER") // BUYER | SELLER | INVESTOR | PARTNERSHIP | INTERMEDIARY | OTHER
   description String?
+  descriptionAr String? // AR mirror (D23) — render-layer pick, never machine-translated
   requirements String? // structured: what we need
   offer       String? // structured: what we provide
   budgetCents Int? // decimal-safe
@@ -161,8 +168,10 @@ model InboxItem {
   id          String   @id @default(cuid())
   channel     String   @default("MANUAL") // MANUAL | WHATSAPP | TELEGRAM | VOICE | EMAIL | DOCUMENT
   senderName  String
+  senderNameAr String? // AR mirror (D23) — render-layer pick, never machine-translated
   senderInfo  String? // phone / email / account
   subject     String?
+  subjectAr   String? // AR mirror (D23) — render-layer pick, never machine-translated
   content     String // original content preserved
   originalRef String? // webhook id / message id / file name — used for dedup + idempotency
   status      String   @default("NEW") // NEW | PROCESSING | PROCESSED | ARCHIVED
@@ -228,6 +237,7 @@ model Evidence {
   subjectId   String
   kind        String   @default("note") // note | document | message | transcription | web
   content     String
+  contentAr   String? // AR mirror (D23) — render-layer pick, never machine-translated
   sourceRef   String? // pointer back to original message / doc / recording
   origin      String   @default("USER_PROVIDED") // AI_EXTRACTED | USER_PROVIDED
   // AI confidence is NOT verification.
@@ -245,6 +255,7 @@ model Evidence {
 model Task {
   id           String    @id @default(cuid())
   title        String
+  titleAr      String? // AR mirror (D23) — render-layer pick, never machine-translated
   notes        String?
   dueAt        DateTime?
   status       String    @default("OPEN") // OPEN | DONE
@@ -276,9 +287,11 @@ model Match {
 model Deal {
   id             String    @id @default(cuid())
   title          String
+  titleAr        String? // AR mirror (D23) — render-layer pick, never machine-translated
   opportunityId  String?
   ownerId        String
   counterparty   String?
+  counterpartyAr String? // AR mirror (D23) — render-layer pick, never machine-translated
   valueCents     Int       @default(0)
   currency       String    @default("SAR")
   status         String    @default("ACTIVE") // ACTIVE | WON | SETTLED | LOST
@@ -326,6 +339,7 @@ model LedgerEntry {
   amountCents Int
   currency    String
   note        String?
+  noteAr      String? // AR mirror (D23) — render-layer pick, never machine-translated
   actorId     String
   createdAt   DateTime @default(now())
   deal        Deal @relation(fields: [dealId], references: [id])
@@ -341,6 +355,7 @@ model Introduction {
   viaContactId    String // the person who can introduce us
   opportunityId   String?
   message         String?
+  messageAr       String? // AR mirror (D23) — render-layer pick, never machine-translated
   status          String   @default("REQUESTED") // REQUESTED | MADE | ACCEPTED | DECLINED
   createdAt       DateTime @default(now())
   target          Contact  @relation("IntroTarget", fields: [targetContactId], references: [id])

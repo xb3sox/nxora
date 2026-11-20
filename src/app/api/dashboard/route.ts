@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     const [opportunities, tasks, inbox, deals, matches] = await Promise.all([
       db.opportunity.findMany({
         where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
-        include: { owner: { select: { id: true, name: true, hue: true } }, contact: { select: { id: true, name: true } } },
+        include: { owner: { select: { id: true, name: true, nameAr: true, hue: true } }, contact: { select: { id: true, name: true, nameAr: true } } },
         orderBy: { updatedAt: 'desc' },
       }),
       db.task.findMany({
@@ -25,14 +25,14 @@ export async function GET(req: NextRequest) {
         where: { ownerId: user.id },
         orderBy: { receivedAt: 'desc' },
         take: 5,
-        include: { contact: { select: { id: true, name: true } } },
+        include: { contact: { select: { id: true, name: true, nameAr: true } } },
       }),
       db.deal.findMany({
         where: { OR: [{ ownerId: user.id }, { participants: { some: { userId: user.id } } }] },
         include: {
-          participants: { include: { user: { select: { id: true, name: true, hue: true } } } },
+          participants: { include: { user: { select: { id: true, name: true, nameAr: true, hue: true } } } },
           agreements: true,
-          owner: { select: { id: true, name: true, hue: true } },
+          owner: { select: { id: true, name: true, nameAr: true, hue: true } },
         },
       }),
       db.match.findMany({ where: { status: 'SUGGESTED' }, orderBy: { score: 'desc' }, take: 10 }),
@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
     const matchOpps = matchOppIds.length
       ? (await db.opportunity.findMany({
           where: { id: { in: matchOppIds } },
-          include: { owner: { select: { id: true, name: true, hue: true } }, contact: { select: { id: true, name: true } } },
+          include: { owner: { select: { id: true, name: true, nameAr: true, hue: true } }, contact: { select: { id: true, name: true, nameAr: true } } },
         })).filter(o => canSee(o, user.id, partners))
       : []
     const oppById = new Map(matchOpps.map(o => [o.id, o]))
@@ -89,7 +89,7 @@ export async function GET(req: NextRequest) {
         const earned = ledger.filter(l => l.dealId === d.id && l.type === 'EARNED').reduce((s, l) => s + l.amountCents, 0)
         const collected = ledger.filter(l => l.dealId === d.id && l.type === 'PAYMENT').reduce((s, l) => s + l.amountCents, 0)
         const myEarned = mine.reduce((s, a) => s + Math.floor((a.basis === 'earned' ? earned : collected) * a.percent / 100), 0)
-        return { dealId: d.id, title: d.title, currency: d.currency, myEarnedCents: myEarned, status: d.status }
+        return { dealId: d.id, title: d.title, titleAr: d.titleAr, currency: d.currency, myEarnedCents: myEarned, status: d.status }
       })
       .filter(x => x.myEarnedCents > 0)
 

@@ -19,7 +19,10 @@ export interface SessionUser {
   id: string;
   email: string | null;
   name: string;
+  /** Arabic mirror (D23) — biText picks it for AR views when present. */
+  nameAr?: string | null;
   title: string;
+  titleAr?: string | null;
   hue: number;
 }
 

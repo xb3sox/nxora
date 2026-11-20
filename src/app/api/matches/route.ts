@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
       const ids = [...new Set(rows.flatMap(r => [r.opportunityAId, r.opportunityBId]))]
       const opps = (await db.opportunity.findMany({
         where: { id: { in: ids } },
-        include: { owner: { select: { id: true, name: true, hue: true } }, contact: { select: { id: true, name: true } } },
+        include: { owner: { select: { id: true, name: true, nameAr: true, hue: true } }, contact: { select: { id: true, name: true, nameAr: true } } },
       })).filter(o => canSee(o, user.id, partners))
       const byId = new Map(opps.map(o => [o.id, o]))
       const matches = rows
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
 
     const opps = (await db.opportunity.findMany({
       where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
-      include: { owner: { select: { id: true, name: true, hue: true } }, contact: { select: { id: true, name: true } } },
+      include: { owner: { select: { id: true, name: true, nameAr: true, hue: true } }, contact: { select: { id: true, name: true, nameAr: true } } },
     })).filter(o => canSee(o, user.id, partners))
 
     const results: Array<{

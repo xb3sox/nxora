@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT, localDigits, type Lang, type DictKey } from "@/lib/i18n";
+import { makeT, localDigits, biText, type Lang, type DictKey } from "@/lib/i18n";
 import { api, type Opportunity, type TaskRow, type InboxRow, type DealRow, type MatchRow } from "@/lib/api-client";
 import { matchCriterionLabel, matchDetailText, matchActionText } from "@/lib/matching-i18n";
 import { formatMoney } from "@/lib/money";
@@ -48,7 +48,7 @@ interface Dash {
   recentCaptures: InboxRow[];
   activeDeals: DealRow[];
   commissionSummary: {
-    items: Array<{ dealId: string; title: string; currency: string; myEarnedCents: number; status: string }>;
+    items: Array<{ dealId: string; title: string; titleAr?: string | null; currency: string; myEarnedCents: number; status: string }>;
     byCurrency: Array<{ currency: string; totalCents: number }>;
   };
   suggestedMatches: MatchRow[];
@@ -180,7 +180,7 @@ export function CommandCenterView() {
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? GREETINGS.morning[lang] : hour < 18 ? GREETINGS.afternoon[lang] : GREETINGS.evening[lang];
-  const firstName = user ? user.name.split(" ")[0] : null;
+  const firstName = user ? (biText(lang, user.name, user.nameAr) ?? user.name).split(" ")[0] : null;
 
   const dateLine = new Intl.DateTimeFormat(lang === "ar" ? "ar-SA" : "en-GB", {
     calendar: "gregory",
@@ -214,7 +214,7 @@ export function CommandCenterView() {
   const matchCount = data?.suggestedMatches.length ?? 0;
 
   return (
-    <PageContainer className="space-y-6">
+    <PageContainer className="space-y-5">
       <ViewHeader
         eyebrow={dateLine}
         title={`${greeting}${firstName ? (lang === "ar" ? `، ${firstName}` : `, ${firstName}`) : ""}`}
@@ -275,7 +275,7 @@ export function CommandCenterView() {
             title={t("priorityOpportunities")}
             action={
               <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[12.5px] sm:h-7 sm:text-[12px]" onClick={() => setView("opportunities")}>
-                {t("opportunities")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
+                {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
               </Button>
             }
           />
@@ -301,8 +301,8 @@ export function CommandCenterView() {
           <SectionTitle
             title={t("followUps")}
             action={
-              <Button variant="ghost" size="sm" className="press h-9 w-9 p-0 sm:h-7 sm:w-7" onClick={() => setView("actions")} aria-label={t("actionCenter")}>
-                <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
+              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[12.5px] sm:h-7 sm:text-[12px]" onClick={() => setView("actions")}>
+                {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
               </Button>
             }
           />
@@ -323,7 +323,7 @@ export function CommandCenterView() {
             title={t("recentCaptures")}
             action={
               <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[12.5px] sm:h-7 sm:text-[12px]" onClick={() => setView("inbox")}>
-                {t("inbox")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
+                {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
               </Button>
             }
           />
@@ -345,13 +345,13 @@ export function CommandCenterView() {
         {/* Commissions — currency-safe totals */}
         <section className="min-w-0 rounded-xl border border-border bg-card p-4" aria-label={t("commissionSummary")}>
           <SectionTitle title={t("commissionSummary")} />
-          <div className="mt-3 rounded-xl border border-border bg-muted/40 p-4">
+          <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3.5">
             <p className="text-[11.5px] font-medium text-muted-foreground">{t("ccCommissionsByCurrency")}</p>
             {loading ? (
               <Shimmer className="mt-2 h-8 w-32 rounded-md" />
             ) : data && data.commissionSummary.byCurrency.length > 0 ? (
               data.commissionSummary.byCurrency.map((c) => (
-                <p key={c.currency} className="tnum mt-1 text-[26px] font-semibold leading-tight text-foreground first:mt-0">
+                <p key={c.currency} className="tnum mt-1 text-[22px] font-semibold leading-tight text-foreground first:mt-0">
                   {/* Money is never animated — the exact total renders at once. */}
                   <CountUp
                     value={c.totalCents}
@@ -375,7 +375,7 @@ export function CommandCenterView() {
                   className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px] transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   <StatusBadge status={c.status} />
-                  <span className="min-w-0 flex-1 truncate text-start">{c.title}</span>
+                  <span dir="auto" className="min-w-0 flex-1 truncate text-start">{biText(lang, c.title, c.titleAr) ?? ""}</span>
                   <span className="tnum ms-2 shrink-0 font-medium"><Money cents={c.myEarnedCents} currency={c.currency} /></span>
                 </button>
               ))}
@@ -391,7 +391,7 @@ export function CommandCenterView() {
             title={t("activeDeals")}
             action={
               <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[12.5px] sm:h-7 sm:text-[12px]" onClick={() => setView("deals")}>
-                {t("dealRoom")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
+                {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
               </Button>
             }
           />
@@ -435,7 +435,7 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
         // born AND take the user there (toast action deep-links via the same
         // openRecord mechanism the notification bell uses).
         description: status === "ACCEPTED"
-          ? `${match.a.title} ↔ ${match.b.title} · ${t("matchAcceptedDealHint")}`
+          ? `${biText(lang, match.a.title, match.a.titleAr) ?? match.a.title} ↔ ${biText(lang, match.b.title, match.b.titleAr) ?? match.b.title} · ${t("matchAcceptedDealHint")}`
           : undefined,
         action:
           status === "ACCEPTED"
@@ -462,16 +462,13 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
   const missingReasons = match.reasons.filter((r) => !r.matched);
 
   return (
-    <article className="animate-fade-in rounded-xl border border-border bg-card p-3.5">
+    <article className="animate-fade-in rounded-xl border border-border bg-card p-3">
       <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
-        <div className="flex shrink-0 flex-col items-center gap-0.5">
-          <ScoreRing score={match.score} size={46} />
-          {/* Visible scale cue — the ring's bare number reads as "80 of 100"
-              to screen readers only; sighted users get the same context. */}
-          <span className="tnum text-[11px] leading-none text-muted-foreground">
-            {lang === "ar" ? `من ${localDigits(lang, 100)}` : "of 100"}
-          </span>
-        </div>
+        {/* Scale context is screen-reader-only: ScoreRing's ProgressRing
+            already carries role="img" with a localized aria-label
+            ("Match score N of 100"), so the bare number needs no visible
+            caption. */}
+        <ScoreRing score={match.score} size={46} />
         <div className="min-w-0 flex-1">
           <MatchSide opp={match.a} />
           <div className="my-1 flex items-center gap-2" aria-hidden>
@@ -503,20 +500,20 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
         </div>
       </div>
 
-      {/* Matched criteria — at most four chips + overflow count; the full
+      {/* Matched criteria — at most three chips + overflow count; the full
           breakdown lives in the expandable details. */}
-      <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        {matchedReasons.slice(0, 4).map((r) => (
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        {matchedReasons.slice(0, 3).map((r) => (
           <Chip key={r.key ?? r.name} className="border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400">
             {matchCriterionLabel(r.key, lang, r.name)}
           </Chip>
         ))}
-        {matchedReasons.length > 4 && (
+        {matchedReasons.length > 3 && (
           <Chip
             className="tnum border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
-            title={lang === "ar" ? `${localDigits(lang, matchedReasons.length - 4)} أسباب تطابق إضافية` : `${matchedReasons.length - 4} more matching reasons`}
+            title={lang === "ar" ? `${localDigits(lang, matchedReasons.length - 3)} أسباب تطابق إضافية` : `${matchedReasons.length - 3} more matching reasons`}
           >
-            +{localDigits(lang, matchedReasons.length - 4)}
+            +{localDigits(lang, matchedReasons.length - 3)}
           </Chip>
         )}
         {missingReasons.length > 0 && (
@@ -559,12 +556,21 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
 }
 
 function MatchSide({ opp }: { opp: Opportunity }) {
-  const { lang } = useNexora();
+  const { lang, openRecord } = useNexora();
   const t = makeT(lang);
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <UserAvatar name={opp.owner?.name ?? "?"} hue={opp.owner?.hue ?? 220} size={20} />
-      <span dir="auto" className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{opp.title}</span>
+      <UserAvatar name={biText(lang, opp.owner?.name, opp.owner?.nameAr) ?? opp.owner?.name ?? "?"} hue={opp.owner?.hue ?? 220} size={20} />
+      {/* Title opens the record — users inspect both sides before deciding.
+          Only the title is the button; avatar and category chip stay plain
+          siblings (the card is an <article>, so no nested-button issue). */}
+      <button
+        onClick={() => openRecord("opportunity", opp.id)}
+        dir="auto"
+        className="inline-flex min-w-0 flex-1 text-start text-[13px] font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-[4px]"
+      >
+        <span dir="auto" className="min-w-0 flex-1 truncate">{biText(lang, opp.title, opp.titleAr) ?? ""}</span>
+      </button>
       <Chip>{t(CATEGORY_I18N[opp.category] ?? "other")}</Chip>
     </div>
   );
@@ -593,7 +599,7 @@ function FollowUpList({
     setDoneIds((prev) => new Set(prev).add(task.id)); // optimistic
     try {
       await api(`/api/tasks/${task.id}`, { method: "PATCH", json: { status: "DONE" } });
-      toast({ title: t("ccTaskDone"), description: task.title });
+      toast({ title: t("ccTaskDone"), description: biText(lang, task.title, task.titleAr) ?? task.title });
       onChanged();
     } catch (e) {
       setDoneIds((prev) => {
@@ -617,13 +623,13 @@ function FollowUpList({
             <button
               onClick={() => complete(tk)}
               disabled={busyId === tk.id}
-              aria-label={`${t("ccTaskMarkDone")} — ${tk.title}`}
+              aria-label={`${t("ccTaskMarkDone")} — ${biText(lang, tk.title, tk.titleAr) ?? tk.title}`}
               className="relative grid size-4.5 shrink-0 place-items-center rounded-[5px] border border-muted-foreground/40 transition-all after:absolute after:-inset-2.5 after:content-[''] hover:border-emerald-600 hover:bg-emerald-600/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
             >
               {busyId === tk.id && <InlineSpinner className="h-3 w-3" />}
             </button>
-            <span className={cn("min-w-0 flex-1 truncate text-[13px]", tk.dueAt && new Date(tk.dueAt).getTime() < Date.now() && "font-medium")}>
-              {tk.title}
+            <span dir="auto" className={cn("min-w-0 flex-1 truncate text-[13px]", tk.dueAt && new Date(tk.dueAt).getTime() < Date.now() && "font-medium")}>
+              {biText(lang, tk.title, tk.titleAr) ?? ""}
             </span>
             <DueChip iso={tk.dueAt} lang={lang} fallback={t("noDueDate")} />
           </div>
@@ -653,13 +659,13 @@ function PriorityRow({
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span dir="auto" className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-foreground">{opp.title}</span>
+          <span dir="auto" className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-foreground">{biText(lang, opp.title, opp.titleAr) ?? ""}</span>
           <PriorityBadge priority={opp.priority} />
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
           <Chip>{t(CATEGORY_I18N[opp.category] ?? "other")}</Chip>
           {opp.location && <span className="truncate">{opp.location}</span>}
-          {opp.contact && <span className="truncate">· {opp.contact.name}</span>}
+          {opp.contact && <span dir="auto" className="truncate">· {biText(lang, opp.contact.name, opp.contact.nameAr) ?? ""}</span>}
           <span className="ms-auto shrink-0 tnum">{relativeTime(opp.updatedAt, lang)}</span>
         </div>
       </div>
@@ -688,11 +694,11 @@ function CaptureRow({ capture, lang, onOpen }: { capture: InboxRow; lang: Lang; 
       <ChannelTile channel={capture.channel} size={34} />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <span dir="auto" className="truncate text-[13.5px] font-medium text-foreground">{capture.senderName}</span>
+          <span dir="auto" className="truncate text-[13.5px] font-medium text-foreground">{biText(lang, capture.senderName, capture.senderNameAr) ?? ""}</span>
           <span className={cn("shrink-0 text-[11px] font-medium", spec.text)}>{spec.label[lang]}</span>
           <span className="tnum ms-auto shrink-0 text-[11px] text-muted-foreground">{relativeTime(capture.receivedAt, lang)}</span>
         </div>
-        <p dir="auto" className="mt-0.5 truncate text-[12.5px] leading-relaxed text-muted-foreground">{capture.subject ?? capture.content}</p>
+        <p dir="auto" className="mt-0.5 truncate text-[12.5px] leading-relaxed text-muted-foreground">{biText(lang, capture.subject, capture.subjectAr) ?? capture.content}</p>
       </div>
       <StatusBadge status={capture.status} />
     </button>
@@ -709,14 +715,14 @@ function DealCard({ deal, lang, onOpen }: { deal: DealRow; lang: Lang; onOpen: (
       className="press group flex w-full flex-col gap-2 rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <div className="flex items-center justify-between gap-2">
-        <span dir="auto" className="min-w-0 truncate text-[13.5px] font-medium text-foreground">{deal.title}</span>
+        <span dir="auto" className="min-w-0 truncate text-[13.5px] font-medium text-foreground">{biText(lang, deal.title, deal.titleAr) ?? ""}</span>
         <StatusBadge status={deal.status} />
       </div>
       {/* Card money anchor — hero tier per the design spec (muted symbol,
           amount at 1.5×; base 12px keeps the amount at the previous 18px). */}
       <Money hero cents={deal.valueCents} currency={deal.currency} className="text-[12px] text-foreground" />
       <div className="flex items-center gap-2 text-[11.5px] text-muted-foreground">
-        {deal.counterparty && <span className="min-w-0 truncate">{deal.counterparty}</span>}
+        {deal.counterparty && <span dir="auto" className="min-w-0 truncate">{biText(lang, deal.counterparty, deal.counterpartyAr) ?? ""}</span>}
         <span className="tnum ms-auto shrink-0">{relativeTime(deal.createdAt, lang)}</span>
       </div>
     </button>

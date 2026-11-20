@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
     const contactIds = [...new Set(edges.flatMap(e => [e.fromContactId, e.toContactId]))]
     const contacts = await db.contact.findMany({
       where: { id: { in: contactIds }, OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
-      select: { id: true, name: true, title: true, companyId: true, company: { select: { name: true } } },
+      select: { id: true, name: true, nameAr: true, title: true, titleAr: true, companyId: true, company: { select: { name: true, nameAr: true } } },
     })
     const known = new Set(contacts.map(c => c.id))
     const visibleEdges = edges.filter(e => known.has(e.fromContactId) && known.has(e.toContactId) && e.fromContactId !== e.toContactId)

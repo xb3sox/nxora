@@ -186,12 +186,6 @@ function fmtTime(value: string | null | undefined, lang: Lang): string {
   });
 }
 
-/** View-scoped bilingual eyebrow for the page header. */
-const VIEW_EYEBROW: Record<Lang, string> = {
-  en: "Channels & connectors",
-  ar: "القنوات والموصلات",
-};
-
 /* ---------- view-local bilingual strings (channel states, Telegram help) ---------- */
 
 /** One-line trust note in the WhatsApp connect flow — factual per the connector
@@ -1100,7 +1094,6 @@ export function ConnectionsView() {
   return (
     <PageContainer>
       <ViewHeader
-        eyebrow={VIEW_EYEBROW[lang]}
         title={t("channelsSection")}
         sub={t("channelsSub")}
       />

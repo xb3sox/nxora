@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
       where: {
         OR: [{ ownerId: user.id }, { visibility: 'SHARED' }],
       },
-      include: { company: { select: { id: true, name: true } }, owner: { select: { id: true, name: true, hue: true } } },
+      include: { company: { select: { id: true, name: true, nameAr: true } }, owner: { select: { id: true, name: true, nameAr: true, hue: true } } },
       orderBy: { updatedAt: 'desc' },
     })
 

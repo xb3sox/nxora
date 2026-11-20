@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT, localDigits } from "@/lib/i18n";
+import { makeT, localDigits, biText } from "@/lib/i18n";
 import { api, type Person, type CompanyRow, type IntroRow } from "@/lib/api-client";
 import { Stagger, StaggerItem } from "../motion-primitives";
 import {
@@ -40,8 +40,8 @@ import {
 } from "lucide-react";
 
 interface PathResult {
-  via: { id: string; name: string; title?: string | null; company?: { name: string } | null };
-  via2?: { id: string; name: string; title?: string | null; company?: { name: string } | null };
+  via: { id: string; name: string; nameAr?: string | null; title?: string | null; titleAr?: string | null; company?: { name: string; nameAr?: string | null } | null };
+  via2?: { id: string; name: string; nameAr?: string | null; title?: string | null; titleAr?: string | null; company?: { name: string; nameAr?: string | null } | null };
   hops: number;
   strength: number;
   note?: string;
@@ -70,7 +70,6 @@ const MONOGRAM_TONES = [
 ];
 
 /* ---------- View-local bilingual strings ---------- */
-const EYEBROW: { en: string; ar: string } = { en: "Relationship graph", ar: "خريطة العلاقات" };
 const CONTACTS_COUNT: { en: string; ar: string } = { en: "contacts", ar: "جهة اتصال" };
 const CLEAR_SEARCH_ARIA: { en: string; ar: string } = { en: "Clear search", ar: "مسح البحث" };
 /** Search-scoped empty state (contacts exist but none match the query). */
@@ -111,7 +110,7 @@ function followUpTitle(lang: "en" | "ar", ownerName: string, contactName: string
 };
 
 interface ContactDetail {
-  relationships: Array<{ id: string; kind: string; strength: number; note?: string | null; from: { id: string; name: string } | null; to: { id: string; name: string } | null }>;
+  relationships: Array<{ id: string; kind: string; strength: number; note?: string | null; from: { id: string; name: string; nameAr?: string | null } | null; to: { id: string; name: string; nameAr?: string | null } | null }>;
   paths: PathResult[];
 }
 
@@ -219,7 +218,7 @@ export function NetworkView() {
       await api(`/api/contacts/${p.id}`, { method: "PATCH", json: { visibility: shared ? "SHARED" : "PRIVATE" } });
       setContacts((prev) => prev?.map((c) => (c.id === p.id ? { ...c, visibility: shared ? "SHARED" : "PRIVATE" } : c)) ?? null);
       setSelected((s) => (s?.id === p.id ? { ...s, visibility: shared ? "SHARED" : "PRIVATE" } : s));
-      toast({ title: shared ? t("shared") : t("private"), description: p.name });
+      toast({ title: shared ? t("shared") : t("private"), description: biText(lang, p.name, p.nameAr) ?? p.name });
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     }
@@ -232,7 +231,7 @@ export function NetworkView() {
         method: "POST",
         json: { targetContactId: p.id, viaContactId: viaId },
       });
-      toast({ title: t("requestIntro"), description: `${p.name} — ${t("viaConnection")}` });
+      toast({ title: t("requestIntro"), description: `${biText(lang, p.name, p.nameAr) ?? p.name} — ${t("viaConnection")}` });
       const it = await api<{ introductions: IntroRow[] }>("/api/introductions");
       setIntros(it.introductions);
     } catch (e) {
@@ -248,7 +247,7 @@ export function NetworkView() {
     setDeleting(true);
     try {
       await api(`/api/contacts/${selected.id}`, { method: "DELETE" });
-      toast({ title: t("contactDeleted"), description: selected.name });
+      toast({ title: t("contactDeleted"), description: biText(lang, selected.name, selected.nameAr) ?? selected.name });
       setDeleteOpen(false);
       setSelected(null);
       load();
@@ -294,7 +293,6 @@ export function NetworkView() {
   return (
     <PageContainer>
       <ViewHeader
-        eyebrow={EYEBROW[lang]}
         title={t("network")}
         sub={t("networkSub")}
         action={
@@ -378,23 +376,23 @@ export function NetworkView() {
                   <StaggerItem as="li" key={c.id} className="min-w-0">
                     <button
                       onClick={() => openDetail(c)}
-                      aria-label={`${c.name}${c.title ? ` — ${c.title}` : ""}`}
+                      aria-label={`${biText(lang, c.name, c.nameAr) ?? c.name}${c.title ? ` — ${biText(lang, c.title, c.titleAr) ?? c.title}` : ""}`}
                       className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                     >
-                      <UserAvatar name={c.name} hue={c.owner?.hue ?? hueFromString(c.name)} size={40} />
+                      <UserAvatar name={biText(lang, c.name, c.nameAr) ?? c.name} hue={c.owner?.hue ?? hueFromString(c.name)} size={40} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline gap-2">
-                          <p dir="auto" className="truncate text-sm font-medium tracking-tight">{c.name}</p>
+                          <p dir="auto" className="truncate text-sm font-medium tracking-tight">{biText(lang, c.name, c.nameAr) ?? ""}</p>
                           {!mine && c.owner && (
-                            <span dir="auto" className="truncate text-[11px] text-muted-foreground">{" · "}{c.owner.name}</span>
+                            <span dir="auto" className="truncate text-[11px] text-muted-foreground">{" · "}{biText(lang, c.owner.name, c.owner.nameAr) ?? ""}</span>
                           )}
                         </div>
-                        <p dir="auto" className="mt-0.5 truncate text-[12px] text-muted-foreground">{c.title ?? "—"}</p>
+                        <p dir="auto" className="mt-0.5 truncate text-[12px] text-muted-foreground">{biText(lang, c.title, c.titleAr) ?? "—"}</p>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1">
                           {c.company && (
-                            <span className="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                            <span dir="auto" className="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                               <Building2 className="me-1 size-2.5" aria-hidden />
-                              {c.company.name}
+                              {biText(lang, c.company.name, c.company.nameAr) ?? ""}
                             </span>
                           )}
                           {c.city && (
@@ -434,8 +432,8 @@ export function NetworkView() {
                         <ArrowRight className="size-3 rtl:-scale-x-100" />
                       </span>
                       <p className="min-w-0 flex-1 truncate text-[12.5px]">
-                        <span dir="auto" className="font-medium">{it.target?.name}</span> <span className="text-muted-foreground">{t("viaLabel")}</span>{" "}
-                        <span dir="auto" className="font-medium">{it.via?.name}</span>
+                        <span dir="auto" className="font-medium">{biText(lang, it.target?.name, it.target?.nameAr) ?? ""}</span> <span className="text-muted-foreground">{t("viaLabel")}</span>{" "}
+                        <span dir="auto" className="font-medium">{biText(lang, it.via?.name, it.via?.nameAr) ?? ""}</span>
                       </p>
                       <span className="tnum hidden shrink-0 text-[11px] text-muted-foreground sm:block">
                         {relativeTime(it.createdAt, lang)}
@@ -456,9 +454,9 @@ export function NetworkView() {
             <StaggerItem key={co.id} className="h-full">
               <div className="relative flex h-full flex-col rounded-xl border border-border bg-card p-4">
                 <div className="flex items-center gap-3">
-                  <CompanyMonogram name={co.name} />
+                  <CompanyMonogram name={biText(lang, co.name, co.nameAr) ?? co.name} />
                   <div className="min-w-0">
-                    <p dir="auto" className="truncate text-sm font-semibold tracking-tight">{co.name}</p>
+                    <p dir="auto" className="truncate text-sm font-semibold tracking-tight">{biText(lang, co.name, co.nameAr) ?? ""}</p>
                     <p dir="auto" className="truncate text-[12px] text-muted-foreground">{co.industry ?? "—"}{co.location ? ` · ${co.location}` : ""}</p>
                   </div>
                 </div>
@@ -467,11 +465,11 @@ export function NetworkView() {
                     {/* Overlapping avatar cluster — breadth at a glance */}
                     <span className="flex shrink-0 items-center -space-x-1.5 rtl:space-x-reverse">
                       {co.contacts.slice(0, 4).map((c) => (
-                        <UserAvatar key={c.id} name={c.name} hue={hueFromString(c.name)} size={22} />
+                        <UserAvatar key={c.id} name={biText(lang, c.name, c.nameAr) ?? c.name} hue={hueFromString(c.name)} size={22} />
                       ))}
                     </span>
                     <p dir="auto" className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
-                      {co.contacts.slice(0, 2).map((c) => c.name).join(" · ")}
+                      {co.contacts.slice(0, 2).map((c) => biText(lang, c.name, c.nameAr) ?? c.name).join(" · ")}
                       {co.contacts.length > 2 && (
                         <span className="tnum">{" · "}+{localDigits(lang, co.contacts.length - 2)} {t("moreContacts")}</span>
                       )}
@@ -486,7 +484,7 @@ export function NetworkView() {
                     </span>
                     <span className="ms-auto flex items-center gap-1.5">
                       <VisibilityBadge visibility={co.visibility} label={t(co.visibility === "PRIVATE" ? "private" : "shared")} />
-                      {co.owner && <span dir="auto" className="text-[11px] text-muted-foreground">{" · "}{co.owner.name}</span>}
+                      {co.owner && <span dir="auto" className="text-[11px] text-muted-foreground">{" · "}{biText(lang, co.owner.name, co.owner.nameAr) ?? ""}</span>}
                     </span>
                   </div>
                 </div>
@@ -508,10 +506,10 @@ export function NetworkView() {
             <div className="p-5">
               <SheetHeader className="space-y-3 p-0">
                 <div className="flex items-center gap-3">
-                  <UserAvatar name={selected.name} hue={selected.owner?.hue ?? hueFromString(selected.name)} size={42} />
+                  <UserAvatar name={biText(lang, selected.name, selected.nameAr) ?? selected.name} hue={selected.owner?.hue ?? hueFromString(selected.name)} size={42} />
                   <div className="min-w-0 flex-1">
-                    <SheetTitle dir="auto" className="text-[17px] leading-snug tracking-tight">{selected.name}</SheetTitle>
-                    <p className="mt-0.5 text-[12.5px] text-muted-foreground">{selected.title ?? "—"}{selected.company ? ` · ${selected.company.name}` : ""}</p>
+                    <SheetTitle dir="auto" className="text-[17px] leading-snug tracking-tight">{biText(lang, selected.name, selected.nameAr) ?? ""}</SheetTitle>
+                    <p dir="auto" className="mt-0.5 text-[12.5px] text-muted-foreground">{biText(lang, selected.title, selected.titleAr) ?? "—"}{selected.company ? ` · ${biText(lang, selected.company.name, selected.company.nameAr) ?? ""}` : ""}</p>
                   </div>
                   {selected.ownerId === user?.id && (
                     <span className="flex shrink-0 items-center gap-1.5">
@@ -537,7 +535,7 @@ export function NetworkView() {
               </SheetHeader>
 
               {selected.ownerId !== user?.id && selected.owner && (
-                <p className="mt-3 text-[12px] text-muted-foreground">{t("owner")}: <span dir="auto">{selected.owner.name}</span></p>
+                <p className="mt-3 text-[12px] text-muted-foreground">{t("owner")}: <span dir="auto">{biText(lang, selected.owner.name, selected.owner.nameAr) ?? ""}</span></p>
               )}
 
               <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
@@ -585,9 +583,9 @@ export function NetworkView() {
                       if (!other) return null;
                       return (
                         <div key={r.id} className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5">
-                          <UserAvatar name={other.name} size={22} />
+                          <UserAvatar name={biText(lang, other.name, other.nameAr) ?? other.name} size={22} />
                           <div className="min-w-0 flex-1">
-                            <p dir="auto" className="truncate text-[12.5px] font-medium">{other.name}</p>
+                            <p dir="auto" className="truncate text-[12.5px] font-medium">{biText(lang, other.name, other.nameAr) ?? ""}</p>
                             <p className="text-[11px] text-muted-foreground">{RELATIONSHIP_KINDS[r.kind]?.[lang] ?? r.kind}</p>
                           </div>
                           <div className="flex gap-0.5" aria-label={`${t("strengthLabel")} ${localDigits(lang, r.strength)}/${localDigits(lang, 5)}`}>
@@ -619,7 +617,7 @@ export function NetworkView() {
                     title={t("noRelationships")}
                     sub={
                       selected.ownerId !== user?.id && selected.owner && detail && detail.paths.length === 0
-                        ? noPathHint(lang, selected.owner.name.split(" ")[0], selected.name.split(" ")[0])
+                        ? noPathHint(lang, (biText(lang, selected.owner.name, selected.owner.nameAr) ?? selected.owner.name).split(" ")[0], (biText(lang, selected.name, selected.nameAr) ?? selected.name).split(" ")[0])
                         : undefined
                     }
                     action={
@@ -649,11 +647,11 @@ export function NetworkView() {
                         <NetworkIcon className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden />
                         <div className="min-w-0 flex-1">
                           <p className="flex items-center gap-1 truncate text-[12.5px] font-medium">
-                            <span dir="auto" className="truncate">{p.via.name}</span>
+                            <span dir="auto" className="truncate">{biText(lang, p.via.name, p.via.nameAr) ?? ""}</span>
                             {p.via2 && (
                               <>
                                 <ArrowRight className="size-3 shrink-0 text-muted-foreground/60 rtl:-scale-x-100" aria-hidden />
-                                <span dir="auto" className="truncate text-muted-foreground">{p.via2.name}</span>
+                                <span dir="auto" className="truncate text-muted-foreground">{biText(lang, p.via2.name, p.via2.nameAr) ?? ""}</span>
                               </>
                             )}
                           </p>

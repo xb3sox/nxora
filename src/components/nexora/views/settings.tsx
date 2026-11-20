@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useNexora, type UserPrefs } from "@/lib/store";
-import { makeT, langMeta, type Lang } from "@/lib/i18n";
+import { makeT, langMeta, biText, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { SPRINGS, springTransition, useMotionSafe } from "@/lib/motion";
@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useTheme } from "next-themes";
 import { useToast } from "@/hooks/use-toast";
-import { Moon, Sun, Monitor, Languages, ScrollText, ChevronDown, PenLine, Webhook, Mic, FileText, MessageCircle, Send, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert, Check, ShieldCheck, Lock, Bot, Users, Bell, LogOut } from "lucide-react";
+import { Moon, Sun, Monitor, Languages, ScrollText, ChevronDown, PenLine, Webhook, Mic, FileText, MessageCircle, Send, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert, Check, ShieldCheck, Lock, Bot, Users, UserCircle, Bell, LogOut } from "lucide-react";
 
 interface AuditEntry {
   id: string;
@@ -26,17 +26,12 @@ interface AuditEntry {
   /** The server redacts sensitive meta before it leaves — treat as opaque. */
   meta?: unknown;
   createdAt: string;
-  user: { id: string; name: string; hue: number };
+  user: { id: string; name: string; nameAr?: string | null; hue: number };
 }
 
 /* ---------------- local bilingual strings (view-scoped) ---------------- */
 
 const L = {
-  eyebrowWorkspace: { en: "Workspace", ar: "مساحة العمل" },
-  settingsSub: {
-    en: "Session, preferences, integrations and security.",
-    ar: "الجلسة والتفضيلات والتكاملات والأمان.",
-  },
   automationGuide: { en: "Automation setup guide", ar: "دليل إعداد الأتمتة" },
   themeSystem: { en: "System", ar: "النظام" },
   copyEmail: { en: "Copy email", ar: "نسخ البريد الإلكتروني" },
@@ -233,8 +228,9 @@ function PrefRow({
 
 /** Server-synced automation preferences. Every control saves itself —
  *  optimistic update → PATCH → "Saved" morph, rollback + destructive toast on
- *  failure. There is no Save button anywhere. */
-function PreferencesSection() {
+ *  failure. There is no Save button anywhere. `className` overrides the
+ *  section rhythm — inside a tab panel the wrapper owns the spacing. */
+function PreferencesSection({ className }: { className?: string }) {
   const { lang, prefs, setPrefs } = useNexora();
   const t = makeT(lang);
   const { toast } = useToast();
@@ -266,7 +262,7 @@ function PreferencesSection() {
   };
 
   return (
-    <section aria-label={t("prefsSection")} className="mt-6 border-b border-border pb-6">
+    <section aria-label={t("prefsSection")} className={className ?? "mt-6 border-b border-border pb-6"}>
       <SectionTitle title={t("prefsSection")} sub={t("prefsSub")} action={<SaveIndicator status={status} t={t} />} />
       <div className="mt-4 space-y-4">
         {prefs === null ? (
@@ -389,7 +385,7 @@ interface SessionRow {
 
 /** Active sign-ins with instant revoke — optimistic removal, rollback +
  *  destructive toast on failure (same contract as the D19 auto-save rows). */
-function SecuritySection() {
+function SecuritySection({ className }: { className?: string }) {
   const { lang } = useNexora();
   const t = makeT(lang);
   const { toast } = useToast();
@@ -457,7 +453,7 @@ function SecuritySection() {
   const ipLabel = (ip: string | null) => (!ip || ip === "local" ? lt(L.localIp, lang) : ip);
 
   return (
-    <section aria-label={t("security")} className="mt-6 border-b border-border pb-6">
+    <section aria-label={t("security")} className={className ?? "mt-6 border-b border-border pb-6"}>
       <SectionTitle
         title={t("security")}
         sub={lt(L.securitySub, lang)}
@@ -545,7 +541,7 @@ function SecuritySection() {
  *  straight from the database via /api/connections, never a hard-coded badge. */
 type TileState = "active" | "linking" | "setup";
 
-function IntegrationsSection() {
+function IntegrationsSection({ className }: { className?: string }) {
   const { lang, setView } = useNexora();
   const t = makeT(lang);
   const { toast } = useToast();
@@ -611,7 +607,7 @@ function IntegrationsSection() {
   ];
 
   return (
-    <section aria-label={t("integrations")} className="mt-6 border-b border-border pb-6">
+    <section aria-label={t("integrations")} className={className ?? "mt-6 border-b border-border pb-6"}>
       <SectionTitle title={t("integrations")} sub={t("integrationsSub")} />
 
       {/* Honest channel status grid — every badge reflects real state */}
@@ -729,10 +725,15 @@ function IntegrationsSection() {
   );
 }
 
+/** The five anchor tabs — the established settings pattern (GitHub/Vercel):
+ *  same sections, short scannable panels instead of one 7-viewport scroll. */
+type SettingsTab = "account" | "appearance" | "automation" | "integrations" | "data";
+
 export function SettingsView() {
   const { lang, setLang, user } = useNexora();
   const t = makeT(lang);
   const { theme, setTheme } = useTheme();
+  const [tab, setTab] = React.useState<SettingsTab>("account");
   const [entries, setEntries] = React.useState<AuditEntry[] | null>(null);
   const [auditError, setAuditError] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
@@ -757,31 +758,51 @@ export function SettingsView() {
     <PageContainer>
       {/* Form-focused view: the page frame stays standard, the inner column is constrained. */}
       <div className="mx-auto w-full max-w-3xl">
-      {/* Editorial page header */}
-      <ViewHeader
-        eyebrow={lt(L.eyebrowWorkspace, lang)}
-        title={t("settings")}
-        sub={lt(L.settingsSub, lang)}
+      {/* Editorial page header — the H1 + anchor tabs orient the view now;
+          eyebrow and sub would only repeat the tab row (T3 reorg) */}
+      <ViewHeader title={t("settings")} />
+
+      {/* Anchor tabs — deliberately NOT sticky: panels are short, a sticky
+          bar is chrome for nothing. Mobile overflow scrolls for free since
+          Segmented is already overflow-x-auto nexora-scroll. */}
+      <Segmented
+        className="mt-4"
+        value={tab}
+        onChange={setTab}
+        ariaLabel={t("settingsTabsAria")}
+        options={[
+          { value: "account", label: t("tabAccount"), icon: UserCircle },
+          { value: "appearance", label: t("appearance"), icon: Sun },
+          { value: "automation", label: t("tabAutomation"), icon: Bot },
+          { value: "integrations", label: t("integrations"), icon: Webhook },
+          { value: "data", label: t("tabData"), icon: ScrollText },
+        ]}
       />
 
+      {/* Panel rhythm: the keyed wrapper owns the tab→content gap, so the
+          first section in a panel drops its mt-6; only the LAST section loses
+          its hairline (a trailing border under nothing reads unfinished). */}
+      {tab === "account" && (
+      <div key={tab} className="mt-6 animate-fade-in">
+
       {/* Profile & session — hairline document section (section rhythm hangs on inner sections) */}
-      <section aria-label={t("session")} className="mt-6 border-b border-border pb-6">
+      <section aria-label={t("session")} className="border-b border-border pb-6">
         <SectionTitle title={t("session")} />
         <div className="mt-4 flex items-center gap-3">
           {user && (
             <span className="rounded-full ring-2 ring-card">
-              <UserAvatar name={user.name} hue={user.hue} size={44} />
+              <UserAvatar name={biText(lang, user.name, user.nameAr) ?? user.name} hue={user.hue} size={44} />
             </span>
           )}
           <div className="min-w-0 flex-1">
-            <p dir="auto" className="tracking-tight truncate text-[14.5px] font-semibold">{user?.name}</p>
+            <p dir="auto" className="tracking-tight truncate text-[14.5px] font-semibold">{biText(lang, user?.name, user?.nameAr) ?? ""}</p>
             <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] text-muted-foreground">
               <span className="truncate">{user?.email}</span>
               {user?.email && <CopyMorphButton value={user.email} label={lt(L.copyEmail, lang)} />}
             </p>
             {user?.title && (
-              <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
-                {lt(L.title, lang)}: {user.title}
+              <p dir="auto" className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
+                {lt(L.title, lang)}: {biText(lang, user.title, user.titleAr) ?? ""}
               </p>
             )}
           </div>
@@ -789,10 +810,16 @@ export function SettingsView() {
       </section>
 
       {/* Security — active sessions, instant revoke (D20) */}
-      <SecuritySection />
+      <SecuritySection className="mt-6" />
+
+      </div>
+      )}
+
+      {tab === "appearance" && (
+      <div key={tab} className="mt-6 animate-fade-in">
 
       {/* Appearance & language — segmented controls with layoutId pill */}
-      <section aria-label={t("appearance")} className="mt-6 border-b border-border pb-6">
+      <section aria-label={t("appearance")}>
         <SectionTitle title={t("appearance")} />
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="flex items-center gap-3">
@@ -835,15 +862,33 @@ export function SettingsView() {
         </div>
       </section>
 
+      </div>
+      )}
+
+      {tab === "automation" && (
+      <div key={tab} className="mt-6 animate-fade-in">
+
       {/* Preferences — automation defaults, auto-saved on every change (D19) */}
-      <PreferencesSection />
+      <PreferencesSection className="" />
+
+      </div>
+      )}
+
+      {tab === "integrations" && (
+      <div key={tab} className="mt-6 animate-fade-in">
 
       {/* Integrations — feed the pipeline from anywhere */}
-      <IntegrationsSection />
+      <IntegrationsSection className="" />
+
+      </div>
+      )}
+
+      {tab === "data" && (
+      <div key={tab} className="mt-6 animate-fade-in">
 
       {/* Data policies — the four policy rows carry everything; the old
           retention banner restated them and is retired (say it once). */}
-      <section aria-label={t("dataPolicies")} className="mt-6 border-b border-border pb-6">
+      <section aria-label={t("dataPolicies")} className="border-b border-border pb-6">
         <SectionTitle title={t("dataPolicies")} />
         {/* Policy ledger — icon rows on hairlines instead of a disc list */}
         <ul className="mt-4 divide-y divide-border">
@@ -874,8 +919,8 @@ export function SettingsView() {
             {entries?.slice(0, 50).map((e) => (
               <li key={e.id} className="flex items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-accent/50">
                 <ScrollText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                <UserAvatar name={e.user.name} hue={e.user.hue} size={18} />
-                <span dir="auto" className="text-[12.5px] font-medium">{e.user.name.split(" ")[0]}</span>
+                <UserAvatar name={biText(lang, e.user.name, e.user.nameAr) ?? e.user.name} hue={e.user.hue} size={18} />
+                <span dir="auto" className="text-[12.5px] font-medium">{(biText(lang, e.user.name, e.user.nameAr) ?? e.user.name).split(" ")[0]}</span>
                 <Badge variant="outline" className={cn("shrink-0 text-[11px] font-medium", actionTone(e.action))}>
                   {AUDIT_ACTION_LABELS[e.action]?.[lang] ?? e.action}
                 </Badge>
@@ -895,6 +940,10 @@ export function SettingsView() {
           </ul>
         </div>
       </section>
+
+      </div>
+      )}
+
       </div>
     </PageContainer>
   );

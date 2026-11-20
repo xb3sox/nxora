@@ -8,11 +8,11 @@ async function visibleDeal(id: string, userId: string) {
   const deal = await db.deal.findUnique({
     where: { id },
     include: {
-      participants: { include: { user: { select: { id: true, name: true, hue: true } } } },
-      agreements: { include: { user: { select: { id: true, name: true, hue: true } } } },
-      ledger: { orderBy: { createdAt: 'asc' }, include: { actor: { select: { id: true, name: true } } } },
-      opportunity: { select: { id: true, title: true } },
-      owner: { select: { id: true, name: true, hue: true } },
+      participants: { include: { user: { select: { id: true, name: true, nameAr: true, hue: true } } } },
+      agreements: { include: { user: { select: { id: true, name: true, nameAr: true, hue: true } } } },
+      ledger: { orderBy: { createdAt: 'asc' }, include: { actor: { select: { id: true, name: true, nameAr: true } } } },
+      opportunity: { select: { id: true, title: true, titleAr: true } },
+      owner: { select: { id: true, name: true, nameAr: true, hue: true } },
     },
   })
   if (!deal) throw new HttpError(404, 'Not found')

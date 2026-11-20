@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT, localDigits, type Lang } from "@/lib/i18n";
+import { makeT, localDigits, biText } from "@/lib/i18n";
 import { api, type TaskRow, type Opportunity } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { DURATIONS_S, EASINGS, useMotionSafe } from "@/lib/motion";
@@ -24,8 +24,6 @@ import { Plus, ListChecks, CircleDashed, CheckCircle2, CheckSquare, Check, Link2
 /* ---------------- local bilingual strings (view-scoped) ---------------- */
 
 const L = {
-  headerEyebrow: { en: "Tasks & follow-ups", ar: "المهام والمتابعات" },
-  headerSub: { en: "Every follow-up in one place.", ar: "كل المتابعات في مكان واحد." },
   doneWord: { en: "done", ar: "منجزة" },
   tasksWord: { en: "tasks", ar: "مهام" },
   completedRatio: { en: "Completion", ar: "الإنجاز" },
@@ -242,7 +240,7 @@ export function ActionCenterView() {
     setTasks((prev) => prev?.filter((x) => x.id !== tk.id) ?? null);
     try {
       await api(`/api/tasks/${tk.id}`, { method: "DELETE" });
-      toast({ title: lt(L.taskDeleted, lang), description: tk.title });
+      toast({ title: lt(L.taskDeleted, lang), description: biText(lang, tk.title, tk.titleAr) ?? tk.title });
       load();
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
@@ -276,9 +274,7 @@ export function ActionCenterView() {
   return (
     <PageContainer>
       <ViewHeader
-        eyebrow={lt(L.headerEyebrow, lang)}
         title={t("actionCenter")}
-        sub={lt(L.headerSub, lang)}
         action={
           <Button size="sm" className="press h-8 shrink-0 gap-1.5 text-[12.5px]" onClick={() => setDialogOpen(true)}>
             <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newTask")}
@@ -510,7 +506,7 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
           return (
             <StaggerItem key={tk.id} as="li">
               <div className="group/row flex items-center gap-3 px-3 py-2.5 transition-colors duration-200 hover:bg-accent/50">
-                <TaskCheckbox checked={isDone} onToggle={() => onToggle(tk)} label={tk.title} />
+                <TaskCheckbox checked={isDone} onToggle={() => onToggle(tk)} label={biText(lang, tk.title, tk.titleAr) ?? tk.title} />
                 <p
                   dir="auto"
                   className={cn(
@@ -522,7 +518,7 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
                       : "group-hover/row:text-foreground"
                   )}
                 >
-                  {tk.title}
+                  {biText(lang, tk.title, tk.titleAr) ?? ""}
                   {/* strike sweep — the satisfying completion draw (motion-safe only) */}
                   {safe && (
                     <motion.span
@@ -539,12 +535,12 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
                   <button
                     type="button"
                     onClick={() => onEdit(tk)}
-                    aria-label={`${lt(L.editTask, lang)} — ${tk.title}`}
+                    aria-label={`${lt(L.editTask, lang)} — ${biText(lang, tk.title, tk.titleAr) ?? tk.title}`}
                     className="press relative grid size-7 place-items-center rounded-md text-muted-foreground/70 transition-colors after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden />
                   </button>
-                  <DeleteButton onDelete={() => onDelete(tk)} taskTitle={tk.title} lang={lang} />
+                  <DeleteButton onDelete={() => onDelete(tk)} taskTitle={biText(lang, tk.title, tk.titleAr) ?? tk.title} lang={lang} />
                 </span>
                 {/* Row-end pill cluster — one consistent gap and reading
                     order (type → priority → due) instead of row-level gaps. */}
@@ -552,10 +548,10 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
                   {related && (
                     <span
                       className="hidden max-w-[180px] shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground sm:inline-flex"
-                      title={tk.relatedTitle ?? undefined}
+                      title={biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? tk.relatedTitle ?? undefined}
                     >
                       <Link2 className="h-3 w-3 shrink-0" aria-hidden />
-                      <span dir="auto" className="truncate">{tk.relatedTitle ?? related}</span>
+                      <span dir="auto" className="truncate">{biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? related}</span>
                     </span>
                   )}
                   {/* Completed rows drop priority/due metadata — history stays quiet. */}

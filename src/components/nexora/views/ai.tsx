@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT, serverMessage } from "@/lib/i18n";
+import { makeT, serverMessage, biText } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { PageContainer, UserAvatar, ViewHeader, Eyebrow } from "../shared";
 import { Shimmer, Stagger, StaggerItem } from "../motion-primitives";
@@ -20,7 +20,6 @@ interface Turn {
 /* ---------------- local bilingual strings (view-scoped) ---------------- */
 
 const L = {
-  heroEyebrow: { en: "AI assistant", ar: "المساعد الذكي" },
   standingBy: { en: "Ready", ar: "جاهز" },
   thinking: { en: "Thinking…", ar: "يفكّر…" },
   capNetworkTitle: { en: "Map and match", ar: "الخرائط والمطابقة" },
@@ -360,7 +359,6 @@ export function AiView() {
   return (
     <PageContainer className="flex h-full min-h-0 flex-col">
       <ViewHeader
-        eyebrow={lt(L.heroEyebrow, lang)}
         title={t("nexoraAI")}
         sub={t("aiDisclaimer")}
         status={
@@ -499,7 +497,7 @@ export function AiView() {
                     {turn.role === "assistant" ? <ContentBlocks content={turn.content} /> : turn.content}
                   </div>
                   {turn.role === "assistant" && <CopyTurnButton value={turn.content} lang={lang} />}
-                  {turn.role === "user" && user && <UserAvatar name={user.name} hue={user.hue} size={28} />}
+                  {turn.role === "user" && user && <UserAvatar name={biText(lang, user.name, user.nameAr) ?? user.name} hue={user.hue} size={28} />}
                 </div>
               );
             })}

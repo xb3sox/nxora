@@ -15,8 +15,8 @@ export async function GET(req: NextRequest) {
       where: { fromUserId: user.id },
       orderBy: { createdAt: 'desc' },
       include: {
-        target: { select: { id: true, name: true, title: true, company: { select: { name: true } } } },
-        via: { select: { id: true, name: true, title: true, company: { select: { name: true } } } },
+        target: { select: { id: true, name: true, nameAr: true, title: true, titleAr: true, company: { select: { name: true, nameAr: true } } } },
+        via: { select: { id: true, name: true, nameAr: true, title: true, titleAr: true, company: { select: { name: true, nameAr: true } } } },
       },
     })
     return NextResponse.json({ introductions: rows })

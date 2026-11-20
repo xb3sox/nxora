@@ -10,8 +10,8 @@ export async function GET(req: NextRequest) {
     const partners = await orgPartnerIds()
     const rows = await db.company.findMany({
       include: {
-        owner: { select: { id: true, name: true, hue: true } },
-        contacts: { select: { id: true, name: true, title: true, visibility: true, ownerId: true } },
+        owner: { select: { id: true, name: true, nameAr: true, hue: true } },
+        contacts: { select: { id: true, name: true, nameAr: true, title: true, titleAr: true, visibility: true, ownerId: true } },
       },
       orderBy: { name: 'asc' },
     })

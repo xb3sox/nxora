@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora, type DealDraft } from "@/lib/store";
-import { makeT, localDigits } from "@/lib/i18n";
+import { makeT, localDigits, biText } from "@/lib/i18n";
 import { api, type DealRow, type LedgerRow, type Opportunity } from "@/lib/api-client";
 import { currencyLabel, percentOf } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -55,7 +55,6 @@ function agreementsLabel(n: number, lang: "en" | "ar"): string {
 /* ---------------- local bilingual strings (view-scoped) ---------------- */
 
 const L = {
-  bandEyebrow: { en: "Deal portfolio", ar: "محفظة الصفقات" },
   bandHint: {
     en: "Live commission positions across your deal portfolio.",
     ar: "مواقف العمولات الحية عبر محفظة صفقاتك.",
@@ -169,7 +168,7 @@ export function DealRoomView() {
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [selected, setSelected] = React.useState<DealRow | null>(null);
-  const [commission, setCommission] = React.useState<{ collectedCents: number; earnedPoolCents: number; paidOutCents: number; outstandingCents: number; perUser: Array<{ userId: string; percent: number; basis: string; entitledCents: number; user: { name: string; hue: number } }> } | null>(null);
+  const [commission, setCommission] = React.useState<{ collectedCents: number; earnedPoolCents: number; paidOutCents: number; outstandingCents: number; perUser: Array<{ userId: string; percent: number; basis: string; entitledCents: number; user: { name: string; nameAr?: string | null; hue: number } }> } | null>(null);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [entryOpen, setEntryOpen] = React.useState(false);
   const [splitOpen, setSplitOpen] = React.useState(false);
@@ -259,7 +258,6 @@ export function DealRoomView() {
     <PageContainer>
       {/* Settlement band — the Deal Room header with flat KPI tiles */}
       <ViewHeader
-        eyebrow={lt(L.bandEyebrow, lang)}
         title={t("dealRoom")}
         sub={lt(L.bandHint, lang)}
         action={
@@ -374,17 +372,17 @@ export function DealRoomView() {
                       openDeal(d);
                     }
                   }}
-                  aria-label={`${d.title} — ${t("counterparty")}: ${d.counterparty ?? "—"}`}
+                  aria-label={`${biText(lang, d.title, d.titleAr) ?? d.title} — ${t("counterparty")}: ${biText(lang, d.counterparty, d.counterpartyAr) ?? d.counterparty ?? "—"}`}
                   className="group flex w-full cursor-pointer flex-col rounded-xl border border-border bg-card p-4 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   {/* top row: title + status */}
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="min-w-0">
-                      <p dir="auto" title={d.title} className="tracking-tight truncate text-[14px] font-semibold leading-snug">{d.title}</p>
+                      <p dir="auto" title={biText(lang, d.title, d.titleAr) ?? d.title} className="tracking-tight truncate text-[14px] font-semibold leading-snug">{biText(lang, d.title, d.titleAr) ?? ""}</p>
                       <div className="mt-0.5 flex min-w-0 items-center gap-2">
                         {d.counterparty && (
                           <p dir="auto" className="min-w-0 truncate text-[11.5px] text-muted-foreground">
-                            {t("counterparty")}: {d.counterparty}
+                            {t("counterparty")}: {biText(lang, d.counterparty, d.counterpartyAr) ?? ""}
                           </p>
                         )}
                         {/* Record age — same relative-time treatment as the
@@ -420,10 +418,10 @@ export function DealRoomView() {
                     </div>
                     {/* participants avatar stack */}
                     {d.participants.length > 0 && (
-                      <div className="flex shrink-0 items-center -space-x-2 rtl:space-x-reverse" aria-label={`${lt(L.participants, lang)}: ${d.participants.map((p) => p.user.name).join(", ")}`}>
+                      <div className="flex shrink-0 items-center -space-x-2 rtl:space-x-reverse" aria-label={`${lt(L.participants, lang)}: ${d.participants.map((p) => biText(lang, p.user.name, p.user.nameAr) ?? p.user.name).join(", ")}`}>
                         {d.participants.slice(0, 4).map((p) => (
                           <span key={p.userId} className="rounded-full ring-2 ring-card">
-                            <UserAvatar name={p.user.name} hue={p.user.hue} size={24} />
+                            <UserAvatar name={biText(lang, p.user.name, p.user.nameAr) ?? p.user.name} hue={p.user.hue} size={24} />
                           </span>
                         ))}
                         {d.participants.length > 4 && (
@@ -445,12 +443,12 @@ export function DealRoomView() {
                             e.stopPropagation();
                             setView("opportunities");
                           }}
-                          aria-label={`${lt(L.opportunityChip, lang)}: ${d.opportunity.title}`}
-                          title={d.opportunity.title}
+                          aria-label={`${lt(L.opportunityChip, lang)}: ${biText(lang, d.opportunity.title, d.opportunity.titleAr) ?? d.opportunity.title}`}
+                          title={biText(lang, d.opportunity.title, d.opportunity.titleAr) ?? d.opportunity.title}
                           className="press inline-flex max-w-[220px] items-center gap-1 rounded-full border border-border bg-muted px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:px-2 sm:py-0.5 sm:text-[11px]"
                         >
                           <Link2 className="h-3 w-3 shrink-0 text-primary" aria-hidden />
-                          <span dir="auto" className="truncate">{d.opportunity.title}</span>
+                          <span dir="auto" className="truncate">{biText(lang, d.opportunity.title, d.opportunity.titleAr) ?? ""}</span>
                           <ArrowUpRight className="h-2.5 w-2.5 shrink-0 opacity-60" aria-hidden />
                         </button>
                       )}
@@ -479,15 +477,15 @@ export function DealRoomView() {
           {selected && (
             <div className="space-y-6 p-5">
               <SheetHeader className="space-y-1 p-0">
-                <SheetTitle dir="auto" className="tracking-tight text-[17px] leading-snug">{selected.title}</SheetTitle>
-                <SheetDescription className="tnum text-[12px]">
-                  {selected.counterparty ?? "—"} · <Money cents={selected.valueCents} currency={selected.currency} />
+                <SheetTitle dir="auto" className="tracking-tight text-[17px] leading-snug">{biText(lang, selected.title, selected.titleAr) ?? ""}</SheetTitle>
+                <SheetDescription dir="auto" className="tnum text-[12px]">
+                  {biText(lang, selected.counterparty, selected.counterpartyAr) ?? "—"} · <Money cents={selected.valueCents} currency={selected.currency} />
                 </SheetDescription>
               </SheetHeader>
 
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={selected.status} />
-                {selected.owner && <span className="text-[12px] text-muted-foreground">{t("owner")}: {selected.owner.name}</span>}
+                {selected.owner && <span className="text-[12px] text-muted-foreground">{t("owner")}: <span dir="auto">{biText(lang, selected.owner.name, selected.owner.nameAr) ?? ""}</span></span>}
               </div>
 
               {/* Source opportunity — provenance chip; opens the record it came from. */}
@@ -495,13 +493,13 @@ export function DealRoomView() {
                 <button
                   type="button"
                   onClick={() => openRecord("opportunity", selected.opportunity!.id)}
-                  aria-label={`${lt(L.sourceOpportunity, lang)}: ${selected.opportunity.title}`}
-                  title={selected.opportunity.title}
+                  aria-label={`${lt(L.sourceOpportunity, lang)}: ${biText(lang, selected.opportunity.title, selected.opportunity.titleAr) ?? selected.opportunity.title}`}
+                  title={biText(lang, selected.opportunity.title, selected.opportunity.titleAr) ?? selected.opportunity.title}
                   className="press inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-muted px-3 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:px-2.5 sm:py-1 sm:text-[11.5px]"
                 >
                   <Link2 className="size-3 shrink-0 text-primary" aria-hidden />
                   <span className="shrink-0">{lt(L.sourceOpportunity, lang)}:</span>
-                  <span dir="auto" className="min-w-0 truncate">{selected.opportunity.title}</span>
+                  <span dir="auto" className="min-w-0 truncate">{biText(lang, selected.opportunity.title, selected.opportunity.titleAr) ?? ""}</span>
                   <ArrowUpRight className="size-2.5 shrink-0 opacity-60 rtl:-scale-x-100" aria-hidden />
                 </button>
               )}
@@ -584,8 +582,8 @@ export function DealRoomView() {
                           <ul className="divide-y divide-border">
                             {commission.perUser.map((pu) => (
                               <li key={pu.userId} className="flex items-center gap-2.5 py-2 text-[12.5px] text-foreground/90">
-                                <UserAvatar name={pu.user.name} hue={pu.user.hue} size={22} />
-                                <span className="min-w-0 flex-1 truncate">{pu.user.name}</span>
+                                <UserAvatar name={biText(lang, pu.user.name, pu.user.nameAr) ?? pu.user.name} hue={pu.user.hue} size={22} />
+                                <span dir="auto" className="min-w-0 flex-1 truncate">{biText(lang, pu.user.name, pu.user.nameAr) ?? ""}</span>
                                 <span className="tnum shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{pct(lang, pu.percent)}</span>
                                 <span className="w-[96px] shrink-0 text-end tracking-tight">
                                   <Money cents={pu.entitledCents} currency={selected.currency} className="text-[12.5px]" />
@@ -622,8 +620,8 @@ export function DealRoomView() {
                         key={a.id}
                         className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400"
                       >
-                        <UserAvatar name={a.user.name} hue={a.user.hue} size={16} />
-                        <span dir="auto" className="max-w-[140px] truncate">{a.user.name}</span>
+                        <UserAvatar name={biText(lang, a.user.name, a.user.nameAr) ?? a.user.name} hue={a.user.hue} size={16} />
+                        <span dir="auto" className="max-w-[140px] truncate">{biText(lang, a.user.name, a.user.nameAr) ?? ""}</span>
                         <span className="tnum font-semibold">{localDigits(lang, a.percent)}%</span>
                         <span className="text-emerald-700/70 dark:text-emerald-400/70">· {basisLabel(a.basis, lang)}</span>
                       </li>
@@ -659,11 +657,11 @@ export function DealRoomView() {
                           </span>
                           <LedgerTypeChip type={e.type} lang={lang} />
                           <div className="min-w-0 flex-1">
-                            <p dir="auto" className="break-words text-[12.5px] leading-snug">{e.note ?? entryTypeLabel(e.type, lang)}</p>
+                            <p dir="auto" className="break-words text-[12.5px] leading-snug">{biText(lang, e.note, e.noteAr) ?? entryTypeLabel(e.type, lang)}</p>
                             <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                               {e.actor && (
                                 <span className="shrink-0">
-                                  <UserAvatar name={e.actor.name} hue={hueFromString(e.actor.name)} size={15} />
+                                  <UserAvatar name={biText(lang, e.actor.name, e.actor.nameAr) ?? e.actor.name} hue={hueFromString(e.actor.name)} size={15} />
                                 </span>
                               )}
                               <time
@@ -673,7 +671,7 @@ export function DealRoomView() {
                               >
                                 {relativeTime(e.createdAt, lang)}
                               </time>
-                              {e.actor && <span dir="auto" className="truncate">{" ·\u00A0"}{e.actor.name}</span>}
+                              {e.actor && <span dir="auto" className="truncate">{" ·\u00A0"}{biText(lang, e.actor.name, e.actor.nameAr) ?? ""}</span>}
                             </p>
                           </div>
                           {hasAmount && (

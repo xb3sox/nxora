@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     const rows = await db.auditLog.findMany({
       orderBy: { createdAt: 'desc' },
       take: 50,
-      include: { user: { select: { id: true, name: true, hue: true } } },
+      include: { user: { select: { id: true, name: true, nameAr: true, hue: true } } },
     })
     return NextResponse.json({
       entries: rows.map(r => ({ ...r, meta: redactMeta(r.meta) })),

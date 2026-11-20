@@ -79,17 +79,20 @@ export async function api<T = unknown>(
 export interface Person {
   id: string
   name: string
+  /** Arabic mirror (D23) — biText picks it for AR views when present. */
+  nameAr?: string | null
   title?: string | null
+  titleAr?: string | null
   email?: string | null
   phone?: string | null
   city?: string | null
   tags: string
   notes?: string | null
   companyId?: string | null
-  company?: { id: string; name: string } | null
+  company?: { id: string; name: string; nameAr?: string | null } | null
   language: string
   ownerId: string
-  owner?: { id: string; name: string; hue: number }
+  owner?: { id: string; name: string; nameAr?: string | null; hue: number }
   visibility: "PRIVATE" | "SHARED"
   updatedAt: string
   createdAt: string
@@ -98,20 +101,23 @@ export interface Person {
 export interface CompanyRow {
   id: string
   name: string
+  nameAr?: string | null
   industry?: string | null
   location?: string | null
   website?: string | null
   ownerId: string
-  owner?: { id: string; name: string; hue: number }
+  owner?: { id: string; name: string; nameAr?: string | null; hue: number }
   visibility: string
-  contacts: Array<{ id: string; name: string; title?: string | null; visibility: string; ownerId: string }>
+  contacts: Array<{ id: string; name: string; nameAr?: string | null; title?: string | null; titleAr?: string | null; visibility: string; ownerId: string }>
 }
 
 export interface Opportunity {
   id: string
   title: string
+  titleAr?: string | null
   category: string
   description?: string | null
+  descriptionAr?: string | null
   requirements?: string | null
   offer?: string | null
   budgetCents?: number | null
@@ -122,10 +128,10 @@ export interface Opportunity {
   priority: string
   source?: string | null
   ownerId: string
-  owner?: { id: string; name: string; hue: number }
+  owner?: { id: string; name: string; nameAr?: string | null; hue: number }
   visibility: "PRIVATE" | "SHARED"
   contactId?: string | null
-  contact?: { id: string; name: string } | null
+  contact?: { id: string; name: string; nameAr?: string | null } | null
   collaborators?: Array<{ userId: string; role: string }>
   updatedAt: string
   createdAt: string
@@ -135,13 +141,15 @@ export interface InboxRow {
   id: string
   channel: "MANUAL" | "WHATSAPP" | "TELEGRAM" | "VOICE" | "EMAIL" | "DOCUMENT"
   senderName: string
+  senderNameAr?: string | null
   senderInfo?: string | null
   subject?: string | null
+  subjectAr?: string | null
   content: string
   originalRef?: string | null
   status: "NEW" | "PROCESSING" | "PROCESSED" | "ARCHIVED"
   contactId?: string | null
-  contact?: { id: string; name: string } | null
+  contact?: { id: string; name: string; nameAr?: string | null } | null
   ownerId: string
   receivedAt: string
   /** True when the capture's AI-extracted evidence carries a human VERIFIED verdict. */
@@ -154,6 +162,7 @@ export interface EvidenceRow {
   subjectId: string
   kind: string
   content: string
+  contentAr?: string | null
   sourceRef?: string | null
   origin: "AI_EXTRACTED" | "USER_PROVIDED"
   status: "UNVERIFIED" | "VERIFIED" | "DISPUTED" | "OUTDATED"
@@ -167,6 +176,7 @@ export interface EvidenceRow {
 export interface TaskRow {
   id: string
   title: string
+  titleAr?: string | null
   notes?: string | null
   dueAt?: string | null
   status: "OPEN" | "DONE"
@@ -177,6 +187,8 @@ export interface TaskRow {
   relatedId?: string | null
   /** Title of the linked opportunity (resolved server-side for OPPORTUNITY links). */
   relatedTitle?: string | null
+  /** Arabic mirror of the linked opportunity's title, when one exists. */
+  relatedTitleAr?: string | null
   createdAt: string
   completedAt?: string | null
 }
@@ -221,26 +233,29 @@ export interface LedgerRow {
   amountCents: number
   currency: string
   note?: string | null
+  noteAr?: string | null
   actorId: string
-  actor?: { id: string; name: string }
+  actor?: { id: string; name: string; nameAr?: string | null }
   createdAt: string
 }
 
 export interface DealRow {
   id: string
   title: string
+  titleAr?: string | null
   opportunityId?: string | null
-  opportunity?: { id: string; title: string } | null
+  opportunity?: { id: string; title: string; titleAr?: string | null } | null
   ownerId: string
-  owner?: { id: string; name: string; hue: number }
+  owner?: { id: string; name: string; nameAr?: string | null; hue: number }
   counterparty?: string | null
+  counterpartyAr?: string | null
   valueCents: number
   currency: string
   status: "ACTIVE" | "WON" | "SETTLED" | "LOST"
   createdAt: string
   closedAt?: string | null
-  participants: Array<{ id: string; userId: string; role: string; sharePercent: number; user: { id: string; name: string; hue: number } }>
-  agreements: Array<{ id: string; userId: string; percent: number; basis: string; status: string; user: { id: string; name: string; hue: number } }>
+  participants: Array<{ id: string; userId: string; role: string; sharePercent: number; user: { id: string; name: string; nameAr?: string | null; hue: number } }>
+  agreements: Array<{ id: string; userId: string; percent: number; basis: string; status: string; user: { id: string; name: string; nameAr?: string | null; hue: number } }>
   ledger: LedgerRow[]
 }
 
@@ -248,9 +263,11 @@ export interface IntroRow {
   id: string
   fromUserId: string
   targetContactId: string
-  target?: { id: string; name: string; title?: string | null; company?: { name: string } | null }
+  target?: { id: string; name: string; nameAr?: string | null; title?: string | null; titleAr?: string | null; company?: { name: string; nameAr?: string | null } | null }
   viaContactId: string
-  via?: { id: string; name: string; title?: string | null; company?: { name: string } | null }
+  via?: { id: string; name: string; nameAr?: string | null; title?: string | null; titleAr?: string | null; company?: { name: string; nameAr?: string | null } | null }
+  message?: string | null
+  messageAr?: string | null
   status: string
   createdAt: string
 }
