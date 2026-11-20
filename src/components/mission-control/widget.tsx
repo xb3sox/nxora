@@ -3,8 +3,9 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { useNexora } from "@/lib/store";
+import { localDigits } from "@/lib/i18n";
 import { Radar } from "lucide-react";
-import { timeAgo } from "./shared";
+import { timeAgo, productStatusWord, arNoun } from "./shared";
 import type { OverviewPayload } from "./types";
 
 /**
@@ -14,6 +15,7 @@ import type { OverviewPayload } from "./types";
  * The ring shows verified delivery progress; the badge counts critical
  * blockers. Everything else lives in the panel — the launcher stays out of
  * the content's way (48px, no card, no overlap with page content).
+ * Bilingual title/aria (D24): the launcher is part of the product surface.
  */
 export function MissionControlWidget({
   overview,
@@ -25,24 +27,32 @@ export function MissionControlWidget({
   const lang = useNexora((s) => s.lang);
   if (!overview) return null;
 
+  const ar = lang === "ar";
   const { product, dimensions, blockers, gates, needsReview } = overview;
   const critical = blockers.critical;
   const verification = dimensions.verification.percent;
 
-  const statusWord =
-    product.status === "PRODUCTION_READY"
-      ? "production ready"
-      : product.status === "AWAITING_APPROVAL"
-        ? "awaiting approval"
-        : product.statusLabel.toLowerCase();
+  const statusWord = productStatusWord(product.status, lang);
 
   const title = [
-    `${product.name} — Mission Control`,
+    ar ? `${product.name} — مركز التحكم` : `${product.name} — Mission Control`,
     statusWord,
-    `verified ${verification}%`,
-    `gates ${gates.passed}/${gates.mandatoryTotal}${needsReview ? " · review" : ""}`,
-    critical > 0 ? `${critical} critical blockers` : "no critical blockers",
-    ...(product.lastReconciledAt ? [`updated ${timeAgo(product.lastReconciledAt, lang)}`] : []),
+    ar
+      ? `مُتحقَّق ${localDigits(lang, verification)}%`
+      : `verified ${verification}%`,
+    ar
+      ? `البوابات ${localDigits(lang, gates.passed)}/${localDigits(lang, gates.mandatoryTotal)}${needsReview ? " · مراجعة" : ""}`
+      : `gates ${gates.passed}/${gates.mandatoryTotal}${needsReview ? " · review" : ""}`,
+    critical > 0
+      ? ar
+        ? `${localDigits(lang, critical)} ${arNoun(critical, "معطّل حرج", "معطّلات حرجة", "معطّلًا حرجًا")}`
+        : `${critical} critical blockers`
+      : ar
+        ? "لا معطّلات حرجة"
+        : "no critical blockers",
+    ...(product.lastReconciledAt
+      ? [ar ? `آخر مطابقة ${timeAgo(product.lastReconciledAt, lang)}` : `updated ${timeAgo(product.lastReconciledAt, lang)}`]
+      : []),
   ].join(" · ");
 
   const R = 15;
@@ -54,7 +64,11 @@ export function MissionControlWidget({
       type="button"
       onClick={onOpen}
       title={title}
-      aria-label={`Open Mission Control — ${statusWord}. Verified ${verification}%, ${critical} critical blockers.`}
+      aria-label={
+        ar
+          ? `فتح مركز التحكم — ${statusWord}. مُتحقَّق ${localDigits(lang, verification)}%، ${localDigits(lang, critical)} ${critical > 0 ? arNoun(critical, "معطّل حرج", "معطّلات حرجة", "معطّلًا حرجًا") : "معطّلات حرجة"}.`
+          : `Open Mission Control — ${statusWord}. Verified ${verification}%, ${critical} critical blockers.`
+      }
       data-testid="mc-widget"
       className="fixed bottom-[calc(3rem+env(safe-area-inset-bottom))] end-4 z-40 flex size-12 items-center justify-center rounded-full border border-border bg-card transition-transform hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 md:end-5"
     >
@@ -79,7 +93,7 @@ export function MissionControlWidget({
           className="absolute -end-0.5 -top-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white ring-2 ring-card"
           aria-hidden="true"
         >
-          {critical}
+          {localDigits(lang, critical)}
         </span>
       )}
     </button>

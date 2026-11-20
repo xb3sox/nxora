@@ -4,7 +4,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api-client";
 import { useNexora } from "@/lib/store";
-import { langMeta } from "@/lib/i18n";
+import { langMeta, localDigits } from "@/lib/i18n";
 import type { Lang } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -23,9 +23,114 @@ import { EmptyState, ErrorState, LoadingRows } from "@/components/nexora/shared"
 import {
   MILESTONE_STATUS_META, GATE_STATUS_META, CRITICALITY_META,
   SegmentedBar, SectionHeading, ProbeChip, timeAgo, milestoneStatusIcon, resultLabel,
+  productStatusLabel, mcEyebrowClass, arNoun,
 } from "./shared";
 import { MC_REFRESH_EVENT, useMissionControlDetail } from "./use-mission-control";
-import type { DetailPayload, MilestoneDetail, AreaDetail, BlockerDetail, VerifyResponse, ReconcileResponse, ProductStatus } from "./types";
+import type { DetailPayload, MilestoneDetail, AreaDetail, BlockerDetail, VerifyResponse, ReconcileResponse } from "./types";
+
+/* ---------------- bilingual chrome (D24 — MC is on the product surface) ----------------
+   The delivery manifest itself (milestone/gate/blocker text) is authored
+   English by design; every piece of chrome the user reads or presses is
+   bilingual, and server-provided text renders through dir="auto". */
+
+const L = {
+  runVerification: { en: "Run verification", ar: "تشغيل التحقق" },
+  reconcile: { en: "Reconcile", ar: "مطابقة" },
+  retry: { en: "Retry", ar: "إعادة المحاولة" },
+  somethingWrong: { en: "Something went wrong", ar: "حدث خطأ ما" },
+  cancel: { en: "Cancel", ar: "إلغاء" },
+  verifiedWord: { en: "verified", ar: "مُتحقَّق" },
+  deliveryWord: { en: "delivery", ar: "التسليم" },
+  codeWord: { en: "code", ar: "الكود" },
+  reconciledWord: { en: "reconciled", ar: "آخر مطابقة" },
+  driftBanner: {
+    en: "Agent actions happened in the product since the last reconciliation. Run “Reconcile” to confirm Mission Control still reflects reality.",
+    ar: "حدثت إجراءات وكيل في المنتج منذ آخر مطابقة. شغّل «مطابقة» للتأكد من أن مركز التحكم ما يزال يعكس الواقع.",
+  },
+  whereWeAre: { en: "Where we are — four independent dimensions", ar: "أين نحن — أربعة أبعاد مستقلة" },
+  whatIsBlocking: { en: "What is blocking — ranked by impact", ar: "ما الذي يعيق — مرتّب حسب الأثر" },
+  openCount: { en: "open", ar: "مفتوحة" },
+  whatRemains: { en: "What remains — roadmap by area", ar: "ما تبقّى — خطة العمل حسب المجال" },
+  whatsNext: { en: "What's next", ar: "الخطوة التالية" },
+  oneAction: { en: "one action · highest impact", ar: "إجراء واحد · أعلى أثر" },
+  readinessHeading: { en: "Production readiness — release gates", ar: "جاهزية الإنتاج — بوابات الإطلاق" },
+  recentActivity: { en: "Recent activity", ar: "النشاط الأخير" },
+  approveTitle: { en: "Record production release approval", ar: "تسجيل موافقة إطلاق الإنتاج" },
+  approvePlaceholder: {
+    en: "Optional note — e.g. approved for private deployment v1.0",
+    ar: "ملاحظة اختيارية — مثلًا: اعتُمد للنشر الخاص v1.0",
+  },
+  approveNoteAria: { en: "Approval note (optional)", ar: "ملاحظة الموافقة (اختيارية)" },
+  approveRelease: { en: "Approve release", ar: "اعتماد الإطلاق" },
+  noOpenBlockersNext: {
+    en: "No open blockers. Next: verify all mandatory release gates hold.",
+    ar: "لا معطّلات مفتوحة. التالي: تحقّق من ثبات جميع بوابات الإطلاق الإلزامية.",
+  },
+  blocksProduction: { en: "blocks production", ar: "يعيق الإنتاج" },
+  external: { en: "external", ar: "خارجي" },
+  impact: { en: "impact", ar: "الأثر" },
+  startWork: { en: "Start work", ar: "ابدأ العمل" },
+  markResolved: { en: "Mark resolved", ar: "وضع كمحلول" },
+  recommendedResolution: { en: "Recommended resolution", ar: "الحل المقترح" },
+  businessImpact: { en: "Business impact", ar: "الأثر على الأعمال" },
+  businessImpactWord: { en: "Business impact:", ar: "الأثر على الأعمال:" },
+  owner: { en: "Owner:", ar: "المسؤول:" },
+  milestoneWord: { en: "Milestone:", ar: "المرحلة:" },
+  deliveryVsVerification: { en: "Delivery vs verification", ar: "التسليم مقابل التحقق" },
+  milestones: { en: "milestones", ar: "مراحل" },
+  notApplicableShort: { en: "n/a", ar: "غير منطبق" },
+  legendVerified: { en: "Verified", ar: "مُتحقَّق" },
+  legendUnverified: { en: "Unverified", ar: "غير مُتحقَّق" },
+  legendInProgress: { en: "In progress", ar: "قيد التنفيذ" },
+  legendBlocked: { en: "Blocked", ar: "معطَّل" },
+  legendNotStarted: { en: "Not started / unknown", ar: "لم تبدأ / غير معروف" },
+  metricDelivery: { en: "Delivery", ar: "التسليم" },
+  metricVerification: { en: "Verification", ar: "التحقق" },
+  metricReadiness: { en: "Readiness", ar: "الجاهزية" },
+  hintDelivery: { en: "weighted scope implemented", ar: "النطاق المُنفَّذ موزونًا" },
+  hintVerification: { en: "evidence-backed portion", ar: "الجزء المدعوم بالأدلة" },
+  hintReadiness: { en: "mandatory gates passed", ar: "بوابات إلزامية مجتازة" },
+  evidenceConfidence: { en: "Evidence confidence", ar: "الثقة في الأدلة" },
+  noOpenBlockers: { en: "No open blockers.", ar: "لا معطّلات مفتوحة." },
+  verifiedSuffix: { en: "verified", ar: "مُتحقَّق" },
+  msSuffix: { en: "ms", ar: "مراحل" },
+  human: { en: "human", ar: "بشري" },
+  joint: { en: "joint", ar: "مشترك" },
+  agentWord: { en: "agent", ar: "وكيل" },
+  weight: { en: "weight", ar: "الوزن" },
+  ownerWord: { en: "owner:", ar: "المسؤول:" },
+  remainingWork: { en: "Remaining work:", ar: "العمل المتبقي:" },
+  acceptanceCriteria: { en: "Acceptance criteria", ar: "معايير القبول" },
+  tasks: { en: "Tasks", ar: "المهام" },
+  notStartedLower: { en: "not started", ar: "لم تبدأ" },
+  blockedLower: { en: "blocked", ar: "معطَّلة" },
+  dependsOn: { en: "Depends on:", ar: "تعتمد على:" },
+  blockersWord: { en: "Blockers:", ar: "المعطّلات:" },
+  evidence: { en: "Evidence", ar: "الأدلة" },
+  stale: { en: "stale", ar: "متقادم" },
+  independentVerifications: { en: "Independent verifications", ar: "تحققات مستقلة" },
+  statusHistory: { en: "Status history", ar: "سجل الحالة" },
+  fromWord: { en: "from", ar: "من" },
+  toWord: { en: "to", ar: "إلى" },
+  optional: { en: "optional", ar: "اختيارية" },
+  humanGate: { en: "human", ar: "بشري" },
+  approvedBy: { en: "Approved by", ar: "اعتمدها" },
+  releaseApprovedBy: { en: "Release approved by", ar: "اعتمد الإطلاق" },
+  approveReadyBtn: { en: "Approve production release (human decision)", ar: "اعتماد إطلاق الإنتاج (قرار بشري)" },
+  approveLockedBtn: { en: "Release approval locked until all gates PASS", ar: "موافقة الإطلاق مقفلة حتى اجتياز جميع البوابات" },
+  approveReadyTitle: { en: "Record the human release approval", ar: "تسجيل الموافقة البشرية على الإطلاق" },
+  approveLockedTitle: { en: "Locked until all mandatory gates PASS", ar: "مقفلة حتى اجتياز جميع البوابات الإلزامية" },
+} as const;
+
+function lt(map: (typeof L)[keyof typeof L], lang: Lang): string {
+  return map[lang];
+}
+
+const BLOCKER_STATUS: Record<string, { en: string; ar: string }> = {
+  IN_PROGRESS: { en: "in progress", ar: "قيد العمل" },
+  RESOLVED: { en: "resolved", ar: "محلول" },
+  WAIVED: { en: "waived", ar: "متنازل عنه" },
+};
 
 /**
  * Expandable region — smooth height transition via the grid-template-rows
@@ -85,6 +190,7 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
   const { toast } = useToast();
   const { detail, loading, error, refresh } = useMissionControlDetail(open);
   const lang = useNexora((s) => s.lang);
+  const ar = lang === "ar";
   const rtl = langMeta[lang].dir === "rtl";
   const [verifying, setVerifying] = React.useState(false);
   const [reconciling, setReconciling] = React.useState(false);
@@ -107,11 +213,13 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
       const res = await api<VerifyResponse>("/api/mission-control/verify", { method: "POST" });
       const s = res.summary;
       toast({
-        title: `Verification complete — ${s.passed}/${s.total} probes passed`,
+        title: ar
+          ? `اكتمل التحقق — اجتاز ${localDigits(lang, s.passed)}/${localDigits(lang, s.total)} من الفحوص`
+          : `Verification complete — ${s.passed}/${s.total} probes passed`,
         description: [
-          s.failed > 0 ? `${s.failed} failed` : null,
-          s.regressions.length > 0 ? `${s.regressions.length} regression(s) reopened` : null,
-          s.promotions.length > 0 ? `${s.promotions.length} milestone(s) newly verified` : null,
+          s.failed > 0 ? (ar ? `${localDigits(lang, s.failed)} فشل` : `${s.failed} failed`) : null,
+          s.regressions.length > 0 ? (ar ? `أُعيد فتح ${localDigits(lang, s.regressions.length)} تراجع` : `${s.regressions.length} regression(s) reopened`) : null,
+          s.promotions.length > 0 ? (ar ? `${localDigits(lang, s.promotions.length)} مرحلة مُتحقَّقة حديثًا` : `${s.promotions.length} milestone(s) newly verified`) : null,
         ]
           .filter(Boolean)
           .join(" · "),
@@ -119,7 +227,7 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
       });
       bump();
     } catch (e) {
-      toast({ title: "Verification failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+      toast({ title: ar ? "فشل التحقق" : "Verification failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
       setVerifying(false);
     }
@@ -130,19 +238,21 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
     try {
       const res = await api<ReconcileResponse>("/api/mission-control/reconcile", { method: "POST" });
       toast({
-        title: res.codeChanged ? "Reconciled — code changed since last pass" : "Reconciled — no code drift",
+        title: res.codeChanged
+          ? ar ? "تمت المطابقة — تغيّر الكود منذ آخر جولة" : "Reconciled — code changed since last pass"
+          : ar ? "تمت المطابقة — لا انحراف في الكود" : "Reconciled — no code drift",
         description: [
-          res.codeChanged ? `${res.changedFiles.length} watched file(s) changed` : null,
-          res.evidenceStaled > 0 ? `${res.evidenceStaled} evidence marked stale` : null,
-          res.milestonesReopened.length > 0 ? `reopened: ${res.milestonesReopened.join(", ")}` : null,
-          res.auditDrift > 0 ? `${res.auditDrift} new product event(s) noted` : null,
+          res.codeChanged ? (ar ? `تغيّر ${localDigits(lang, res.changedFiles.length)} ملفًا مراقبًا` : `${res.changedFiles.length} watched file(s) changed`) : null,
+          res.evidenceStaled > 0 ? (ar ? `أُشّر ${localDigits(lang, res.evidenceStaled)} دليلًا كمتقادم` : `${res.evidenceStaled} evidence marked stale`) : null,
+          res.milestonesReopened.length > 0 ? (ar ? `أُعيد فتح: ${res.milestonesReopened.join("، ")}` : `reopened: ${res.milestonesReopened.join(", ")}`) : null,
+          res.auditDrift > 0 ? (ar ? `رُصد ${localDigits(lang, res.auditDrift)} أحداثًا منتجية جديدة` : `${res.auditDrift} new product event(s) noted`) : null,
         ]
           .filter(Boolean)
           .join(" · "),
       });
       bump();
     } catch (e) {
-      toast({ title: "Reconcile failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+      toast({ title: ar ? "فشلت المطابقة" : "Reconcile failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
       setReconciling(false);
     }
@@ -152,10 +262,17 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
     setBlockerBusy(b.key);
     try {
       await api(`/api/mission-control/blockers/${b.key}`, { method: "PATCH", json: { status } });
-      toast({ title: status === "RESOLVED" ? "Blocker resolved" : `Blocker marked ${status.toLowerCase().replace("_", " ")}` });
+      toast({
+        title:
+          status === "RESOLVED"
+            ? ar ? "تم حل المعطّل" : "Blocker resolved"
+            : ar
+              ? `المعطّل وُضع كـ ${BLOCKER_STATUS[status]?.ar ?? status}`
+              : `Blocker marked ${BLOCKER_STATUS[status]?.en ?? status.toLowerCase().replace("_", " ")}`,
+      });
       bump();
     } catch (e) {
-      toast({ title: "Update failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+      toast({ title: ar ? "فشل التحديث" : "Update failed", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
       setBlockerBusy(null);
     }
@@ -166,12 +283,15 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
     if (!approvalGate) return;
     try {
       await api(`/api/mission-control/gates/${approvalGate.key}/approve`, { method: "POST", json: { note: approveNote } });
-      toast({ title: "Release approval recorded", description: "The production release decision is now on record." });
+      toast({
+        title: ar ? "سُجّلت موافقة الإطلاق" : "Release approval recorded",
+        description: ar ? "قرار إطلاق الإنتاج أصبح الآن مسجّلًا." : "The production release decision is now on record.",
+      });
       setApproveOpen(false);
       setApproveNote("");
       bump();
     } catch (e) {
-      toast({ title: "Approval rejected", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+      toast({ title: ar ? "رُفضت الموافقة" : "Approval rejected", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     }
   };
 
@@ -193,8 +313,9 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        dir="ltr"
-        // RTL: side panels anchor to the visual left when reading right-to-left.
+        dir={rtl ? "rtl" : "ltr"}
+        // RTL: side panels anchor to the visual left when reading right-to-left,
+        // and the content column inherits the reading direction (D24).
         side={rtl ? "left" : "right"}
         className="w-full! gap-0 overflow-hidden p-0 sm:max-w-[560px]!"
         data-testid="mc-panel"
@@ -202,7 +323,7 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
         <SheetHeader className="shrink-0 border-b border-border bg-card/60 px-5 pb-4 pt-4">
           <SheetTitle className="flex items-center gap-2.5 text-start">
             <Radar className="h-4 w-4 text-foreground/60" aria-hidden="true" />
-            <span className="text-[14.5px] font-semibold tracking-[0.08em]">MISSION CONTROL</span>
+            <span dir="ltr" className="text-[14.5px] font-semibold tracking-[0.08em]">MISSION CONTROL</span>
             {prod && (
               <Badge variant="outline" className={cn("ms-auto me-7 shrink-0 rounded-full text-[10.5px] font-medium", statusChipClass(prod.status))}>
                 {productStatusLabel(prod.status, lang)}
@@ -219,18 +340,22 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
                     {/* WHERE ARE WE, answered in the first line */}
                     <span className="font-medium text-foreground/80">
-                      verified <span className="tabular-nums">{detail.dimensions.verification.percent}%</span>
+                      {lt(L.verifiedWord, lang)} <span className="tabular-nums">{localDigits(lang, detail.dimensions.verification.percent)}%</span>
                     </span>
                     <span className="text-border">·</span>
-                    <span>delivery <span className="tabular-nums">{detail.dimensions.delivery.percent}%</span></span>
+                    <span>{lt(L.deliveryWord, lang)} <span className="tabular-nums">{localDigits(lang, detail.dimensions.delivery.percent)}%</span></span>
                     <span className="text-border">·</span>
-                    <span>code <code className="rounded bg-muted px-1 font-mono text-[10px]">{prod.codeVersion ?? "—"}</code></span>
+                    <span>{lt(L.codeWord, lang)} <code dir="ltr" className="rounded bg-muted px-1 font-mono text-[10px]">{prod.codeVersion ?? "—"}</code></span>
                     <span className="text-border">·</span>
-                    <span>reconciled {timeAgo(prod.lastReconciledAt, lang)}</span>
+                    <span>{lt(L.reconciledWord, lang)} {timeAgo(prod.lastReconciledAt, lang)}</span>
                     {detail.auditDrift ? (
                       <>
                         <span className="text-border">·</span>
-                        <span className="font-medium text-amber-600">{detail.auditDrift} new product event{detail.auditDrift === 1 ? "" : "s"} since — review suggested</span>
+                        <span className="font-medium text-amber-600">
+                          {ar
+                            ? `${detail.auditDrift === 1 ? "حدث منتج جديد" : `${localDigits(lang, detail.auditDrift)} ${arNoun(detail.auditDrift, "حدث منتج جديد", "أحداث منتج جديدة", "حدثًا منتجًا")}`} منذ — يُنصح بالمراجعة`
+                            : `${detail.auditDrift} new product event${detail.auditDrift === 1 ? "" : "s"} since — review suggested`}
+                        </span>
                       </>
                     ) : null}
                   </p>
@@ -241,11 +366,11 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
           <div className="flex items-center gap-2 pt-1">
             <Button size="sm" variant="outline" className="press h-8 gap-1.5 rounded-md text-[12px]" onClick={runVerify} disabled={verifying}>
               {verifying ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" /> : <ShieldCheck className="h-3 w-3" aria-hidden="true" />}
-              Run verification
+              {lt(L.runVerification, lang)}
             </Button>
             <Button size="sm" variant="ghost" className="press h-8 gap-1.5 rounded-md text-[12px]" onClick={runReconcile} disabled={reconciling}>
               {reconciling ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" /> : <RefreshCcw className="h-3 w-3" aria-hidden="true" />}
-              Reconcile
+              {lt(L.reconcile, lang)}
             </Button>
           </div>
         </SheetHeader>
@@ -257,26 +382,26 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
                 <LoadingRows rows={6} />
               </div>
             )}
-            {error && !detail && <ErrorState message={error} onRetry={refresh} retryLabel="Retry" />}
+            {error && !detail && <ErrorState message={error} onRetry={refresh} retryLabel={lt(L.retry, lang)} title={lt(L.somethingWrong, lang)} />}
             {detail && (
               <>
                 {detail.auditDrift > 0 && (
                   <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2.5 text-[11.5px] leading-relaxed text-amber-700 dark:text-amber-300">
                     <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    Agent actions happened in the product since the last reconciliation. Run “Reconcile” to confirm Mission Control still reflects reality.
+                    {lt(L.driftBanner, lang)}
                   </div>
                 )}
 
                 {/* 1 — WHERE ARE WE */}
                 <section className="space-y-3">
-                  <SectionHeading>Where we are — four independent dimensions</SectionHeading>
+                  <SectionHeading>{lt(L.whereWeAre, lang)}</SectionHeading>
                   <ProgressBar detail={detail} />
                 </section>
 
                 {/* 2 — WHAT IS BLOCKING */}
                 <section className="space-y-3">
-                  <SectionHeading right={<span className="text-[10.5px] text-muted-foreground">{detail.blockers.filter((b) => b.status === "OPEN" || b.status === "IN_PROGRESS").length} open</span>}>
-                    What is blocking — ranked by impact
+                  <SectionHeading right={<span className="text-[10.5px] text-muted-foreground">{localDigits(lang, detail.blockers.filter((b) => b.status === "OPEN" || b.status === "IN_PROGRESS").length)} {lt(L.openCount, lang)}</span>}>
+                    {lt(L.whatIsBlocking, lang)}
                   </SectionHeading>
                   <BlockerList
                     blockers={detail.blockers}
@@ -289,7 +414,7 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
 
                 {/* 3 — WHAT REMAINS */}
                 <section className="space-y-3">
-                  <SectionHeading>What remains — roadmap by area</SectionHeading>
+                  <SectionHeading>{lt(L.whatRemains, lang)}</SectionHeading>
                   <RoadmapList
                     areas={detail.areas}
                     expandedAreas={expandedAreas}
@@ -301,8 +426,8 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
 
                 {/* 4 — WHAT'S NEXT */}
                 <section className="space-y-3">
-                  <SectionHeading right={<span className="text-[10.5px] text-muted-foreground">one action · highest impact</span>}>
-                    What&apos;s next
+                  <SectionHeading right={<span className="text-[10.5px] text-muted-foreground">{lt(L.oneAction, lang)}</span>}>
+                    {lt(L.whatsNext, lang)}
                   </SectionHeading>
                   <NextActionCard
                     action={detail.nextAction}
@@ -313,7 +438,7 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
                 </section>
 
                 <section className="space-y-3">
-                  <SectionHeading>Production readiness — release gates</SectionHeading>
+                  <SectionHeading>{lt(L.readinessHeading, lang)}</SectionHeading>
                   <GatesSection
                     detail={detail}
                     readyToApprove={readyToApprove}
@@ -322,7 +447,7 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
                 </section>
 
                 <section className="space-y-3">
-                  <SectionHeading>Recent activity</SectionHeading>
+                  <SectionHeading>{lt(L.recentActivity, lang)}</SectionHeading>
                   <ActivityList items={detail.activity} />
                 </section>
               </>
@@ -332,26 +457,30 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
 
         {/* Human approval dialog */}
         <Dialog open={approveOpen} onOpenChange={setApproveOpen}>
-          <DialogContent className="sm:max-w-md" dir="ltr">
+          <DialogContent className="sm:max-w-md" dir={rtl ? "rtl" : "ltr"}>
             <DialogHeader>
-              <DialogTitle className="text-[15px]">Record production release approval</DialogTitle>
+              <DialogTitle className="text-[15px]">{lt(L.approveTitle, lang)}</DialogTitle>
               <DialogDescription className="text-[12.5px]">
-                This records <strong>{prod ? "your" : "the product owners'"}</strong> human decision to release to production. All mandatory gates must already be PASS. The building agent cannot grant this approval.
+                {ar ? (
+                  <>هذا يسجّل <strong>{prod ? "قرارك" : "قرار مالكي المنتج"}</strong> البشري بإطلاق المنتج إلى بيئة الإنتاج. يجب أن تكون جميع البوابات الإلزامية ناجحة مسبقًا. لا يمكن لوكيل البناء منح هذه الموافقة.</>
+                ) : (
+                  <>This records <strong>{prod ? "your" : "the product owners'"}</strong> human decision to release to production. All mandatory gates must already be PASS. The building agent cannot grant this approval.</>
+                )}
               </DialogDescription>
             </DialogHeader>
             <Input
               value={approveNote}
               onChange={(e) => setApproveNote(e.target.value)}
-              placeholder="Optional note — e.g. approved for private deployment v1.0"
-              aria-label="Approval note (optional)"
+              placeholder={lt(L.approvePlaceholder, lang)}
+              aria-label={lt(L.approveNoteAria, lang)}
               dir="auto"
               className="h-9 text-[13px]"
             />
             <DialogFooter>
-              <Button variant="ghost" size="sm" onClick={() => setApproveOpen(false)}>Cancel</Button>
+              <Button variant="ghost" size="sm" onClick={() => setApproveOpen(false)}>{lt(L.cancel, lang)}</Button>
               <Button size="sm" className="press" onClick={approveRelease} disabled={!readyToApprove}>
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                Approve release
+                {lt(L.approveRelease, lang)}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -369,12 +498,6 @@ function statusChipClass(status: string) {
   return "text-muted-foreground border-foreground/25";
 }
 
-function productStatusLabel(status: ProductStatus, lang: Lang): string {
-  if (status === "PRODUCTION_READY") return lang === "ar" ? "جاهز للإنتاج" : "Production ready";
-  if (status === "AWAITING_APPROVAL") return lang === "ar" ? "بانتظار الموافقة" : "Awaiting approval";
-  return lang === "ar" ? "غير جاهز للإنتاج" : "Not production ready";
-}
-
 /* ================= next best action ================= */
 
 function NextActionCard({
@@ -389,10 +512,11 @@ function NextActionCard({
   onStatus: (b: BlockerDetail, status: string) => void;
 }) {
   const { lang } = useNexora();
+  const ar = lang === "ar";
   if (!action) {
     return (
       <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-[12.5px] text-emerald-700 dark:text-emerald-300" dir="auto">
-        No open blockers. Next: verify all mandatory release gates hold.
+        {lt(L.noOpenBlockersNext, lang)}
       </div>
     );
   }
@@ -404,30 +528,30 @@ function NextActionCard({
   // started (external dependencies cannot be "started" in-app, so the only
   // honest action is recording that they cleared).
   const primary = status === "OPEN" && !external ? "IN_PROGRESS" : "RESOLVED";
-  const primaryLabel = primary === "IN_PROGRESS" ? "Start work" : "Mark resolved";
+  const primaryLabel = primary === "IN_PROGRESS" ? lt(L.startWork, lang) : lt(L.markResolved, lang);
   return (
     <div className={cn("rounded-xl border bg-card p-4", action.criticality === "CRITICAL" ? "border-red-500/40 ring-1 ring-red-500/20" : "border-border")}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide", crit?.chip)}>
+        <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold", ar ? "font-arabic" : "uppercase tracking-wide", crit?.chip)}>
           <span className={cn("h-1.5 w-1.5 rounded-full", crit?.dot)} aria-hidden="true" />
           {crit?.label[lang]}
         </span>
         {action.blocksProduction && (
           <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-600 ring-1 ring-red-500/25">
-            blocks production
+            {lt(L.blocksProduction, lang)}
           </span>
         )}
         {external && (
           <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground ring-1 ring-border">
-            <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" /> external
+            <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" /> {lt(L.external, lang)}
           </span>
         )}
-        <span className="ms-auto text-[10px] tabular-nums text-muted-foreground">impact {action.impactScore}</span>
+        <span className="ms-auto text-[10px] tabular-nums text-muted-foreground">{lt(L.impact, lang)} {localDigits(lang, action.impactScore)}</span>
       </div>
       <h4 className="pt-2 text-[14.5px] font-semibold leading-snug" dir="auto">{action.title}</h4>
       <p className="pt-1 text-[11.5px] italic leading-relaxed text-muted-foreground" dir="auto">{action.whyNow}</p>
       <div className="mt-3 space-y-1.5 rounded-lg bg-muted/60 p-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Recommended resolution</p>
+        <p className={mcEyebrowClass(lang)}>{lt(L.recommendedResolution, lang)}</p>
         <p className="text-[12.5px] leading-relaxed" dir="auto">{action.recommendedResolution}</p>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -441,7 +565,7 @@ function NextActionCard({
           {primaryLabel}
         </Button>
         <p className="text-[11px] text-muted-foreground">
-          Business impact: {action.businessImpact} · Owner: <span className="font-medium text-foreground/80">{action.ownerName}</span>
+          {lt(L.businessImpactWord, lang)} <span dir="auto">{action.businessImpact}</span> · {lt(L.owner, lang)} <span className="font-medium text-foreground/80">{action.ownerName}</span>
         </p>
       </div>
     </div>
@@ -451,6 +575,8 @@ function NextActionCard({
 /* ================= progress ================= */
 
 function ProgressBar({ detail }: { detail: DetailPayload }) {
+  const { lang } = useNexora();
+  const ar = lang === "ar";
   const d = detail.dimensions;
   const counts = new Map<string, number>();
   for (const area of detail.areas) {
@@ -468,47 +594,47 @@ function ProgressBar({ detail }: { detail: DetailPayload }) {
     <div className="space-y-3 rounded-xl border bg-card p-4">
       <div>
         <div className="flex items-baseline justify-between pb-1.5">
-          <p className="text-[12px] font-medium">Delivery vs verification</p>
+          <p className="text-[12px] font-medium">{lt(L.deliveryVsVerification, lang)}</p>
           <p className="text-[11px] text-muted-foreground tabular-nums">
-            {verified + implemented + progressing + blocked + notStarted} milestones{na > 0 ? ` · ${na} n/a` : ""}
+            {localDigits(lang, verified + implemented + progressing + blocked + notStarted)} {ar ? arNoun(verified + implemented + progressing + blocked + notStarted, "مرحلة", "مراحل", "مرحلة") : lt(L.milestones, lang)}{na > 0 ? (ar ? ` · ${localDigits(lang, na)} ${lt(L.notApplicableShort, lang)}` : ` · ${na} n/a`) : ""}
           </p>
         </div>
         <SegmentedBar verified={verified} implemented={implemented} progressing={progressing} blocked={blocked} unknown={notStarted} height="h-2" />
         <div className="flex flex-wrap gap-x-4 gap-y-1 pt-2 text-[10.5px] text-muted-foreground">
-          <Legend color="bg-emerald-500" label="Verified" value={verified} />
-          <Legend color="bg-amber-500" label="Unverified" value={implemented} />
-          <Legend color="bg-primary" label="In progress" value={progressing} />
-          <Legend color="bg-red-500" label="Blocked" value={blocked} />
-          <Legend color="bg-border" label="Not started / unknown" value={notStarted} />
+          <Legend color="bg-emerald-500" label={lt(L.legendVerified, lang)} value={localDigits(lang, verified)} />
+          <Legend color="bg-amber-500" label={lt(L.legendUnverified, lang)} value={localDigits(lang, implemented)} />
+          <Legend color="bg-primary" label={lt(L.legendInProgress, lang)} value={localDigits(lang, progressing)} />
+          <Legend color="bg-red-500" label={lt(L.legendBlocked, lang)} value={localDigits(lang, blocked)} />
+          <Legend color="bg-border" label={lt(L.legendNotStarted, lang)} value={localDigits(lang, notStarted)} />
         </div>
       </div>
       <Separator />
       <div className="grid grid-cols-3 gap-3">
-        <Metric label="Delivery" value={`${d.delivery.percent}%`} hint="weighted scope implemented" />
-        <Metric label="Verification" value={`${d.verification.percent}%`} hint="evidence-backed portion" />
+        <Metric label={lt(L.metricDelivery, lang)} value={`${localDigits(lang, d.delivery.percent)}%`} hint={lt(L.hintDelivery, lang)} />
+        <Metric label={lt(L.metricVerification, lang)} value={`${localDigits(lang, d.verification.percent)}%`} hint={lt(L.hintVerification, lang)} />
         <Metric
-          label="Readiness"
-          value={`${detail.gates.filter((g) => g.mandatory && g.status !== "NOT_APPLICABLE" && g.status === "PASS").length}/${detail.gates.filter((g) => g.mandatory && g.status !== "NOT_APPLICABLE").length}`}
-          hint="mandatory gates passed"
+          label={lt(L.metricReadiness, lang)}
+          value={`${localDigits(lang, detail.gates.filter((g) => g.mandatory && g.status !== "NOT_APPLICABLE" && g.status === "PASS").length)}/${localDigits(lang, detail.gates.filter((g) => g.mandatory && g.status !== "NOT_APPLICABLE").length)}`}
+          hint={lt(L.hintReadiness, lang)}
         />
       </div>
       <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2">
         <div>
-          <p className="text-[11px] font-medium text-muted-foreground">Evidence confidence</p>
-          <p className="text-[10.5px] text-muted-foreground/70">{d.confidence.detail}</p>
+          <p className="text-[11px] font-medium text-muted-foreground">{lt(L.evidenceConfidence, lang)}</p>
+          <p className="text-[10.5px] text-muted-foreground/70" dir="auto">{d.confidence.detail}</p>
         </div>
         <span className={cn(
           "text-[16px] font-semibold tabular-nums",
           d.confidence.percent >= 70 ? "text-emerald-600" : d.confidence.percent >= 40 ? "text-amber-600" : "text-red-600"
         )}>
-          {d.confidence.percent}%
+          {localDigits(lang, d.confidence.percent)}%
         </span>
       </div>
     </div>
   );
 }
 
-function Legend({ color, label, value }: { color: string; label: string; value: number }) {
+function Legend({ color, label, value }: { color: string; label: string; value: number | string }) {
   return (
     <span className="inline-flex items-center gap-1.5">
       <span className={cn("h-2 w-2 rounded-sm", color)} aria-hidden="true" />
@@ -543,10 +669,11 @@ function BlockerList({
   onUpdate: (b: BlockerDetail, status: string) => void;
 }) {
   const { lang } = useNexora();
+  const ar = lang === "ar";
   const active = blockers.filter((b) => b.status === "OPEN" || b.status === "IN_PROGRESS");
   const settled = blockers.filter((b) => b.status === "RESOLVED" || b.status === "WAIVED");
   if (active.length === 0) {
-    return <p className="rounded-lg bg-emerald-500/5 px-3 py-2 text-[12px] text-emerald-700 dark:text-emerald-300">No open blockers.</p>;
+    return <p className="rounded-lg bg-emerald-500/5 px-3 py-2 text-[12px] text-emerald-700 dark:text-emerald-300">{lt(L.noOpenBlockers, lang)}</p>;
   }
   return (
     <div className="space-y-2">
@@ -564,41 +691,41 @@ function BlockerList({
                 <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", crit?.dot)} aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-1.5">
-                    <span className={cn("rounded px-1.5 py-px text-[10px] font-bold uppercase tracking-wide", crit?.chip)}>{crit?.label[lang]}</span>
-                    <span className="text-[10px] font-medium text-muted-foreground tabular-nums">impact {b.impactScore}</span>
+                    <span className={cn("rounded px-1.5 py-px text-[10px] font-bold", ar ? "font-arabic" : "uppercase tracking-wide", crit?.chip)}>{crit?.label[lang]}</span>
+                    <span className="text-[10px] font-medium text-muted-foreground tabular-nums">{lt(L.impact, lang)} {localDigits(lang, b.impactScore)}</span>
                     {b.blocksProduction && (
-                      <span className="rounded bg-red-500/10 px-1.5 py-px text-[10px] font-semibold text-red-600 ring-1 ring-red-500/25">blocks production</span>
+                      <span className="rounded bg-red-500/10 px-1.5 py-px text-[10px] font-semibold text-red-600 ring-1 ring-red-500/25">{lt(L.blocksProduction, lang)}</span>
                     )}
-                    {b.externalDependency && <span className="text-[10px] text-muted-foreground">· external</span>}
+                    {b.externalDependency && <span className="text-[10px] text-muted-foreground">· {lt(L.external, lang)}</span>}
                   </span>
                   <span className="block pt-0.5 text-[13.5px] font-medium leading-snug" dir="auto">{b.title}</span>
                 </span>
-                {isOpen ? <ChevronDown className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                {isOpen ? <ChevronDown className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground rtl:-scale-x-100" aria-hidden="true" />}
               </button>
               <Expandable open={isOpen}>
                 <div className="space-y-2.5 border-t border-border/70 px-3 py-3">
                   <p className="text-[12px] leading-relaxed text-muted-foreground" dir="auto">{b.detail}</p>
                   <div className="space-y-1.5 rounded-lg bg-muted/60 p-2.5">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Business impact</p>
+                    <p className={mcEyebrowClass(lang)}>{lt(L.businessImpact, lang)}</p>
                     <p className="text-[11.5px] leading-relaxed" dir="auto">{b.businessImpact}</p>
                   </div>
                   <div className="space-y-1.5 rounded-lg bg-muted/60 p-2.5">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Recommended resolution</p>
+                    <p className={mcEyebrowClass(lang)}>{lt(L.recommendedResolution, lang)}</p>
                     <p className="text-[11.5px] leading-relaxed" dir="auto">{b.recommendedResolution}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-muted-foreground">
-                    <span>Owner: <span className="font-medium text-foreground/80">{b.ownerName}</span></span>
-                    {b.milestoneName && <span>Milestone: <span className="font-medium text-foreground/80">{b.milestoneName}</span></span>}
+                    <span>{lt(L.owner, lang)} <span className="font-medium text-foreground/80">{b.ownerName}</span></span>
+                    {b.milestoneName && <span>{lt(L.milestoneWord, lang)} <span className="font-medium text-foreground/80">{b.milestoneName}</span></span>}
                     <span className="ms-auto flex gap-1.5">
                       {b.status === "OPEN" && !b.externalDependency && (
                         <Button size="sm" variant="outline" className="press h-7 rounded px-2 text-[11px]" disabled={busy != null} onClick={() => onUpdate(b, "IN_PROGRESS")}>
                           {busy === b.key ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" /> : null}
-                          Start work
+                          {lt(L.startWork, lang)}
                         </Button>
                       )}
                       <Button size="sm" variant="outline" className="press h-7 rounded px-2 text-[11px] text-emerald-600" disabled={busy != null} onClick={() => onUpdate(b, "RESOLVED")}>
                         {busy === b.key ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden="true" /> : null}
-                        Mark resolved
+                        {lt(L.markResolved, lang)}
                       </Button>
                     </span>
                   </div>
@@ -609,7 +736,9 @@ function BlockerList({
         })}
         {settled.length > 0 && (
           <p className="text-[10.5px] text-muted-foreground">
-            {settled.length} resolved/waived blocker{settled.length === 1 ? "" : "s"} hidden.
+            {ar
+              ? `تم إخفاء ${localDigits(lang, settled.length)} من المعطّلات المحلولة أو المتنازل عنها.`
+              : `${settled.length} resolved/waived blocker${settled.length === 1 ? "" : "s"} hidden.`}
           </p>
         )}
       </div>
@@ -631,6 +760,8 @@ function RoadmapList({
   onToggleArea: (k: string) => void;
   onToggleMilestone: (k: string) => void;
 }) {
+  const { lang } = useNexora();
+  const ar = lang === "ar";
   return (
     <div className="space-y-1.5">
       {areas.map((area) => {
@@ -650,13 +781,13 @@ function RoadmapList({
               className="w-full px-3 py-2.5 text-start transition-colors hover:bg-muted/50 motion-reduce:transition-none"
             >
               <div className="flex items-center gap-2">
-                {isOpen ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                {isOpen ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground rtl:-scale-x-100" aria-hidden="true" />}
                 <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium" dir="auto">{area.name}</span>
-                <span className="shrink-0 text-[10.5px] text-muted-foreground tabular-nums">{verified}/{ms.filter((m) => m.status !== "NOT_APPLICABLE").length} verified</span>
+                <span className="shrink-0 text-[10.5px] text-muted-foreground tabular-nums">{localDigits(lang, verified)}/{localDigits(lang, ms.filter((m) => m.status !== "NOT_APPLICABLE").length)} {lt(L.verifiedSuffix, lang)}</span>
               </div>
               <div className="flex items-center gap-2 ps-[22px] pt-1.5">
                 <SegmentedBar verified={verified} implemented={implemented} progressing={progressing} blocked={blocked} unknown={other} className="flex-1" height="h-1" />
-                <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">{ms.length} ms</span>
+                <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">{localDigits(lang, ms.length)} {ar ? arNoun(ms.length, "مرحلة", "مراحل", "مرحلة") : lt(L.msSuffix, lang)}</span>
               </div>
             </button>
             <Expandable open={isOpen}>
@@ -698,11 +829,11 @@ function MilestoneRow({ milestone: m, expanded, onToggle }: { milestone: Milesto
         <span className={cn("min-w-0 flex-1 truncate text-[13.5px]", m.status === "NOT_APPLICABLE" ? "text-muted-foreground/60 line-through decoration-muted-foreground/40" : "font-medium")} dir="auto">
           {m.name}
         </span>
-        <span className="hidden shrink-0 text-[10px] text-muted-foreground sm:block">{m.ownerType === "HUMAN" ? "human" : m.ownerType === "JOINT" ? "joint" : "agent"}</span>
+        <span className="hidden shrink-0 text-[10px] text-muted-foreground sm:block">{m.ownerType === "HUMAN" ? lt(L.human, lang) : m.ownerType === "JOINT" ? lt(L.joint, lang) : lt(L.agentWord, lang)}</span>
         {m.tasks.length > 0 && (
-          <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">{doneTasks}/{m.tasks.length}</span>
+          <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">{localDigits(lang, doneTasks)}/{localDigits(lang, m.tasks.length)}</span>
         )}
-        {expanded ? <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />}
+        {expanded ? <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground rtl:-scale-x-100" aria-hidden="true" />}
       </button>
       <Expandable open={expanded} className="ps-3">
         <MilestoneDetailCard milestone={m} />
@@ -713,26 +844,27 @@ function MilestoneRow({ milestone: m, expanded, onToggle }: { milestone: Milesto
 
 function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
   const { lang } = useNexora();
+  const ar = lang === "ar";
   const meta = MILESTONE_STATUS_META[m.status];
   return (
     <div className="me-1 ms-3 space-y-3 border-s border-border/70 pb-3 pe-3 pt-1 ps-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className={cn("rounded px-1.5 py-px text-[10px] font-semibold", meta?.chip)}>{meta?.label[lang]}</span>
-        <span className="text-[10px] text-muted-foreground">weight {m.weight}</span>
-        <span className="text-[10px] text-muted-foreground">owner: {m.ownerName}</span>
+        <span className="text-[10px] text-muted-foreground">{lt(L.weight, lang)} {localDigits(lang, m.weight)}</span>
+        <span className="text-[10px] text-muted-foreground">{lt(L.ownerWord, lang)} {m.ownerName}</span>
       </div>
 
       <p className="text-[11.5px] leading-relaxed text-muted-foreground" dir="auto">{m.objective}</p>
 
       {m.remainingWork && (
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-2.5 py-2 text-[11.5px] leading-relaxed text-amber-700 dark:text-amber-300">
-          <span className="font-semibold">Remaining work: </span>{m.remainingWork}
+          <span className="font-semibold">{lt(L.remainingWork, lang)} </span>{m.remainingWork}
         </div>
       )}
 
       {m.acceptanceCriteria.length > 0 && (
         <div>
-          <p className="pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Acceptance criteria</p>
+          <p className={cn("pb-1", mcEyebrowClass(lang))}>{lt(L.acceptanceCriteria, lang)}</p>
           <ul className="space-y-0.5">
             {m.acceptanceCriteria.map((ac, i) => (
               <li key={i} className="flex items-start gap-1.5 text-[11.5px] leading-relaxed" dir="auto">
@@ -746,7 +878,7 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
 
       {m.tasks.length > 0 && (
         <div>
-          <p className="pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Tasks</p>
+          <p className={cn("pb-1", mcEyebrowClass(lang))}>{lt(L.tasks, lang)}</p>
           <ul className="space-y-0.5">
             {m.tasks.map((t, i) => (
               <li key={i} className="flex items-center gap-1.5 text-[11.5px]">
@@ -755,8 +887,8 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
                   t.status === "DONE" ? "bg-emerald-500" : t.status === "IN_PROGRESS" ? "bg-primary" : t.status === "BLOCKED" ? "bg-red-500" : "bg-border"
                 )} aria-hidden="true" />
                 <span className={cn(t.status === "DONE" ? "text-muted-foreground" : "")} dir="auto">{t.title}</span>
-                {t.status === "NOT_STARTED" && <span className="text-[10px] text-muted-foreground/60">· not started</span>}
-                {t.status === "BLOCKED" && <span className="text-[10px] text-red-500">· blocked</span>}
+                {t.status === "NOT_STARTED" && <span className="text-[10px] text-muted-foreground/60">· {lt(L.notStartedLower, lang)}</span>}
+                {t.status === "BLOCKED" && <span className="text-[10px] text-red-500">· {lt(L.blockedLower, lang)}</span>}
               </li>
             ))}
           </ul>
@@ -765,7 +897,7 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
 
       {m.dependencies.length > 0 && (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Depends on:</span>
+          <span className={mcEyebrowClass(lang)}>{lt(L.dependsOn, lang)}</span>
           {m.dependencies.map((d) => (
             <code key={d} className="rounded bg-muted px-1 py-px font-mono text-[10px] text-muted-foreground">{d}</code>
           ))}
@@ -774,7 +906,7 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
 
       {m.blockers.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-red-500">Blockers:</span>
+          <span className={cn(mcEyebrowClass(lang), "text-red-500")}>{lt(L.blockersWord, lang)}</span>
           {m.blockers.map((b) => (
             <span key={b.key} className="rounded bg-red-500/10 px-1.5 py-px text-[10px] font-medium text-red-600 ring-1 ring-red-500/25">{b.title}</span>
           ))}
@@ -783,20 +915,21 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
 
       {m.evidence.length > 0 && (
         <div>
-          <p className="pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Evidence</p>
+          <p className={cn("pb-1", mcEyebrowClass(lang))}>{lt(L.evidence, lang)}</p>
           <div className="space-y-1.5">
             {m.evidence.map((e, i) => (
               <div key={i} className={cn("rounded-lg border px-2.5 py-2", e.status === "OUTDATED" ? "border-dashed border-muted-foreground/40 bg-muted/30 opacity-75" : "border-border/70 bg-muted/40")}>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className={cn(
-                    "rounded px-1 py-px text-[10px] font-bold uppercase tracking-wide",
+                    "rounded px-1 py-px text-[10px] font-bold",
+                    ar ? "font-arabic" : "uppercase tracking-wide",
                     e.result === "PASS" ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : e.result === "FAIL" ? "bg-red-500/10 text-red-600" : "bg-amber-500/10 text-amber-700 dark:text-amber-300"
                   )}>{resultLabel(e.result, lang)}</span>
                   <span className="text-[11px] font-medium" dir="auto">{e.title}</span>
-                  {e.status === "OUTDATED" && <span className="rounded bg-muted px-1 py-px text-[10px] font-semibold uppercase text-muted-foreground ring-1 ring-border">stale</span>}
-                  <span className="ms-auto text-[10px] text-muted-foreground/70">{e.environment} · {timeAgo(e.recordedAt, lang)}{e.commit ? ` · ${e.commit}` : ""}</span>
+                  {e.status === "OUTDATED" && <span className={cn("rounded bg-muted px-1 py-px text-[10px] font-semibold text-muted-foreground ring-1 ring-border", ar ? "font-arabic" : "uppercase")}>{lt(L.stale, lang)}</span>}
+                  <span className="ms-auto text-[10px] text-muted-foreground/70" dir="auto">{e.environment} · {timeAgo(e.recordedAt, lang)}{e.commit ? ` · ${e.commit}` : ""}</span>
                 </div>
-                <p className="pt-0.5 text-[10.5px] leading-relaxed text-muted-foreground">{e.whatWasChecked}</p>
+                <p className="pt-0.5 text-[10.5px] leading-relaxed text-muted-foreground" dir="auto">{e.whatWasChecked}</p>
                 {e.reference && <p className="pt-0.5 font-mono text-[10px] text-muted-foreground/70">{e.reference}</p>}
               </div>
             ))}
@@ -806,7 +939,7 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
 
       {m.verifications.length > 0 && (
         <div>
-          <p className="pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Independent verifications</p>
+          <p className={cn("pb-1", mcEyebrowClass(lang))}>{lt(L.independentVerifications, lang)}</p>
           <div className="space-y-1">
             {m.verifications.map((v, i) => (
               <div key={i} className="flex items-start gap-1.5 text-[11px] leading-relaxed">
@@ -824,13 +957,17 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
 
       {m.history.length > 0 && (
         <div>
-          <p className="flex items-center gap-1 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            <History className="h-3 w-3" aria-hidden="true" /> Status history
+          <p className={cn("flex items-center gap-1 pb-1", mcEyebrowClass(lang))}>
+            <History className="h-3 w-3" aria-hidden="true" /> {lt(L.statusHistory, lang)}
           </p>
           <div className="space-y-0.5">
             {m.history.map((h, i) => (
-              <p key={i} className="text-[10.5px] leading-relaxed text-muted-foreground">
-                <span className="font-medium text-foreground/75">{shortStatus(h.toStatus, lang)}</span> ← {shortStatus(h.fromStatus, lang)} · {h.reason} <span className="text-muted-foreground/60">({h.actor}, {timeAgo(h.createdAt, lang)})</span>
+              <p key={i} dir="auto" className="text-[10.5px] leading-relaxed text-muted-foreground">
+                {ar ? (
+                  <>{lt(L.fromWord, lang)} <span className="font-medium text-foreground/75">{shortStatus(h.fromStatus, lang)}</span> {lt(L.toWord, lang)} <span className="font-medium text-foreground/75">{shortStatus(h.toStatus, lang)}</span> · {h.reason} <span className="text-muted-foreground/60">({h.actor}، {timeAgo(h.createdAt, lang)})</span></>
+                ) : (
+                  <><span className="font-medium text-foreground/75">{shortStatus(h.toStatus, lang)}</span> ← {shortStatus(h.fromStatus, lang)} · {h.reason} <span className="text-muted-foreground/60">({h.actor}, {timeAgo(h.createdAt, lang)})</span></>
+                )}
               </p>
             ))}
           </div>
@@ -856,6 +993,7 @@ function GatesSection({
   onApprove: () => void;
 }) {
   const { lang } = useNexora();
+  const ar = lang === "ar";
   const approvalGate = detail.gates.find((g) => g.requiresHumanApproval);
   const approved = approvalGate?.approvedAt != null;
   const unmet = detail.gates.filter((g) => g.mandatory && g.status !== "PASS" && g.status !== "NOT_APPLICABLE" && !g.requiresHumanApproval);
@@ -865,10 +1003,15 @@ function GatesSection({
       {!approved && unmet.length > 0 && (
         <div className="rounded-lg border border-red-500/30 bg-red-500/5 px-3 py-3">
           <p className="flex items-center gap-1.5 text-[12px] font-semibold text-red-700 dark:text-red-300">
-            <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Not production ready — {unmet.length} mandatory gate{unmet.length === 1 ? "" : "s"} unmet
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" />{" "}
+            {ar
+              ? `غير جاهز للإنتاج — ${localDigits(lang, unmet.length)} ${arNoun(unmet.length, "بوابة إلزامية", "بوابات إلزامية", "بوابة إلزامية")} غير مستوفاة`
+              : `Not production ready — ${unmet.length} mandatory gate${unmet.length === 1 ? "" : "s"} unmet`}
           </p>
           <p className="pt-1 text-[11px] leading-relaxed text-muted-foreground">
-            The product cannot receive production-ready status while gates remain unverified or failed. Release approval is locked.
+            {ar
+              ? "لا يمكن للمنتج الحصول على حالة الجاهزية للإنتاج ما دامت البوابات غير مُتحقَّقة أو فاشلة. موافقة الإطلاق مقفلة."
+              : "The product cannot receive production-ready status while gates remain unverified or failed. Release approval is locked."}
           </p>
         </div>
       )}
@@ -882,13 +1025,13 @@ function GatesSection({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[13.5px] font-medium" dir="auto">{g.name}</span>
-                  {!g.mandatory && <span className="text-[10px] text-muted-foreground">optional</span>}
-                  {g.requiresHumanApproval && <span className="rounded bg-secondary px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-secondary-foreground ring-1 ring-foreground/15">human</span>}
+                  {!g.mandatory && <span className="text-[10px] text-muted-foreground">{lt(L.optional, lang)}</span>}
+                  {g.requiresHumanApproval && <span className={cn("rounded bg-secondary px-1.5 py-px text-[10px] font-semibold text-secondary-foreground ring-1 ring-foreground/15", ar ? "font-arabic" : "uppercase tracking-wide")}>{lt(L.humanGate, lang)}</span>}
                 </div>
-                <p className="text-[10.5px] leading-relaxed text-muted-foreground">{g.description}</p>
-                {g.note && <p className="pt-0.5 text-[10.5px] leading-relaxed text-muted-foreground/80">{g.note}</p>}
+                <p className="text-[10.5px] leading-relaxed text-muted-foreground" dir="auto">{g.description}</p>
+                {g.note && <p className="pt-0.5 text-[10.5px] leading-relaxed text-muted-foreground/80" dir="auto">{g.note}</p>}
                 {g.approvedBy && (
-                  <p className="pt-0.5 text-[10.5px] font-medium text-emerald-600">Approved by {g.approvedBy} · {timeAgo(g.approvedAt, lang)}</p>
+                  <p className="pt-0.5 text-[10.5px] font-medium text-emerald-600">{lt(L.approvedBy, lang)} {g.approvedBy} · {timeAgo(g.approvedAt, lang)}</p>
                 )}
               </div>
               <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold", meta?.chip)}>{meta?.label[lang]}</span>
@@ -901,7 +1044,7 @@ function GatesSection({
         approved ? (
           <div className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/5 px-3 py-3 text-[12px] text-emerald-700 dark:text-emerald-300">
             <CircleCheck className="h-4 w-4" aria-hidden="true" />
-            Release approved by <strong>{approvalGate.approvedBy}</strong> · {timeAgo(approvalGate.approvedAt, lang)}
+            {lt(L.releaseApprovedBy, lang)} <strong>{approvalGate.approvedBy}</strong> · {timeAgo(approvalGate.approvedAt, lang)}
           </div>
         ) : (
           <Button
@@ -909,10 +1052,10 @@ function GatesSection({
             className="press h-8 w-full gap-1.5 rounded-lg text-[12px]"
             onClick={onApprove}
             disabled={!readyToApprove}
-            title={readyToApprove ? "Record the human release approval" : "Locked until all mandatory gates PASS"}
+            title={readyToApprove ? lt(L.approveReadyTitle, lang) : lt(L.approveLockedTitle, lang)}
           >
             {readyToApprove ? <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> : <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
-            {readyToApprove ? "Approve production release (human decision)" : "Release approval locked until all gates PASS"}
+            {readyToApprove ? lt(L.approveReadyBtn, lang) : lt(L.approveLockedBtn, lang)}
           </Button>
         )
       )}
@@ -947,7 +1090,7 @@ function ActivityList({ items }: { items: DetailPayload["activity"] }) {
             <div className="min-w-0 flex-1">
               <p className="text-[13.5px] font-medium leading-snug" dir="auto">{a.title}</p>
               {a.detail && <p className="text-[10.5px] leading-relaxed text-muted-foreground" dir="auto">{a.detail}</p>}
-              <p className="text-[10px] text-muted-foreground/70">{a.actor} · {timeAgo(a.createdAt, lang)}</p>
+              <p className="text-[10px] text-muted-foreground/70" dir="auto">{a.actor} · {timeAgo(a.createdAt, lang)}</p>
             </div>
           </div>
         );

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { useNexora } from "@/lib/store";
+import { localDigits } from "@/lib/i18n";
 import type { Lang } from "@/lib/i18n";
 import { relativeTime } from "@/components/nexora/shared";
 import {
@@ -16,7 +17,7 @@ import {
   ShieldQuestion,
   MinusCircle,
 } from "lucide-react";
-import type { MilestoneStatus, GateStatus, Criticality } from "./types";
+import type { MilestoneStatus, GateStatus, Criticality, ProductStatus } from "./types";
 
 /* ============ bilingual label helper (EN/AR) ============ */
 
@@ -200,11 +201,11 @@ export function SegmentedBar({
   // Segments always render so width changes animate on data refresh (~420ms);
   // empty segments collapse to 0 width. Reduced motion snaps instantly.
   const segments: { n: number; cls: string; title: string }[] = [
-    { n: verified, cls: "bg-emerald-500", title: ar ? `مُتحقَّق: ${verified}` : `Verified: ${verified}` },
-    { n: implemented, cls: "bg-amber-500", title: ar ? `منفَّذ غير مُتحقَّق: ${implemented}` : `Implemented, unverified: ${implemented}` },
-    { n: progressing, cls: "bg-muted-foreground/80", title: ar ? `قيد التنفيذ: ${progressing}` : `In progress: ${progressing}` },
-    { n: blocked, cls: "bg-red-500", title: ar ? `معطَّل: ${blocked}` : `Blocked: ${blocked}` },
-    { n: unknown, cls: "bg-border", title: ar ? `غير معروف/لم يبدأ: ${unknown}` : `Unknown/not started: ${unknown}` },
+    { n: verified, cls: "bg-emerald-500", title: ar ? `مُتحقَّق: ${localDigits("ar", verified)}` : `Verified: ${verified}` },
+    { n: implemented, cls: "bg-amber-500", title: ar ? `منفَّذ غير مُتحقَّق: ${localDigits("ar", implemented)}` : `Implemented, unverified: ${implemented}` },
+    { n: progressing, cls: "bg-muted-foreground/80", title: ar ? `قيد التنفيذ: ${localDigits("ar", progressing)}` : `In progress: ${progressing}` },
+    { n: blocked, cls: "bg-red-500", title: ar ? `معطَّل: ${localDigits("ar", blocked)}` : `Blocked: ${blocked}` },
+    { n: unknown, cls: "bg-border", title: ar ? `غير معروف/لم يبدأ: ${localDigits("ar", unknown)}` : `Unknown/not started: ${unknown}` },
   ];
   return (
     <div
@@ -212,7 +213,7 @@ export function SegmentedBar({
       role="progressbar"
       aria-label={
         ar
-          ? `مُتحقَّق ${verified}، منفَّذ غير مُتحقَّق ${implemented}، المتبقي ${progressing + blocked + unknown}`
+          ? `مُتحقَّق ${localDigits("ar", verified)}، منفَّذ غير مُتحقَّق ${localDigits("ar", implemented)}، المتبقي ${localDigits("ar", progressing + blocked + unknown)}`
           : `Verified ${verified}, implemented unverified ${implemented}, remaining ${progressing + blocked + unknown}`
       }
     >
@@ -240,12 +241,46 @@ export function timeAgo(iso: string | Date | null | undefined, lang: Lang): stri
   return relativeTime(d, lang);
 }
 
+/* ============ Arabic counted-noun agreement ============
+   1 → singular, 2–10 → plural (few), 11+ → singular (many).
+   Native grammar for count lines (٤٣ مرحلة، ٥ معطّلات، ١٥ حدثًا…). */
+
+export function arNoun(n: number, one: string, few: string, many: string): string {
+  if (n === 1) return one;
+  if (n >= 2 && n <= 10) return few;
+  return many;
+}
+
+/* ============ product status — one bilingual wording for widget + panel ============ */
+
+export function productStatusLabel(status: ProductStatus, lang: Lang): string {
+  if (status === "PRODUCTION_READY") return lang === "ar" ? "جاهز للإنتاج" : "Production ready";
+  if (status === "AWAITING_APPROVAL") return lang === "ar" ? "بانتظار الموافقة" : "Awaiting approval";
+  return lang === "ar" ? "غير جاهز للإنتاج" : "Not production ready";
+}
+
+/** Lowercased status word for the widget's title/aria strings. */
+export function productStatusWord(status: ProductStatus, lang: Lang): string {
+  if (status === "PRODUCTION_READY") return lang === "ar" ? "جاهز للإنتاج" : "production ready";
+  if (status === "AWAITING_APPROVAL") return lang === "ar" ? "بانتظار الموافقة" : "awaiting approval";
+  return lang === "ar" ? "غير جاهز للإنتاج" : "not production ready";
+}
+
+/* ============ lang-aware micro-heading — AR drops uppercase + tracking (they break ligatures) ============ */
+
+export function mcEyebrowClass(lang: Lang): string {
+  return lang === "ar"
+    ? "font-arabic text-[11px] font-semibold text-muted-foreground"
+    : "text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground";
+}
+
 /* ============ small section heading ============ */
 
 export function SectionHeading({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
+  const { lang } = useNexora();
   return (
     <div className="flex items-center justify-between gap-2 pt-1">
-      <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+      <h3 className={mcEyebrowClass(lang)}>
         {children}
       </h3>
       {right}
@@ -264,7 +299,11 @@ export function ProbeChip({ result }: { result: string }) {
     ERROR: "bg-red-500/10 text-red-700 dark:text-red-300 ring-1 ring-red-500/25",
   };
   return (
-    <span className={cn("inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide", map[result] ?? map.SKIP)}>
+    <span className={cn(
+      "inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold",
+      lang === "ar" ? "font-arabic" : "uppercase tracking-wide",
+      map[result] ?? map.SKIP
+    )}>
       {resultLabel(result, lang)}
     </span>
   );

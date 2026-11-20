@@ -24,6 +24,7 @@ Phased delivery with honest statuses, the current verified state, and ONE priori
 | RTL + bilingual data + settings tabs (D23) | 13 ui primitives RTL-swept (Switch thumb mirror verified via compiled-Tailwind cascade test; dropdown/select/command/dialog/sheet/toast/tabs/menubar/context-menu/accordion/alert/badge/button/toggle/input-group/pagination — logical CSS only); 10 nullable `*Ar` mirror columns + native Arabic seed content for every record + `biText()` pick at ~115 render sites (17 serializers incl. `relatedTitleAr`; captures stay verbatim by design) — Arabic app fully Arabic; Settings = 5 anchor tabs (Account/Appearance/Automation/Integrations/Data & audit, one panel mounted); eyebrows removed from 8 headers, restating subs dropped; MatchCard: clickable titles, chips ≤3, no visible "of 100" (aria keeps it), "View all" links ×4; EN/AR × light/dark × 1440/390 browser-verified, zero console errors |
 | Simplification (D22) | Bell badge = only NEW/PROCESSING captures + overdue (clears itself; agrees with Inbox count); Connections: 0 redundant manual buttons (auto-refresh + error retries only), KPI band 2 tiles idle / 3 when processing; Settings reference notes behind disclosure; ledger/retention/follow-up strings said once; ~22 strings 40-70% shorter, jargon-free, EN+AR; one recipe per action (rerun, clickable StatTile, section buttons); 6 orphaned i18n keys removed |
 | Mission Control | 14 probes → 12 PASS / 2 FAIL (no test suite, no CI — honest gaps); status honestly **"Not production ready"** |
+| Settings frame + MC product surface (D24) | Settings joins the standard view frame (max-w-3xl centered wrapper removed; every section in the shared bordered card; density grids Appearance 2-col lg / Automation rows 2-col lg / Integrations tiles 3-col xl; PrefRow wraps control under label below sm; sessions/audit lists = muted-inset recipe; "This device" said once); Mission Control ON by default in the shell (NEXT_PUBLIC_MISSION_CONTROL !== "0", opt-out via =0) with bilingual chrome (~70 strings + toasts/dialogs), RTL panel (dir per language, mirrored chevrons, Arabic-Indic digits, counted-noun agreement via arNoun, AR micro-headings without uppercase/tracking); manifest content stays English by design (dev content, dir=auto); live verify run: verified 48% / delivery 59% / gates 6/11 / evidence 30 PASS · 4 PARTIAL · 1 FAIL; EN/AR × light/dark × 1440/390 browser-verified, zero console errors |
 
 ## 2. QA verdict & scenario verification
 
@@ -99,7 +100,7 @@ One prioritized list of everything open; numbering is continuous across tiers.
 ### P3 — nice to have
 | # | Item | Notes |
 |---|---|---|
-| 18 | MC panel i18n (currently English-only dev tool) | Documented trade-off |
+| 18 | ~~MC panel i18n (currently English-only dev tool)~~ | **DONE in D24** — chrome bilingual + RTL; manifest content stays English by design |
 | 19 | Legacy `#386BFF` splash inside `/app` palette migration | Cosmetic |
 | 20 | Native AR review of public marketing strings | Currently dictionary-sourced |
 | 21 | WhatsApp ToS risk: monitor Baileys breakage, plan Cloud API cutover | Ongoing watch (T1/T5) |
@@ -112,7 +113,7 @@ One prioritized list of everything open; numbering is continuous across tiers.
 4. Error tracking / uptime monitoring not wired; health endpoint shipped (register #14).
 5. Off-site backup storage not configured — snapshots on the same host (register #17).
 6. External credentials pending human decisions: WhatsApp Cloud API (register #5), Arabic ASR service (register #6).
-7. MC panel is English-only — dev tool, acceptable and documented (register #18).
+7. MC delivery manifest (milestone/gate/blocker text) is authored English by design — dev-tool content rendered through `dir="auto"`; all panel chrome is bilingual (D24).
 
 ## 6. Deferred by design (not defects)
 

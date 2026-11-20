@@ -160,9 +160,9 @@ export function NexoraApp() {
         </div>
         <GlobalSearch />
         <QuickCaptureDialog />
-        {/* Mission Control is delivery tooling — opt-in via NEXT_PUBLIC_MISSION_CONTROL,
-            never part of the product surface. */}
-        {process.env.NEXT_PUBLIC_MISSION_CONTROL === "1" && <MissionControl />}
+        {/* Mission Control — delivery tooling on the product surface (D24).
+            ON by default; opt back out with NEXT_PUBLIC_MISSION_CONTROL=0. */}
+        {process.env.NEXT_PUBLIC_MISSION_CONTROL !== "0" && <MissionControl />}
         <StickyFooter />
       </div>
     </TooltipProvider>

@@ -211,7 +211,7 @@ function PrefRow({
   control: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-3">
       {Icon && (
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted" aria-hidden>
           <Icon className="h-4 w-4 text-muted-foreground" />
@@ -221,15 +221,16 @@ function PrefRow({
         <p className="text-[13px] font-medium">{title}</p>
         <p className="text-[11.5px] leading-relaxed text-muted-foreground">{desc}</p>
       </div>
-      {control}
+      {/* Below sm the control wraps under its label — never squeezed beside it */}
+      <div className="flex w-full shrink-0 items-center sm:w-auto">{control}</div>
     </div>
   );
 }
 
 /** Server-synced automation preferences. Every control saves itself —
  *  optimistic update → PATCH → "Saved" morph, rollback + destructive toast on
- *  failure. There is no Save button anywhere. `className` overrides the
- *  section rhythm — inside a tab panel the wrapper owns the spacing. */
+ *  failure. There is no Save button anywhere. Sections render in the standard
+ *  view card (D24) — the same frame every other view uses. */
 function PreferencesSection({ className }: { className?: string }) {
   const { lang, prefs, setPrefs } = useNexora();
   const t = makeT(lang);
@@ -262,13 +263,14 @@ function PreferencesSection({ className }: { className?: string }) {
   };
 
   return (
-    <section aria-label={t("prefsSection")} className={className ?? "mt-6 border-b border-border pb-6"}>
+    <section aria-label={t("prefsSection")} className={className ?? "rounded-xl border border-border bg-card p-4"}>
       <SectionTitle title={t("prefsSection")} sub={t("prefsSub")} action={<SaveIndicator status={status} t={t} />} />
-      <div className="mt-4 space-y-4">
-        {prefs === null ? (
+      {prefs === null ? (
+        <div className="mt-4">
           <LoadingRows rows={3} />
-        ) : (
-          <>
+        </div>
+      ) : (
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <PrefRow
               icon={RefreshCcw}
               title={t("prefAutoSync")}
@@ -337,8 +339,8 @@ function PreferencesSection({ className }: { className?: string }) {
               }
             />
             {/* Notifications — one quiet sub-group, same auto-save contract */}
-            <div className="space-y-4 rounded-lg border border-border bg-muted/40 p-3.5">
-              <p className="flex items-center gap-1.5 text-[12px] font-semibold text-muted-foreground">
+            <div className="grid gap-4 rounded-lg border border-border bg-muted/40 p-3.5 lg:col-span-2 lg:grid-cols-2">
+              <p className="flex items-center gap-1.5 text-[12px] font-semibold text-muted-foreground lg:col-span-2">
                 <Bell className="h-3.5 w-3.5" aria-hidden />
                 {t("prefsNotifications")}
               </p>
@@ -365,9 +367,8 @@ function PreferencesSection({ className }: { className?: string }) {
                 }
               />
             </div>
-          </>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -453,7 +454,7 @@ function SecuritySection({ className }: { className?: string }) {
   const ipLabel = (ip: string | null) => (!ip || ip === "local" ? lt(L.localIp, lang) : ip);
 
   return (
-    <section aria-label={t("security")} className={className ?? "mt-6 border-b border-border pb-6"}>
+    <section aria-label={t("security")} className={className ?? "rounded-xl border border-border bg-card p-4"}>
       <SectionTitle
         title={t("security")}
         sub={lt(L.securitySub, lang)}
@@ -480,7 +481,7 @@ function SecuritySection({ className }: { className?: string }) {
           ) : undefined
         }
       />
-      <div className="nexora-scroll mt-4 max-h-64 overflow-y-auto rounded-xl border border-border">
+      <div className="nexora-scroll mt-4 max-h-64 overflow-y-auto rounded-xl border border-border bg-muted/40">
         {sessions === null && (
           <div className="p-3"><LoadingRows rows={2} /></div>
         )}
@@ -498,15 +499,10 @@ function SecuritySection({ className }: { className?: string }) {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="flex min-w-0 items-center gap-2">
+                    {s.current && <Check className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />}
                     <span dir="auto" className="truncate text-[12.5px] font-medium">
                       {s.current ? lt(L.thisDevice, lang) : ipLabel(s.ip)}
                     </span>
-                    {s.current && (
-                      <Badge variant="outline" className="shrink-0 gap-1 border-emerald-600/25 bg-emerald-600/10 text-[10.5px] text-emerald-700 dark:text-emerald-400">
-                        <Check className="h-3 w-3" aria-hidden />
-                        {lt(L.thisDevice, lang)}
-                      </Badge>
-                    )}
                   </p>
                   <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
                     {lt(L.signedInAt, lang)} {relativeTime(s.createdAt, lang)}
@@ -607,11 +603,11 @@ function IntegrationsSection({ className }: { className?: string }) {
   ];
 
   return (
-    <section aria-label={t("integrations")} className={className ?? "mt-6 border-b border-border pb-6"}>
+    <section aria-label={t("integrations")} className={className ?? "rounded-xl border border-border bg-card p-4"}>
       <SectionTitle title={t("integrations")} sub={t("integrationsSub")} />
 
       {/* Honest channel status grid — every badge reflects real state */}
-      <div className="mt-4 grid sm:grid-cols-2 gap-3">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {tiles.map((ch) => {
           const Icon = ch.icon;
           return (
@@ -660,8 +656,9 @@ function IntegrationsSection({ className }: { className?: string }) {
         })}
       </div>
 
-      {/* Webhook endpoint + Bearer auth — the one technical anchor panel */}
-      <div className="mt-4 rounded-xl border border-border bg-card p-4">
+      {/* Webhook endpoint + Bearer auth — the one technical anchor panel.
+          Muted inset (same recipe as the Command Center commission box). */}
+      <div className="mt-4 rounded-xl border border-border bg-muted/40 p-4">
         <div className="flex items-center gap-2">
           <Webhook className="h-4 w-4 text-primary" aria-hidden />
           <p className="text-[13px] font-medium">{t("webhookUrl")}</p>
@@ -756,10 +753,8 @@ export function SettingsView() {
 
   return (
     <PageContainer>
-      {/* Form-focused view: the page frame stays standard, the inner column is constrained. */}
-      <div className="mx-auto w-full max-w-3xl">
-      {/* Editorial page header — the H1 + anchor tabs orient the view now;
-          eyebrow and sub would only repeat the tab row (T3 reorg) */}
+      {/* Editorial page header — the H1 + anchor tabs orient the view;
+          the full-width frame is exactly the one every other view uses (D24). */}
       <ViewHeader title={t("settings")} />
 
       {/* Anchor tabs — deliberately NOT sticky: panels are short, a sticky
@@ -779,15 +774,15 @@ export function SettingsView() {
         ]}
       />
 
-      {/* Panel rhythm: the keyed wrapper owns the tab→content gap, so the
-          first section in a panel drops its mt-6; only the LAST section loses
-          its hairline (a trailing border under nothing reads unfinished). */}
+      {/* Panel rhythm: the keyed wrapper owns the tab→content gap; sections
+          render in the standard view card so Settings shares the exact frame,
+          gutters and rhythm of every other page. */}
       {tab === "account" && (
-      <div key={tab} className="mt-6 animate-fade-in">
+      <div key={tab} className="mt-5 animate-fade-in space-y-4">
 
-      {/* Profile & session — hairline document section (section rhythm hangs on inner sections) */}
-      <section aria-label={t("session")} className="border-b border-border pb-6">
-        <SectionTitle title={t("session")} />
+      {/* Profile — the identity row */}
+      <section aria-label={t("profile")} className="rounded-xl border border-border bg-card p-4">
+        <SectionTitle title={t("profile")} />
         <div className="mt-4 flex items-center gap-3">
           {user && (
             <span className="rounded-full ring-2 ring-card">
@@ -810,26 +805,21 @@ export function SettingsView() {
       </section>
 
       {/* Security — active sessions, instant revoke (D20) */}
-      <SecuritySection className="mt-6" />
+      <SecuritySection />
 
       </div>
       )}
 
       {tab === "appearance" && (
-      <div key={tab} className="mt-6 animate-fade-in">
+      <div key={tab} className="mt-5 animate-fade-in grid gap-4 lg:grid-cols-2">
 
-      {/* Appearance & language — segmented controls with layoutId pill */}
-      <section aria-label={t("appearance")}>
-        <SectionTitle title={t("appearance")} />
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div className="flex items-center gap-3">
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted" aria-hidden>
-              <Moon className="h-4 w-4 text-muted-foreground" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-medium">{t("theme")}</p>
-              <p className="text-[11.5px] text-muted-foreground">{t("themeDarkHint")}</p>
-            </div>
+      {/* Theme & language — one control card each, the shared PrefRow recipe */}
+      <section aria-label={t("theme")} className="rounded-xl border border-border bg-card p-4">
+        <PrefRow
+          icon={Moon}
+          title={t("theme")}
+          desc={t("themeDarkHint")}
+          control={
             <Segmented
               value={(theme ?? "system") as "light" | "dark" | "system"}
               onChange={(v) => setTheme(v)}
@@ -840,15 +830,15 @@ export function SettingsView() {
                 { value: "system", label: lt(L.themeSystem, lang), icon: Monitor },
               ]}
             />
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted" aria-hidden>
-              <Languages className="h-4 w-4 text-muted-foreground" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-medium">{t("language")}</p>
-              <p className="text-[11.5px] text-muted-foreground">{t("languageDirectionNote")}</p>
-            </div>
+          }
+        />
+      </section>
+      <section aria-label={t("language")} className="rounded-xl border border-border bg-card p-4">
+        <PrefRow
+          icon={Languages}
+          title={t("language")}
+          desc={t("languageDirectionNote")}
+          control={
             <Segmented
               value={lang}
               onChange={(v) => setLang(v as Lang)}
@@ -858,37 +848,37 @@ export function SettingsView() {
                 { value: "ar", label: langMeta.ar.label },
               ]}
             />
-          </div>
-        </div>
+          }
+        />
       </section>
 
       </div>
       )}
 
       {tab === "automation" && (
-      <div key={tab} className="mt-6 animate-fade-in">
+      <div key={tab} className="mt-5 animate-fade-in">
 
       {/* Preferences — automation defaults, auto-saved on every change (D19) */}
-      <PreferencesSection className="" />
+      <PreferencesSection />
 
       </div>
       )}
 
       {tab === "integrations" && (
-      <div key={tab} className="mt-6 animate-fade-in">
+      <div key={tab} className="mt-5 animate-fade-in">
 
       {/* Integrations — feed the pipeline from anywhere */}
-      <IntegrationsSection className="" />
+      <IntegrationsSection />
 
       </div>
       )}
 
       {tab === "data" && (
-      <div key={tab} className="mt-6 animate-fade-in">
+      <div key={tab} className="mt-5 animate-fade-in space-y-4">
 
       {/* Data policies — the four policy rows carry everything; the old
           retention banner restated them and is retired (say it once). */}
-      <section aria-label={t("dataPolicies")} className="border-b border-border pb-6">
+      <section aria-label={t("dataPolicies")} className="rounded-xl border border-border bg-card p-4">
         <SectionTitle title={t("dataPolicies")} />
         {/* Policy ledger — icon rows on hairlines instead of a disc list */}
         <ul className="mt-4 divide-y divide-border">
@@ -905,9 +895,9 @@ export function SettingsView() {
       </section>
 
       {/* Audit trail */}
-      <section aria-label={t("auditTrail")} className="mt-6">
+      <section aria-label={t("auditTrail")} className="rounded-xl border border-border bg-card p-4">
         <SectionTitle title={t("auditTrail")} sub={t("auditSub")} />
-        <div className="nexora-scroll mt-4 max-h-72 overflow-y-auto rounded-xl border border-border">
+        <div className="nexora-scroll mt-4 max-h-72 overflow-y-auto rounded-xl border border-border bg-muted/40">
           {loading && <div className="p-3"><LoadingRows rows={4} /></div>}
           {entries?.length === 0 && !loading && !auditError && (
             <EmptyState compact icon={ScrollText} title={t("noAuditEntries")} />
@@ -943,8 +933,6 @@ export function SettingsView() {
 
       </div>
       )}
-
-      </div>
     </PageContainer>
   );
 }
