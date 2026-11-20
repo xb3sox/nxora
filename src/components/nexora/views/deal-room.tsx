@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { useNexora } from "@/lib/store";
+import { useNexora, type DealDraft } from "@/lib/store";
 import { makeT, localDigits } from "@/lib/i18n";
-import { api, type DealRow, type LedgerRow } from "@/lib/api-client";
+import { api, type DealRow, type LedgerRow, type Opportunity } from "@/lib/api-client";
 import { formatMoney, formatMajor, currencyLabel } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { SPRINGS, staggerItems, useMotionSafe } from "@/lib/motion";
@@ -89,6 +89,7 @@ const L = {
   ledger: { en: "Ledger", ar: "السجل" },
   agreementsShort: { en: "agreements", ar: "اتفاقات" },
   opportunityChip: { en: "Opportunity", ar: "الفرصة" },
+  sourceOpportunity: { en: "Source opportunity", ar: "الفرصة المصدر" },
   entriesWord: { en: "entries", ar: "قيدًا" },
   entriesLabel: { en: "Entries", ar: "القيود" },
   settledChip: { en: "Settled", ar: "مسوّاة" },
@@ -150,7 +151,7 @@ function LedgerTypeChip({ type, lang }: { type: LedgerRow["type"]; lang: "en" | 
 }
 
 export function DealRoomView() {
-  const { lang, user, setView, focus, clearFocus } = useNexora();
+  const { lang, user, setView, focus, clearFocus, openRecord, dealDraft, clearDealDraft } = useNexora();
   const t = makeT(lang);
   const [deals, setDeals] = React.useState<DealRow[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -160,6 +161,8 @@ export function DealRoomView() {
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [entryOpen, setEntryOpen] = React.useState(false);
   const [splitOpen, setSplitOpen] = React.useState(false);
+  /** One-shot New-deal prefill (accepted-match bridge / opportunities view). */
+  const [dealPrefill, setDealPrefill] = React.useState<DealDraft | null>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -200,6 +203,14 @@ export function DealRoomView() {
     const deal = (deals ?? []).find((d) => d.id === focus.id);
     if (deal) void openDeal(deal);
   }, [focus, deals, loading]);
+
+  // Accepted-match bridge: a prefilled deal draft opens the New-deal dialog.
+  React.useEffect(() => {
+    if (!dealDraft) return;
+    setDealPrefill(dealDraft);
+    setDialogOpen(true);
+    clearDealDraft();
+  }, [dealDraft, clearDealDraft]);
 
   const dealList = deals ?? [];
 
@@ -462,6 +473,21 @@ export function DealRoomView() {
                 {selected.owner && <span className="text-[12px] text-muted-foreground">{t("owner")}: {selected.owner.name}</span>}
               </div>
 
+              {/* Source opportunity — provenance chip; opens the record it came from. */}
+              {selected.opportunity && (
+                <button
+                  type="button"
+                  onClick={() => openRecord("opportunity", selected.opportunity!.id)}
+                  aria-label={`${lt(L.sourceOpportunity, lang)}: ${selected.opportunity.title}`}
+                  className="press inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                >
+                  <Link2 className="size-3 shrink-0 text-primary" aria-hidden />
+                  <span className="shrink-0">{lt(L.sourceOpportunity, lang)}:</span>
+                  <span dir="auto" className="min-w-0 truncate">{selected.opportunity.title}</span>
+                  <ArrowUpRight className="size-2.5 shrink-0 opacity-60 rtl:-scale-x-100" aria-hidden />
+                </button>
+              )}
+
               {/* Summary — the commission settlement document (hairline financial-statement treatment) */}
               {commission && (
                 <section aria-label={lt(L.summary, lang)}>
@@ -641,7 +667,15 @@ export function DealRoomView() {
         </SheetContent>
       </Sheet>
 
-      <NewDealDialog open={dialogOpen} onOpenChange={setDialogOpen} onCreated={load} />
+      <NewDealDialog
+        open={dialogOpen}
+        onOpenChange={(v) => {
+          setDialogOpen(v);
+          if (!v) setDealPrefill(null);
+        }}
+        prefill={dealPrefill}
+        onCreated={load}
+      />
       {selected && <LedgerEntryDialog open={entryOpen} onOpenChange={setEntryOpen} dealId={selected.id} currency={selected.currency} onDone={() => { openDeal(selected); load(); }} />}
       {selected && <SplitDialog open={splitOpen} onOpenChange={setSplitOpen} deal={selected} onDone={() => { openDeal(selected); load(); }} />}
     </PageContainer>
@@ -680,21 +714,51 @@ function LedgerFooter({ ledger, currency, lang }: { ledger: LedgerRow[]; currenc
   );
 }
 
-function NewDealDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (v: boolean) => void; onCreated: () => void }) {
+function NewDealDialog({ open, onOpenChange, prefill, onCreated }: { open: boolean; onOpenChange: (v: boolean) => void; prefill: DealDraft | null; onCreated: () => void }) {
   const { lang } = useNexora();
   const t = makeT(lang);
   const { toast } = useToast();
   const [saving, setSaving] = React.useState(false);
-  const [form, setForm] = React.useState({ title: "", counterparty: "", value: "", currency: "SAR" });
+  const [form, setForm] = React.useState({ title: "", counterparty: "", value: "", currency: "SAR", opportunityId: "" });
+  const [opportunities, setOpportunities] = React.useState<Opportunity[]>([]);
+
+  // Every open starts from a known state: prefilled (accepted match) or blank.
+  React.useEffect(() => {
+    if (!open) return;
+    if (prefill) {
+      setForm({
+        title: prefill.title ?? "",
+        counterparty: prefill.counterparty ?? "",
+        value: prefill.value ?? "",
+        currency: prefill.currency ?? "SAR",
+        opportunityId: prefill.opportunityId ?? "",
+      });
+    } else {
+      setForm({ title: "", counterparty: "", value: "", currency: "SAR", opportunityId: "" });
+    }
+    api<{ opportunities: Opportunity[] }>("/api/opportunities").then((d) => setOpportunities(d.opportunities)).catch(() => {});
+  }, [open, prefill]);
 
   const submit = async () => {
     if (!form.title.trim()) return;
     setSaving(true);
     try {
-      await api("/api/deals", { method: "POST", json: { ...form, value: form.value || null } });
-      toast({ title: t("newDeal"), description: form.title });
+      await api("/api/deals", {
+        method: "POST",
+        json: {
+          title: form.title,
+          counterparty: form.counterparty || null,
+          value: form.value || null,
+          currency: form.currency,
+          opportunityId: form.opportunityId || null,
+        },
+      });
+      toast({
+        title: t("newDeal"),
+        description: form.opportunityId ? `${form.title} — ${t("dealLinkedToast")}` : form.title,
+      });
       onOpenChange(false);
-      setForm({ title: "", counterparty: "", value: "", currency: "SAR" });
+      setForm({ title: "", counterparty: "", value: "", currency: "SAR", opportunityId: "" });
       onCreated();
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
@@ -702,6 +766,11 @@ function NewDealDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpe
       setSaving(false);
     }
   };
+
+  // A prefilled currency outside the standard set stays selectable.
+  const currencyOptions = ["SAR", "USD", "EUR", "AED"].includes(form.currency)
+    ? ["SAR", "USD", "EUR", "AED"]
+    : [form.currency, "SAR", "USD", "EUR", "AED"];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -713,22 +782,32 @@ function NewDealDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpe
         <div className="space-y-3.5">
           <div className="space-y-1.5">
             <Label className="text-[12.5px]">{t("name")} *</Label>
-            <Input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="h-9 text-[13px]" />
+            <Input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="h-9 text-[13px]" dir="auto" />
           </div>
           <div className="space-y-1.5">
             <Label className="text-[12.5px]">{t("counterparty")}</Label>
-            <Input value={form.counterparty} onChange={(e) => setForm((f) => ({ ...f, counterparty: e.target.value }))} className="h-9 text-[13px]" />
+            <Input value={form.counterparty} onChange={(e) => setForm((f) => ({ ...f, counterparty: e.target.value }))} className="h-9 text-[13px]" dir="auto" />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-[12.5px]">{t("linkOpportunity")}</Label>
+            <Select value={form.opportunityId || "none"} onValueChange={(v) => setForm((f) => ({ ...f, opportunityId: v === "none" ? "" : v }))}>
+              <SelectTrigger className="h-9 text-[13px]" aria-label={t("linkOpportunity")}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">{t("selectOpportunityNone")}</SelectItem>
+                {opportunities.map((o) => <SelectItem key={o.id} value={o.id}>{o.title}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-[12.5px]">{t("dealValue")}</Label>
-              <Input type="number" min="0" value={form.value} onChange={(e) => setForm((f) => ({ ...f, value: e.target.value }))} className="tnum h-9 text-[13px]" />
+              <Input type="number" min="0" value={form.value} onChange={(e) => setForm((f) => ({ ...f, value: e.target.value }))} className="tnum h-9 text-[13px]" aria-label={t("dealValue")} />
             </div>
             <div className="space-y-1.5">
               <Label className="text-[12.5px]">{t("currency")}</Label>
               <Select value={form.currency} onValueChange={(v) => setForm((f) => ({ ...f, currency: v }))}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
-                <SelectContent>{["SAR", "USD", "EUR", "AED"].map((c) => <SelectItem key={c} value={c}>{currencyLabel(c, lang === "ar" ? "ar" : "en")}</SelectItem>)}</SelectContent>
+                <SelectContent>{currencyOptions.map((c) => <SelectItem key={c} value={c}>{currencyLabel(c, lang === "ar" ? "ar" : "en")}</SelectItem>)}</SelectContent>
               </Select>
             </div>
           </div>

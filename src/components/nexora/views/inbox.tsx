@@ -383,7 +383,16 @@ export function InboxView() {
                         {mention && <span className="text-muted-foreground/60">{" ·\u00A0"}{mention}</span>}
                       </p>
                     </div>
-                    <StatusBadge status={item.status} className="shrink-0" />
+                    <span className="flex shrink-0 flex-col items-end gap-1">
+                      <StatusBadge status={item.status} />
+                      {/* Verified verdict on the extraction — honest state from the evidence row. */}
+                      {item.verified && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                          <ShieldCheck className="size-2.5" aria-hidden />
+                          {t("draftVerified")}
+                        </span>
+                      )}
+                    </span>
                   </button>
                 </StaggerItem>
               );
@@ -439,6 +448,11 @@ export function InboxView() {
                 extracting={extracting}
                 onRerun={() => extract(selected)}
                 onChanged={(e) => setExtracted(e)}
+                onVerified={(verified) => {
+                  // Keep the row's honest verified flag in sync with the evidence verdict.
+                  setItems((prev) => prev?.map((i) => (i.id === selected.id ? { ...i, verified } : i)) ?? null);
+                  setSelected((s) => (s?.id === selected.id ? { ...s, verified } : s));
+                }}
               />
 
               <div className="hairline mt-5" />
@@ -468,12 +482,15 @@ function DraftPanel({
   extracting,
   onRerun,
   onChanged,
+  onVerified,
 }: {
   evidence: EvidenceRow | null;
   lang: Lang;
   extracting: boolean;
   onRerun: () => void;
   onChanged: (e: EvidenceRow | null) => void;
+  /** Reports the human verdict so the row's verified flag stays honest. */
+  onVerified: (verified: boolean) => void;
 }) {
   const t = makeT(lang);
   const { toast } = useToast();
@@ -486,6 +503,7 @@ function DraftPanel({
     try {
       const d = await api<{ evidence: EvidenceRow }>(`/api/evidence/${evidence.id}`, { method: "PATCH", json: { status } });
       onChanged(d.evidence);
+      onVerified(status === "VERIFIED");
       toast({ title: status === "VERIFIED" ? t("verified") : t("disputed") });
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
@@ -505,6 +523,8 @@ function DraftPanel({
       requirements: o.requirements ?? undefined,
       offer: o.offer ?? undefined,
       description: draft.summary ?? undefined,
+      // Carry the extracted person — the form links or hints, never guesses.
+      personName: draft.person?.name ?? undefined,
     });
     toast({ title: t("inboxCreateFromDraft"), description: t("inboxDraftConsumed") });
   };
@@ -546,6 +566,8 @@ function DraftPanel({
         <Sparkles className="h-4 w-4 text-primary" aria-hidden />
         <p className="text-[13px] font-semibold">{t("inboxExtractedDraft")}</p>
         <OriginBadge origin={evidence.origin} label={t("aiExtracted")} />
+        {/* The verification verdict, visible — no silent state changes. */}
+        <StatusBadge status={evidence.status} className="shrink-0" />
         {evidence.confidence != null && (
           <Badge variant="outline" className="tnum ms-auto text-[10.5px]">{t("confidenceShort")} {evidence.confidence}%</Badge>
         )}

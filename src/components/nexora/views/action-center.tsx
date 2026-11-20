@@ -3,17 +3,21 @@
 import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT, localDigits } from "@/lib/i18n";
-import { api, type TaskRow } from "@/lib/api-client";
+import { api, type TaskRow, type Opportunity } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { DURATIONS_S, EASINGS, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
-import { PriorityBadge, LoadingRows, ErrorState, EmptyState, Segmented, ViewHeader, PageContainer, priorityLabels, DueChip, relativeTime } from "../shared";
+import { PriorityBadge, LoadingRows, ErrorState, EmptyState, Segmented, ViewHeader, PageContainer, priorityLabels, DueChip, relativeTime, InlineSpinner } from "../shared";
 import { ProgressRing, CountUp, Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, ListChecks, CircleDashed, CheckCircle2, CheckSquare, Check, Link2, Pencil, Trash2 } from "lucide-react";
 
@@ -33,7 +37,7 @@ const L = {
     ar: "المهام المفتوحة حسب موعد الاستحقاق: متأخرة، تستحق قريبًا، وبلا موعد.",
   },
   editTask: { en: "Edit follow-up", ar: "تعديل المتابعة" },
-  editTaskDesc: { en: "Update the title, due date or priority.", ar: "حدّث العنوان أو تاريخ الاستحقاق أو الأولوية." },
+  editTaskDesc: { en: "Update the title, due date, priority or linked opportunity.", ar: "حدّث العنوان أو تاريخ الاستحقاق أو الأولوية أو الفرصة المرتبطة." },
   saveChanges: { en: "Save changes", ar: "حفظ التغييرات" },
   taskUpdated: { en: "Follow-up updated", ar: "تم تحديث المتابعة" },
   taskDeleted: { en: "Follow-up deleted", ar: "تم حذف المتابعة" },
@@ -112,6 +116,9 @@ export function ActionCenterView() {
   const [title, setTitle] = React.useState("");
   const [dueAt, setDueAt] = React.useState("");
   const [priority, setPriority] = React.useState("MEDIUM");
+  /** Optional entity link — the opportunity selector (Task.relatedType/relatedId). */
+  const [relatedId, setRelatedId] = React.useState("");
+  const [opportunities, setOpportunities] = React.useState<Opportunity[]>([]);
   const [saving, setSaving] = React.useState(false);
 
   const load = React.useCallback(async () => {
@@ -126,6 +133,14 @@ export function ActionCenterView() {
       setLoading(false);
     }
   }, []);
+
+  // The selector lists the user's opportunities every time the form opens —
+  // in an effect because the toolbar button opens the dialog without
+  // routing through Radix's onOpenChange.
+  React.useEffect(() => {
+    if (!dialogOpen) return;
+    api<{ opportunities: Opportunity[] }>("/api/opportunities").then((d) => setOpportunities(d.opportunities)).catch(() => {});
+  }, [dialogOpen]);
 
   React.useEffect(() => {
     load();
@@ -149,12 +164,21 @@ export function ActionCenterView() {
     if (!title.trim()) return;
     setSaving(true);
     try {
-      await api("/api/tasks", { method: "POST", json: { title: title.trim(), dueAt: dueAt || undefined, priority } });
+      await api("/api/tasks", {
+        method: "POST",
+        json: {
+          title: title.trim(),
+          dueAt: dueAt || undefined,
+          priority,
+          ...(relatedId ? { relatedType: "OPPORTUNITY", relatedId } : {}),
+        },
+      });
       toast({ title: t("newTask"), description: title });
       setDialogOpen(false);
       setTitle("");
       setDueAt("");
       setPriority("MEDIUM");
+      setRelatedId("");
       load();
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
@@ -170,6 +194,7 @@ export function ActionCenterView() {
     setTitle(tk.title);
     setPriority(tk.priority);
     setDueAt(tk.dueAt ? tk.dueAt.slice(0, 10) : "");
+    setRelatedId(tk.relatedType === "OPPORTUNITY" ? tk.relatedId ?? "" : "");
     setDialogOpen(true);
   };
 
@@ -179,7 +204,14 @@ export function ActionCenterView() {
     try {
       await api(`/api/tasks/${editing.id}`, {
         method: "PATCH",
-        json: { title: title.trim(), priority, dueAt: dueAt || null },
+        json: {
+          title: title.trim(),
+          priority,
+          dueAt: dueAt || null,
+          // Always send the link so clearing it in the editor persists too.
+          relatedType: relatedId ? "OPPORTUNITY" : null,
+          relatedId: relatedId || null,
+        },
       });
       toast({ title: lt(L.taskUpdated, lang), description: title });
       setDialogOpen(false);
@@ -187,6 +219,7 @@ export function ActionCenterView() {
       setTitle("");
       setDueAt("");
       setPriority("MEDIUM");
+      setRelatedId("");
       load();
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
@@ -363,6 +396,7 @@ export function ActionCenterView() {
           setTitle("");
           setDueAt("");
           setPriority("MEDIUM");
+          setRelatedId("");
         }
       }}>
         <DialogContent className="sm:max-w-md">
@@ -373,17 +407,17 @@ export function ActionCenterView() {
           <div className="space-y-3.5">
             <div className="space-y-1.5">
               <Label className="text-[12.5px]">{t("name")}</Label>
-              <Input value={title} onChange={(e) => setTitle(e.target.value)} className="h-9 text-[13px]" placeholder={t("taskTitlePlaceholder")} />
+              <Input value={title} onChange={(e) => setTitle(e.target.value)} className="h-9 text-[13px]" placeholder={t("taskTitlePlaceholder")} aria-label={t("name")} dir="auto" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-[12.5px]">{t("due")}</Label>
-                <Input type="date" value={dueAt} onChange={(e) => setDueAt(e.target.value)} className="tnum h-9 text-[13px]" />
+                <Input type="date" value={dueAt} onChange={(e) => setDueAt(e.target.value)} className="tnum h-9 text-[13px]" aria-label={t("due")} />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-[12.5px]">{t("priority")}</Label>
                 <Select value={priority} onValueChange={setPriority}>
-                  <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-9 text-[13px]" aria-label={t("priority")}><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {(["LOW", "MEDIUM", "HIGH", "URGENT"] as const).map((p) => (
                       <SelectItem key={p} value={p}>{priorityLabels[p]?.[lang] ?? p}</SelectItem>
@@ -391,6 +425,17 @@ export function ActionCenterView() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+            {/* Optional entity link — one selector, the most valuable entity (opportunity). */}
+            <div className="space-y-1.5">
+              <Label className="text-[12.5px]">{t("relatedOpportunity")}</Label>
+              <Select value={relatedId || "none"} onValueChange={(v) => setRelatedId(v === "none" ? "" : v)}>
+                <SelectTrigger className="h-9 text-[13px]" aria-label={t("relatedOpportunity")}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{t("selectOpportunityNone")}</SelectItem>
+                  {opportunities.map((o) => <SelectItem key={o.id} value={o.id}>{o.title}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="sm" className="press" onClick={() => setDialogOpen(false)}>{t("cancel")}</Button>
@@ -491,9 +536,12 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
                     order (type → priority → due) instead of row-level gaps. */}
                 <span className="flex shrink-0 items-center gap-1.5">
                   {related && (
-                    <span className="hidden shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10.5px] text-muted-foreground sm:inline-flex">
+                    <span
+                      className="hidden max-w-[180px] shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10.5px] text-muted-foreground sm:inline-flex"
+                      title={tk.relatedTitle ?? undefined}
+                    >
                       <Link2 className="h-3 w-3 shrink-0" aria-hidden />
-                      {related}
+                      <span dir="auto" className="truncate">{tk.relatedTitle ?? related}</span>
                     </span>
                   )}
                   {/* Completed rows drop priority/due metadata — history stays quiet. */}
@@ -515,37 +563,54 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
   );
 }
 
-/** Two-click delete: first click arms the destructive intent, second click
- *  confirms. Blur/timeout disarms. Keyboard: Enter behaves like click. */
+/** Visible destructive delete: a trash button opens an explicit confirm
+ *  (AlertDialog) — destructive intent is never a hidden double-click. */
 function DeleteButton({ onDelete, taskTitle, lang }: { onDelete: () => void; taskTitle: string; lang: "en" | "ar" }) {
-  const [armed, setArmed] = React.useState(false);
-  React.useEffect(() => {
-    if (!armed) return;
-    const t = window.setTimeout(() => setArmed(false), 3000);
-    return () => window.clearTimeout(t);
-  }, [armed]);
+  const t = makeT(lang);
+  const [open, setOpen] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+
+  const confirmDelete = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await onDelete();
+      setOpen(false);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
-    <button
-      type="button"
-      onClick={() => {
-        if (armed) {
-          setArmed(false);
-          onDelete();
-        } else {
-          setArmed(true);
-        }
-      }}
-      onBlur={() => setArmed(false)}
-      aria-label={armed ? `${lt(L.confirmDelete, lang)} — ${taskTitle}` : `${lt(L.deleteTask, lang)} — ${taskTitle}`}
-      className={cn(
-        "press grid size-7 place-items-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-        armed
-          ? "bg-destructive/10 text-destructive ring-1 ring-destructive/30"
-          : "text-muted-foreground/70 hover:bg-muted hover:text-foreground"
-      )}
-    >
-      <Trash2 className="h-3.5 w-3.5" aria-hidden />
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`${lt(L.deleteTask, lang)} — ${taskTitle}`}
+        className="press grid size-7 place-items-center rounded-md text-muted-foreground/70 transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        <Trash2 className="h-3.5 w-3.5" aria-hidden />
+      </button>
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-[14.5px] tracking-tight">{lt(L.confirmDelete, lang)}</AlertDialogTitle>
+            <AlertDialogDescription className="text-[12px] leading-relaxed" dir="auto">
+              {taskTitle} — {t("deleteTaskBody")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="press h-8 text-[12px]" disabled={busy}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="press h-8 bg-destructive text-[12px] text-white hover:bg-destructive/90"
+              disabled={busy}
+              onClick={(e) => { e.preventDefault(); void confirmDelete(); }}
+            >
+              {busy ? <InlineSpinner className="h-3.5 w-3.5" /> : null} {lt(L.deleteTask, lang)}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

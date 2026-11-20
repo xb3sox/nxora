@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { useNexora, type OpportunityDraft } from "@/lib/store";
+import { useNexora, type OpportunityDraft, type DealDraft } from "@/lib/store";
 import { makeT, localDigits, type Lang } from "@/lib/i18n";
-import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person } from "@/lib/api-client";
+import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person, type ScopedMatchRow } from "@/lib/api-client";
 import { formatMoney, currencyLabel } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { Reveal, Stagger, StaggerItem, CountUp } from "../motion-primitives";
@@ -21,6 +21,7 @@ import {
   LoadingCards,
   PageContainer,
   FormSection,
+  ScoreRing,
   hueFromString,
   relativeTime,
   statusLabels,
@@ -35,19 +36,27 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
+  ArrowLeftRight,
   ArrowUpRight,
   Banknote,
   CalendarClock,
   Flag,
+  Handshake,
   History,
   MapPin,
   Pencil,
   Plus,
   Search,
   ShieldCheck,
+  Sparkles,
   Target,
+  Trash2,
   User,
   X,
 } from "lucide-react";
@@ -148,7 +157,7 @@ function MoneyHero({
 }
 
 export function OpportunitiesView() {
-  const { lang, user, focus, clearFocus, oppDraft, clearOppDraft } = useNexora();
+  const { lang, user, focus, clearFocus, oppDraft, clearOppDraft, startDealDraft } = useNexora();
   const t = makeT(lang);
   const { toast } = useToast();
   const [opps, setOpps] = React.useState<Opportunity[] | null>(null);
@@ -159,8 +168,10 @@ export function OpportunitiesView() {
   const [catF, setCatF] = React.useState("ALL");
   const [sort, setSort] = React.useState<OppSort>("RECENT");
   const [selected, setSelected] = React.useState<Opportunity | null>(null);
-  const [detail, setDetail] = React.useState<{ evidence: EvidenceRow[]; tasks: TaskRow[] } | null>(null);
+  const [detail, setDetail] = React.useState<{ evidence: EvidenceRow[]; tasks: TaskRow[]; matches: ScopedMatchRow[] } | null>(null);
   const [detailError, setDetailError] = React.useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Opportunity | null>(null);
   const [prefill, setPrefill] = React.useState<OpportunityDraft | null>(null);
@@ -193,9 +204,13 @@ export function OpportunitiesView() {
     setDetail(null);
     setDetailError(null);
     try {
-      const d = await api<{ evidence: EvidenceRow[]; tasks: TaskRow[] }>(`/api/opportunities/${o.id}`);
+      const [d, m] = await Promise.all([
+        api<{ evidence: EvidenceRow[]; tasks: TaskRow[] }>(`/api/opportunities/${o.id}`),
+        // Matches are best-effort — evidence/tasks still render if they fail.
+        api<{ matches: ScopedMatchRow[] }>(`/api/matches?opportunityId=${o.id}`).catch(() => ({ matches: [] as ScopedMatchRow[] })),
+      ]);
       if (detailReq.current !== req) return; // a newer open superseded this fetch
-      setDetail({ evidence: d.evidence, tasks: d.tasks });
+      setDetail({ evidence: d.evidence, tasks: d.tasks, matches: m.matches });
     } catch (e) {
       if (detailReq.current !== req) return;
       setDetailError(e instanceof Error ? e.message : String(e));
@@ -250,6 +265,38 @@ export function OpportunitiesView() {
       setSelected((s) => (s && s.id === o.id ? { ...s, status: prev } : s));
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     }
+  };
+
+  /** Owner-only delete — honest consequences (matches removed, deals keep ledger). */
+  const deleteSelected = async () => {
+    if (!selected) return;
+    setDeleting(true);
+    try {
+      await api(`/api/opportunities/${selected.id}`, { method: "DELETE" });
+      toast({ title: t("opportunityDeleted"), description: selected.title });
+      setDeleteOpen(false);
+      setSelected(null);
+      load();
+    } catch (e) {
+      toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  /** The accepted-match bridge: hand a prefilled deal to the Deal Room.
+   *  Title pairs both sides; value/currency come from THIS opportunity's budget. */
+  const createDealFromMatch = (m: ScopedMatchRow) => {
+    if (!selected) return;
+    const other = m.a.id === selected.id ? m.b : m.a;
+    const draft: DealDraft = {
+      opportunityId: selected.id,
+      title: `${selected.title} × ${other.title}`,
+      counterparty: other.contact?.name ?? other.owner?.name ?? "",
+      value: selected.budgetCents != null ? String(selected.budgetCents / 100) : "",
+      currency: selected.currency || "SAR",
+    };
+    startDealDraft(draft);
   };
 
   const visible = (opps ?? []).filter((o) => {
@@ -556,6 +603,16 @@ export function OpportunitiesView() {
                         <Pencil className="size-3" aria-hidden /> {EDIT[lang]}
                       </Button>
                     )}
+                    {selectedIsOwner && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="press h-8 gap-1.5 border-destructive/25 px-2.5 text-[12px] text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => setDeleteOpen(true)}
+                      >
+                        <Trash2 className="size-3" aria-hidden /> {t("deleteTitle")}
+                      </Button>
+                    )}
                     <span className="text-[11px] text-muted-foreground/70">{t(selected.visibility === "PRIVATE" ? "private" : "shared")}</span>
                   </span>
                 </div>
@@ -689,6 +746,51 @@ export function OpportunitiesView() {
                   </div>
                 </div>
               )}
+
+              {/* Matches — accepted + suggested pairs this opportunity participates in.
+                  The accepted-match dead-end ends here: a deal can be created in one tap. */}
+              {detail && (
+                <div className="mt-5">
+                  <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("matchesSection")}</p>
+                  {detail.matches.length === 0 ? (
+                    <EmptyState compact icon={Sparkles} title={t("matchesEmptySheet")} />
+                  ) : (
+                    <div className="space-y-2">
+                      {detail.matches.map((m) => {
+                        const other = m.a.id === selected.id ? m.b : m.a;
+                        return (
+                          <div key={`${m.a.id}-${m.b.id}`} className="rounded-xl border border-border p-3">
+                            <div className="flex items-center gap-3">
+                              <ScoreRing score={m.score} size={40} />
+                              <div className="min-w-0 flex-1">
+                                <p className="flex items-center gap-1 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                                  <ArrowLeftRight className="size-3 rtl:-scale-x-100" aria-hidden /> {t("matchWithSide")}
+                                </p>
+                                <p dir="auto" className="mt-0.5 truncate text-[13.5px] font-semibold leading-snug">{other.title}</p>
+                                <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+                                  {other.owner && <UserAvatar name={other.owner.name} hue={other.owner.hue} size={16} />}
+                                  <span dir="auto" className="truncate">{other.owner?.name}</span>
+                                  <span aria-hidden className="text-muted-foreground/50">·</span>
+                                  <StatusBadge status={m.status} className="shrink-0" />
+                                </p>
+                              </div>
+                            </div>
+                            {m.status === "ACCEPTED" && (
+                              <Button
+                                size="sm"
+                                className="press mt-2.5 h-8 w-full gap-1.5 text-[12px]"
+                                onClick={() => createDealFromMatch(m)}
+                              >
+                                <Handshake className="h-3.5 w-3.5" aria-hidden /> {t("createDealFromMatch")}
+                              </Button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </SheetContent>
@@ -705,6 +807,26 @@ export function OpportunitiesView() {
           setSelected((s) => (s && s.id === o.id ? { ...s, ...o } : s));
         }}
       />
+
+      {/* Delete confirm — destructive, explicit consequences, server messages surfaced. */}
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-[15px] tracking-tight">{t("deleteOpportunityTitle")}</AlertDialogTitle>
+            <AlertDialogDescription className="text-[12.5px] leading-relaxed">{t("deleteOpportunityBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="press h-8 text-[12.5px]" disabled={deleting}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="press h-8 bg-destructive text-[12.5px] text-white hover:bg-destructive/90"
+              disabled={deleting}
+              onClick={(e) => { e.preventDefault(); void deleteSelected(); }}
+            >
+              {deleting ? <InlineSpinner className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" aria-hidden />} {t("deleteTitle")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PageContainer>
   );
 }
@@ -733,11 +855,16 @@ function OpportunityFormDialog({
   const [titleError, setTitleError] = React.useState(false);
   const [form, setForm] = React.useState(BLANK_FORM);
   const [contacts, setContacts] = React.useState<Person[]>([]);
+  /** Person name extracted from the capture (Inbox draft) — matched to an
+   *  existing contact when possible, otherwise shown as an honest hint chip. */
+  const [personHint, setPersonHint] = React.useState<string | null>(null);
 
   // Every open starts from a known state: edit prefill, draft prefill, or blank.
   React.useEffect(() => {
     if (!open) return;
     setTitleError(false);
+    setPersonHint(null);
+    const extractedName = prefill?.personName?.trim() || "";
     if (editing) {
       setForm({
         title: editing.title,
@@ -769,7 +896,16 @@ function OpportunityFormDialog({
     } else {
       setForm(BLANK_FORM);
     }
-    api<{ contacts: Person[] }>("/api/contacts").then((d) => setContacts(d.contacts)).catch(() => {});
+    api<{ contacts: Person[] }>("/api/contacts").then((d) => {
+      setContacts(d.contacts);
+      // Prefill from the AI draft: an exact (case-insensitive) name match
+      // selects the contact; a miss keeps the field empty + shows the hint.
+      if (!editing && extractedName) {
+        const match = d.contacts.find((c) => c.name.trim().toLowerCase() === extractedName.toLowerCase());
+        if (match) setForm((f) => ({ ...f, contactId: match.id }));
+        else setPersonHint(extractedName);
+      }
+    }).catch(() => {});
   }, [open, editing, prefill]);
 
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -902,13 +1038,25 @@ function OpportunityFormDialog({
           <FormSection eyebrow={FORM_LINKING[lang]}>
             <div className="space-y-1.5">
               <Label className="text-[12px]">{t("relatedPerson")}</Label>
-              <Select value={form.contactId || "none"} onValueChange={(v) => set("contactId")(v === "none" ? "" : v)}>
+              <Select value={form.contactId || "none"} onValueChange={(v) => { set("contactId")(v === "none" ? "" : v); setPersonHint(null); }}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">—</SelectItem>
                   {contacts.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                 </SelectContent>
               </Select>
+              {/* Honest AI-draft hint: the extracted person exists in the capture
+                  but not in People — the user links or adds deliberately. */}
+              {personHint && !form.contactId && (
+                <div className="rounded-lg border border-dashed border-border bg-muted/40 px-3 py-2">
+                  <p className="flex items-center gap-1.5 text-[11.5px]">
+                    <User className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="font-medium text-muted-foreground">{t("draftPersonChip")}:</span>
+                    <span dir="auto" className="min-w-0 flex-1 truncate font-medium">{personHint}</span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{t("draftPersonUnlinked")}</p>
+                </div>
+              )}
             </div>
           </FormSection>
 

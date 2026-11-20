@@ -21,7 +21,18 @@ export async function GET(req: NextRequest) {
     })
     const visible = status && status !== 'ALL' ? rows.filter(r => r.status === status) : rows
     const pending = rows.filter(r => r.status === 'NEW' || r.status === 'PROCESSING').length
-    return NextResponse.json({ items: visible, pending })
+    // Honest verified state: an inbox capture is "verified" when its AI-extracted
+    // evidence has a human VERIFIED verdict. Derived from evidence, never faked.
+    const ids = rows.map(r => r.id)
+    const verifiedEvidence = ids.length
+      ? await db.evidence.findMany({
+          where: { subjectType: 'INBOX', subjectId: { in: ids }, status: 'VERIFIED' },
+          select: { subjectId: true },
+        })
+      : []
+    const verifiedIds = new Set(verifiedEvidence.map(e => e.subjectId))
+    const items = visible.map(r => ({ ...r, verified: verifiedIds.has(r.id) }))
+    return NextResponse.json({ items, pending })
   } catch (e) { return handleError(e) }
 }
 

@@ -144,6 +144,8 @@ export interface InboxRow {
   contact?: { id: string; name: string } | null
   ownerId: string
   receivedAt: string
+  /** True when the capture's AI-extracted evidence carries a human VERIFIED verdict. */
+  verified?: boolean
 }
 
 export interface EvidenceRow {
@@ -173,6 +175,8 @@ export interface TaskRow {
   createdById: string
   relatedType?: string | null
   relatedId?: string | null
+  /** Title of the linked opportunity (resolved server-side for OPPORTUNITY links). */
+  relatedTitle?: string | null
   createdAt: string
   completedAt?: string | null
 }
@@ -197,6 +201,17 @@ export interface MatchRow {
   reasons: MatchCriterion[]
   missing: MatchText[]
   action: MatchText
+}
+
+/** A persisted match row for ONE opportunity (GET /api/matches?opportunityId=) —
+ *  carries the decision status (SUGGESTED | ACCEPTED) unlike the computed queue. */
+export interface ScopedMatchRow {
+  a: Opportunity
+  b: Opportunity
+  score: number
+  status: "SUGGESTED" | "ACCEPTED"
+  reasons: MatchCriterion[]
+  missing: MatchText[]
 }
 
 export interface LedgerRow {

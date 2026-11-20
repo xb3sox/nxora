@@ -40,12 +40,10 @@ Phased delivery with honest statuses, plus ONE prioritized register of everythin
 ### P1 — high value
 | # | Item | Notes |
 |---|---|---|
-| 3 | Row-level delete/archive affordances using existing DELETE endpoints | M3 (audit) — routes exist, UI absent |
 | 4 | Persistent rate limiting (DB/file-backed, survives restarts) + endpoint-wide limiter | Sign-in limiter is in-memory only |
 | 5 | Revocable sessions (invalidate before token expiry) | Currently valid until exp |
 | 6 | WhatsApp Business Cloud API credentials | Human decision (Meta app + phone + verify token) |
 | 7 | Arabic-capable ASR service credentials/confirmation | Human decision; code path verified |
-| 8 | Merge landing Showcase + Integrations sections | Both pitch channels — one section is enough |
 | 9 | Normalize opportunity `timeline` values | Seed mixes "2027"/"Immediate"/"الربع الأول 2027"/"H1 2027"/"Rolling"; needs an enum + migration |
 | 10 | Connector socket.io per-connection ticket auth | QR credential flows over socket; CORS allowlist + fail-closed token shipped; ticket binds room join to an authenticated API call |
 

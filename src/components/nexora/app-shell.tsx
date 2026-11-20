@@ -348,12 +348,12 @@ const isApple =
   /Mac|iPhone|iPad/.test(navigator.userAgent || navigator.platform || "");
 
 function TopBar() {
-  const { user, lang, setLang, setCmdk, setCapture, setSession, setView } = useNexora();
+  const { user, lang, setLang, setCmdk, setCapture, setSession, setView, openRecord } = useNexora();
   const { theme, setTheme } = useTheme();
   const t = makeT(lang);
   const safe = useMotionSafe();
   const [notifOpen, setNotifOpen] = React.useState(false);
-  const [notifications, setNotifications] = React.useState<Array<{ kind: string; label: string; sub?: string }>>([]);
+  const [notifications, setNotifications] = React.useState<Array<{ kind: string; id?: string; label: string; sub?: string }>>([]);
 
   React.useEffect(() => {
     let alive = true;
@@ -364,14 +364,14 @@ function TopBar() {
           api<{ tasks: TaskRow[] }>("/api/tasks"),
         ]);
         if (!alive) return;
-        const items: Array<{ kind: string; label: string; sub?: string }> = [];
+        const items: Array<{ kind: string; id?: string; label: string; sub?: string }> = [];
         for (const c of dash.recentCaptures ?? []) {
-          items.push({ kind: "inbox", label: c.senderName, sub: c.content.slice(0, 70) });
+          items.push({ kind: "inbox", id: c.id, label: c.senderName, sub: c.content.slice(0, 70) });
         }
         const now = Date.now();
         for (const tk of tasks.tasks ?? []) {
           if (tk.status === "OPEN" && tk.dueAt && new Date(tk.dueAt).getTime() < now) {
-            items.push({ kind: "task", label: tk.title, sub: t("overdue") });
+            items.push({ kind: "task", id: tk.id, label: tk.title, sub: t("overdue") });
           }
         }
         setNotifications(items);
@@ -392,6 +392,14 @@ function TopBar() {
     }
     clearSessionToken();
     setSession(null, []);
+    // The roster must survive sign-out: an anonymous GET /api/session still
+    // returns the partner list, so the gate never shows "no partner profiles".
+    try {
+      const d = await api<{ partners: never[] }>("/api/session");
+      setSession(null, d.partners);
+    } catch {
+      /* roster stays empty — the gate also self-heals on mount */
+    }
   };
 
   return (
@@ -452,7 +460,11 @@ function TopBar() {
             <DropdownMenuItem
               key={i}
               className="flex-col items-start gap-0.5 py-2.5"
-              onSelect={() => setView("inbox")}
+              onSelect={() => {
+                // Deep link: a capture notification opens Inbox + that capture's sheet.
+                if (n.kind === "inbox" && n.id) openRecord("inbox", n.id);
+                else setView("actions");
+              }}
             >
               <span className="w-full truncate text-[12.5px] font-medium">{n.label}</span>
               {n.sub && <span className="w-full truncate text-[11.5px] text-muted-foreground">{n.sub}</span>}
@@ -547,6 +559,18 @@ function SignInGate() {
   const [codeError, setCodeError] = React.useState(false);
   const codeRef = React.useRef<HTMLInputElement>(null);
   const ar = lang === "ar";
+
+  // Self-heal: a gate mounted with an empty roster (e.g. a sign-out that raced
+  // its roster refetch) re-fetches GET /api/session — anonymous calls still
+  // return the partner list, so the gate never strands the user.
+  React.useEffect(() => {
+    if (partners.length > 0) return;
+    let alive = true;
+    api<{ partners: never[] }>("/api/session")
+      .then((d) => { if (alive && d.partners.length > 0) setSession(null, d.partners); })
+      .catch(() => { /* roster unavailable — the empty state explains itself */ });
+    return () => { alive = false; };
+  }, [partners.length, setSession]);
 
   const signIn = async (p: { id: string; name: string }) => {
     if (signingIn || succeeded) return;
@@ -885,11 +909,14 @@ function QuickCaptureDialog() {
   const [senderName, setSenderName] = React.useState("");
   const [content, setContent] = React.useState("");
   const [originalRef, setOriginalRef] = React.useState("");
+  const [contentError, setContentError] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
 
   const submit = async () => {
+    // Client-side required validation — the message names the actual problem,
+    // never a generic "Something went wrong".
     if (!content.trim()) {
-      toast({ title: t("errorTitle"), description: t("captureContent"), variant: "destructive" });
+      setContentError(true);
       return;
     }
     setSaving(true);
@@ -909,6 +936,7 @@ function QuickCaptureDialog() {
       setSenderName("");
       setContent("");
       setOriginalRef("");
+      setContentError(false);
       window.dispatchEvent(new Event("nexora:refresh"));
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
@@ -945,8 +973,20 @@ function QuickCaptureDialog() {
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[12px]">{t("captureContent")}</Label>
-            <Textarea value={content} onChange={(e) => setContent(e.target.value)} rows={5} className="text-[13.5px]" />
+            <Label htmlFor="capture-content" className="text-[12px]">{t("captureContent")} *</Label>
+            <Textarea
+              id="capture-content"
+              value={content}
+              onChange={(e) => { setContent(e.target.value); setContentError(false); }}
+              rows={5}
+              className="text-[13.5px]"
+              aria-invalid={contentError || undefined}
+              aria-describedby={contentError ? "capture-content-error" : undefined}
+              placeholder={t("capturePlaceholder")}
+            />
+            {contentError && (
+              <p id="capture-content-error" role="alert" className="text-[11.5px] text-destructive">{t("captureRequired")}</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label className="text-[12px]">{t("referenceOptional")}</Label>

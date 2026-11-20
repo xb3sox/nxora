@@ -14,13 +14,41 @@ import { scoreOpposites, nextAction, type Criterion, type LocalizedKey } from '@
  * persistence + refresh logic in src/lib/match-service.ts.
  */
 
-/** GET /api/matches — compute (and persist) explainable matches across visible OPEN opportunities. */
+/** GET /api/matches — compute (and persist) explainable matches across visible OPEN opportunities.
+ *  `?opportunityId=` scopes the response to that opportunity's PERSISTED
+ *  matches (SUGGESTED + ACCEPTED decisions) — the detail-sheet source of truth. */
 export async function GET(req: NextRequest) {
   try {
     const user = await requireUser(req)
     const partners = await orgPartnerIds()
+    const scopedId = req.nextUrl.searchParams.get('opportunityId')
 
     await recomputeMatches(user.id)
+
+    if (scopedId) {
+      const rows = await db.match.findMany({
+        where: { OR: [{ opportunityAId: scopedId }, { opportunityBId: scopedId }], status: { in: ['SUGGESTED', 'ACCEPTED'] } },
+        orderBy: [{ status: 'asc' }, { score: 'desc' }], // ACCEPTED (A) before SUGGESTED (S), best first
+      })
+      // Hydrate both sides; drop any pair the user cannot see (privacy boundary).
+      const ids = [...new Set(rows.flatMap(r => [r.opportunityAId, r.opportunityBId]))]
+      const opps = (await db.opportunity.findMany({
+        where: { id: { in: ids } },
+        include: { owner: { select: { id: true, name: true, hue: true } }, contact: { select: { id: true, name: true } } },
+      })).filter(o => canSee(o, user.id, partners))
+      const byId = new Map(opps.map(o => [o.id, o]))
+      const matches = rows
+        .filter(r => byId.has(r.opportunityAId) && byId.has(r.opportunityBId))
+        .map(r => ({
+          a: byId.get(r.opportunityAId),
+          b: byId.get(r.opportunityBId),
+          score: r.score,
+          status: r.status,
+          reasons: JSON.parse(r.reasons || '[]'),
+          missing: JSON.parse(r.missing || '[]'),
+        }))
+      return NextResponse.json({ matches })
+    }
 
     const opps = (await db.opportunity.findMany({
       where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },

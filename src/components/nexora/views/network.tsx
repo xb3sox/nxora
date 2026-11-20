@@ -18,6 +18,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowRight,
@@ -27,6 +31,7 @@ import {
   Network as NetworkIcon,
   Plus,
   Search,
+  Trash2,
   UserPlus,
   Users as UsersIcon,
   X,
@@ -147,6 +152,8 @@ export function NetworkView() {
   const [detailLoading, setDetailLoading] = React.useState(false);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [requesting, setRequesting] = React.useState(false);
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -216,6 +223,23 @@ export function NetworkView() {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
       setRequesting(false);
+    }
+  };
+
+  /** Owner-only delete — relationships removed; opportunities/captures keep records. */
+  const deleteSelected = async () => {
+    if (!selected) return;
+    setDeleting(true);
+    try {
+      await api(`/api/contacts/${selected.id}`, { method: "DELETE" });
+      toast({ title: t("contactDeleted"), description: selected.name });
+      setDeleteOpen(false);
+      setSelected(null);
+      load();
+    } catch (e) {
+      toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -448,10 +472,20 @@ export function NetworkView() {
               <SheetHeader className="space-y-3 p-0">
                 <div className="flex items-center gap-3">
                   <UserAvatar name={selected.name} hue={selected.owner?.hue ?? hueFromString(selected.name)} size={42} />
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <SheetTitle dir="auto" className="text-[17px] leading-snug tracking-tight">{selected.name}</SheetTitle>
                     <p className="mt-0.5 text-[12.5px] text-muted-foreground">{selected.title ?? "—"}{selected.company ? ` · ${selected.company.name}` : ""}</p>
                   </div>
+                  {selected.ownerId === user?.id && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="press h-8 shrink-0 gap-1.5 border-destructive/25 px-2.5 text-[12px] text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      onClick={() => setDeleteOpen(true)}
+                    >
+                      <Trash2 className="size-3" aria-hidden /> {t("deleteTitle")}
+                    </Button>
+                  )}
                 </div>
               </SheetHeader>
 
@@ -577,6 +611,26 @@ export function NetworkView() {
       </Sheet>
 
       <NewContactDialog open={dialogOpen} onOpenChange={setDialogOpen} onCreated={load} />
+
+      {/* Delete confirm — destructive, explicit consequences, server messages surfaced. */}
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-[15px] tracking-tight">{t("deleteContactTitle")}</AlertDialogTitle>
+            <AlertDialogDescription className="text-[12.5px] leading-relaxed">{t("deleteContactBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="press h-8 text-[12.5px]" disabled={deleting}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="press h-8 bg-destructive text-[12.5px] text-white hover:bg-destructive/90"
+              disabled={deleting}
+              onClick={(e) => { e.preventDefault(); void deleteSelected(); }}
+            >
+              {deleting ? <InlineSpinner className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" aria-hidden />} {t("deleteTitle")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PageContainer>
   );
 }

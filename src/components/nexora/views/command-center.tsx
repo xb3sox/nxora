@@ -329,7 +329,10 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
       });
       toast({
         title: status === "ACCEPTED" ? t("ccMatchAccepted") : t("ccMatchDismissed"),
-        description: status === "ACCEPTED" ? `${match.a.title} ↔ ${match.b.title}` : undefined,
+        // The accepted match is no longer a dead end — say where the deal is born.
+        description: status === "ACCEPTED"
+          ? `${match.a.title} ↔ ${match.b.title} · ${t("matchAcceptedDealHint")}`
+          : undefined,
       });
       onDecided(); // silent refresh — counts/pipeline may have shifted
     } catch (e) {

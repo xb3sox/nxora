@@ -41,6 +41,17 @@ export interface OpportunityDraft {
   requirements?: string;
   offer?: string;
   description?: string;
+  /** Extracted person name — matched against existing contacts by the form. */
+  personName?: string;
+}
+
+/** Draft payload bridging an accepted match (or any surface) → New deal form. */
+export interface DealDraft {
+  opportunityId?: string;
+  title?: string;
+  counterparty?: string;
+  value?: string;
+  currency?: string;
 }
 
 interface NexoraState {
@@ -56,6 +67,8 @@ interface NexoraState {
   focus: RecordFocus | null;
   /** Prefill for the New opportunity dialog (consumed on read). */
   oppDraft: OpportunityDraft | null;
+  /** Prefill for the New deal dialog (consumed on read). */
+  dealDraft: DealDraft | null;
   setSession: (user: SessionUser | null, partners: SessionUser[]) => void;
   setLang: (lang: Lang) => void;
   setTheme: (theme: "light" | "dark") => void;
@@ -68,6 +81,9 @@ interface NexoraState {
   /** Hand an AI-extracted draft to the Opportunities view. */
   startOpportunityDraft: (draft: OpportunityDraft) => void;
   clearOppDraft: () => void;
+  /** Hand a prefilled deal (e.g. from an accepted match) to the Deal Room. */
+  startDealDraft: (draft: DealDraft) => void;
+  clearDealDraft: () => void;
 }
 
 /** Map a focus kind onto the view that owns it. */
@@ -161,6 +177,7 @@ export const useNexora = create<NexoraState>()(
       captureOpen: false,
       focus: null,
       oppDraft: null,
+      dealDraft: null,
       setSession: (user, partners) => set({ user, partners, sessionLoading: false }),
       setLang: (lang) => set({ lang }),
       setTheme: (theme) => set({ theme }),
@@ -171,6 +188,8 @@ export const useNexora = create<NexoraState>()(
       clearFocus: () => set({ focus: null }),
       startOpportunityDraft: (draft) => set({ view: "opportunities", oppDraft: draft }),
       clearOppDraft: () => set({ oppDraft: null }),
+      startDealDraft: (draft) => set({ view: "deals", dealDraft: draft }),
+      clearDealDraft: () => set({ dealDraft: null }),
     }),
     {
       name: "nexora-prefs",

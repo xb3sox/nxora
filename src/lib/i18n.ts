@@ -437,6 +437,50 @@ const dict = {
     en: "n8n / Make / Zapier: use an HTTP Request node — method POST, the URL above, JSON body { content, channel, senderName, originalRef }. Duplicates are ignored automatically.",
     ar: "n8n / Make / Zapier: استخدم عقدة HTTP Request بالأسلوب POST والرابط أعلاه ومحتوى JSON: { content, channel, senderName, originalRef }. تُتجاهل النسخ المكررة تلقائيًا.",
   },
+
+  // Journey/core-loop remediation (T3-A)
+  matchesSection: { en: "Matches", ar: "المطابقات" },
+  matchesEmptySheet: {
+    en: "No matches for this opportunity yet — the engine pairs complementary opportunities automatically.",
+    ar: "لا مطابقات لهذه الفرصة بعد — يقترن المحرك بين الفرص المتكاملة تلقائيًا.",
+  },
+  matchWithSide: { en: "Matched with", ar: "مطابقة مع" },
+  createDealFromMatch: { en: "Create deal from this match", ar: "إنشاء صفقة من هذه المطابقة" },
+  matchAcceptedDealHint: {
+    en: "Next step: open either opportunity and create the deal from its Matches section.",
+    ar: "الخطوة التالية: افتح إحدى الفرصتين وأنشئ الصفقة من قسم المطابقات فيها.",
+  },
+  sourceOpportunity: { en: "Source opportunity", ar: "الفرصة المصدر" },
+  linkOpportunity: { en: "Source opportunity (optional)", ar: "الفرصة المصدر (اختياري)" },
+  selectOpportunityNone: { en: "No linked opportunity", ar: "بدون فرصة مرتبطة" },
+  dealLinkedToast: { en: "Deal created and linked to the opportunity", ar: "أُنشئت الصفقة ورُبطت بالفرصة" },
+  deleteTitle: { en: "Delete", ar: "حذف" },
+  deleteTaskTitle: { en: "Delete this follow-up?", ar: "حذف هذه المتابعة؟" },
+  deleteTaskBody: { en: "The follow-up is removed permanently. This cannot be undone.", ar: "تُحذف المتابعة نهائيًا. لا يمكن التراجع عن هذا الإجراء." },
+  deleteOpportunityTitle: { en: "Delete this opportunity?", ar: "حذف هذه الفرصة؟" },
+  deleteOpportunityBody: {
+    en: "The opportunity is removed permanently, together with its match suggestions and decisions. Linked deals keep their ledger — only the source link is cleared.",
+    ar: "تُحذف الفرصة نهائيًا مع مقترحات المطابقة وقراراتها المتعلقة بها. تحتفظ الصفقات المرتبطة بسجلها — يُزال ربط الفرصة فقط.",
+  },
+  deleteContactTitle: { en: "Delete this contact?", ar: "حذف جهة الاتصال هذه؟" },
+  deleteContactBody: {
+    en: "The contact and their recorded relationships are removed permanently. Opportunities and captures keep their records — only the link is cleared.",
+    ar: "تُحذف جهة الاتصال وعلاقاتها المسجلة نهائيًا. تحتفظ الفرص والالتقاطات بسجلاتها — يُزال الربط فقط.",
+  },
+  opportunityDeleted: { en: "Opportunity deleted", ar: "تم حذف الفرصة" },
+  contactDeleted: { en: "Contact deleted", ar: "تم حذف جهة الاتصال" },
+  captureRequired: { en: "Add a note first — what did you hear, read or discuss?", ar: "أضف ملاحظة أولًا — ماذا سمعت أو قرأت أو ناقشت؟" },
+  capturePlaceholder: {
+    en: "e.g. Fahad is looking for a logistics partner in Jeddah",
+    ar: "مثال: فهد يبحث عن شريك لوجستي في جدة",
+  },
+  draftPersonChip: { en: "From the capture", ar: "من الالتقاط" },
+  draftPersonUnlinked: {
+    en: "Not in your people yet — add them from People to link this opportunity.",
+    ar: "ليس ضمن أشخاصك بعد — أضفه من قسم الأشخاص لربط هذه الفرصة.",
+  },
+  relatedOpportunity: { en: "Related opportunity (optional)", ar: "فرصة مرتبطة (اختياري)" },
+  draftVerified: { en: "Verified", ar: "موثّقة" },
 } as const;
 
 export type DictKey = keyof typeof dict;
