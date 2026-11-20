@@ -507,6 +507,9 @@ export function ScoreRing({ score, size = 52 }: { score: number; size?: number }
    content inside this so all inner pages share the exact same width,
    gutters and rhythm. Narrow reading columns (chat, forms) constrain
    their INNER content (e.g. max-w-3xl mx-auto), never the page frame.
+   1280px cap (D26): calmer scan lines on large monitors — 1440 stretched
+   rows/cards edge-to-edge; 1280 keeps every existing grid intact
+   (4-tile KPI bands, 3-col sections, 2-col card grids).
    ===================================================================== */
 export function PageContainer({
   children,
@@ -515,7 +518,7 @@ export function PageContainer({
   children: React.ReactNode;
   className?: string;
 }) {
-  return <div className={cn("mx-auto w-full max-w-[1440px] p-4 md:p-6", className)}>{children}</div>;
+  return <div className={cn("mx-auto w-full max-w-[1280px] p-4 md:p-6", className)}>{children}</div>;
 }
 
 /* =====================================================================

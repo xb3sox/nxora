@@ -51,7 +51,7 @@ Supporting: destructive `#D64545`/`#E26363`; amber `#F0A13C` (caution: HIGH, NEG
 Semantic CSS custom properties in `globals.css` for `:root`/`.dark`, wired to Tailwind 4 via `@theme inline` (shadcn `radix-nova` preset, stone oklch base). Base `--radius: 0.625rem`; scale `sm = −4px`, `md = −2px`, `lg = base`, `xl = +4px`. Cards/inputs/buttons `rounded-lg`; pills/avatars `rounded-full`.
 
 ### Width system (single tier)
-`PageContainer` (`shared.tsx`): `mx-auto w-full max-w-[1440px] p-4 md:p-6` — used by **all 9 views** (DOM-measured: 0px variance at 1440, uniform cap at 1920). Documented inner reading columns: Settings body `max-w-3xl`; AI chat column `max-w-3xl`. There is intentionally **no** multi-tier width system.
+`PageContainer` (`shared.tsx`): `mx-auto w-full max-w-[1280px] p-4 md:p-6` — used by **all 9 views** (DOM-measured: uniform cap at 1920; narrowed 1440 → 1280 in D26 — calmer scan lines, every grid recipe intact). Documented inner reading columns: Settings body `max-w-3xl`; AI chat column `max-w-3xl`. There is intentionally **no** multi-tier width system.
 
 **Sanctioned density tiers** (deliberate, not drift): section cards `p-4`; row-tier cards inside dense sections `p-3.5` (command-center rows, inbox rows, network rows, AI sources); sheet bodies `p-5`; Settings integrations grid `gap-3`, channel cards `p-4`. **Side-sheet widths**: the base `ui/sheet.tsx` default is a PLAIN `sm:max-w-sm` so caller-passed `sm:max-w-lg` (standard record sheets) and `sm:max-w-xl` (Deal Room ledger sheet) win via tailwind-merge — never re-qualify the default with `data-[side=*]:` (variant classes would pin every sheet to 384px).
 
