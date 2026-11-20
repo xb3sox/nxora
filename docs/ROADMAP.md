@@ -79,10 +79,10 @@ One prioritized list of everything open; numbering is continuous across tiers.
 |---|---|---|
 | 5 | WhatsApp Business Cloud API credentials | Human decision (Meta app + phone + verify token) |
 | 6 | Arabic-capable ASR service credentials/confirmation | Human decision; code path verified |
-| 7 | Normalize opportunity `timeline` values | Seed mixes "2027"/"Immediate"/"الربع الأول 2027"/"H1 2027"/"Rolling"; needs an enum + migration |
+| 7 | ~~Normalize opportunity `timeline` values~~ | **DONE in D25** — canonical keys + cutover + bilingual render + Select-authored form |
 | 8 | Connector socket.io per-connection ticket auth | QR credential flows over socket; CORS allowlist + fail-closed token shipped; ticket binds room join to an authenticated API call |
 
-> Retired: #3 (persistent + endpoint-wide rate limiting) and #4 (revocable sessions) — DONE in D20, E2E-verified (see §1). Register numbers of remaining items are kept stable.
+> Retired: #3 (persistent + endpoint-wide rate limiting) and #4 (revocable sessions) — DONE in D20, E2E-verified (see §1); #7 (normalize opportunity `timeline` values) — DONE in D25, canonical cutover verified on the live DB. Register numbers of remaining items are kept stable.
 
 ### P2 — polish & hygiene
 | # | Item | Notes |

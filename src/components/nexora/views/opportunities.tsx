@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora, type OpportunityDraft, type DealDraft } from "@/lib/store";
-import { makeT, localDigits, biText, type Lang } from "@/lib/i18n";
+import { makeT, localDigits, biText, timelineLabel, placeListLabel, TIMELINE_OPTIONS, type Lang } from "@/lib/i18n";
 import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person, type ScopedMatchRow } from "@/lib/api-client";
 import { currencyLabel } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -508,7 +508,7 @@ export function OpportunitiesView() {
                       {o.timeline && (
                         <span className="inline-flex min-w-0 items-baseline gap-1 text-[11px] text-muted-foreground">
                           <CalendarClock className="size-3 shrink-0 self-center" aria-hidden />
-                          <span dir="auto" className="tnum truncate">{o.timeline}</span>
+                          <span dir="auto" className="tnum truncate">{timelineLabel(o.timeline, lang)}</span>
                         </span>
                       )}
                     </div>
@@ -516,12 +516,12 @@ export function OpportunitiesView() {
                   <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
                     {o.location && (
                       <span dir="auto" className="inline-flex items-center gap-1">
-                        <MapPin className="size-3 shrink-0" aria-hidden /> {o.location}
+                        <MapPin className="size-3 shrink-0" aria-hidden /> {placeListLabel(o.location, lang)}
                       </span>
                     )}
                     {o.budgetCents == null && o.timeline && (
                       <span dir="auto" className="inline-flex items-center gap-1">
-                        <CalendarClock className="size-3 shrink-0" aria-hidden /> {o.timeline}
+                        <CalendarClock className="size-3 shrink-0" aria-hidden /> {timelineLabel(o.timeline, lang)}
                       </span>
                     )}
                     {o.contact && (
@@ -637,8 +637,8 @@ export function OpportunitiesView() {
               )}
 
               <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
-                <KV label={t("location")}><span dir="auto">{selected.location ?? "—"}</span></KV>
-                <KV label={t("timeline")}><span dir="auto">{selected.timeline ?? "—"}</span></KV>
+                <KV label={t("location")}><span dir="auto">{selected.location ? placeListLabel(selected.location, lang) : "—"}</span></KV>
+                <KV label={t("timeline")}><span dir="auto">{selected.timeline ? timelineLabel(selected.timeline, lang) : "—"}</span></KV>
                 <KV label={t("source")} className="col-span-2"><span dir="auto">{selected.source ?? "—"}</span></KV>
               </div>
 
@@ -1075,7 +1075,21 @@ function OpportunityFormDialog({
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-[12.5px]">{t("timeline")}</Label>
-                <Input value={form.timeline} onChange={(e) => set("timeline")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} placeholder={t("timelinePlaceholder")} />
+                {/* Canonical keys authored here (D25); a stored value outside the
+                    canonical set (AI-extracted free text, legacy spellings) keeps
+                    rendering as an extra item — data is never silently changed. */}
+                <Select value={form.timeline || "none"} onValueChange={(v) => set("timeline")(v === "none" ? "" : v)}>
+                  <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">—</SelectItem>
+                    {TIMELINE_OPTIONS.map((k) => (
+                      <SelectItem key={k} value={k}>{timelineLabel(k, lang)}</SelectItem>
+                    ))}
+                    {form.timeline && !(TIMELINE_OPTIONS as readonly string[]).includes(form.timeline) && (
+                      <SelectItem value={form.timeline}>{timelineLabel(form.timeline, lang)}</SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1.5">
                 <Label className="text-[12.5px]">{t("visibility")}</Label>

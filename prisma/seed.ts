@@ -198,7 +198,7 @@ async function main() {
     budgetCents: 850000000, // SAR 8,500,000
     currency: 'SAR',
     location: 'Riyadh',
-    timeline: 'Q1 2027',
+    timeline: 'Q1_2027',
     status: 'MATCHED', priority: 'HIGH',
     source: 'whatsapp',
     ownerId: ibrahem.id, visibility: 'SHARED', contactId: fahad.id,
@@ -215,7 +215,7 @@ async function main() {
     budgetCents: 600000000, // SAR 6,000,000 expected annual contract value
     currency: 'SAR',
     location: 'Riyadh / Dammam',
-    timeline: 'Q1 2027',
+    timeline: 'Q1_2027',
     status: 'MATCHED', priority: 'HIGH',
     source: 'referral',
     ownerId: basem.id, visibility: 'SHARED', contactId: nasser.id,
@@ -232,7 +232,7 @@ async function main() {
     budgetCents: 600000000, // SAR 6,000,000
     currency: 'SAR',
     location: 'Jeddah / GCC',
-    timeline: 'H1 2027',
+    timeline: 'H1_2027',
     status: 'OPEN', priority: 'HIGH',
     source: 'email',
     ownerId: basem.id, visibility: 'SHARED', contactId: yousef.id,
@@ -249,7 +249,7 @@ async function main() {
     budgetCents: 300000000, // SAR 3,000,000
     currency: 'SAR',
     location: 'GCC',
-    timeline: 'H1 2027',
+    timeline: 'H1_2027',
     status: 'OPEN', priority: 'HIGH',
     source: 'manual',
     ownerId: ibrahem.id, visibility: 'SHARED', contactId: nawaf.id,
@@ -266,7 +266,7 @@ async function main() {
     budgetCents: 400000000, // SAR 4,000,000
     currency: 'SAR',
     location: 'Riyadh',
-    timeline: 'Rolling',
+    timeline: 'ROLLING',
     status: 'OPEN', priority: 'URGENT',
     source: 'manual',
     ownerId: ibrahem.id, visibility: 'PRIVATE', contactId: maha.id,
@@ -283,7 +283,7 @@ async function main() {
     budgetCents: 400000000, // SAR 4,000,000
     currency: 'SAR',
     location: 'Riyadh',
-    timeline: 'Rolling',
+    timeline: 'ROLLING',
     status: 'OPEN', priority: 'HIGH',
     source: 'referral',
     ownerId: basem.id, visibility: 'SHARED', contactId: ziyad.id,
@@ -300,7 +300,7 @@ async function main() {
     budgetCents: 180000000, // SAR 1,800,000
     currency: 'SAR',
     location: 'Dammam',
-    timeline: 'Immediate',
+    timeline: 'IMMEDIATE',
     status: 'OPEN', priority: 'MEDIUM',
     source: 'whatsapp',
     ownerId: basem.id, visibility: 'PRIVATE', contactId: layla.id,
@@ -317,7 +317,7 @@ async function main() {
     budgetCents: 150000000, // SAR 1,500,000
     currency: 'SAR',
     location: 'Dammam / Jubail',
-    timeline: 'Immediate',
+    timeline: 'IMMEDIATE',
     status: 'OPEN', priority: 'MEDIUM',
     source: 'email',
     ownerId: ibrahem.id, visibility: 'SHARED', contactId: mohsen.id,
@@ -334,7 +334,7 @@ async function main() {
     budgetCents: 220000000, // SAR 2,200,000
     currency: 'SAR',
     location: 'جدة',
-    timeline: 'الربع الأول 2027',
+    timeline: 'Q1_2027',
     status: 'OPEN', priority: 'MEDIUM',
     source: 'referral',
     ownerId: ibrahem.id, visibility: 'PRIVATE', contactId: bassem.id,
@@ -351,7 +351,7 @@ async function main() {
     budgetCents: 260000000, // SAR 2,600,000
     currency: 'SAR',
     location: 'جدة / الرياض',
-    timeline: 'الربع الأول 2027',
+    timeline: 'Q1_2027',
     status: 'OPEN', priority: 'MEDIUM',
     source: 'whatsapp',
     ownerId: basem.id, visibility: 'SHARED', contactId: walid.id,
@@ -368,7 +368,7 @@ async function main() {
     budgetCents: null,
     currency: 'SAR',
     location: 'Riyadh / Jeddah',
-    timeline: '2027',
+    timeline: 'FY_2027',
     status: 'NEGOTIATION', priority: 'MEDIUM',
     source: 'manual',
     ownerId: ibrahem.id, visibility: 'SHARED', contactId: tariq.id,
@@ -385,7 +385,7 @@ async function main() {
     budgetCents: 250000000, // SAR 2,500,000
     currency: 'SAR',
     location: 'Riyadh / GCC',
-    timeline: '2027',
+    timeline: 'FY_2027',
     status: 'OPEN', priority: 'LOW',
     source: 'referral',
     ownerId: ibrahem.id, visibility: 'SHARED', contactId: badr.id,
@@ -415,7 +415,7 @@ async function main() {
         criterion('budgetAlign', 15, { key: 'budgetCompatible', params: { a: 8500000, b: 6000000, currency: 'SAR' } }),
         criterion('currency', 10, { key: 'currencyShared', params: { currency: 'SAR' } }),
         criterion('location', 15, { key: 'locationOverlap', params: { a: 'Riyadh' } }),
-        criterion('timeline', 10, { key: 'timelineAlign', params: { a: 'Q1 2027', b: 'Q1 2027' } }),
+        criterion('timeline', 10, { key: 'timelineAlign', params: { a: 'Q1_2027', b: 'Q1_2027' } }),
         criterion('bothActive', 15, { key: 'bothOpen' }),
         criterion('reqOfferFit', 10, { key: 'reqOfferSatisfies' }),
       ]),
@@ -433,7 +433,7 @@ async function main() {
         criterion('budgetAlign', 15, { key: 'budgetCompatible', params: { a: 4000000, b: 4000000, currency: 'SAR' } }),
         criterion('currency', 10, { key: 'currencyShared', params: { currency: 'SAR' } }),
         criterion('location', 15, { key: 'locationOverlap', params: { a: 'Riyadh' } }),
-        criterion('timeline', 10, { key: 'timelineAlign', params: { a: 'Rolling', b: 'Rolling' } }),
+        criterion('timeline', 10, { key: 'timelineAlign', params: { a: 'ROLLING', b: 'ROLLING' } }),
         criterion('bothActive', 15, { key: 'bothOpen' }),
         criterion('reqOfferFit', 10, { key: 'reqOfferSatisfies' }),
       ]),

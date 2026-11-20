@@ -13,10 +13,12 @@
  * - category templates: a/b are category enums (BUYER, INVESTOR, …) → localized names
  * - budget template: a/b are major-unit amounts → grouped digits (Arabic-Indic in AR)
  * - currency params: ISO codes → Arabic-script symbols in AR (SAR → ر.س)
- * - location/timeline: user-entered free text, kept verbatim
+ * - location: user-entered free text, kept verbatim
+ * - timeline params: canonical keys (IMMEDIATE, Q1_2027…) → localized
+ *   labels (D25); free text falls through verbatim
  */
 
-import { makeT, type DictKey, type Lang } from "@/lib/i18n";
+import { makeT, timelineLabel, type DictKey, type Lang } from "@/lib/i18n";
 import { formatMajor } from "@/lib/money";
 import type { LocalizedKey, MatchParams } from "@/lib/matching";
 
@@ -93,6 +95,8 @@ function localizeParams(key: string, params: MatchParams | undefined, lang: Lang
       out[name] = currencyDisplay(String(value), lang);
     } else if (key.startsWith("category") && (name === "a" || name === "b")) {
       out[name] = categoryLabel(String(value), lang);
+    } else if (key.startsWith("timeline") && (name === "a" || name === "b")) {
+      out[name] = timelineLabel(String(value), lang);
     } else {
       out[name] = String(value);
     }

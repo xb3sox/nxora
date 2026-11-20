@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT, localDigits, biText, type Lang } from "@/lib/i18n";
+import { makeT, localDigits, biText, timelineLabel, placeListLabel, type Lang } from "@/lib/i18n";
 import { categoryLabel } from "@/lib/matching-i18n";
 import { api, getSessionToken, type InboxRow, type EvidenceRow } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
@@ -616,8 +616,8 @@ function DraftPanel({
             {o.budget != null && (
               <p className="tnum"><span className="text-muted-foreground">{t("budget")}: </span>{formatMoney(Math.round(o.budget * 100), o.currency ?? "SAR", lang === "ar" ? "ar" : "en")}</p>
             )}
-            {o.location && <p dir="auto"><span className="text-muted-foreground">{t("location")}: </span>{o.location}</p>}
-            {o.timeline && <p dir="auto"><span className="text-muted-foreground">{t("timeline")}: </span>{o.timeline}</p>}
+            {o.location && <p dir="auto"><span className="text-muted-foreground">{t("location")}: </span>{placeListLabel(o.location, lang)}</p>}
+            {o.timeline && <p dir="auto"><span className="text-muted-foreground">{t("timeline")}: </span>{timelineLabel(o.timeline, lang)}</p>}
           </div>
           {o.requirements && <p dir="auto" className="mt-2 text-[12px] leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">{t("requirements")}: </span>{o.requirements}</p>}
           {o.offer && <p dir="auto" className="mt-1 text-[12px] leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">{t("offer")}: </span>{o.offer}</p>}

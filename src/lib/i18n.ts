@@ -404,7 +404,6 @@ const dict = {
   // Task T-i18n additions — Inbox & Opportunities
   originalContentPreserved: { en: "Original content (preserved)", ar: "المحتوى الأصلي (محفوظ)" },
   refShort: { en: "Ref", ar: "مرجع" },
-  timelinePlaceholder: { en: "e.g. Q4", ar: "مثال: الربع الرابع" },
   partnerShort: { en: "partner", ar: "الشريك" },
   fileReadFailed: { en: "Could not read the file", ar: "تعذّر قراءة الملف" },
 
@@ -583,6 +582,154 @@ export function biText(
 ): string | null {
   if (lang === "ar" && ar) return ar;
   return base ?? ar ?? null;
+}
+
+/* ---------------- bilingual vocabularies (seed-authored values) ---------------- */
+
+/**
+ * Curated word-level vocabularies for values the seed authors in a small
+ * closed set (places, tags). Bidirectional: a value stored in either language
+ * resolves to the requested one, so the mixed-language seed (Riyadh / جدة)
+ * renders natively everywhere. Anything outside the map passes through
+ * verbatim — user-entered data is never machine-translated (same contract
+ * as biText). Word-level curation only; sentences are never mapped.
+ */
+const PLACE_VOCAB: { en: string; ar: string }[] = [
+  { en: "Riyadh", ar: "الرياض" },
+  { en: "Jeddah", ar: "جدة" },
+  { en: "Dammam", ar: "الدمام" },
+  { en: "Khobar", ar: "الخبر" },
+  { en: "Jubail", ar: "الجبيل" },
+  { en: "Dubai", ar: "دبي" },
+  { en: "GCC", ar: "الخليج" },
+];
+
+/** Company industries — seed-authored closed set. */
+const INDUSTRY_VOCAB: { en: string; ar: string }[] = [
+  { en: "Business Intermediation", ar: "الوساطة التجارية" },
+  { en: "Cold Chain Logistics", ar: "لوجستيات سلسلة التبريد" },
+  { en: "Construction", ar: "الإنشاءات" },
+  { en: "Financial Technology", ar: "التقنية المالية" },
+  { en: "Food Manufacturing", ar: "الصناعات الغذائية" },
+  { en: "General Trading", ar: "التجارة العامة" },
+  { en: "Healthcare", ar: "الرعاية الصحية" },
+  { en: "IT Services & Consulting", ar: "خدمات واستشارات تقنية المعلومات" },
+  { en: "Legal Services", ar: "الخدمات القانونية" },
+  { en: "Logistics & Supply Chain", ar: "الخدمات اللوجستية وسلسلة الإمداد" },
+  { en: "Metals Trading", ar: "تجارة المعادن" },
+  { en: "Real Estate", ar: "العقارات" },
+  { en: "Retail", ar: "التجزئة" },
+  { en: "Venture Capital", ar: "رأس المال المخاطر" },
+];
+
+const TAG_VOCAB: { en: string; ar: string }[] = [
+  { en: "advisor", ar: "مستشار" },
+  { en: "buyer", ar: "مشترٍ" },
+  { en: "cold-chain", ar: "سلسلة تبريد" },
+  { en: "compliance", ar: "امتثال" },
+  { en: "construction", ar: "إنشاءات" },
+  { en: "customs", ar: "جمارك" },
+  { en: "decision-maker", ar: "صانع قرار" },
+  { en: "distributor", ar: "موزّع" },
+  { en: "fintech", ar: "تقنية مالية" },
+  { en: "fmcg", ar: "سلع استهلاكية" },
+  { en: "food", ar: "أغذية" },
+  { en: "food-export", ar: "تصدير أغذية" },
+  { en: "gcc", ar: "دول الخليج" },
+  { en: "healthcare", ar: "رعاية صحية" },
+  { en: "intermediary", ar: "وسيط" },
+  { en: "investor", ar: "مستثمر" },
+  { en: "itservices", ar: "خدمات تقنية" },
+  { en: "key-account", ar: "حساب رئيسي" },
+  { en: "legal", ar: "شؤون قانونية" },
+  { en: "logistics", ar: "لوجستيات" },
+  { en: "marketing", ar: "تسويق" },
+  { en: "metals", ar: "معادن" },
+  { en: "operations", ar: "عمليات" },
+  { en: "payments", ar: "مدفوعات" },
+  { en: "procurement", ar: "مشتريات" },
+  { en: "realestate", ar: "عقارات" },
+  { en: "recycling", ar: "تدوير" },
+  { en: "retail", ar: "تجزئة" },
+  { en: "saas", ar: "برمجيات كخدمة" },
+  { en: "uae", ar: "الإمارات" },
+  { en: "vc", ar: "رأس مال مخاطر" },
+  { en: "warehouse", ar: "مستودع" },
+  { en: "warehousing", ar: "تخزين" },
+];
+
+function vocabLabel(value: string, lang: Lang, table: { en: string; ar: string }[]): string {
+  const v = value.trim();
+  if (!v) return value;
+  const hit = table.find((e) => e.en.toLowerCase() === v.toLowerCase() || e.ar === v);
+  return hit ? (lang === "ar" ? hit.ar : hit.en) : value;
+}
+
+/** Place names (city fields) — bidirectional, verbatim fallback. */
+export function placeLabel(value: string, lang: Lang): string {
+  return vocabLabel(value, lang, PLACE_VOCAB);
+}
+
+/** Multi-token place strings ("Riyadh / Dammam") — each token maps through
+ *  the place vocabulary independently; unmatched tokens stay verbatim. */
+export function placeListLabel(value: string, lang: Lang): string {
+  return value
+    .split(/\s*\/\s*/)
+    .map((tok) => vocabLabel(tok, lang, PLACE_VOCAB))
+    .join(" / ");
+}
+
+/** Company industries — bidirectional, verbatim fallback. */
+export function industryLabel(value: string, lang: Lang): string {
+  return vocabLabel(value, lang, INDUSTRY_VOCAB);
+}
+
+/** Tag chips (contact tags) — bidirectional, verbatim fallback. */
+export function tagLabel(value: string, lang: Lang): string {
+  return vocabLabel(value, lang, TAG_VOCAB);
+}
+
+/* ---------------- opportunity timeline (canonical keys, D25) ---------------- */
+
+/**
+ * Opportunity timelines use canonical keys (IMMEDIATE, ROLLING, Q1_2027,
+ * H1_2027, FY_2027) authored by the form Select and the seed. This renderer
+ * localizes the canonical set — legacy seed spellings resolve through the
+ * alias table so persisted Match params stay bilingual until the next engine
+ * recompute. Anything outside the map is free text (captured AI extraction or
+ * user input) and passes through verbatim — same contract as biText.
+ */
+const TIMELINE_ALIASES: Record<string, string> = {
+  Immediate: "IMMEDIATE",
+  Rolling: "ROLLING",
+  "Q1 2027": "Q1_2027",
+  "H1 2027": "H1_2027",
+  "2027": "FY_2027",
+  "الربع الأول 2027": "Q1_2027",
+};
+
+/** Canonical timeline keys the form Select authors (order = display order). */
+export const TIMELINE_OPTIONS = ["IMMEDIATE", "ROLLING", "Q1_2027", "H1_2027", "FY_2027"] as const;
+
+const QUARTER_NAMES_AR = ["الأول", "الثاني", "الثالث", "الرابع"];
+
+export function timelineLabel(value: string, lang: Lang): string {
+  const v = value.trim();
+  if (!v) return value;
+  const key = TIMELINE_ALIASES[v] ?? v;
+  if (key === "IMMEDIATE") return lang === "ar" ? "فوري" : "Immediate";
+  if (key === "ROLLING") return lang === "ar" ? "مستمر" : "Rolling";
+  const m = /^(Q[1-4]|H[12]|FY)_(\d{4})$/.exec(key);
+  if (m) {
+    const yr = localDigits(lang, m[2]);
+    if (lang === "ar") {
+      if (m[1].startsWith("Q")) return `الربع ${QUARTER_NAMES_AR[Number(m[1][1]) - 1]} ${yr}`;
+      if (m[1] === "FY") return `عام ${yr}`;
+      return `${m[1] === "H1" ? "النصف الأول" : "النصف الثاني"} ${yr}`;
+    }
+    return m[1] === "FY" ? m[2] : `${m[1]} ${m[2]}`;
+  }
+  return value;
 }
 
 /* ---------------- server error messages (client-side i18n) ---------------- */

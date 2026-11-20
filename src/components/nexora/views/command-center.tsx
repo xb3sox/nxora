@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT, localDigits, biText, type Lang, type DictKey } from "@/lib/i18n";
+import { makeT, localDigits, biText, placeListLabel, type Lang, type DictKey } from "@/lib/i18n";
 import { api, type Opportunity, type TaskRow, type InboxRow, type DealRow, type MatchRow } from "@/lib/api-client";
 import { matchCriterionLabel, matchDetailText, matchActionText } from "@/lib/matching-i18n";
 import { formatMoney } from "@/lib/money";
@@ -664,7 +664,7 @@ function PriorityRow({
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
           <Chip>{t(CATEGORY_I18N[opp.category] ?? "other")}</Chip>
-          {opp.location && <span className="truncate">{opp.location}</span>}
+          {opp.location && <span dir="auto" className="truncate">{placeListLabel(opp.location, lang)}</span>}
           {opp.contact && <span dir="auto" className="truncate">· {biText(lang, opp.contact.name, opp.contact.nameAr) ?? ""}</span>}
           <span className="ms-auto shrink-0 tnum">{relativeTime(opp.updatedAt, lang)}</span>
         </div>

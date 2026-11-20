@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT, localDigits, biText } from "@/lib/i18n";
+import { makeT, localDigits, biText, placeLabel, placeListLabel, tagLabel, industryLabel } from "@/lib/i18n";
 import { api, type Person, type CompanyRow, type IntroRow } from "@/lib/api-client";
 import { Stagger, StaggerItem } from "../motion-primitives";
 import {
@@ -286,7 +286,10 @@ export function NetworkView() {
 
   const visibleContacts = (contacts ?? []).filter((c) => {
     if (!q.trim()) return true;
-    const hay = `${c.name} ${c.title ?? ""} ${c.company?.name ?? ""} ${c.city ?? ""}`.toLowerCase();
+    // City matches in either language (bidirectional vocabulary) — typing
+    // "Riyadh" in AR mode or "الرياض" in EN mode both find the record.
+    const cityAlt = c.city ? placeLabel(c.city, lang === "en" ? "ar" : "en") : "";
+    const hay = `${c.name} ${c.title ?? ""} ${c.company?.name ?? ""} ${c.city ?? ""} ${cityAlt}`.toLowerCase();
     return hay.includes(q.trim().toLowerCase());
   });
 
@@ -397,12 +400,12 @@ export function NetworkView() {
                           )}
                           {c.city && (
                             <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                              <MapPin className="size-2.5" aria-hidden /> {c.city}
+                              <MapPin className="size-2.5" aria-hidden /> {placeLabel(c.city, lang)}
                             </span>
                           )}
                           {tags.slice(0, 2).map((tg) => (
                             <span key={tg} className="rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                              {tg}
+                              {tagLabel(tg, lang)}
                             </span>
                           ))}
                         </div>
@@ -457,7 +460,7 @@ export function NetworkView() {
                   <CompanyMonogram name={biText(lang, co.name, co.nameAr) ?? co.name} />
                   <div className="min-w-0">
                     <p dir="auto" className="truncate text-sm font-semibold tracking-tight">{biText(lang, co.name, co.nameAr) ?? ""}</p>
-                    <p dir="auto" className="truncate text-[12px] text-muted-foreground">{co.industry ?? "—"}{co.location ? ` · ${co.location}` : ""}</p>
+                    <p dir="auto" className="truncate text-[12px] text-muted-foreground">{co.industry ? industryLabel(co.industry, lang) : "—"}{co.location ? ` · ${placeListLabel(co.location, lang)}` : ""}</p>
                   </div>
                 </div>
                 {co.contacts.length > 0 && (
@@ -541,11 +544,11 @@ export function NetworkView() {
               <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
                 <KV label={t("email")}><span className="break-all">{selected.email ?? "—"}</span></KV>
                 <KV label={t("phone")}><span className="tnum">{selected.phone ?? "—"}</span></KV>
-                <KV label={t("city")}>{selected.city ?? "—"}</KV>
+                <KV label={t("city")}>{selected.city ? placeLabel(selected.city, lang) : "—"}</KV>
                 <KV label={t("tags")}>
                   <div className="flex flex-wrap gap-1">
                     {parseTags(selected.tags).map((tg) => (
-                      <Badge key={tg} variant="outline" className="text-[11px]">{tg}</Badge>
+                      <Badge key={tg} variant="outline" className="text-[11px]">{tagLabel(tg, lang)}</Badge>
                     ))}
                     {parseTags(selected.tags).length === 0 && "—"}
                   </div>
