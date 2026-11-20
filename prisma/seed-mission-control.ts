@@ -124,21 +124,21 @@ async function main() {
     name: "Mandate, personas and scope lock",
     objective: "Define the product mandate: AI-powered business network for exactly two trusted partners (Gulf), capture → verify → match → deal → commission lifecycle, EN/AR.",
     criteria: [
-      "Written mandate and PROJECT.md exist and are current",
+      "Written mandate and README product definition exist and are current",
       "Non-goals explicit (external payments out of scope)",
       "Scope decisions recorded as ADRs",
     ],
     status: "COMPLETE_VERIFIED",
     weight: 2,
     ownerType: "HUMAN",
-    ownerName: "Khalid & Sarah (product owners)",
+    ownerName: "Ibrahem Darmosh & Basem Sufan (product owners)",
     tasks: [
       ["Author product mandate & strategy docs", "DONE"],
       ["Record architecture decisions D1–D10", "DONE"],
       ["Confirm two-partner private deployment scope", "DONE"],
     ],
     evidence: [
-      { kind: "DOC", title: "PROJECT.md + mandate", whatWasChecked: "Product mandate, personas, non-goals documented and cross-checked against implementation", result: "PASS", reference: "docs/PROJECT.md", daysBack: 28 },
+      { kind: "DOC", title: "README product definition + mandate", whatWasChecked: "Product mandate, personas, non-goals documented and cross-checked against implementation", result: "PASS", reference: "README.md", daysBack: 28 },
     ],
   });
   await milestone(a1.id, 2, {
@@ -194,7 +194,7 @@ async function main() {
     ],
     evidence: [
       { kind: "CODE_INSPECTION", title: "Schema review", whatWasChecked: "budgetCents/valueCents/amountCents are Int; unique constraints on (dealId,userId), (opportunityAId,opportunityBId); indexes present", result: "PASS", environment: "dev", reference: "prisma/schema.prisma", scopeKeys: ["prisma/schema.prisma"], daysBack: 7 },
-      { kind: "POC_RUN", title: "Commission math exactness (POC #9/#10)", whatWasChecked: "SAR 30,000 collected → 20% = 6,000 and 40% = 12,000 with zero drift; ledger append-only; deal delete blocked (409)", result: "PASS", reference: "tool-results/shot-deal.png", daysBack: 20 },
+      { kind: "POC_RUN", title: "Commission math exactness (POC #9/#10)", whatWasChecked: "SAR 30,000 collected → 20% = 6,000 and 40% = 12,000 with zero drift; ledger append-only; deal delete blocked (409)", result: "PASS", reference: POC_REF, daysBack: 20 },
     ],
   });
   await milestone(a2.id, 3, {
@@ -216,7 +216,7 @@ async function main() {
       ["Verify privacy both directions", "DONE"],
     ],
     evidence: [
-      { kind: "POC_RUN", title: "Privacy boundaries (POC #1)", whatWasChecked: "Khalid's PRIVATE contact invisible to Sarah and vice versa — UI, direct API, search and AI context; private notes masked", result: "PASS", reference: "tool-results/shot-network.png", daysBack: 20 },
+      { kind: "POC_RUN", title: "Privacy boundaries (POC #1)", whatWasChecked: "Ibrahem's PRIVATE contact invisible to Basem and vice versa — UI, direct API, search and AI context; private notes masked", result: "PASS", reference: POC_REF, daysBack: 20 },
       { kind: "CODE_INSPECTION", title: "Authz coverage", whatWasChecked: "canSee imported and enforced in all data routes; session helpers in src/lib/session.ts", result: "PASS", environment: "dev", reference: "src/lib/session.ts", scopeKeys: ["src/lib/session.ts"], daysBack: 7 },
     ],
   });
@@ -231,7 +231,7 @@ async function main() {
     scopeKeys: ["src/lib/i18n.ts"],
     tasks: [["Build EN/AR dictionary + makeT", "DONE"], ["Native RTL + Arabic font", "DONE"]],
     evidence: [
-      { kind: "POC_RUN", title: "RTL validation (POC)", whatWasChecked: "Language switch flips dir=rtl, Arabic font renders, layout mirrors", result: "PASS", reference: "tool-results/shot-rtl.png", daysBack: 20 },
+      { kind: "POC_RUN", title: "RTL validation (POC)", whatWasChecked: "Language switch flips dir=rtl, Arabic font renders, layout mirrors", result: "PASS", reference: POC_REF, daysBack: 20 },
     ],
   });
 
@@ -248,7 +248,7 @@ async function main() {
     scopeKeys: ["src/app/api/session/route.ts"],
     tasks: [["Session cookie + requireUser", "DONE"], ["Partner switch + sign out UI", "DONE"]],
     evidence: [
-      { kind: "POC_RUN", title: "Sign-in/session (POC)", whatWasChecked: "Partner chooser sign-in, cookie persistence, sign out", result: "PASS", reference: "tool-results/shot-signin.png", daysBack: 20 },
+      { kind: "POC_RUN", title: "Sign-in/session (POC)", whatWasChecked: "Partner chooser sign-in, cookie persistence, sign out", result: "PASS", reference: POC_REF, daysBack: 20 },
     ],
   });
   await milestone(a3.id, 2, {
@@ -261,7 +261,7 @@ async function main() {
     ownerName: "build-agent",
     tasks: [["Contacts/companies CRUD", "DONE"], ["Visibility + masking", "DONE"], ["Relationships (kind, strength)", "DONE"]],
     evidence: [
-      { kind: "POC_RUN", title: "Network module POC", whatWasChecked: "Contacts/companies/relationships flows with privacy filtering", result: "PASS", reference: "tool-results/shot-network.png", daysBack: 20 },
+      { kind: "POC_RUN", title: "Network module POC", whatWasChecked: "Contacts/companies/relationships flows with privacy filtering", result: "PASS", reference: POC_REF, daysBack: 20 },
     ],
   });
   await milestone(a3.id, 3, {
@@ -274,7 +274,7 @@ async function main() {
     ownerName: "build-agent",
     tasks: [["Opportunity CRUD + categories", "DONE"], ["Share + collaborators", "DONE"]],
     evidence: [
-      { kind: "POC_RUN", title: "Opportunity sharing (POC #2)", whatWasChecked: "PRIVATE → hidden for other partner; SHARED → visible with owner attribution retained", result: "PASS", reference: "tool-results/shot-command2.png", daysBack: 20 },
+      { kind: "POC_RUN", title: "Opportunity sharing (POC #2)", whatWasChecked: "PRIVATE → hidden for other partner; SHARED → visible with owner attribution retained", result: "PASS", reference: POC_REF, daysBack: 20 },
     ],
   });
   await milestone(a3.id, 4, {
@@ -302,7 +302,7 @@ async function main() {
     scopeKeys: ["src/app/api/inbox/[id]/extract/route.ts"],
     tasks: [["Extraction endpoint (strict JSON)", "DONE"], ["Evidence view + verification workflow", "DONE"]],
     evidence: [
-      { kind: "POC_RUN", title: "AI extraction + evidence (POC #6)", whatWasChecked: "Extraction → UNVERIFIED evidence → human verifies; screenshots captured", result: "PASS", reference: "tool-results/shot-evidence.png", daysBack: 20 },
+      { kind: "POC_RUN", title: "AI extraction + evidence (POC #6)", whatWasChecked: "Extraction → UNVERIFIED evidence → human verifies; screenshots captured", result: "PASS", reference: POC_REF, daysBack: 20 },
     ],
   });
   await milestone(a3.id, 6, {
@@ -316,7 +316,7 @@ async function main() {
     scopeKeys: ["src/app/api/matches/route.ts"],
     tasks: [["Weighted scoring + threshold", "DONE"], ["Accept/dismiss persistence", "DONE"]],
     evidence: [
-      { kind: "POC_RUN", title: "Matching + accept flow (POC #7)", whatWasChecked: "Horizon BUYER ↔ Nova SELLER 65% with per-criterion reasons; accept sets both MATCHED", result: "PASS", reference: "tool-results/shot-connections.png", daysBack: 20 },
+      { kind: "POC_RUN", title: "Matching + accept flow (POC #7)", whatWasChecked: "Horizon BUYER ↔ Nova SELLER 65% with per-criterion reasons; accept sets both MATCHED", result: "PASS", reference: POC_REF, daysBack: 20 },
     ],
   });
   await milestone(a3.id, 7, {
@@ -334,7 +334,7 @@ async function main() {
       ["Commission summary in Command Center", "DONE"],
     ],
     evidence: [
-      { kind: "POC_RUN", title: "Commission math + ledger guards (POC #9/#10)", whatWasChecked: "Integer math exact; append-only enforced; 409 on delete with history", result: "PASS", reference: "tool-results/shot-deal.png", daysBack: 20 },
+      { kind: "POC_RUN", title: "Commission math + ledger guards (POC #9/#10)", whatWasChecked: "Integer math exact; append-only enforced; 409 on delete with history", result: "PASS", reference: POC_REF, daysBack: 20 },
     ],
   });
   await milestone(a3.id, 8, {
@@ -348,7 +348,7 @@ async function main() {
     scopeKeys: ["src/app/api/relationships/paths/route.ts"],
     tasks: [["BFS path finder", "DONE"], ["Introduction flow", "DONE"]],
     evidence: [
-      { kind: "POC_RUN", title: "Connections module POC", whatWasChecked: "Intro paths computed over visible edges; introductions view works", result: "PASS", reference: "tool-results/shot-connections.png", daysBack: 20 },
+      { kind: "POC_RUN", title: "Connections module POC", whatWasChecked: "Intro paths computed over visible edges; introductions view works", result: "PASS", reference: POC_REF, daysBack: 20 },
     ],
   });
   await milestone(a3.id, 9, {
@@ -361,7 +361,7 @@ async function main() {
     ownerName: "build-agent",
     tasks: [["Search route + command palette", "DONE"], ["Permission-aware filtering", "DONE"]],
     evidence: [
-      { kind: "POC_RUN", title: "Search privacy (within POC #1)", whatWasChecked: "Private entities of the other partner absent from search results", result: "PASS", reference: "tool-results/shot-network.png", daysBack: 20 },
+      { kind: "POC_RUN", title: "Search privacy (within POC #1)", whatWasChecked: "Private entities of the other partner absent from search results", result: "PASS", reference: POC_REF, daysBack: 20 },
     ],
   });
   await milestone(a3.id, 10, {
@@ -379,7 +379,7 @@ async function main() {
       ["Per-deal currency in summary", "NOT_STARTED"],
     ],
     evidence: [
-      { kind: "POC_RUN", title: "Command Center POC", whatWasChecked: "Personalized aggregates render for both partners", result: "PASS", reference: "tool-results/shot-command.png", daysBack: 20 },
+      { kind: "POC_RUN", title: "Command Center POC", whatWasChecked: "Personalized aggregates render for both partners", result: "PASS", reference: POC_REF, daysBack: 20 },
       { kind: "CODE_INSPECTION", title: "Currency audit", whatWasChecked: "dashboard/route.ts hardcodes currency: 'SAR' in commission summary", result: "FAIL", environment: "dev", reference: "src/app/api/dashboard/route.ts", daysBack: 7 },
     ],
   });
@@ -399,7 +399,7 @@ async function main() {
       ["Automated boundary re-verification", "NOT_STARTED"],
     ],
     evidence: [
-      { kind: "POC_RUN", title: "AI boundary (POC #8)", whatWasChecked: "AI refuses private-data reveal; answers in Arabic; fact/assumption discipline", result: "PASS", reference: "tool-results/shot-ai.png", daysBack: 20 },
+      { kind: "POC_RUN", title: "AI boundary (POC #8)", whatWasChecked: "AI refuses private-data reveal; answers in Arabic; fact/assumption discipline", result: "PASS", reference: POC_REF, daysBack: 20 },
     ],
   });
   await milestone(a3.id, 12, {
@@ -548,7 +548,7 @@ async function main() {
     status: "IN_PROGRESS",
     weight: 3,
     ownerType: "HUMAN",
-    ownerName: "Khalid & Sarah (product owners)",
+    ownerName: "Ibrahem Darmosh & Basem Sufan (product owners)",
     remainingWork: "Human security sign-off required before any hosted production deployment (D3 accepted passwordless sign-in for POC only).",
     tasks: [
       ["Document D3 accepted risk (POC)", "DONE"],
@@ -719,12 +719,12 @@ async function main() {
   await milestone(a10.id, 1, {
     key: "docs-arch",
     name: "Architecture & API documentation",
-    objective: "11-document knowledge base (PROJECT, ARCHITECTURE, DATABASE_SCHEMA, API, SECURITY, DESIGN, ROADMAP, DECISIONS + root README/AGENTS) kept current with code (R8).",
+    objective: "10-document knowledge base (ARCHITECTURE, DATABASE_SCHEMA, API, SECURITY, DESIGN, ROADMAP, DECISIONS + root README/AGENTS) kept current with code (R8).",
     criteria: ["Docs match implementation", "Every consequential change updates docs"],
     status: "COMPLETE_VERIFIED",
     weight: 2,
     ownerName: "build-agent",
-    tasks: [["Author 11 docs", "DONE"], ["Cross-check claims against code", "DONE"]],
+    tasks: [["Author core docs", "DONE"], ["Cross-check claims against code", "DONE"]],
     evidence: [
       { kind: "DOC", title: "Docs audit", whatWasChecked: "Docs claims cross-checked against code during Stage-1 audit — they hold", result: "PASS", reference: "docs/", daysBack: 7 },
     ],
@@ -752,7 +752,7 @@ async function main() {
     status: "COMPLETE_VERIFIED",
     weight: 1,
     ownerType: "HUMAN",
-    ownerName: "Khalid & Sarah (product owners)",
+    ownerName: "Ibrahem Darmosh & Basem Sufan (product owners)",
     tasks: [["AGENTS.md constitution", "DONE"]],
     evidence: [
       { kind: "DOC", title: "AGENTS.md", whatWasChecked: "Rules R1–R9 and agent lifecycle documented", result: "PASS", reference: "AGENTS.md", daysBack: 28 },
@@ -781,7 +781,7 @@ async function main() {
     status: "NOT_STARTED",
     weight: 1,
     ownerType: "HUMAN",
-    ownerName: "Khalid & Sarah (product owners)",
+    ownerName: "Ibrahem Darmosh & Basem Sufan (product owners)",
     dependencies: ["rel-gates"],
     tasks: [["Release decision review", "NOT_STARTED"]],
   });
@@ -831,7 +831,7 @@ async function main() {
     note: "Probe-verified 2026-11-15: scripts/backup.ts online snapshot + restore drill PASSED (integrity ok, counts match), scheduled daily 03:00 Asia/Riyadh, retention 14. Off-site storage pending.",
   });
   await gate("g-documentation", "Documentation & ownership", "Operational docs current; ownership explicit.", "PASS", 10, {
-    note: "11 docs + ADRs + AGENTS.md constitution verified against code.",
+    note: "10 docs + ADRs + AGENTS.md constitution verified against code.",
   });
   await gate("g-release-approval", "Human release approval", "Product owners explicitly approve the production release decision.", "UNVERIFIED", 11, {
     human: true,
@@ -912,7 +912,7 @@ async function main() {
     criticality: "HIGH",
     impactScore: 75,
     businessImpact: "Unacceptable for any hosted production deployment — business data and commission records are impersonatable; mandatory gate g-security cannot pass.",
-    ownerName: "Khalid & Sarah (product owners)",
+    ownerName: "Ibrahem Darmosh & Basem Sufan (product owners)",
     recommendedResolution: "Human decision: implement password/passkey auth + rate limiting, or record a written risk acceptance explicitly limited to network-isolated private deployment.",
     blocksProduction: true,
     milestoneKey: "sec-auth",
@@ -939,7 +939,7 @@ async function main() {
     criticality: "MEDIUM",
     impactScore: 60,
     businessImpact: "Core channel capture is simulated only; partners must use manual capture until credentials exist. Does not block production of current scope (manual capture supported).",
-    ownerName: "Khalid (Meta business account)",
+    ownerName: "Ibrahem Darmosh & Basem Sufan (human decision — Meta business account)",
     recommendedResolution: "Create Meta app + register phone + verify webhook, then wire live capture end-to-end with idempotency checks.",
     externalDependency: true,
     milestoneKey: "int-whatsapp",

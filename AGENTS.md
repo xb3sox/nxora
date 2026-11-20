@@ -12,7 +12,7 @@ NEXORA is an AI-powered business relationship and opportunity management platfor
 - Brand promise: **Turn relationships into opportunities.**
 - Arabic positioning: **الاتصال الذي يصنع الفرص**
 
-The platform turns relationships, conversations, business information and professional connections into actionable commercial opportunities, with strict per-partner privacy, explainable matching and an immutable financial ledger. Product context: [docs/PROJECT.md](docs/PROJECT.md).
+The platform turns relationships, conversations, business information and professional connections into actionable commercial opportunities, with strict per-partner privacy, explainable matching and an immutable financial ledger. Product context: [README.md](README.md) (users, personas, terminology, modules).
 
 ## 2. Tech Stack — NON-NEGOTIABLE
 
@@ -100,39 +100,27 @@ bun run db:seed        # reset + seed the two-partner demo dataset + Mission Con
 
 Note: `examples/` and `skills/` are scaffold folders; `mini-services/` holds independent projects with their own package.json (the connector service is product infrastructure — see its README) — all are excluded from the root type gate because they self-manage; `bunx tsc --noEmit` is clean repo-wide. Treat any new error as a hard failure.
 
-## 8. Philosophy Traceability Matrix
+## 8. Engineering Philosophies
 
-Eight engineering philosophies consolidated into project-specific rules. Status classes: **Documented** (policy only) / **Configured** (automated control in place) / **Executed** (control ran and results recorded).
-
-| Philosophy | Project principle | Concrete rule | Enforcement | Status | Remaining gaps |
-|---|---|---|---|---|---|
-| Lauren Tan — Deterministic Engineering | Same input, same output; constrain the solution space | R7 deterministic matching; fixed stack (Section 2); single page route (R5) | Code structure; review | Configured; matching executed | No automated unit test suite yet (verification is manual/API-level) |
-| Anthropic — Context Engineering | Relevant, prioritized, refreshed context | docs/ knowledge base (PROJECT/ARCHITECTURE/ROADMAP); AI context built from accessible records only | docs/ structure; `src/app/api/ai/route.ts` | Executed (AI boundary tested) | docs can drift; no freshness check |
-| OpenAI — Agent Workflows | Plan, execute, verify, evaluate, recover | Agent lifecycle (Section 4); human-approval triggers (Section 6) | This file | Documented | Lifecycle adherence is agent-dependent, not tool-enforced |
-| Google — Engineering Discipline | Small changes, standards, ownership, review | R9 preserve user work; independent review for significant changes; owner-only edit rules in product | Review workflow; product permissions | Configured | No formal CODEOWNERS; review is manual |
-| DORA — Systems Thinking | Measure delivery, improve continuously | Track verified outcomes in docs/ROADMAP.md; no fabricated metrics | docs/ROADMAP.md | Documented | No CI pipeline yet; delivery metrics not collected |
-| Kent Beck — TDD | Red → Green → Refactor where appropriate | Write reproducible verification steps before fixing bugs; baseline before/after | Agent lifecycle TEST step | Documented | No test runner configured (no vitest/jest); scenario tests are manual scripts |
-| Martin Fowler — Refactoring | Incremental, behavior-preserving change | R9; lifecycle UNDERSTAND before IMPLEMENT; behavior-preserving diffs | Review checklist | Documented | — |
-| Google SRE — Reliability | Observability, error budgets, incident learning | Audit trail for all consequential actions (`src/lib/audit.ts`); idempotent inbox capture; append-only ledger | Product code | Configured; audit executed | No monitoring/alerting, no SLOs, no uptime checks (Phase 6) |
+Eight engineering philosophies (deterministic engineering, context engineering, agent workflows, engineering discipline, systems thinking, TDD, refactoring, SRE reliability) are deliberately not maintained as a separate framework here — they are embodied in the rules above: R1–R9 (Section 3), the fixed stack (Section 2), the agent lifecycle (Section 4) and the human-approval triggers (Section 6). Honest gaps (no automated test suite, no CI, no monitoring/SLOs yet) are tracked in [docs/ROADMAP.md](docs/ROADMAP.md), not restated here.
 
 Rule: do not grow this matrix into a bureaucratic framework. Consolidate overlapping practices; prefer executable controls over documentation-only policies.
 
 ## 9. Documentation Map
 
-Eleven files, one authority per topic — no append-only session logs (history lives in git):
+Ten files, one authority per topic — no append-only session logs (history lives in git):
 
 | File | Responsibility |
 |---|---|
-| [README.md](README.md) | Project entry: what it is, quick start, sign-in, module map, stack, doc index |
+| [README.md](README.md) | Project entry + product definition: what it is, quick start, sign-in, users/personas, terminology, modules, requirements links, stack, doc index |
 | [AGENTS.md](AGENTS.md) | This constitution — engineering rules and agent protocol |
-| [docs/PROJECT.md](docs/PROJECT.md) | Product: vision, partners/personas, terminology, modules, requirements |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System: topology, auth, permissions, matching, AI, connector, i18n, Mission Control |
 | [docs/API.md](docs/API.md) | Complete endpoint reference |
 | [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | All 28 models + seed data reference |
 | [docs/SECURITY.md](docs/SECURITY.md) | Controls, threats, limitations, PDPL notes |
 | [docs/DESIGN.md](docs/DESIGN.md) | Brand + identity + design system (single design source of truth) |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phases, current verified state, QA verdict, prioritized next-steps register |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (ADR-style, D1–D17) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (ADR-style, D1–D18) |
 | [mini-services/connector-service/README.md](mini-services/connector-service/README.md) | Connector service: topology, internal API, env, honest limitations |
 
 Classify important information as VERIFIED, DOCUMENTED, ASSUMED, CONFLICTING, or UNKNOWN. Never invent missing requirements, metrics, capabilities, approvals, or test results.

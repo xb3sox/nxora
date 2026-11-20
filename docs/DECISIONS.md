@@ -56,8 +56,9 @@ Numbered, ADR-style. Statuses: ACCEPTED (in force), SUPERSEDED (replaced by a la
 
 ## D9 — Consolidate the product record into PROJECT.md
 
-- **Status**: ACCEPTED
-- **Decision**: Product vision, users, terminology map, module list and requirements live in `docs/PROJECT.md` (single product source of truth).
+- **Status**: SUPERSEDED by D18 (product record merged into README.md since 2026-11-20)
+- **Decision was**: Product vision, users, terminology map, module list and requirements live in `docs/PROJECT.md` (single product source of truth).
+- **Why superseded**: ≈1.1 KB of PROJECT.md directly duplicated README content (positioning, taglines, partner roster, module IA, global features) and its requirements summary duplicated SECURITY/ARCHITECTURE rules; in a private two-partner repo the "public entry vs product detail" split no longer justified a separate file (see D18).
 
 ## D10 — Seed-based demo data instead of test fixtures
 
@@ -110,3 +111,10 @@ Numbered, ADR-style. Statuses: ACCEPTED (in force), SUPERSEDED (replaced by a la
 - **Context**: Docs had scattered into 13 files with duplicated status content; docs/PROGRESS.md had accumulated dated session-log narratives (violating AGENTS.md's "no append-only session logs" rule) and docs/MISSION_CONTROL.md carried stale live-state snapshots that the MC panel renders live from the DB.
 - **Decision**: One authority per topic. PROGRESS.md merged into ROADMAP.md (durable verified state + QA verdict + scenario summary + limitations + deferred items; narratives stay in git history). MISSION_CONTROL.md folded into ARCHITECTURE.md §12 as a compact subsystem section. All cross-references updated; both doc maps (README, AGENTS §9) list the connector README.
 - **Consequences**: Status questions start at ROADMAP.md; MC mechanics live in ARCHITECTURE.md §12; live MC numbers come from the MC panel, never a doc snapshot.
+
+## D18 — Documentation consolidation: 11 → 10 files (product record merged into README.md)
+
+- **Status**: ACCEPTED (supersedes D9)
+- **Context**: Owner directive to consolidate to the essential core documents only. ≈1.1 KB of PROJECT.md directly duplicated README content (positioning, taglines, partner roster, module IA, global features) and its requirements summary duplicated SECURITY/ARCHITECTURE rules; a private two-partner repo has no "public visitor vs product detail" audience split to justify two files. Separately: a 14-byte junk placeholder (`.zcode/skills/frontend-design/SKILL.md`, content "404: Not Found") was git-tracked; AGENTS.md §8 carried a 2.6 KB philosophy matrix whose content was fully embodied in R1–R9/§4/§6 and ROADMAP.
+- **Decision**: Merge docs/PROJECT.md into README.md — README becomes entry + product definition (founder facts, JTBD quotes, terminology map and rename notes preserved verbatim; requirements compressed to link-backed bullets). Delete the junk placeholder. Compress AGENTS.md §8 to a short note (anti-bureaucracy rule preserved verbatim). Sync all doc-structure strings (doc maps, file counts, D-references) and fix stale seed strings in prisma/seed-mission-control.ts: 11→10-document knowledge base, PROJECT.md references → README.md, former demo identities ("Khalid & Sarah") → the real principals, dangling `tool-results/*.png` evidence pointers (13 POC evidence rows) → the established `POC_REF` git-history pattern. Conventional community files (LICENSE, CONTRIBUTING, CHANGELOG, CODE_OF_CONDUCT, SUPPORT, .github/) remain intentionally absent — a private two-partner deployment has no external community to serve.
+- **Consequences**: README.md is the product source of truth; product context loads in one read. The MC baseline was re-seeded via `bun prisma/seed-mission-control.ts` (touches only `Mc*` tables; resets MC status history). Validation gates: repo-wide relative-link check, `bun run lint` clean, `bunx tsc --noEmit` 0 errors, both doc maps agree (README table + AGENTS §9 list the same 10 files).

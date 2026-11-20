@@ -1,6 +1,6 @@
 # NEXORA — Architecture
 
-Describes the system **as actually implemented**. Product context: [PROJECT.md](PROJECT.md). Data: [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). Endpoints: [API.md](API.md).
+Describes the system **as actually implemented**. Product context: [README.md](../README.md). Data: [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). Endpoints: [API.md](API.md).
 
 ## 1. Topology
 
