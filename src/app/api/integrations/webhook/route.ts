@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { handleError, HttpError } from '@/lib/session'
+import { handleError, HttpError, clientIp, jsonError } from '@/lib/session'
+import { consumeRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { audit } from '@/lib/audit'
 import { processInBackground } from '@/lib/extract'
 import { queueTriage } from '@/lib/ai/triage'
@@ -47,6 +48,11 @@ async function userFromToken(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    // D20 — bounded per IP before token validation. Automation platforms
+    // (n8n / Make / Zapier) often share egress IPs, so the budget is generous;
+    // it exists to bound abuse, not to throttle legitimate flows.
+    const rl = await consumeRateLimit(`webhook:${clientIp(req)}`, RATE_LIMITS.webhook)
+    if (!rl.ok) return jsonError(429, 'Too many requests — slow down.', rl.retryAfterSec)
     const user = await userFromToken(req)
     const body = await req.json().catch(() => null)
     if (!body?.content?.trim()) throw new HttpError(400, 'content is required')

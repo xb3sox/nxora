@@ -76,6 +76,9 @@ path — so the gateway query param survives and the REST routes stay free.
 - The service signs in to NEXORA via `POST /api/session` (passwordless
   two-partner deployment) to obtain the cookie required by the voice/image
   ingestion routes, using the owner identity returned by the watched endpoint.
+  NEXORA sessions are revocable server-side (D20): if a cached cookie dies
+  (revocation, restart, token cutover), voice/image forwarding re-signs-in
+  once and retries — `originalRef` idempotency upstream makes the retry safe.
 
 ## Honest limitations
 

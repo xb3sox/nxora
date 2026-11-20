@@ -1,6 +1,6 @@
 # NEXORA — Database Schema Reference
 
-Source of truth: `prisma/schema.prisma` (SQLite via Prisma 6). Database file: `db/custom.db`. **29 models**: 17 core product + 2 connector (IntegrationConnection, WatchedSource) + 10 Mission Control (`Mc*` — condensed below).
+Source of truth: `prisma/schema.prisma` (SQLite via Prisma 6). Database file: `db/custom.db`. **31 models**: 17 core product + 2 auth/ops (SessionRecord, RateLimitBucket) + 2 connector (IntegrationConnection, WatchedSource) + 10 Mission Control (`Mc*` — condensed below).
 
 Global conventions:
 
@@ -28,6 +28,10 @@ Match (opportunityAId, opportunityBId unique)
 **User** — `id`, `email` (unique), `name`, `title` (default "Partner"), `hue` (avatar hue), `webhookToken?` (unique — personal ingestion token `nxt_…`, lazily provisioned), timestamps. Relations to all owned entities.
 
 **UserPrefs** (D19) — `userId` (unique), `autoSyncSources` (default true — background source re-discovery on link + stale lists), `defaultWatchMode` (default ALL — applied to newly discovered chats), `autoCreateContacts` (default true — channel senders reconciled into People), `defaultCaptureChannel` (default MANUAL — Quick Capture preselect), `notifyOverdueTasks` / `notifyNewCaptures` (default true — bell-menu notification kinds), timestamps. **Lazy-provisioned on first read with schema defaults** — no setup screens; auto-saved from Settings (optimistic UI, no save button).
+
+**SessionRecord** (D20) — `id` (jti embedded in the v2 session token), `userId`, `createdAt`, `expiresAt`, `revokedAt?`, `lastSeenAt?` (throttled 5-min liveness signal), `ip?`. Index `(userId, expiresAt)`. Makes sessions revocable: verification requires the record to be live, so sign-out / revoke kill a token before its 30-day expiry. GC: probabilistic cleanup of records dead > 7 days on sign-in.
+
+**RateLimitBucket** (D20) — `key` (id — `signin:<ip>` / `api:<userId>` / `webhook:<ip>` / …), `count`, `resetAt`, `updatedAt`. Persistent fixed-window rate-limit counters; consumed by one atomic `INSERT … ON CONFLICT DO UPDATE … RETURNING` upsert (`src/lib/rate-limit.ts`); survives restarts; fails open on DB error; stale buckets (>24 h) swept opportunistically (~1% of calls).
 
 **Company** — `name`, `industry?`, `location?`, `website?`, `ownerId`, `visibility` default SHARED (PRIVATE | SHARED), timestamps.
 

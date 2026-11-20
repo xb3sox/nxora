@@ -228,7 +228,15 @@ export function InboxView() {
         headers: token ? { "x-nexora-session": token } : undefined,
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(d.error || `Request failed (${res.status})`);
+      if (!res.ok) {
+        // Same contract as api(): a 401 means the session died — route back to
+        // the sign-in gate instead of a dead-end toast.
+        if (res.status === 401) {
+          window.dispatchEvent(new CustomEvent("nexora:unauthorized"));
+          throw new Error(d.error || "Authentication required");
+        }
+        throw new Error(d.error || `Request failed (${res.status})`);
+      }
       ingestResponse(d, file.name);
     } catch (e) {
       toast({ title: t("uploadFailed"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });

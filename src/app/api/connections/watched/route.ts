@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { randomBytes } from 'crypto'
 import { db } from '@/lib/db'
-import { handleError } from '@/lib/session'
+import { handleError, clientIp, jsonError } from '@/lib/session'
+import { consumeRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { assertInternalToken } from '@/lib/connector-client'
 
 /**
@@ -18,6 +19,10 @@ import { assertInternalToken } from '@/lib/connector-client'
  */
 export async function GET(req: NextRequest) {
   try {
+    // Internal-token endpoint (D20): per-IP bound, generous for steady-state
+    // polling — same budget family as /api/connections/events.
+    const rl = await consumeRateLimit(`watched:${clientIp(req)}`, RATE_LIMITS.webhook)
+    if (!rl.ok) return jsonError(429, 'Too many requests — slow down.', rl.retryAfterSec)
     assertInternalToken(req)
     const connectionId = req.nextUrl.searchParams.get('connectionId')
     if (!connectionId) return NextResponse.json({ error: 'connectionId required' }, { status: 400 })

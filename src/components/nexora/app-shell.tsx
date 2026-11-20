@@ -110,9 +110,13 @@ export function NexoraApp() {
   }, [user?.id, setPrefs]);
 
   // Any API 401 (expired cookie, signed out in another tab) returns the user to
-  // the sign-in gate instead of a broken authenticated shell.
+  // the sign-in gate instead of a broken authenticated shell. The stored token
+  // is dead by definition — drop it so no request keeps carrying it.
   React.useEffect(() => {
-    const onUnauthorized = () => setSession(null, partners);
+    const onUnauthorized = () => {
+      clearSessionToken();
+      setSession(null, partners);
+    };
     window.addEventListener("nexora:unauthorized", onUnauthorized);
     return () => window.removeEventListener("nexora:unauthorized", onUnauthorized);
   }, [setSession, partners]);

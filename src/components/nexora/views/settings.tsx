@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useTheme } from "next-themes";
 import { useToast } from "@/hooks/use-toast";
-import { Moon, Sun, Monitor, Languages, ScrollText, Database, PenLine, Webhook, Mic, FileText, MessageCircle, Send, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert, Check, ShieldCheck, Lock, Bot, Users, Bell } from "lucide-react";
+import { Moon, Sun, Monitor, Languages, ScrollText, Database, PenLine, Webhook, Mic, FileText, MessageCircle, Send, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert, Check, ShieldCheck, Lock, Bot, Users, Bell, LogOut } from "lucide-react";
 
 interface AuditEntry {
   id: string;
@@ -41,6 +41,27 @@ const L = {
   copyEmail: { en: "Copy email", ar: "نسخ البريد الإلكتروني" },
   copiedCheck: { en: "Copied", ar: "تم النسخ" },
   title: { en: "Title", ar: "المسمى" },
+  /* --- Security / active sessions (D20) --- */
+  securitySub: {
+    en: "Active sign-ins. Revoke anything that isn't you.",
+    ar: "الجلسات النشطة. أنهِ أي جلسة ليست لك.",
+  },
+  thisDevice: { en: "This device", ar: "هذا الجهاز" },
+  localIp: { en: "local", ar: "محلي" },
+  signedInAt: { en: "Signed in", ar: "تسجيل الدخول" },
+  lastActive: { en: "Last active", ar: "النشاط الأخير" },
+  justNow: { en: "just now", ar: "الآن" },
+  revoke: { en: "Revoke", ar: "إنهاء" },
+  revokeAll: { en: "Revoke others", ar: "إنهاء الأخرى" },
+  revokeAllTitle: { en: "Revoke other sessions?", ar: "إنهاء الجلسات الأخرى؟" },
+  revokeAllBody: {
+    en: "Every other signed-in device will need the access code to sign in again.",
+    ar: "سيتعين على كل جهاز آخر إدخال رمز الدخول لتسجيل الدخول مجددًا.",
+  },
+  revokedToast: { en: "Session revoked", ar: "تم إنهاء الجلسة" },
+  revokedCountToast: { en: "Sessions revoked", ar: "تم إنهاء الجلسات" },
+  revokeFailed: { en: "Couldn't revoke the session", ar: "تعذّر إنهاء الجلسة" },
+  sessionsLoadFailed: { en: "Couldn't load sessions", ar: "تعذّر تحميل الجلسات" },
 } as const;
 
 function lt(map: (typeof L)[keyof typeof L], lang: Lang): string {
@@ -83,6 +104,8 @@ const AUDIT_ACTION_LABELS: Record<string, Record<Lang, string>> = {
   "ai.query": { en: "Asked Nexora AI", ar: "سأل المساعد الذكي" },
   "integrations.token.provisioned": { en: "Issued integration token", ar: "أصدر رمز التكامل" },
   "integrations.token.rotated": { en: "Rotated integration token", ar: "جدّد رمز التكامل" },
+  "session.signout": { en: "Signed out", ar: "سجّل الخروج" },
+  "session.revoke": { en: "Revoked session", ar: "أنهى جلسة" },
 };
 
 /* ---------------- copy-to-clipboard with check-icon morph (1.2s revert) ---------------- */
@@ -352,6 +375,169 @@ function PreferencesSection() {
   );
 }
 
+/* ================= Security — active sessions (D20, revocable) ================= */
+
+interface SessionRow {
+  id: string;
+  ip: string | null;
+  createdAt: string;
+  lastSeenAt: string | null;
+  expiresAt: string;
+  current: boolean;
+}
+
+/** Active sign-ins with instant revoke — optimistic removal, rollback +
+ *  destructive toast on failure (same contract as the D19 auto-save rows). */
+function SecuritySection() {
+  const { lang } = useNexora();
+  const t = makeT(lang);
+  const { toast } = useToast();
+  const [sessions, setSessions] = React.useState<SessionRow[] | null>(null);
+  const [error, setError] = React.useState(false);
+  const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [revokingAll, setRevokingAll] = React.useState(false);
+
+  const load = React.useCallback(() => {
+    setError(false);
+    api<{ sessions: SessionRow[] }>("/api/sessions")
+      .then((d) =>
+        setSessions(
+          [...d.sessions].sort((a, b) =>
+            Number(b.current) - Number(a.current) ||
+            new Date(b.lastSeenAt ?? b.createdAt).getTime() - new Date(a.lastSeenAt ?? a.createdAt).getTime()
+          )
+        )
+      )
+      .catch(() => {
+        setSessions([]);
+        setError(true);
+      });
+  }, []);
+
+  React.useEffect(() => {
+    load();
+  }, [load]);
+
+  const fail = () =>
+    toast({ title: t("errorTitle"), description: lt(L.revokeFailed, lang), variant: "destructive" });
+
+  const revoke = async (id: string) => {
+    const prev = sessions ?? [];
+    setSessions(prev.filter((s) => s.id !== id)); // optimistic — row vanishes instantly
+    setBusyId(id);
+    try {
+      await api(`/api/sessions?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      toast({ title: lt(L.revokedToast, lang) });
+    } catch {
+      setSessions(prev); // rollback — never claim a revoke that failed
+      fail();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const revokeOthers = async () => {
+    const prev = sessions ?? [];
+    const keep = prev.filter((s) => s.current);
+    setSessions(keep); // optimistic
+    setRevokingAll(true);
+    try {
+      const d = await api<{ revoked: number }>("/api/sessions?others=true", { method: "DELETE" });
+      toast({ title: lt(L.revokedCountToast, lang), description: String(d.revoked) });
+    } catch {
+      setSessions(prev);
+      fail();
+    } finally {
+      setRevokingAll(false);
+    }
+  };
+
+  const others = (sessions ?? []).filter((s) => !s.current).length;
+  const ipLabel = (ip: string | null) => (!ip || ip === "local" ? lt(L.localIp, lang) : ip);
+
+  return (
+    <section aria-label={t("security")} className="mt-6 border-b border-border pb-6">
+      <SectionTitle
+        title={t("security")}
+        sub={lt(L.securitySub, lang)}
+        action={
+          others > 0 ? (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="sm" className="press h-8 shrink-0 gap-1.5 text-[12px]" disabled={revokingAll}>
+                  {revokingAll ? <InlineSpinner className="h-3.5 w-3.5" /> : <LogOut className="h-3.5 w-3.5" aria-hidden />}
+                  {lt(L.revokeAll, lang)}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle className="tracking-tight text-[15px]">{lt(L.revokeAllTitle, lang)}</AlertDialogTitle>
+                  <AlertDialogDescription className="text-[12.5px]">{lt(L.revokeAllBody, lang)}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel className="text-[12.5px]">{t("cancel")}</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => void revokeOthers()} className="text-[12.5px]">{lt(L.revokeAll, lang)}</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          ) : undefined
+        }
+      />
+      <div className="nexora-scroll mt-4 max-h-64 overflow-y-auto rounded-xl border border-border">
+        {sessions === null && (
+          <div className="p-3"><LoadingRows rows={2} /></div>
+        )}
+        {error && sessions !== null && (
+          <div className="p-3">
+            <ErrorState message={lt(L.sessionsLoadFailed, lang)} onRetry={load} retryLabel={t("retry")} title={t("errorTitle")} />
+          </div>
+        )}
+        {!error && sessions !== null && (
+          <ul className="divide-y divide-border">
+            {sessions.map((s) => (
+              <li key={s.id} className="flex items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-accent/50">
+                <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted" aria-hidden>
+                  <Monitor className="h-3.5 w-3.5 text-muted-foreground" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex min-w-0 items-center gap-2">
+                    <span dir="auto" className="truncate text-[12.5px] font-medium">
+                      {s.current ? lt(L.thisDevice, lang) : ipLabel(s.ip)}
+                    </span>
+                    {s.current && (
+                      <Badge variant="outline" className="shrink-0 gap-1 border-emerald-600/25 bg-emerald-600/10 text-[10.5px] text-emerald-700 dark:text-emerald-400">
+                        <Check className="h-3 w-3" aria-hidden />
+                        {lt(L.thisDevice, lang)}
+                      </Badge>
+                    )}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                    {lt(L.signedInAt, lang)} {relativeTime(s.createdAt, lang)}
+                    <span className="mx-1.5" aria-hidden>·</span>
+                    {lt(L.lastActive, lang)}{" "}
+                    {s.lastSeenAt ? relativeTime(s.lastSeenAt, lang) : lt(L.justNow, lang)}
+                  </p>
+                </div>
+                {!s.current && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="press h-7 shrink-0 px-2.5 text-[11.5px] text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    disabled={busyId === s.id}
+                    onClick={() => void revoke(s.id)}
+                  >
+                    {busyId === s.id ? <InlineSpinner className="h-3.5 w-3.5" /> : lt(L.revoke, lang)}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /* ================= Integrations (zero-manual-work ingestion) ================= */
 
 /** Live channel link state for the honest status grid — CONNECTED/LINKING
@@ -593,6 +779,9 @@ export function SettingsView() {
           </div>
         </div>
       </section>
+
+      {/* Security — active sessions, instant revoke (D20) */}
+      <SecuritySection />
 
       {/* Appearance & language — segmented controls with layoutId pill */}
       <section aria-label={t("appearance")} className="mt-6 border-b border-border pb-6">

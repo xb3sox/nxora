@@ -19,6 +19,7 @@ Phased delivery with honest statuses, the current verified state, and ONE priori
 | Backup / restore | Online `VACUUM INTO` snapshot + integrity drill; scheduled daily 03:00 Asia/Riyadh ([SECURITY.md](SECURITY.md) §10) |
 | Deletion cascades | Contact delete clears introductions; opportunity delete cascades evidence, clears task relations, reverts counterpart MATCHED→OPEN ([API.md](API.md)) |
 | Channel automation (D19) | Prefs lazy-provisioned + auto-saved (server-persisted, verified); auto source-sync on CONNECTED + stale (>10 min) lists with `syncTriggered` re-read; webhook `senderRef` → contact create/dedupe/phone-adoption verified live; setup card + honest tiles + Bearer panel browser-verified EN/AR × light/dark × 390px |
+| Auth hardening (D20) | Persistent rate limiting (SQLite fixed-window, atomic upsert — verified to survive dev-server restart) + endpoint-wide budgets (sign-in 10/5 min/IP with internal-token exemption, 300/60 s/user via `requireUser`, 120/min/IP anonymous, 600/min/IP webhook/service; 429 + `Retry-After` — burst-verified at exactly 10 and 300); revocable sessions (`v2.<userId>.<jti>.<exp>.<sig>` + `SessionRecord`; sign-out/revoke-others kill tokens server-side — revoked-token E2E incl. the GET /api/session email-leak path; v1 cutover one-time re-sign-in) |
 | Mission Control | 14 probes → 12 PASS / 2 FAIL (no test suite, no CI — honest gaps); status honestly **"Not production ready"** |
 
 ## 2. QA verdict & scenario verification
@@ -72,12 +73,12 @@ One prioritized list of everything open; numbering is continuous across tiers.
 ### P1 — high value
 | # | Item | Notes |
 |---|---|---|
-| 3 | Persistent rate limiting (DB/file-backed, survives restarts) + endpoint-wide limiter | Sign-in limiter is in-memory only |
-| 4 | Revocable sessions (invalidate before token expiry) | Currently valid until exp |
 | 5 | WhatsApp Business Cloud API credentials | Human decision (Meta app + phone + verify token) |
 | 6 | Arabic-capable ASR service credentials/confirmation | Human decision; code path verified |
 | 7 | Normalize opportunity `timeline` values | Seed mixes "2027"/"Immediate"/"الربع الأول 2027"/"H1 2027"/"Rolling"; needs an enum + migration |
 | 8 | Connector socket.io per-connection ticket auth | QR credential flows over socket; CORS allowlist + fail-closed token shipped; ticket binds room join to an authenticated API call |
+
+> Retired: #3 (persistent + endpoint-wide rate limiting) and #4 (revocable sessions) — DONE in D20, E2E-verified (see §1). Register numbers of remaining items are kept stable.
 
 ### P2 — polish & hygiene
 | # | Item | Notes |
@@ -104,12 +105,11 @@ One prioritized list of everything open; numbering is continuous across tiers.
 
 1. No automated test suite / CI — largest blocker (impact 95), environment-blocked (register #1).
 2. No production build proof in-sandbox; build chain itself verified by fresh-clone simulation (register #2).
-3. Sign-in rate limiting is per-process in-memory (resets on restart) with no endpoint-wide limiting (register #3); session cookie is `SameSite=None; Partitioned` (sandbox preview requirement) with no CSRF token — Origin-check/CSRF hardening required before multi-user.
-4. No revocable sessions — token valid until expiry (register #4).
-5. Error tracking / uptime monitoring not wired; health endpoint shipped (register #14).
-6. Off-site backup storage not configured — snapshots on the same host (register #17).
-7. External credentials pending human decisions: WhatsApp Cloud API (register #5), Arabic ASR service (register #6).
-8. MC panel is English-only — dev tool, acceptable and documented (register #18).
+3. Session cookie is `SameSite=None; Partitioned` (sandbox preview requirement) with no CSRF token — Origin-check/CSRF hardening required before multi-user. (Rate limiting + revocable sessions are DONE, D20.)
+4. Error tracking / uptime monitoring not wired; health endpoint shipped (register #14).
+5. Off-site backup storage not configured — snapshots on the same host (register #17).
+6. External credentials pending human decisions: WhatsApp Cloud API (register #5), Arabic ASR service (register #6).
+7. MC panel is English-only — dev tool, acceptable and documented (register #18).
 
 ## 6. Deferred by design (not defects)
 

@@ -39,17 +39,18 @@ connector-service (mini-services/connector-service, :3031)   ← reached via ?XT
 | Views (9) | `src/components/nexora/views/*.tsx` | command-center, inbox, opportunities, deal-room, action-center, network, connections, ai, settings — **no evidence.tsx**. Legacy filenames: action-center=Follow-ups, connections=Channels, network=People |
 | Shared UI | `shared.tsx` (ViewHeader, Segmented, StatTile, PageContainer, badges, states), `logo.tsx`, `motion-primitives.tsx`, `src/components/ui/*` (shadcn) | |
 | API routes | `src/app/api/**/route.ts` | all permission checks + validation live here |
-| Lib | `session.ts`, `money.ts`, `i18n.ts` (~340 keys), `store.ts`, `db.ts`, `bootstrap.ts`, `extract.ts`, `audit.ts`, `api-client.ts` (typed fetch layer), `connector-client.ts`, `related.ts` (server-side related-entity visibility), `prefs.ts` (UserPrefs, D19), `contact-sync.ts` (channel→People reconciliation, D19), `matching.ts` + `match-service.ts` + `matching-i18n.ts` (engine, persistence, bilingual render), `mission-control.ts` + `mc-fingerprint.ts`, `motion.ts`, `utils.ts`, `ai/provider.ts` + `ai/triage.ts` | AI SDK bridge (`ai` v7, openai-compatible) over z-ai |
-| Data | `prisma/schema.prisma` (29 models), `seed.ts`, `seed-mission-control.ts`, `provision.ts` | |
+| Lib | `session.ts`, `money.ts`, `i18n.ts` (~340 keys), `store.ts`, `db.ts`, `bootstrap.ts`, `extract.ts`, `audit.ts`, `api-client.ts` (typed fetch layer), `connector-client.ts`, `rate-limit.ts` (persistent fixed-window limiter, D20), `related.ts` (server-side related-entity visibility), `prefs.ts` (UserPrefs, D19), `contact-sync.ts` (channel→People reconciliation, D19), `matching.ts` + `match-service.ts` + `matching-i18n.ts` (engine, persistence, bilingual render), `mission-control.ts` + `mc-fingerprint.ts`, `motion.ts`, `utils.ts`, `ai/provider.ts` + `ai/triage.ts` | AI SDK bridge (`ai` v7, openai-compatible) over z-ai |
+| Data | `prisma/schema.prisma` (31 models), `seed.ts`, `seed-mission-control.ts`, `provision.ts` | |
 | Connector | `mini-services/connector-service/` | independent Bun project (excluded from root tsconfig) |
 
 ## 3. Session & identity
 
 - Sign-in = choose a partner + shared **access code** (`NEXORA_ACCESS_CODE` env; dev default `nexora`, hinted in the UI only when no env code is configured). No passwords by design (trusted two-partner deployment, D12).
-- Session token: `v1.<userId>.<expiresAtMs>.<HMAC-SHA256>` in an httpOnly cookie (SameSite=Lax locally; `None; Secure` + CHIPS `Partitioned` under HTTPS); verified timing-safely on every request. Production refuses to boot on the fallback session secret.
+- Session token: `v2.<userId>.<jti>.<expiresAtMs>.<HMAC-SHA256>` in an httpOnly cookie (SameSite=Lax locally; `None; Secure` + CHIPS `Partitioned` under HTTPS); verified timing-safely on every request. Production refuses to boot on the fallback session secret.
+- **Revocable sessions (D20)**: each token's `jti` has a `SessionRecord` row; verification requires the record to be live (not revoked, not expired), so sign-out (`DELETE /api/session`) and session management (`GET/DELETE /api/sessions` — list own, revoke one, revoke others) kill tokens server-side before the 30-day expiry. `lastSeenAt` updates are throttled (5 min).
 - The same token is returned in the POST body for cookie-blocked contexts → transported via the **`x-nexora-session` header**.
 - `POST /api/session` accepts: access code, **internal service token** (connector service signs in as the connection owner for cookie-authed ingestion routes), or an existing valid session (partner switching).
-- Sign-in rate limit: 10 attempts / 5 min / IP → 429 (in-memory).
+- Rate limiting (D20): persistent fixed-window counters (`RateLimitBucket`, SQLite — survives restarts; `src/lib/rate-limit.ts`, atomic upsert, fail-open on DB error). Sign-in 10/5 min/IP (internal-token path exempt); authenticated API 300/60 s/user via `requireUser`; anonymous roster + health 120/min/IP; webhook + connector service routes 600/min/IP. 429 → `Retry-After`.
 - Anonymous `GET /api/session` returns the partner roster **without emails** (+ `accessCodeConfigured` flag).
 - `requireUser()` resolves the user on every API call; missing/unknown → 401.
 

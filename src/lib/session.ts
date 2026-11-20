@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
-import { createHmac, timingSafeEqual } from 'crypto'
+import { createHmac, randomUUID, timingSafeEqual } from 'crypto'
 import { db } from '@/lib/db'
+import { consumeRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 
 /**
  * NEXORA session model.
@@ -8,6 +9,12 @@ import { db } from '@/lib/db'
  * access code (NEXORA_ACCESS_CODE) and issues an HMAC-signed session cookie
  * (httpOnly). All permission checks are enforced server-side here — never in
  * the UI alone.
+ *
+ * D20 — revocable sessions: the token is `v2.<userId>.<jti>.<expMs>.<sig>`
+ * and every jti has a `SessionRecord` row. Verification checks the record is
+ * live (not revoked, not expired), so sign-out and "revoke other sessions"
+ * invalidate a token BEFORE its 30-day expiry. v1 stateless tokens are no
+ * longer accepted (one-time re-sign-in at deploy).
  */
 
 export const SESSION_COOKIE = 'nexora_uid'
@@ -21,7 +28,7 @@ export const SESSION_COOKIE = 'nexora_uid'
 export const SESSION_HEADER = 'x-nexora-session'
 
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000 // 30 days
-const SESSION_VERSION = 'v1'
+const SESSION_VERSION = 'v2'
 
 function sessionSecret(): string {
   const secret = process.env.NEXORA_SESSION_SECRET
@@ -36,30 +43,97 @@ function sessionSecret(): string {
   return 'nexora-session-fallback-secret'
 }
 
-/** Mint `v1.<userId>.<expiresAtMs>.<sig>` — tamper-proof, self-expiring. */
-export function signSessionCookie(userId: string): string {
-  const exp = Date.now() + SESSION_TTL_MS
-  const sig = createHmac('sha256', sessionSecret())
-    .update(`${SESSION_VERSION}.${userId}.${exp}`)
-    .digest('base64url')
-  return `${SESSION_VERSION}.${userId}.${exp}.${sig}`
+export interface SessionClaims {
+  userId: string
+  /** SessionRecord id — the revocation handle. */
+  jti: string
+  expMs: number
 }
 
-/** Verify signature + expiry; returns the userId or null. */
-export function verifySessionCookie(value: string | undefined): string | null {
+function signPayload(payload: string): string {
+  return createHmac('sha256', sessionSecret()).update(payload).digest('base64url')
+}
+
+/**
+ * Mint `v2.<userId>.<jti>.<expMs>.<sig>` and register the SessionRecord —
+ * async because the record is what makes the session revocable.
+ */
+export async function signSessionCookie(userId: string, ip?: string): Promise<string> {
+  const jti = randomUUID()
+  const exp = Date.now() + SESSION_TTL_MS
+  const token = `v2.${userId}.${jti}.${exp}.${signPayload(`v2.${userId}.${jti}.${exp}`)}`
+  await db.sessionRecord.create({
+    data: { id: jti, userId, expiresAt: new Date(exp), ip: ip ?? null },
+  })
+  return token
+}
+
+/** Verify signature + expiry only (no DB); returns claims or null. */
+export function verifySessionCookie(value: string | undefined): SessionClaims | null {
   if (!value) return null
   const parts = value.split('.')
-  if (parts.length !== 4 || parts[0] !== SESSION_VERSION) return null
-  const [, userId, expStr, sig] = parts
+  if (parts.length !== 5 || parts[0] !== SESSION_VERSION) return null
+  const [, userId, jti, expStr, sig] = parts
+  if (!userId || !jti) return null
   const exp = Number(expStr)
   if (!Number.isFinite(exp) || exp < Date.now()) return null
-  const expected = createHmac('sha256', sessionSecret())
-    .update(`${SESSION_VERSION}.${userId}.${exp}`)
-    .digest('base64url')
+  const expected = signPayload(`v2.${userId}.${jti}.${exp}`)
   const a = Buffer.from(sig)
   const b = Buffer.from(expected)
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null
-  return userId
+  return { userId, jti, expMs: exp }
+}
+
+/** The caller's raw token (cookie first, then embedded-context header). */
+export function sessionTokenFromRequest(req: NextRequest): string | undefined {
+  return req.cookies.get(SESSION_COOKIE)?.value ?? req.headers.get(SESSION_HEADER) ?? undefined
+}
+
+const LAST_SEEN_THROTTLE_MS = 5 * 60 * 1000
+
+/**
+ * Resolve the authenticated user AND enforce the per-user API budget (D20
+ * endpoint-wide rate limiting). A session that was revoked — or whose record
+ * expired — resolves to null even though its signature is still valid.
+ */
+export async function getSessionUser(req: NextRequest) {
+  const claims = verifySessionCookie(sessionTokenFromRequest(req))
+  if (!claims) return null
+  const record = await db.sessionRecord.findUnique({ where: { id: claims.jti } })
+  if (!record || record.revokedAt || record.expiresAt.getTime() <= Date.now()) return null
+  // Throttled liveness signal (never blocks the response).
+  if (!record.lastSeenAt || Date.now() - record.lastSeenAt.getTime() > LAST_SEEN_THROTTLE_MS) {
+    void db.sessionRecord.update({ where: { id: claims.jti }, data: { lastSeenAt: new Date() } }).catch(() => {})
+  }
+  const user = await db.user.findUnique({ where: { id: claims.userId } })
+  if (!user || user.id !== record.userId) return null
+  return user
+}
+
+export async function requireUser(req: NextRequest) {
+  const user = await getSessionUser(req)
+  if (!user) throw new HttpError(401, 'Authentication required')
+  // Endpoint-wide budget: every authenticated route funnels through here.
+  const rl = await consumeRateLimit(`api:${user.id}`, RATE_LIMITS.api)
+  if (!rl.ok) throw new HttpError(429, 'Too many requests — slow down.', rl.retryAfterSec)
+  return user
+}
+
+/** Revoke one session by jti (idempotent). */
+export async function revokeSession(jti: string): Promise<void> {
+  await db.sessionRecord.updateMany({
+    where: { id: jti, revokedAt: null },
+    data: { revokedAt: new Date() },
+  })
+}
+
+/** Probabilistic cleanup of sessions dead for >7 days (called on sign-in). */
+export async function gcSessions(): Promise<void> {
+  if (Math.random() > 0.01) return
+  const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+  await db.sessionRecord.deleteMany({
+    where: { OR: [{ expiresAt: { lt: cutoff } }, { revokedAt: { lt: cutoff } }] },
+  }).catch(() => {})
 }
 
 /** Constant-time access-code check against NEXORA_ACCESS_CODE. */
@@ -112,47 +186,18 @@ export function hasInternalToken(req: NextRequest): boolean {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-/* ---- sign-in rate limiting (per IP, in-memory; resets on restart) ---- */
-const attempts = new Map<string, number[]>()
-const WINDOW_MS = 5 * 60 * 1000
-const MAX_ATTEMPTS = 10
-
-export function rateLimitSignIn(ip: string): boolean {
-  const now = Date.now()
-  const recent = (attempts.get(ip) ?? []).filter(t => now - t < WINDOW_MS)
-  if (recent.length >= MAX_ATTEMPTS) {
-    attempts.set(ip, recent)
-    return false
-  }
-  recent.push(now)
-  attempts.set(ip, recent)
-  return true
-}
-
 export function clientIp(req: NextRequest): string {
   return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local'
 }
 
-export async function getSessionUser(req: NextRequest) {
-  const uid = verifySessionCookie(
-    req.cookies.get(SESSION_COOKIE)?.value ?? req.headers.get(SESSION_HEADER) ?? undefined
-  )
-  if (!uid) return null
-  const user = await db.user.findUnique({ where: { id: uid } })
-  return user
-}
-
-export async function requireUser(req: NextRequest) {
-  const user = await getSessionUser(req)
-  if (!user) throw new HttpError(401, 'Authentication required')
-  return user
-}
-
 export class HttpError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  /** For 429s: seconds the client must wait (emitted as Retry-After). */
+  retryAfterSec?: number
+  constructor(status: number, message: string, retryAfterSec?: number) {
     super(message)
     this.status = status
+    this.retryAfterSec = retryAfterSec
   }
 }
 
@@ -193,12 +238,14 @@ export function maskForViewer<T extends { notes?: string | null; ownerId?: strin
   return record
 }
 
-export function jsonError(status: number, message: string) {
-  return Response.json({ error: message }, { status })
+export function jsonError(status: number, message: string, retryAfterSec?: number) {
+  const headers = new Headers()
+  if (status === 429 && retryAfterSec) headers.set('Retry-After', String(retryAfterSec))
+  return Response.json({ error: message }, { status, headers })
 }
 
 export function handleError(e: unknown) {
-  if (e instanceof HttpError) return jsonError(e.status, e.message)
+  if (e instanceof HttpError) return jsonError(e.status, e.message, e.retryAfterSec)
   console.error('[nexora:api]', e)
   return jsonError(500, 'Internal server error')
 }

@@ -36,6 +36,7 @@ model User {
   auditLogs   AuditLog[] @relation("AuditUser")
   connections IntegrationConnection[] @relation("ConnectionOwner")
   prefs       UserPrefs?       @relation("UserPrefs")
+  sessions    SessionRecord[]
 }
 
 model Company {
@@ -558,4 +559,30 @@ model McActivity {
 
   @@index([productId])
   @@index([createdAt])
+}
+
+// Server-side session registry (D20). The signed cookie carries the jti (id);
+// verification checks the record is live, so a session can be revoked before
+// its 30-day token expiry (sign-out, "revoke other sessions").
+model SessionRecord {
+  id         String    @id // jti embedded in the v2 session token
+  userId     String
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  lastSeenAt DateTime?
+  ip         String?
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+// Persistent fixed-window rate-limit counters (D20). One row per key
+// ("signin:<ip>", "api:<userId>", "webhook:<ip>", ...); survives restarts,
+// replacing the in-memory sign-in-only limiter.
+model RateLimitBucket {
+  key       String   @id
+  count     Int
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
 }

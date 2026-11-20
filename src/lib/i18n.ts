@@ -165,6 +165,7 @@ const dict = {
 
   // Settings
   session: { en: "Session", ar: "الجلسة" },
+  security: { en: "Security", ar: "الأمان" },
   auditTrail: { en: "Audit trail", ar: "سجل التدقيق" },
   appearance: { en: "Appearance", ar: "المظهر" },
   language: { en: "Language", ar: "اللغة" },

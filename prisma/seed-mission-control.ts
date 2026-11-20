@@ -176,7 +176,7 @@ async function main() {
   });
   await milestone(a2.id, 2, {
     key: "sys-data-model",
-    name: "Data model — 17 Prisma models, integer money",
+    name: "Data model — 31 Prisma models, integer money",
     objective: "Single authoritative SQLite schema: users, companies, contacts, relationships, opportunities, inbox, evidence, tasks, matches, deals, agreements, ledger, introductions, audit.",
     criteria: [
       "All money fields are integer minor units",

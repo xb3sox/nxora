@@ -7,10 +7,10 @@ Security posture for a private two-partner deployment, proportionate to deployme
 | Control | Implementation |
 |---|---|
 | Sign-in challenge | Shared **access code** (`NEXORA_ACCESS_CODE` env; dev default `nexora`, hinted in the gate UI only when no env code is configured), constant-time compare (`src/lib/session.ts`) |
-| Session token | Cookie value `v1.<userId>.<expiresAtMs>.<HMAC-SHA256(base64url)>` — signed, self-expiring, verified timing-safely on every request. httpOnly; `SameSite=Lax` locally, `SameSite=None; Secure` + CHIPS `Partitioned` under HTTPS (cookie-blocked preview iframes) |
+| Session token | Cookie value `v2.<userId>.<jti>.<expiresAtMs>.<HMAC-SHA256(base64url)>` — signed, timing-safely verified, **backed by a server-side `SessionRecord`** (D20): verification requires the record to be live, so sign-out and "revoke other sessions" kill a token before its 30-day expiry. httpOnly; `SameSite=Lax` locally, `SameSite=None; Secure` + CHIPS `Partitioned` under HTTPS (cookie-blocked preview iframes). Sessions list + revoke: `GET/DELETE /api/sessions` (own sessions only) |
 | Token transport fallback | The same signed token is returned by `POST /api/session` and accepted via the **`x-nexora-session` header** (embedded/cookie-blocked contexts) |
 | Service authentication | Internal service token (`x-internal-token`, constant-time compare) lets the connector service sign in as the connection owner for ingestion routes |
-| Rate limiting (sign-in) | 10 attempts / 5 min / IP → **429** (in-memory, per-process) |
+| Rate limiting | **Persistent fixed-window counters** in SQLite (`RateLimitBucket`, D20 — survive restarts; fail-open on DB error, the limiter is a protection layer, not the auth boundary). Sign-in: 10 attempts / 5 min / IP → 429 (internal-token path exempt — high-entropy, constant-time). Authenticated API: 300 req / 60 s / user via `requireUser` (~10× polling headroom). Anonymous (roster, health): 120/min/IP. Webhook + connector service routes: 600/min/IP. 429s carry `Retry-After` |
 | Roster privacy | Anonymous `GET /api/session` returns partners **without emails**; emails revealed only to an authenticated session |
 | Production secret discipline | `NODE_ENV=production` without `NEXORA_SESSION_SECRET`, `NEXORA_ACCESS_CODE`, or `NEXT_INTERNAL_SERVICE_TOKEN` → hard error (app fails closed per-request with 500s; connector service refuses to boot at module load; never run on fallback/default credentials) |
 | Server-side resolution | Every API route calls `requireUser()`; the UI alone never grants access. Sign-in audited (`session.signin`) |
@@ -31,7 +31,7 @@ Hand-written typed guards in every route (`HttpError` → JSON via `handleError`
 
 ## 4. Audit logging (implemented)
 
-Append-only `AuditLog` for all consequential actions (signin; contact/company/opportunity/task/deal CRUD; share/unshare; inbox capture/status/delete/extract; match decisions; ledger.append; agreement.set; evidence create/verify/delete; introductions; ai.query; connections link/disconnect; token provision/rotate). `audit()` never breaks the primary operation; **meta is redacted server-side** (private record names/titles never cross the API). Shared trail (last 50) visible to both partners.
+Append-only `AuditLog` for all consequential actions (signin/**signout/session-revoke**; contact/company/opportunity/task/deal CRUD; share/unshare; inbox capture/status/delete/extract; match decisions; ledger.append; agreement.set; evidence create/verify/delete; introductions; ai.query; connections link/disconnect; token provision/rotate). `audit()` never breaks the primary operation; **meta is redacted server-side** (private record names/titles never cross the API). Shared trail (last 50) visible to both partners.
 
 ## 5. Idempotency & financial integrity (implemented)
 
@@ -57,7 +57,8 @@ No secrets in code. `.env` (git-ignored) holds `DATABASE_URL`, `NEXORA_ACCESS_CO
 | Indirect leak via relationships/paths/introductions | Edge filtering + visible-endpoint BFS + visible-contact requirement |
 | Existence disclosure | 404 for invisible records; masked notes |
 | Session forgery / tampering | HMAC-signed self-expiring token, timing-safe verify |
-| **Brute force of the access code** | Rate limited: 10 attempts / 5 min / IP → 429. ⚠️ In-memory only — resets on restart; no endpoint-wide rate limiting yet |
+| **Stale/stolen token after sign-out or revoke** | Closed (D20): token is dead the moment its `SessionRecord` is revoked — sign-out, per-session revoke and "revoke others" all take effect server-side immediately |
+| **Brute force of the access code** | Rate limited: 10 attempts / 5 min / IP → 429 with `Retry-After`; counter is DB-backed and survives restarts (D20) |
 | Credential-free session minting | Closed — POST requires code / service token / existing valid session |
 | Session theft via XSS | httpOnly cookie (JS cannot read); React escapes output |
 | CSRF | No token; SameSite cookies mitigate; advisable before multi-org exposure |
@@ -79,13 +80,13 @@ No secrets in code. `.env` (git-ignored) holds `DATABASE_URL`, `NEXORA_ACCESS_CO
 
 ## 12. Known limitations (honest register)
 
-1. **Endpoint-wide rate limiting absent** — only the sign-in endpoint is limited; the limiter is in-memory (resets on restart, per-process).
-2. **No revocable sessions** — a signed token is valid until expiry; no server-side invalidation list.
-3. **No CSRF token**; SameSite mitigates at current scale.
-4. **No password authentication** — trusted two-partner deployment only.
-5. SQLite file permissions rely on host filesystem; no encryption at rest.
-6. No in-app HTTPS termination (gateway handles it).
-7. No security monitoring/alerting; audit review is manual.
-8. No dependency/vulnerability scanning pipeline.
+1. **Rate limiting is per-deployment, not global** — fixed windows in SQLite are correct for the single-instance two-partner deployment; multi-instance hosting would need a shared store.
+2. **No CSRF token**; SameSite mitigates at current scale.
+3. **No password authentication** — trusted two-partner deployment only.
+4. SQLite file permissions rely on host filesystem; no encryption at rest.
+5. No in-app HTTPS termination (gateway handles it).
+6. No security monitoring/alerting; audit review is manual.
+7. No dependency/vulnerability scanning pipeline.
+8. The v1 → v2 session cutover (D20) invalidated all pre-existing tokens once — every client re-signed-in with the access code; dev `db:push`/DB resets likewise require a fresh sign-in.
 
 Changes touching Sections 1, 2, 5 or 6 require human approval (AGENTS.md Section 6).

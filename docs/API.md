@@ -1,10 +1,11 @@
 # NEXORA — API Reference
 
-REST route handlers under `/api/*` (Next.js App Router). All routes require the signed session cookie `nexora_uid` (or `x-nexora-session` header) unless noted. Errors are JSON `{ "error": string }`: 400 validation, 401 unauthenticated, 403 forbidden, 404 not found (also used for invisible records — no existence disclosure), 409 conflict, 410 gone, 413 payload too large, 422 semantic violation, 429 rate limited, 500 internal.
+REST route handlers under `/api/*` (Next.js App Router). All routes require the signed session cookie `nexora_uid` (or `x-nexora-session` header) unless noted. Errors are JSON `{ "error": string }`: 400 validation, 401 unauthenticated, 403 forbidden, 404 not found (also used for invisible records — no existence disclosure), 409 conflict, 410 gone, 413 payload too large, 422 semantic violation, 429 rate limited (carries a `Retry-After` header, D20), 500 internal.
 
 Conventions:
 
-- **Auth**: `requireUser()` resolves the partner; every route enforces permissions server-side (`canSee`: PRIVATE = owner only, SHARED = both partners). Service routes use the internal token (`x-internal-token`); the webhook uses the per-partner `nxt_…` token.
+- **Auth**: `requireUser()` resolves the partner; every route enforces permissions server-side (`canSee`: PRIVATE = owner only, SHARED = both partners). Service routes use the internal token (`x-internal-token`); the webhook uses the per-partner `nxt_…` token. Sessions are **revocable** (D20): the token's `jti` maps to a server-side `SessionRecord`; a revoked/expired record → 401 even with a valid signature.
+- **Rate limits (D20)**: persistent fixed-window counters (SQLite, survive restarts). Sign-in 10/5 min/IP (internal-token path exempt); authenticated routes 300 req/60 s/user via `requireUser`; anonymous roster + health 120/min/IP; webhook + connector service routes 600/min/IP. Limiter fails open on DB error (protection layer, not the auth boundary).
 - **Money**: request bodies take major-unit decimals; the API converts with `Math.round(v × 100)` and stores integer minor units (`*Cents`). Responses return `*Cents`.
 - **Audit**: every mutating route writes an append-only `AuditLog` entry (meta redacted server-side).
 
@@ -12,9 +13,12 @@ Conventions:
 
 | Method & Path | Auth | Behavior |
 |---|---|---|
-| GET `/api/session` | none | Anonymous roster **without emails** + `accessCodeConfigured`; authenticated → full roster + `user`. Triggers dev self-heal (`ensureSeeded`) |
-| POST `/api/session` | access code \| internal token \| existing session | Body `{ userId, code }`. Rate limit 10 attempts / 5 min / IP → **429**. Wrong code → 401; unknown user → 404. Sets httpOnly HMAC-signed cookie `v1.<id>.<exp>.<sig>` and returns `{ user, token }` (token reusable via header). Audits `session.signin` |
-| DELETE `/api/session` | none | `{ ok: true }`; clears the cookie |
+| GET `/api/session` | none | Anonymous roster **without emails** + `accessCodeConfigured`; authenticated → full roster + `user`. Revoked sessions get the anonymous roster (D20 — resolution is revocation-aware). Triggers dev self-heal (`ensureSeeded`) |
+| POST `/api/session` | access code \| internal token \| existing session | Body `{ userId, code }`. Rate limit 10 attempts / 5 min / IP → **429 + Retry-After** (internal-token sign-ins are exempt). Wrong code → 401; unknown user → 404. Sets httpOnly HMAC-signed cookie `v2.<id>.<jti>.<exp>.<sig>` **backed by a `SessionRecord`** and returns `{ user, token }` (token reusable via header). Audits `session.signin` |
+| DELETE `/api/session` | none | `{ ok: true }`; **revokes the session record** (D20 — the token is dead server-side immediately) + clears the cookie. Audits `session.signout` |
+| GET `/api/sessions` | session | Own active sessions (current flagged): `{ sessions: [{ id, ip, createdAt, lastSeenAt, expiresAt, current }] }` |
+| DELETE `/api/sessions?id=<jti>` | session | Revoke one of my other sessions (current → 400, use sign-out). Audits `session.revoke` |
+| DELETE `/api/sessions?others=true` | session | Revoke all my sessions except the current one → `{ revoked: n }`. Audits `session.revoke` |
 
 ## Health
 

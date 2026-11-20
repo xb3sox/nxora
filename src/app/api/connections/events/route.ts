@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { handleError } from '@/lib/session'
+import { handleError, clientIp, jsonError } from '@/lib/session'
+import { consumeRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { assertInternalToken, connectorNotify } from '@/lib/connector-client'
 import { getOrCreatePrefs, safeWatchMode } from '@/lib/prefs'
 
@@ -23,6 +24,11 @@ type SourcePayload = { externalId?: string; name?: string; type?: string; lastMe
 
 export async function POST(req: NextRequest) {
   try {
+    // Internal-token endpoint (D20): per-IP bound so the token cannot be
+    // hammered unauthenticated, generous because the connector polls in
+    // steady state and shares an egress IP with voice/image ingestion.
+    const rl = await consumeRateLimit(`events:${clientIp(req)}`, RATE_LIMITS.webhook)
+    if (!rl.ok) return jsonError(429, 'Too many requests — slow down.', rl.retryAfterSec)
     assertInternalToken(req)
     const body = await req.json().catch(() => null)
     const connectionId: string | undefined = body?.connectionId

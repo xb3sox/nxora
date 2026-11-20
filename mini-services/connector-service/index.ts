@@ -380,6 +380,38 @@ async function forwardText(
   }
 }
 
+/**
+ * POST to a session-authed NEXORA route with one 401 retry: D20 sessions are
+ * revocable server-side, so a cached cookie can die (revocation, restart,
+ * token cutover). On 401 we re-sign-in once and retry — originalRef
+ * idempotency upstream makes the retry safe even if the first landed.
+ */
+async function postWithSession(
+  rt: Runtime,
+  path: string,
+  body: Record<string, unknown>
+): Promise<Response | null> {
+  let cookie = await ensureSessionCookie(rt)
+  if (!cookie) return null
+  let res = await fetch(`${NEXORA_URL}${path}`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+  })
+  if (res.status === 401) {
+    log(rt.connectionId, `session rejected on ${path} — re-signing in once`)
+    rt.sessionCookie = null
+    cookie = await ensureSessionCookie(rt)
+    if (!cookie) return null
+    res = await fetch(`${NEXORA_URL}${path}`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    })
+  }
+  return res
+}
+
 /** Voice-note bridge into the existing ASR pipeline. */
 async function forwardVoice(
   rt: Runtime,
@@ -388,17 +420,12 @@ async function forwardVoice(
   originalRef: string,
   senderName: string
 ): Promise<void> {
-  const cookie = await ensureSessionCookie(rt)
-  if (!cookie) {
+  const res = await postWithSession(rt, '/api/inbox/voice', { audioBase64, senderName, originalRef })
+  if (!res) {
     log(rt.connectionId, 'voice forward skipped: no session cookie')
     return
   }
   try {
-    const res = await fetch(`${NEXORA_URL}/api/inbox/voice`, {
-      method: 'POST',
-      body: JSON.stringify({ audioBase64, senderName, originalRef }),
-      headers: { 'Content-Type': 'application/json', Cookie: cookie },
-    })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     markActivity(rt, source)
     io.to(rt.connectionId).emit('source-message', {
@@ -422,23 +449,18 @@ async function forwardImage(
   originalRef: string,
   senderName: string
 ): Promise<void> {
-  const cookie = await ensureSessionCookie(rt)
-  if (!cookie) {
+  const res = await postWithSession(rt, '/api/inbox/image', {
+    imageBase64,
+    mimeType,
+    caption,
+    senderName,
+    originalRef,
+  })
+  if (!res) {
     log(rt.connectionId, 'image forward skipped: no session cookie')
     return
   }
   try {
-    const res = await fetch(`${NEXORA_URL}/api/inbox/image`, {
-      method: 'POST',
-      body: JSON.stringify({
-        imageBase64,
-        mimeType,
-        caption,
-        senderName,
-        originalRef,
-      }),
-      headers: { 'Content-Type': 'application/json', Cookie: cookie },
-    })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     markActivity(rt, source)
     io.to(rt.connectionId).emit('source-message', {
