@@ -70,7 +70,7 @@ function TaskCheckbox({ checked, onToggle, label }: { checked: boolean; onToggle
       aria-label={label}
       onClick={onToggle}
       className={cn(
-        "press relative grid size-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        "press relative grid size-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors duration-200 after:absolute after:-inset-2.5 after:content-[\"\"] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
         checked
           ? "border-emerald-600 bg-emerald-600 text-white"
           : "border-border bg-background hover:border-muted-foreground/60"
@@ -540,7 +540,7 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
                     type="button"
                     onClick={() => onEdit(tk)}
                     aria-label={`${lt(L.editTask, lang)} — ${tk.title}`}
-                    className="press grid size-7 place-items-center rounded-md text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    className="press relative grid size-7 place-items-center rounded-md text-muted-foreground/70 transition-colors after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden />
                   </button>
@@ -605,7 +605,7 @@ function DeleteButton({ onDelete, taskTitle, lang }: { onDelete: () => void; tas
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`${lt(L.deleteTask, lang)} — ${taskTitle}`}
-        className="press grid size-7 place-items-center rounded-md text-muted-foreground/70 transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="press relative grid size-7 place-items-center rounded-md text-muted-foreground/70 transition-colors after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         <Trash2 className="h-3.5 w-3.5" aria-hidden />
       </button>

@@ -427,7 +427,7 @@ export function OpportunitiesView() {
                   aria-pressed={active}
                   aria-label={`${FILTER_STATUS_ARIA[lang]}: ${statusLabels[s]?.[lang] ?? s}`}
                   className={cn(
-                    "press inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                    "press inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:px-2 sm:py-0.5 sm:text-[11px]",
                     active
                       ? "bg-primary/10 text-primary ring-1 ring-inset ring-primary/25"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"

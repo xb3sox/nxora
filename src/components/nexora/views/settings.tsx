@@ -142,7 +142,7 @@ function CopyMorphButton({ value, label, className }: { value: string; label: st
       aria-label={copied ? lt(L.copiedCheck, lang) : label}
       title={copied ? lt(L.copiedCheck, lang) : label}
       className={cn(
-        "press grid size-7 shrink-0 place-items-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        "press grid size-9 shrink-0 place-items-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:size-7",
         className
       )}
     >
@@ -522,7 +522,7 @@ function SecuritySection() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="press h-7 shrink-0 px-2.5 text-[11.5px] text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    className="press h-9 shrink-0 px-3 text-[12px] text-destructive hover:bg-destructive/10 hover:text-destructive sm:h-7 sm:px-2.5 sm:text-[11.5px]"
                     disabled={busyId === s.id}
                     onClick={() => void revoke(s.id)}
                   >
@@ -651,7 +651,7 @@ function IntegrationsSection() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="press -ms-2 mt-1 h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                    className="press -ms-2 mt-1 h-9 gap-1 px-2.5 text-[12px] text-muted-foreground hover:text-foreground sm:h-7 sm:px-2 sm:text-[11px]"
                     onClick={() => setView("channels")}
                   >
                     {t("connect")}

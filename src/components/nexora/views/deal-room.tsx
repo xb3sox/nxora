@@ -447,7 +447,7 @@ export function DealRoomView() {
                           }}
                           aria-label={`${lt(L.opportunityChip, lang)}: ${d.opportunity.title}`}
                           title={d.opportunity.title}
-                          className="press inline-flex max-w-[220px] items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                          className="press inline-flex max-w-[220px] items-center gap-1 rounded-full border border-border bg-muted px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:px-2 sm:py-0.5 sm:text-[11px]"
                         >
                           <Link2 className="h-3 w-3 shrink-0 text-primary" aria-hidden />
                           <span dir="auto" className="truncate">{d.opportunity.title}</span>
@@ -497,7 +497,7 @@ export function DealRoomView() {
                   onClick={() => openRecord("opportunity", selected.opportunity!.id)}
                   aria-label={`${lt(L.sourceOpportunity, lang)}: ${selected.opportunity.title}`}
                   title={selected.opportunity.title}
-                  className="press inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  className="press inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-muted px-3 py-1.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:px-2.5 sm:py-1 sm:text-[11.5px]"
                 >
                   <Link2 className="size-3 shrink-0 text-primary" aria-hidden />
                   <span className="shrink-0">{lt(L.sourceOpportunity, lang)}:</span>

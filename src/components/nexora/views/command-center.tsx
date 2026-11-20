@@ -110,7 +110,7 @@ function SetupCard({ hasCaptures }: { hasCaptures: boolean }) {
           </h2>
           <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{t("setupCardSub")}</p>
         </div>
-        <Button variant="ghost" size="icon" className="press h-7 w-7 shrink-0" onClick={dismiss} aria-label={t("setupDismiss")}>
+        <Button variant="ghost" size="icon" className="press h-9 w-9 shrink-0 sm:h-7 sm:w-7" onClick={dismiss} aria-label={t("setupDismiss")}>
           <X className="h-3.5 w-3.5" aria-hidden />
         </Button>
       </div>
@@ -279,7 +279,7 @@ export function CommandCenterView() {
           <SectionTitle
             title={t("priorityOpportunities")}
             action={
-              <Button variant="ghost" size="sm" className="press h-7 gap-1 text-[12px]" onClick={() => setView("opportunities")}>
+              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[12.5px] sm:h-7 sm:text-[12px]" onClick={() => setView("opportunities")}>
                 {t("opportunities")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
               </Button>
             }
@@ -306,7 +306,7 @@ export function CommandCenterView() {
           <SectionTitle
             title={t("followUps")}
             action={
-              <Button variant="ghost" size="sm" className="press h-7 w-7 p-0" onClick={() => setView("actions")} aria-label={t("actionCenter")}>
+              <Button variant="ghost" size="sm" className="press h-9 w-9 p-0 sm:h-7 sm:w-7" onClick={() => setView("actions")} aria-label={t("actionCenter")}>
                 <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
               </Button>
             }
@@ -327,7 +327,7 @@ export function CommandCenterView() {
           <SectionTitle
             title={t("recentCaptures")}
             action={
-              <Button variant="ghost" size="sm" className="press h-7 gap-1 text-[12px]" onClick={() => setView("inbox")}>
+              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[12.5px] sm:h-7 sm:text-[12px]" onClick={() => setView("inbox")}>
                 {t("inbox")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
               </Button>
             }
@@ -395,7 +395,7 @@ export function CommandCenterView() {
           <SectionTitle
             title={t("activeDeals")}
             action={
-              <Button variant="ghost" size="sm" className="press h-7 gap-1 text-[12px]" onClick={() => setView("deals")}>
+              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[12.5px] sm:h-7 sm:text-[12px]" onClick={() => setView("deals")}>
                 {t("dealRoom")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
               </Button>
             }
@@ -623,7 +623,7 @@ function FollowUpList({
               onClick={() => complete(tk)}
               disabled={busyId === tk.id}
               aria-label={`${t("ccTaskMarkDone")} — ${tk.title}`}
-              className="grid size-4.5 shrink-0 place-items-center rounded-[5px] border border-muted-foreground/40 transition-all hover:border-emerald-600 hover:bg-emerald-600/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
+              className="relative grid size-4.5 shrink-0 place-items-center rounded-[5px] border border-muted-foreground/40 transition-all after:absolute after:-inset-2.5 after:content-[''] hover:border-emerald-600 hover:bg-emerald-600/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
             >
               {busyId === tk.id && <InlineSpinner className="h-3 w-3" />}
             </button>

@@ -837,7 +837,7 @@ export function Segmented<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "relative flex items-center gap-1.5 rounded-md px-3 h-7 text-[12.5px] font-medium transition-colors",
+              "relative flex h-10 items-center gap-1.5 rounded-md px-3.5 text-[13px] font-medium transition-colors sm:h-7 sm:px-3 sm:text-[12.5px]",
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
             )}
           >

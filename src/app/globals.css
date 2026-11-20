@@ -348,3 +348,17 @@
     animation: none !important;
   }
 }
+
+/* ---------- Touch hit-areas (UX: 44px tap standard on coarse pointers) ----------
+   Small controls keep their compact visual size; the ::after overlay extends
+   the tappable region to ~44px without changing layout or density. */
+@media (pointer: coarse) {
+  [role="switch"] {
+    position: relative;
+  }
+  [role="switch"]::after {
+    content: "";
+    position: absolute;
+    inset: -12px;
+  }
+}
