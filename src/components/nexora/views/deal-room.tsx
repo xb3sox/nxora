@@ -236,7 +236,7 @@ export function DealRoomView() {
             icon={TrendingUp}
             tone="neutral"
             loading={loading}
-            hint={portfolioEntries.length > 0 ? `${activeCount + wonCount} ${lt(L.portfolioHint, lang)}` : undefined}
+            hint={portfolioEntries.length > 0 ? `${localDigits(lang, activeCount + wonCount)} ${lt(L.portfolioHint, lang)}` : undefined}
             value={
               portfolioEntries.length > 0 ? (
                 <>
@@ -284,7 +284,7 @@ export function DealRoomView() {
             icon={Handshake}
             tone="neutral"
             loading={loading}
-            hint={`${lt(L.wonTile, lang)} ${wonCount} · ${lt(L.settledTile, lang)} ${settledCount}`}
+            hint={`${lt(L.wonTile, lang)} ${localDigits(lang, wonCount)} · ${lt(L.settledTile, lang)} ${localDigits(lang, settledCount)}`}
             value={activeCount}
           />
         </Reveal>

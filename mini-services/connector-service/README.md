@@ -67,6 +67,9 @@ path — so the gateway query param survives and the REST routes stay free.
     `x-internal-token` and every service-to-NEXORA call carries the same.
     Never logged, never echoed.
   - `NEXORA_BASE_URL` — default `http://localhost:3000`.
+  - `CONNECTOR_ALLOWED_ORIGINS` — comma-separated CORS allowlist for the
+    browser socket.io connection (production: set it to the deployed origin;
+    unset allows the configured default only).
 - The service signs in to NEXORA via `POST /api/session` (passwordless
   two-partner deployment) to obtain the cookie required by the voice/image
   ingestion routes, using the owner identity returned by the watched endpoint.

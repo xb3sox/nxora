@@ -159,7 +159,7 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 
 | Method & Path | Auth | Behavior |
 |---|---|---|
-| POST `/api/integrations/webhook?token=nxt_…` | per-partner token (query or `Authorization: Bearer`) | universal ingestion: `{ content (required), channel?, senderName?, senderInfo?, subject?, originalRef?, receivedAt? }` → CAPTURE → EXTRACT → EVIDENCE pipeline; idempotent on `originalRef` → `{ item, deduplicated: true }` |
+| POST `/api/integrations/webhook` (`Authorization: Bearer nxt_…`; `?token=` kept for legacy clients) | per-partner token | universal ingestion: `{ content (required), channel?, senderName?, senderInfo?, subject?, originalRef?, receivedAt? }` → CAPTURE → EXTRACT → EVIDENCE pipeline; idempotent on `originalRef` → `{ item, deduplicated: true }` |
 | GET `/api/integrations/token` | session | lazily provisions + returns the personal ingestion token (`nxt_…`) |
 | POST `/api/integrations/token` | session | rotates (old token stops working immediately); audits `integrations.token.rotate` |
 

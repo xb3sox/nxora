@@ -12,7 +12,7 @@ Security posture for a private two-partner deployment, proportionate to deployme
 | Service authentication | Internal service token (`x-internal-token`, constant-time compare) lets the connector service sign in as the connection owner for ingestion routes |
 | Rate limiting (sign-in) | 10 attempts / 5 min / IP → **429** (in-memory, per-process) |
 | Roster privacy | Anonymous `GET /api/session` returns partners **without emails**; emails revealed only to an authenticated session |
-| Production secret discipline | `NODE_ENV=production` without `NEXORA_SESSION_SECRET`, `NEXORA_ACCESS_CODE`, or `NEXT_INTERNAL_SERVICE_TOKEN` → hard error (app and connector service refuse to boot; never run on fallback/default credentials) |
+| Production secret discipline | `NODE_ENV=production` without `NEXORA_SESSION_SECRET`, `NEXORA_ACCESS_CODE`, or `NEXT_INTERNAL_SERVICE_TOKEN` → hard error (app fails closed per-request with 500s; connector service refuses to boot at module load; never run on fallback/default credentials) |
 | Server-side resolution | Every API route calls `requireUser()`; the UI alone never grants access. Sign-in audited (`session.signin`) |
 | No password auth | Deliberate — trusted two-partner deployment (D12). Revisit before any wider rollout |
 
@@ -47,7 +47,7 @@ HTTPS terminates at the sandbox gateway (Caddy); the app serves plain HTTP local
 
 ## 8. Secrets
 
-No secrets in code. `.env` (git-ignored) holds `DATABASE_URL`, `NEXORA_ACCESS_CODE`, `NEXORA_SESSION_SECRET`, `NEXT_INTERNAL_SERVICE_TOKEN`, `CONNECTOR_SERVICE_URL`; AI credentials are managed by the `z-ai-web-dev-sdk` runtime; AI calls backend-only. `.env*`, `db/*.db`, `backups/`, logs and evidence dirs are git-ignored.
+No secrets in code. `.env` (git-ignored) holds `DATABASE_URL`, `NEXORA_ACCESS_CODE`, `NEXORA_SESSION_SECRET`, `NEXT_INTERNAL_SERVICE_TOKEN`, `CONNECTOR_SERVICE_URL`, `CONNECTOR_ALLOWED_ORIGINS` (connector CORS allowlist — required in production when the browser origin differs from the default); AI credentials are managed by the `z-ai-web-dev-sdk` runtime; AI calls backend-only. `.env*`, `db/*.db`, `backups/`, logs and evidence dirs are git-ignored.
 
 ## 9. Threat model (considered → current handling)
 

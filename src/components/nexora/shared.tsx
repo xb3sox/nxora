@@ -755,7 +755,7 @@ export function KV({ label, children, className }: { label: string; children: Re
 export function FormSection({ eyebrow, children }: { eyebrow: string; children: React.ReactNode }) {
   return (
     <section>
-      <p className="border-b border-border pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>
+      <p className="border-b border-border pb-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>
       <div className="mt-3 space-y-3">{children}</div>
     </section>
   );

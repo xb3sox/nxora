@@ -16,7 +16,7 @@ const dict = {
 
   // Common
   search: { en: "Search", ar: "بحث" },
-  searchPlaceholder: { en: "Search people, deals…", ar: "ابحث عن أشخاص وصفقات…" },
+  searchPlaceholder: { en: "Search people, opportunities, deals…", ar: "ابحث عن أشخاص وفرص وصفقات…" },
   quickCapture: { en: "Quick Capture", ar: "التقاط سريع" },
   newContact: { en: "New contact", ar: "جهة اتصال جديد" },
   newOpportunity: { en: "New opportunity", ar: "فرصة جديدة" },
@@ -478,7 +478,7 @@ const dict = {
     en: "All consequential actions (sharing, verification, ledger writes) are recorded in the audit trail.",
     ar: "كل الإجراءات الجوهرية (المشاركة والتوثيق والكتابة في السجل) تُسجَّل في سجل التدقيق.",
   },
-  auditSub: { en: "Last 50 consequential actions", ar: "آخر 50 إجراءً جوهريًا" },
+  auditSub: { en: "Last 50 consequential actions", ar: "آخر ٥٠ إجراءً جوهريًا" },
   noAuditEntries: { en: "No audit entries yet.", ar: "لا توجد قيود تدقيق بعد." },
   auditFetchFailed: { en: "Could not load the audit trail. Try refreshing.", ar: "تعذّر تحميل سجل التدقيق. جرّب التحديث." },
   clipboardUnavailable: { en: "Clipboard unavailable", ar: "الحافظة غير متاحة" },

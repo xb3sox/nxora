@@ -15,7 +15,7 @@ import * as React from "react";
 import Image from "next/image";
 import { io, type ManagerOptions, type SocketOptions } from "socket.io-client";
 import { useNexora } from "@/lib/store";
-import { makeT, type Lang } from "@/lib/i18n";
+import { makeT, localDigits, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -119,7 +119,7 @@ const HOW_INGESTION: Record<Lang, string> = {
 /** Business-language stat labels — ingestion jargon stays in the engine room. */
 const STAT_CAPTURED_24H: Record<Lang, string> = {
   en: "Captured · 24h",
-  ar: "الملتقط خلال 24 ساعة",
+  ar: "الملتقط خلال ٢٤ ساعة",
 };
 const STAT_AUTO_PROCESSING: Record<Lang, string> = {
   en: "Auto-processing",
@@ -1022,7 +1022,7 @@ export function ConnectionsView() {
         <StatTile
           label={t("statChannels")}
           value={stats ? stats.connections : "—"}
-          hint={stats ? `${connectedCount} ${t("connectedShort")}` : undefined}
+          hint={stats ? `${localDigits(lang, connectedCount)} ${t("connectedShort")}` : undefined}
           icon={Send}
           tone="positive"
           loading={loading || (!data && !error)}

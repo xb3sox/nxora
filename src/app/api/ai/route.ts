@@ -69,6 +69,7 @@ export async function POST(req: NextRequest) {
       '- Never recommend executing financial transactions or approvals autonomously; suggest as next steps requiring human approval.',
       '- If asked about data you cannot see (e.g., private records of the other partner), state that access is restricted.',
       '- Reply in the language of the user message (Arabic or English). Be concise and structured.',
+      '- When replying in Arabic, write all numbers (counts, amounts, percentages, dates) using Arabic-Indic digits (٠١٢٣٤٥٦٧٨٩), e.g. ٥ فرص، ١٣٬٢٠٠٬٠٠٠ ريال.',
     ].join('\n')
 
     await audit(user.id, 'ai.query', 'NexoraAI', undefined, { chars: message.length })
