@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { Stagger, StaggerItem, Shimmer } from "../motion-primitives";
 import {
   PageContainer, StatusBadge, ErrorState, EmptyState, OriginBadge, InlineSpinner, UserAvatar,
-  ViewHeader, Segmented, LoadingRows, channelSpec, ChannelTile, relativeTime, hueFromString, statusLabels,
+  ViewHeader, Segmented, LoadingRows, Eyebrow, channelSpec, ChannelTile, relativeTime, hueFromString, statusLabels,
 } from "../shared";
 import { formatMoney } from "@/lib/money";
 import { Button } from "@/components/ui/button";
@@ -387,7 +387,7 @@ export function InboxView() {
                       <StatusBadge status={item.status} />
                       {/* Verified verdict on the extraction — honest state from the evidence row. */}
                       {item.verified && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
                           <ShieldCheck className="size-2.5" aria-hidden />
                           {t("draftVerified")}
                         </span>
@@ -433,7 +433,7 @@ export function InboxView() {
               </SheetHeader>
 
               <div className="mt-4 rounded-xl border border-border bg-muted/40 p-4">
-                <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("originalContentPreserved")}</p>
+                <Eyebrow className="mb-2">{t("originalContentPreserved")}</Eyebrow>
                 <p dir="auto" className="whitespace-pre-wrap text-[13.5px] leading-relaxed">{selected.content}</p>
                 {selected.originalRef && (
                   <p className="mt-3 font-mono text-[11px] text-muted-foreground">
@@ -569,7 +569,7 @@ function DraftPanel({
         {/* The verification verdict, visible — no silent state changes. */}
         <StatusBadge status={evidence.status} className="shrink-0" />
         {evidence.confidence != null && (
-          <Badge variant="outline" className="tnum ms-auto text-[10.5px]">{t("confidenceShort")} {evidence.confidence}%</Badge>
+          <Badge variant="outline" className="tnum ms-auto text-[11px]">{t("confidenceShort")} {evidence.confidence}%</Badge>
         )}
       </div>
       <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">{t("inboxDraftSub")}</p>
@@ -577,7 +577,7 @@ function DraftPanel({
       {/* Summary */}
       {draft.summary && (
         <div className="mt-3 rounded-lg bg-muted/40 p-3">
-          <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("inboxDraftSummary")}</p>
+          <Eyebrow className="mb-1">{t("inboxDraftSummary")}</Eyebrow>
           <p dir="auto" className="text-[13px] leading-relaxed">{draft.summary}</p>
         </div>
       )}
@@ -585,7 +585,7 @@ function DraftPanel({
       {/* Person */}
       {person && (person.name || person.company || person.role) && (
         <div className="mt-2 rounded-lg bg-muted/40 p-3">
-          <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("inboxDraftPerson")}</p>
+          <Eyebrow className="mb-1">{t("inboxDraftPerson")}</Eyebrow>
           <p dir="auto" className="text-[13px] leading-relaxed">
             {person.name}
             {person.role && <span className="text-muted-foreground"> — {person.role}</span>}
@@ -597,7 +597,7 @@ function DraftPanel({
       {/* Opportunity signals */}
       {hasSignals && o && (
         <div className="mt-2 rounded-lg bg-muted/40 p-3">
-          <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("inboxDraftOpportunity")}</p>
+          <Eyebrow className="mb-2">{t("inboxDraftOpportunity")}</Eyebrow>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12.5px]">
             {o.title && <p dir="auto" className="col-span-2 font-medium">{o.title}</p>}
             {o.category && <p><span className="text-muted-foreground">{t("category")}: </span>{o.category}</p>}
@@ -615,7 +615,7 @@ function DraftPanel({
       {/* Suggested follow-ups */}
       {draft.tasks && draft.tasks.length > 0 && (
         <div className="mt-2 rounded-lg bg-muted/40 p-3">
-          <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("inboxDraftTasks")}</p>
+          <Eyebrow className="mb-1.5">{t("inboxDraftTasks")}</Eyebrow>
           <ul className="space-y-1">
             {draft.tasks.map((tk, i) => (
               <li key={i} dir="auto" className="flex items-center gap-2 text-[12.5px]">

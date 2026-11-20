@@ -14,8 +14,8 @@ interface SectionHeadingProps {
   align?: "start" | "center";
   /** Editorial index numeral rendered "01"–"09" in mono/.tnum (optional). */
   index?: number;
-  /** Display voice — editorial serif (Fraunces) for signature headings.
-   *  Arabic glyphs fall through to IBM Plex Sans Arabic automatically. */
+  /** Display voice — larger editorial scale for signature headings.
+   *  Arabic glyphs render in IBM Plex Sans Arabic automatically. */
   display?: boolean;
   className?: string;
 }

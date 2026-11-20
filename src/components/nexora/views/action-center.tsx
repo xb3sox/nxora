@@ -7,7 +7,7 @@ import { api, type TaskRow, type Opportunity } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { DURATIONS_S, EASINGS, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
-import { PriorityBadge, LoadingRows, ErrorState, EmptyState, Segmented, ViewHeader, PageContainer, priorityLabels, DueChip, relativeTime, InlineSpinner } from "../shared";
+import { PriorityBadge, LoadingRows, ErrorState, EmptyState, Segmented, ViewHeader, PageContainer, priorityLabels, DueChip, relativeTime, InlineSpinner, Eyebrow, eyebrowClass } from "../shared";
 import { ProgressRing, CountUp, Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -288,10 +288,10 @@ export function ActionCenterView() {
               color={overdueAll.length > 0 ? "var(--match-medium)" : "var(--match-strong)"}
               label={localDigits(lang, `${doneAll} / ${all.length} — ${ratio}%`)}
             >
-              <CountUp value={ratio} format={(n) => localDigits(lang, `${Math.round(n)}%`)} className="text-[10.5px] font-semibold" />
+              <CountUp value={ratio} format={(n) => localDigits(lang, `${Math.round(n)}%`)} className="text-[11px] font-semibold" />
             </ProgressRing>
             <div className="min-w-0">
-              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{lt(L.completedRatio, lang)}</p>
+              <Eyebrow>{lt(L.completedRatio, lang)}</Eyebrow>
               <p className="tnum mt-0.5 text-[14.5px] font-semibold">
                 {localDigits(lang, doneAll)} {lang === "ar" ? "من" : "of"} {localDigits(lang, all.length)} {lt(L.tasksWord, lang)} {lt(L.doneWord, lang)}
               </p>
@@ -301,7 +301,7 @@ export function ActionCenterView() {
 
           {openAll.length > 0 && (
             <div className="mt-3.5 border-t border-border pt-3">
-              <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{lt(L.rhythmLabel, lang)}</p>
+              <Eyebrow className="mb-1.5">{lt(L.rhythmLabel, lang)}</Eyebrow>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="img" aria-label={lt(L.rhythmAria, lang)}>
                 <div className="flex h-full">
                   {rhythmSegments.map((s, i) => {
@@ -479,9 +479,7 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
                   : "bg-muted-foreground/50"
           )}
         />
-        <h3
-          className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground"
-        >
+        <h3 className={eyebrowClass(lang)}>
           {title} {!hideCount && <span className="tnum">({localDigits(lang, tasks.length)})</span>}
         </h3>
         <div className="hairline flex-1" aria-hidden />
@@ -537,7 +535,7 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
                 <span className="flex shrink-0 items-center gap-1.5">
                   {related && (
                     <span
-                      className="hidden max-w-[180px] shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10.5px] text-muted-foreground sm:inline-flex"
+                      className="hidden max-w-[180px] shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground sm:inline-flex"
                       title={tk.relatedTitle ?? undefined}
                     >
                       <Link2 className="h-3 w-3 shrink-0" aria-hidden />

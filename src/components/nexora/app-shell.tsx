@@ -7,7 +7,7 @@ import { makeT, langMeta, localDigits, serverMessage } from "@/lib/i18n";
 import { api, setSessionToken, clearSessionToken, type Person, type Opportunity, type DealRow, type InboxRow, type TaskRow } from "@/lib/api-client";
 import { DURATIONS_S, EASINGS, SPRINGS, springTransition, staggerItems, useMotionSafe } from "@/lib/motion";
 import { NexoraMark } from "./logo";
-import { InlineSpinner, UserAvatar, StatusBadge, PriorityBadge } from "./shared";
+import { InlineSpinner, UserAvatar, StatusBadge, PriorityBadge, eyebrowClass } from "./shared";
 import { PageFade } from "./motion-primitives";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -175,7 +175,7 @@ function Sidebar() {
           <div key={group.id}>
             {/* Rail mode: quiet divider instead of the eyebrow */}
             {gi > 0 && <div aria-hidden className="mx-auto my-2.5 h-px w-6 bg-sidebar-border lg:hidden" />}
-            <p className="hidden lg:block px-2.5 pb-1.5 pt-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">
+            <p className={cn("hidden lg:block px-2.5 pb-1.5 pt-4", eyebrowClass(lang), "text-[10px] font-semibold text-muted-foreground/70")}>
               {group.label[lang]}
             </p>
             <div className="space-y-0.5">
@@ -478,7 +478,7 @@ function TopBar() {
           <button
             onClick={() => setLang(lang === "en" ? "ar" : "en")}
             aria-label={t("language")}
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/60 px-2.5 text-[11.5px] font-semibold text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/60 px-2.5 text-[11.5px] font-semibold text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <Languages className="h-3.5 w-3.5" aria-hidden />
             <span>{lang === "en" ? "عربي" : "EN"}</span>
@@ -744,7 +744,7 @@ function SignInGate() {
         </motion.div>
         <motion.p
           {...enter(0.5)}
-          className="mt-6 text-center text-[10.5px] tracking-wide text-muted-foreground"
+          className={cn("mt-6 text-center text-[10.5px] text-muted-foreground", ar ? "font-arabic" : "tracking-wide")}
         >
           {ar ? "شبكة الأعمال الذكية — للشركاء فقط" : "The Intelligent Business Network — partners only"}
         </motion.p>
@@ -955,7 +955,7 @@ function QuickCaptureDialog() {
         <div className="space-y-3.5">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("channel")}</Label>
+              <Label className="text-[12.5px]">{t("channel")}</Label>
               <Select value={channel} onValueChange={setChannel}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -968,12 +968,12 @@ function QuickCaptureDialog() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("sender")}</Label>
+              <Label className="text-[12.5px]">{t("sender")}</Label>
               <Input value={senderName} onChange={(e) => setSenderName(e.target.value)} placeholder={user?.name} className="h-9 text-[13px]" />
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="capture-content" className="text-[12px]">{t("captureContent")} *</Label>
+            <Label htmlFor="capture-content" className="text-[12.5px]">{t("captureContent")} *</Label>
             <Textarea
               id="capture-content"
               value={content}
@@ -989,13 +989,13 @@ function QuickCaptureDialog() {
             )}
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[12px]">{t("referenceOptional")}</Label>
+            <Label className="text-[12.5px]">{t("referenceOptional")}</Label>
             <Input value={originalRef} onChange={(e) => setOriginalRef(e.target.value)} placeholder="wa:msg:… / doc:…" className="h-9 text-[12.5px] font-mono" />
           </div>
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="ghost" size="sm" className="press" onClick={() => setCapture(false)}>{t("cancel")}</Button>
             <Button size="sm" className="press" onClick={submit} disabled={saving}>
-              {saving ? t("loading") : t("create")}
+              {saving ? <><InlineSpinner className="h-3.5 w-3.5" /> {t("loading")}</> : t("create")}
             </Button>
           </div>
         </div>
@@ -1017,7 +1017,7 @@ function StickyFooter() {
         <span dir="ltr" className="flex shrink-0 items-center gap-2">
           <NexoraMark className="h-4 w-4 shrink-0" />
           <span className="text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">NEXORA</span>
-          <span className="rounded-full border border-border bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground tnum">
+          <span className="rounded-full border border-border bg-muted px-1.5 py-px text-[11px] font-medium text-muted-foreground tnum">
             v1.0
           </span>
         </span>

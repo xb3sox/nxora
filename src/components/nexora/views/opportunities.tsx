@@ -2,11 +2,11 @@
 
 import * as React from "react";
 import { useNexora, type OpportunityDraft, type DealDraft } from "@/lib/store";
-import { makeT, localDigits, type Lang } from "@/lib/i18n";
+import { makeT, localDigits } from "@/lib/i18n";
 import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person, type ScopedMatchRow } from "@/lib/api-client";
-import { formatMoney, currencyLabel } from "@/lib/money";
+import { currencyLabel } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { Reveal, Stagger, StaggerItem, CountUp } from "../motion-primitives";
+import { Reveal, Stagger, StaggerItem } from "../motion-primitives";
 import {
   StatusBadge,
   PriorityBadge,
@@ -22,6 +22,9 @@ import {
   PageContainer,
   FormSection,
   ScoreRing,
+  Money,
+  Eyebrow,
+  Chip,
   hueFromString,
   relativeTime,
   statusLabels,
@@ -105,16 +108,6 @@ const SORT_BUDGET: { en: string; ar: string } = { en: "Budget", ar: "الميز�
 const SORT_PRIORITY: { en: string; ar: string } = { en: "Priority", ar: "الأولوية" };
 const FILTER_STATUS_ARIA: { en: string; ar: string } = { en: "Filter by status", ar: "تصفية حسب الحالة" };
 
-/** Category chip tone — token-based functional hues. */
-const CATEGORY_TONES: Record<string, string> = {
-  BUYER: "bg-primary/10 text-primary ring-primary/25",
-  SELLER: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 ring-emerald-600/25",
-  INVESTOR: "bg-amber-500/10 text-amber-700 dark:text-amber-400 ring-amber-500/25",
-  PARTNERSHIP: "bg-primary/8 text-primary ring-primary/25",
-  INTERMEDIARY: "bg-muted text-muted-foreground ring-foreground/10",
-  OTHER: "bg-muted text-muted-foreground ring-foreground/10",
-};
-
 /* ---------- Local building blocks ---------- */
 
 /** updatedAt, newest first — the list's default order. */
@@ -122,38 +115,10 @@ function byUpdatedDesc(a: Opportunity, b: Opportunity): number {
   return (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0);
 }
 
-function CategoryChip({ category, label }: { category: string; label: string }) {
-  const tone = CATEGORY_TONES[category] ?? CATEGORY_TONES.OTHER;
-  return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium ring-1 ring-inset ${tone}`}>
-      {label}
-    </span>
-  );
-}
-
-/** Hero money: exact final amount formatted like Money, mono + tabular —
- *  never animated (money must be exact, always: no "SAR 0" flash, no
- *  transient fractional spring frames). */
-function MoneyHero({
-  cents,
-  currency,
-  lang,
-  className = "text-[15px]",
-}: {
-  cents: number;
-  currency: string;
-  lang: Lang;
-  className?: string;
-}) {
-  return (
-    <CountUp
-      value={cents}
-      immediate
-      locale={lang === "ar" ? "ar-SA" : "en-US"}
-      format={(n) => formatMoney(Math.round(n), currency, lang === "ar" ? "ar" : "en")}
-      className={`tnum font-mono font-semibold tracking-tight text-foreground ${className}`}
-    />
-  );
+/** Category chip — neutral by design: color is reserved for status, so every
+ *  category (buyer, seller, investor…) reads with the same grammar. */
+function CategoryChip({ label }: { label: string }) {
+  return <Chip>{label}</Chip>;
 }
 
 export function OpportunitiesView() {
@@ -418,10 +383,8 @@ export function OpportunitiesView() {
           </p>
           {singleCurrency && totalCents != null && (
             <p className="flex items-baseline gap-1.5">
-              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                {TOTAL_VALUE_LABEL[lang]}
-              </span>
-              <MoneyHero cents={totalCents} currency={singleCurrency} lang={lang} className="text-[15px]" />
+              <Eyebrow as="span">{TOTAL_VALUE_LABEL[lang]}</Eyebrow>
+              <Money hero cents={totalCents} currency={singleCurrency} className="text-[11px] text-foreground" />
             </p>
           )}
           <span className="ms-auto flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -499,7 +462,7 @@ export function OpportunitiesView() {
                   className="group relative flex h-full w-full min-w-0 flex-col rounded-xl border border-border bg-card p-4 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <CategoryChip category={o.category} label={t(o.category.toLowerCase() as never)} />
+                    <CategoryChip label={t(o.category.toLowerCase() as never)} />
                     {/* ONE status indicator per card — StatusBadge at the
                         top-end. Priority is a separate dimension; visibility
                         moved to the footer so the top row stays stable. */}
@@ -508,7 +471,7 @@ export function OpportunitiesView() {
                       <StatusBadge status={o.status} />
                     </span>
                   </div>
-                  <h3 dir="auto" className="mt-2.5 line-clamp-2 text-[14.5px] font-semibold leading-snug tracking-tight">{o.title}</h3>
+                  <h3 dir="auto" className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug tracking-tight">{o.title}</h3>
                   {o.description && (
                     <p dir="auto" className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-muted-foreground">{o.description}</p>
                   )}
@@ -517,7 +480,7 @@ export function OpportunitiesView() {
                       shrink safely (min-w-0) so no value can push the grid wide. */}
                   {o.budgetCents != null && o.budgetCents > 0 && (
                     <div className="mt-3 flex min-w-0 items-baseline justify-between gap-3">
-                      <MoneyHero cents={o.budgetCents} currency={o.currency} lang={lang} className="shrink-0 text-[20px]" />
+                      <Money hero cents={o.budgetCents} currency={o.currency} className="shrink-0 text-[13px] text-foreground" />
                       {o.timeline && (
                         <span className="inline-flex min-w-0 items-baseline gap-1 text-[11px] text-muted-foreground">
                           <CalendarClock className="size-3 shrink-0 self-center" aria-hidden />
@@ -589,7 +552,7 @@ export function OpportunitiesView() {
             <div className="p-5">
               <SheetHeader className="space-y-3 p-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <CategoryChip category={selected.category} label={t(selected.category.toLowerCase() as never)} />
+                  <CategoryChip label={t(selected.category.toLowerCase() as never)} />
                   <PriorityBadge priority={selected.priority} />
                   <StatusBadge status={selected.status} />
                   <span className="ms-auto flex items-center gap-1.5">
@@ -627,9 +590,9 @@ export function OpportunitiesView() {
 
               {selected.budgetCents != null && selected.budgetCents > 0 && (
                 <div className="mt-4 rounded-xl border border-border bg-muted/40 px-4 py-3.5">
-                  <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("budget")}</p>
+                  <Eyebrow>{t("budget")}</Eyebrow>
                   <p className="mt-1">
-                    <MoneyHero cents={selected.budgetCents} currency={selected.currency} lang={lang} className="text-[22px]" />
+                    <Money hero cents={selected.budgetCents} currency={selected.currency} className="text-[15px] text-foreground" />
                   </p>
                 </div>
               )}
@@ -716,14 +679,14 @@ export function OpportunitiesView() {
 
               {detail && detail.evidence.length > 0 && (
                 <div className="mt-5">
-                  <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("evidenceNotes")}</p>
+                  <Eyebrow className="mb-2">{t("evidenceNotes")}</Eyebrow>
                   <div className="space-y-2">
                     {detail.evidence.map((ev) => (
                       <div key={ev.id} className="rounded-xl border border-border p-3">
                         <div className="mb-1 flex items-center gap-1.5 flex-wrap">
                           <OriginBadge origin={ev.origin} label={ev.origin === "AI_EXTRACTED" ? t("aiExtracted") : t("userProvided")} />
                           <StatusBadge status={ev.status} />
-                          {ev.confidence != null && <span className="tnum text-[10.5px] text-muted-foreground">{t("confidenceShort")} {ev.confidence}%</span>}
+                          {ev.confidence != null && <span className="tnum text-[11px] text-muted-foreground">{t("confidenceShort")} {ev.confidence}%</span>}
                         </div>
                         <p dir="auto" className="text-[12.5px] leading-relaxed text-foreground/90 line-clamp-3">{ev.content.slice(0, 200)}</p>
                       </div>
@@ -734,7 +697,7 @@ export function OpportunitiesView() {
 
               {detail && detail.tasks.length > 0 && (
                 <div className="mt-5">
-                  <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("followUps")}</p>
+                  <Eyebrow className="mb-2">{t("followUps")}</Eyebrow>
                   <div className="space-y-1.5">
                     {detail.tasks.map((tk) => (
                       <div key={tk.id} className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-[12.5px]">
@@ -751,7 +714,7 @@ export function OpportunitiesView() {
                   The accepted-match dead-end ends here: a deal can be created in one tap. */}
               {detail && (
                 <div className="mt-5">
-                  <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("matchesSection")}</p>
+                  <Eyebrow className="mb-2">{t("matchesSection")}</Eyebrow>
                   {detail.matches.length === 0 ? (
                     <EmptyState compact icon={Sparkles} title={t("matchesEmptySheet")} />
                   ) : (
@@ -763,9 +726,9 @@ export function OpportunitiesView() {
                             <div className="flex items-center gap-3">
                               <ScoreRing score={m.score} size={40} />
                               <div className="min-w-0 flex-1">
-                                <p className="flex items-center gap-1 text-[10.5px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                                <Eyebrow className="flex items-center gap-1">
                                   <ArrowLeftRight className="size-3 rtl:-scale-x-100" aria-hidden /> {t("matchWithSide")}
-                                </p>
+                                </Eyebrow>
                                 <p dir="auto" className="mt-0.5 truncate text-[13.5px] font-semibold leading-snug">{other.title}</p>
                                 <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
                                   {other.owner && <UserAvatar name={other.owner.name} hue={other.owner.hue} size={16} />}
@@ -954,7 +917,7 @@ function OpportunityFormDialog({
         <div className="space-y-5">
           <FormSection eyebrow={FORM_BASICS[lang]}>
             <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("name")} *</Label>
+              <Label className="text-[12.5px]">{t("name")} *</Label>
               <Input
                 value={form.title}
                 onChange={(e) => { setTitleError(false); set("title")(e.target.value); }}
@@ -966,14 +929,14 @@ function OpportunityFormDialog({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-[12px]">{t("category")}</Label>
+                <Label className="text-[12.5px]">{t("category")}</Label>
                 <Select value={form.category} onValueChange={set("category")}>
                   <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                   <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c} value={c}>{t(c.toLowerCase() as never)}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[12px]">{t("priority")}</Label>
+                <Label className="text-[12.5px]">{t("priority")}</Label>
                 <Select value={form.priority} onValueChange={set("priority")}>
                   <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                   <SelectContent>{PRIORITIES.map((p) => <SelectItem key={p} value={p}>{priorityLabels[p]?.[lang] ?? p}</SelectItem>)}</SelectContent>
@@ -981,7 +944,7 @@ function OpportunityFormDialog({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("description")}</Label>
+              <Label className="text-[12.5px]">{t("description")}</Label>
               <Textarea value={form.description} onChange={(e) => set("description")(e.target.value)} rows={2} className={`text-[13px] ${fieldGlow}`} />
             </div>
           </FormSection>
@@ -989,11 +952,11 @@ function OpportunityFormDialog({
           <FormSection eyebrow={FORM_STRUCTURE[lang]}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-[12px]">{t("requirements")}</Label>
+                <Label className="text-[12.5px]">{t("requirements")}</Label>
                 <Textarea value={form.requirements} onChange={(e) => set("requirements")(e.target.value)} rows={2} className={`text-[13px] ${fieldGlow}`} placeholder={t("requirementsPlaceholder")} />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[12px]">{t("offer")}</Label>
+                <Label className="text-[12.5px]">{t("offer")}</Label>
                 <Textarea value={form.offer} onChange={(e) => set("offer")(e.target.value)} rows={2} className={`text-[13px] ${fieldGlow}`} placeholder={t("offerPlaceholder")} />
               </div>
             </div>
@@ -1002,28 +965,28 @@ function OpportunityFormDialog({
           <FormSection eyebrow={FORM_VALUE[lang]}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="space-y-1.5">
-                <Label className="text-[12px]">{t("budget")}</Label>
+                <Label className="text-[12.5px]">{t("budget")}</Label>
                 <Input type="number" min="0" value={form.budget} onChange={(e) => set("budget")(e.target.value)} className={`h-9 tnum text-[13px] ${fieldGlow}`} aria-label={t("budget")} placeholder={lang === "ar" ? "٠" : "0"} />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[12px]">{t("currency")}</Label>
+                <Label className="text-[12.5px]">{t("currency")}</Label>
                 <Select value={form.currency} onValueChange={set("currency")}>
                   <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                   <SelectContent>{currencyOptions.map((c) => <SelectItem key={c} value={c}>{currencyLabel(c, lang === "ar" ? "ar" : "en")}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[12px]">{t("location")}</Label>
+                <Label className="text-[12.5px]">{t("location")}</Label>
                 <Input value={form.location} onChange={(e) => set("location")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} aria-label={t("location")} placeholder={lang === "ar" ? "الرياض" : "Riyadh"} />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-[12px]">{t("timeline")}</Label>
+                <Label className="text-[12.5px]">{t("timeline")}</Label>
                 <Input value={form.timeline} onChange={(e) => set("timeline")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} placeholder={t("timelinePlaceholder")} />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[12px]">{t("visibility")}</Label>
+                <Label className="text-[12.5px]">{t("visibility")}</Label>
                 <Select value={form.visibility} onValueChange={set("visibility")}>
                   <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -1037,7 +1000,7 @@ function OpportunityFormDialog({
 
           <FormSection eyebrow={FORM_LINKING[lang]}>
             <div className="space-y-1.5">
-              <Label className="text-[12px]">{t("relatedPerson")}</Label>
+              <Label className="text-[12.5px]">{t("relatedPerson")}</Label>
               <Select value={form.contactId || "none"} onValueChange={(v) => { set("contactId")(v === "none" ? "" : v); setPersonHint(null); }}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                 <SelectContent>

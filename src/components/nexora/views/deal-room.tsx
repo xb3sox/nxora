@@ -4,43 +4,22 @@ import * as React from "react";
 import { useNexora, type DealDraft } from "@/lib/store";
 import { makeT, localDigits } from "@/lib/i18n";
 import { api, type DealRow, type LedgerRow, type Opportunity } from "@/lib/api-client";
-import { formatMoney, formatMajor, currencyLabel } from "@/lib/money";
+import { currencyLabel } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { SPRINGS, staggerItems, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
-import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, UserAvatar, ViewHeader, StatTile, PageContainer, hueFromString, relativeTime } from "../shared";
-import { CountUp, Reveal, Stagger, StaggerItem } from "../motion-primitives";
+import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, Eyebrow, UserAvatar, ViewHeader, StatTile, PageContainer, hueFromString, relativeTime, statusLabels } from "../shared";
+import { Reveal, Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Handshake, Link2, Users, TrendingUp, ArrowUpRight, CheckCircle2, FileText } from "lucide-react";
 
 const ENTRY_TYPES = ["EXPECTED", "EARNED", "PAYMENT", "ADJUSTMENT", "NOTE"] as const;
-
-/** Bilingual labels for the ledger entry-type enum (EXPECTED | EARNED | PAYMENT | ADJUSTMENT | NOTE | AGREEMENT). */
-const LEDGER_LABELS: Record<string, { en: string; ar: string }> = {
-  EXPECTED: { en: "Expected", ar: "متوقعة" },
-  EARNED: { en: "Earned", ar: "مكتسبة" },
-  PAYMENT: { en: "Payment", ar: "دفعة" },
-  ADJUSTMENT: { en: "Adjustment", ar: "تسوية" },
-  NOTE: { en: "Note", ar: "ملاحظة" },
-  AGREEMENT: { en: "Agreement", ar: "اتفاق" },
-};
-
-/** Semantic chip tints for ledger entry types (token-based). */
-const LEDGER_TONES: Record<string, { chip: string; amount?: string }> = {
-  EXPECTED: { chip: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25", amount: "text-amber-700 dark:text-amber-400" },
-  EARNED: { chip: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25", amount: "text-emerald-700 dark:text-emerald-400" },
-  PAYMENT: { chip: "bg-secondary text-secondary-foreground ring-1 ring-inset ring-foreground/10", amount: undefined },
-  ADJUSTMENT: { chip: "bg-muted text-muted-foreground border-border" },
-  NOTE: { chip: "bg-muted text-muted-foreground border-border" },
-  AGREEMENT: { chip: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25" },
-};
 
 /** Commission basis (CommissionAgreement.basis) → bilingual label. */
 const BASIS_LABELS: Record<string, { en: string; ar: string }> = {
@@ -107,47 +86,20 @@ function lt(map: (typeof L)[keyof typeof L], lang: "en" | "ar"): string {
   return map[lang];
 }
 
-/* ---------------- hero money: display-serif amount + spring CountUp ---------------- */
+/* ---------------- hero money + ledger chip: shared vocabulary ----------------
+   Hero amounts render through <Money hero> (muted symbol + large semibold
+   amount, static by design — money never counts up); ledger type chips
+   render through the shared StatusBadge + statusLabels dictionaries. */
 
-function HeroMoney({ cents, currency, className }: { cents: number; currency: string; className?: string }) {
-  const { lang } = useNexora();
-  const symbol = formatMoney(0, currency, lang === "ar" ? "ar" : "en").replace(/[\d\u0660-\u0669.,\u066C\s]/gu, "").trim() || currency;
-  // Animated frames route through the shared fraction rule (formatMajor) so
-  // spring interpolation never renders a lone halala digit (e.g. 4,248,620.1).
-  const fmt = React.useCallback(
-    (n: number) => formatMajor(n, lang === "ar" ? "ar" : "en"),
-    [lang]
-  );
-  return (
-    <span className={cn("tnum inline-flex items-baseline gap-1.5", className)}>
-      <span className="text-[0.5em] font-semibold tracking-wide text-muted-foreground">{symbol}</span>
-      {/* Portfolio cards render many money figures at once — skip the entrance
-          spring (the detail sheet's statement figures are static by design). */}
-      <CountUp
-        value={cents / 100}
-        format={fmt}
-        immediate
-        className="text-[1.5em] font-semibold leading-none tracking-tight"
-      />
-    </span>
-  );
-}
+/** Amount accent for ledger lines (EXPECTED = caution, EARNED = positive). */
+const LEDGER_AMOUNT_TEXT: Record<string, string> = {
+  EXPECTED: "text-amber-700 dark:text-amber-400",
+  EARNED: "text-emerald-700 dark:text-emerald-400",
+};
 
-/* ---------------- ledger type chip ---------------- */
-
-function LedgerTypeChip({ type, lang }: { type: LedgerRow["type"]; lang: "en" | "ar" }) {
-  const tone = LEDGER_TONES[type] ?? { chip: "bg-muted text-muted-foreground border-border" };
-  const label = LEDGER_LABELS[type]?.[lang] ?? type;
-  return (
-    <Badge variant="outline" className={cn("shrink-0 gap-1 text-[10.5px] font-medium", tone.chip)}>
-      {type === "AGREEMENT" ? (
-        <Handshake className="h-3 w-3" aria-hidden />
-      ) : type === "EARNED" ? (
-        <TrendingUp className="h-3 w-3" aria-hidden />
-      ) : null}
-      {label}
-    </Badge>
-  );
+function LedgerTypeChip({ type }: { type: LedgerRow["type"] }) {
+  const icon = type === "AGREEMENT" ? Handshake : type === "EARNED" ? TrendingUp : undefined;
+  return <StatusBadge status={type} icon={icon} className="shrink-0" />;
 }
 
 export function DealRoomView() {
@@ -394,8 +346,9 @@ export function DealRoomView() {
                   {/* hero value */}
                   <div className="mt-3 flex items-end justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{lt(L.valueLabel, lang)}</p>
-                      <HeroMoney
+                      <Eyebrow>{lt(L.valueLabel, lang)}</Eyebrow>
+                      <Money
+                        hero
                         cents={d.valueCents}
                         currency={d.currency}
                         className="mt-1.5 text-[22px] text-foreground"
@@ -429,7 +382,7 @@ export function DealRoomView() {
                             setView("opportunities");
                           }}
                           aria-label={`${lt(L.opportunityChip, lang)}: ${d.opportunity.title}`}
-                          className="press inline-flex max-w-[220px] items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                          className="press inline-flex max-w-[220px] items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                         >
                           <Link2 className="h-3 w-3 shrink-0 text-primary" aria-hidden />
                           <span dir="auto" className="truncate">{d.opportunity.title}</span>
@@ -437,7 +390,7 @@ export function DealRoomView() {
                         </button>
                       )}
                       {d.agreements.length > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2 py-0.5 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
                           <Handshake className="h-3 w-3" aria-hidden />
                           <span className="tnum">{localDigits(lang, d.agreements.length)}</span>
                           {lt(L.agreementsShort, lang)}
@@ -462,7 +415,7 @@ export function DealRoomView() {
           {selected && (
             <div className="space-y-6 p-5">
               <SheetHeader className="space-y-1 p-0">
-                <SheetTitle dir="auto" className="tracking-tight text-[16px] leading-snug">{selected.title}</SheetTitle>
+                <SheetTitle dir="auto" className="tracking-tight text-[17px] leading-snug">{selected.title}</SheetTitle>
                 <SheetDescription className="tnum text-[12px]">
                   {selected.counterparty ?? "—"} · <Money cents={selected.valueCents} currency={selected.currency} />
                 </SheetDescription>
@@ -496,12 +449,12 @@ export function DealRoomView() {
                     <div className="overflow-hidden rounded-xl border border-border bg-card">
                       {/* document masthead — heavy rule + settlement stamp */}
                       <div className="flex items-center justify-between gap-3 border-b border-foreground/15 bg-muted/40 px-4 py-2.5">
-                        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                        <Eyebrow>
                           {lt(L.settlementDoc, lang)}
-                        </p>
+                        </Eyebrow>
                         <span
                           className={cn(
-                            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium",
+                            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
                             commission.outstandingCents === 0 && commission.collectedCents > 0
                               ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
                               : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
@@ -523,19 +476,19 @@ export function DealRoomView() {
                       {/* settlement columns — hairline-divided figures, stacked on narrow sheets */}
                       <div className="grid grid-cols-1 divide-y divide-border px-3 py-3.5 sm:grid-cols-3 sm:divide-x sm:divide-y-0 rtl:sm:divide-x-reverse">
                         <div className="px-2.5 pb-2 sm:pb-0">
-                          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("collected")}</p>
+                          <Eyebrow>{t("collected")}</Eyebrow>
                           <p className=" tracking-tight mt-2 text-[21px] leading-none text-foreground">
                             <Money cents={commission.collectedCents} currency={selected.currency} />
                           </p>
                         </div>
                         <div className="px-2.5 py-2 sm:py-0">
-                          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("earned")}</p>
+                          <Eyebrow>{t("earned")}</Eyebrow>
                           <p className=" tracking-tight mt-2 text-[21px] leading-none text-foreground">
                             <Money cents={commission.earnedPoolCents} currency={selected.currency} />
                           </p>
                         </div>
                         <div className="px-2.5 pt-2 sm:pt-0">
-                          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("outstanding")}</p>
+                          <Eyebrow>{t("outstanding")}</Eyebrow>
                           <p className=" tracking-tight mt-2 text-[21px] leading-none text-foreground">
                             <Money
                               cents={commission.outstandingCents}
@@ -548,15 +501,15 @@ export function DealRoomView() {
 
                       {commission.perUser.length > 0 && (
                         <div className="border-t border-border p-4 pt-3">
-                          <p className="mb-1 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                          <Eyebrow className="mb-1 flex items-center gap-1.5">
                             <Users className="h-3 w-3" aria-hidden /> {lt(L.participants, lang)}
-                          </p>
+                          </Eyebrow>
                           <ul className="divide-y divide-border">
                             {commission.perUser.map((pu) => (
                               <li key={pu.userId} className="flex items-center gap-2.5 py-2 text-[12.5px] text-foreground/90">
                                 <UserAvatar name={pu.user.name} hue={pu.user.hue} size={22} />
                                 <span className="min-w-0 flex-1 truncate">{pu.user.name}</span>
-                                <span className="tnum shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">{localDigits(lang, pu.percent)}%</span>
+                                <span className="tnum shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{localDigits(lang, pu.percent)}%</span>
                                 <span className="w-[96px] shrink-0 text-end tracking-tight">
                                   <Money cents={pu.entitledCents} currency={selected.currency} className="text-[12.5px]" />
                                 </span>
@@ -590,7 +543,7 @@ export function DealRoomView() {
                     {selected.agreements.map((a) => (
                       <li
                         key={a.id}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2 py-0.5 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400"
                       >
                         <UserAvatar name={a.user.name} hue={a.user.hue} size={16} />
                         <span dir="auto" className="max-w-[140px] truncate">{a.user.name}</span>
@@ -599,7 +552,7 @@ export function DealRoomView() {
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-1.5 text-[10.5px] text-muted-foreground">{lt(L.splitBasis, lang)}: {basisLabel(selected.agreements[0]?.basis, lang)}</p>
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">{lt(L.splitBasis, lang)}: {basisLabel(selected.agreements[0]?.basis, lang)}</p>
                 </section>
               )}
 
@@ -609,26 +562,26 @@ export function DealRoomView() {
                 <div className="mt-3 overflow-hidden rounded-xl border border-border bg-card">
                   {(selected.ledger ?? []).length > 0 && (
                     <div className="flex items-center justify-between border-b border-border bg-muted/40 px-3 py-2">
-                      <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{lt(L.entriesLabel, lang)}</span>
-                      <span className="tnum text-[10.5px] font-medium text-muted-foreground">
+                      <Eyebrow>{lt(L.entriesLabel, lang)}</Eyebrow>
+                      <span className="tnum text-[11px] font-medium text-muted-foreground">
                         {lang === "ar" ? arCount((selected.ledger ?? []).length, "قيد واحد", "قيدان", "قيود", "قيدًا") : `${localDigits(lang, (selected.ledger ?? []).length)} ${lt(L.entriesWord, lang)}`}
                       </span>
                     </div>
                   )}
                   <ul className="divide-y divide-border">
                     {(selected.ledger ?? []).map((e, idx) => {
-                      const tone = LEDGER_TONES[e.type];
+                      const amountTone = LEDGER_AMOUNT_TEXT[e.type];
                       const hasAmount = e.type !== "AGREEMENT" && e.type !== "NOTE";
                       return (
                         <li key={e.id} className="flex items-start gap-3 px-3 py-2.5 transition-colors hover:bg-accent/50">
                           {/* statement line number — the ledger reads as a numbered financial document */}
-                          <span aria-hidden className="tnum w-5 shrink-0 select-none self-start pt-0.5 text-end font-mono text-[10px] text-muted-foreground/50">
+                          <span aria-hidden className="tnum w-5 shrink-0 select-none self-start pt-0.5 text-end font-mono text-[11px] text-muted-foreground/50">
                             {localDigits(lang, String(idx + 1).padStart(2, "0"))}
                           </span>
-                          <LedgerTypeChip type={e.type} lang={lang} />
+                          <LedgerTypeChip type={e.type} />
                           <div className="min-w-0 flex-1">
-                            <p dir="auto" className="break-words text-[12.5px] leading-snug">{e.note ?? LEDGER_LABELS[e.type]?.[lang] ?? e.type}</p>
-                            <p className="mt-1 flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
+                            <p dir="auto" className="break-words text-[12.5px] leading-snug">{e.note ?? statusLabels[e.type]?.[lang] ?? e.type}</p>
+                            <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                               {e.actor && (
                                 <span className="shrink-0">
                                   <UserAvatar name={e.actor.name} hue={hueFromString(e.actor.name)} size={15} />
@@ -645,7 +598,7 @@ export function DealRoomView() {
                             </p>
                           </div>
                           {hasAmount && (
-                            <span className={cn("tnum shrink-0 text-end text-[12.5px] font-semibold", tone?.amount)}>
+                            <span className={cn("tnum shrink-0 text-end text-[12.5px] font-semibold", amountTone)}>
                               {e.type === "ADJUSTMENT" ? "−" : ""}
                               <Money cents={e.amountCents} currency={e.currency} />
                             </span>
@@ -692,7 +645,7 @@ function LedgerFooter({ ledger, currency, lang }: { ledger: LedgerRow[]; currenc
     <div className="border-t-2 border-foreground/20 bg-muted/40 px-3 py-2.5">
       {/* grand total under a heavy rule — single hairline below */}
       <div className="flex items-end justify-between gap-3 pb-2.5">
-        <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{lt(L.netReceived, lang)}</span>
+        <Eyebrow as="span">{lt(L.netReceived, lang)}</Eyebrow>
         <span className=" tracking-tight tnum text-[17px] font-semibold leading-none">
           {safe ? (
             <motion.span
@@ -834,7 +787,7 @@ function LedgerEntryDialog({ open, onOpenChange, dealId, currency, onDone }: { o
     setSaving(true);
     try {
       await api(`/api/deals/${dealId}/ledger`, { method: "POST", json: { type, amount: amount || undefined, note: note || undefined, currency } });
-      toast({ title: t("appendEntry"), description: `${LEDGER_LABELS[type]?.[lang] ?? type} ${t("entryRecorded")}` });
+      toast({ title: t("appendEntry"), description: `${statusLabels[type]?.[lang] ?? type} ${t("entryRecorded")}` });
       onOpenChange(false);
       setAmount("");
       setNote("");
@@ -859,7 +812,7 @@ function LedgerEntryDialog({ open, onOpenChange, dealId, currency, onDone }: { o
               <Label className="text-[12.5px]">{t("entryType")}</Label>
               <Select value={type} onValueChange={setType}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
-                <SelectContent>{ENTRY_TYPES.map((ty) => <SelectItem key={ty} value={ty}>{LEDGER_LABELS[ty]?.[lang] ?? ty}</SelectItem>)}</SelectContent>
+                <SelectContent>{ENTRY_TYPES.map((ty) => <SelectItem key={ty} value={ty}>{statusLabels[ty]?.[lang] ?? ty}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">

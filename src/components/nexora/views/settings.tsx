@@ -7,7 +7,7 @@ import { makeT, langMeta, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { SPRINGS, useMotionSafe } from "@/lib/motion";
-import { UserAvatar, LoadingRows, InlineSpinner, Segmented, ViewHeader, SectionTitle, EmptyState, ErrorState, PageContainer, relativeTime } from "../shared";
+import { UserAvatar, LoadingRows, InlineSpinner, Segmented, ViewHeader, SectionTitle, EmptyState, ErrorState, PageContainer, actionTone, relativeTime } from "../shared";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -88,25 +88,6 @@ const AUDIT_ACTION_LABELS: Record<string, Record<Lang, string>> = {
   "integrations.token.provisioned": { en: "Issued integration token", ar: "أصدر رمز التكامل" },
   "integrations.token.rotated": { en: "Rotated integration token", ar: "جدّد رمز التكامل" },
 };
-
-/** Governance voice for audit verbs: emerald for writes-in, amber for changes, red for removals. */
-function auditActionTone(action: string): string {
-  // Actions are "entity.verb" — classify on the trailing verb (suffix match),
-  // with a prefix fallback for any legacy "VERB entity" rows.
-  if (/\.(DELETE|REMOVE|WIPE|DISCONNECT)$/i.test(action) || /^(DELETE|REMOVE|WIPE)/i.test(action)) {
-    return "border-destructive/25 bg-destructive/10 text-destructive";
-  }
-  if (/\.(CREATE|ADD|POST|APPEND|LINK|PROVISIONED)$/i.test(action) || /^(CREATE|ADD|POST|APPEND|LINK)/i.test(action)) {
-    return "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400";
-  }
-  if (
-    /\.(UPDATE|PATCH|SET|ROTATE|SWITCH|SHARE|UNSHARE|VERIFY|EXTRACT|STATUS|REQUEST|ACCEPTED|DISMISSED)$/i.test(action) ||
-    /^(UPDATE|PATCH|SET|ROTATE|SWITCH)/i.test(action)
-  ) {
-    return "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400";
-  }
-  return "border-border bg-muted text-muted-foreground";
-}
 
 /* ---------------- copy-to-clipboard with check-icon morph (1.2s revert) ---------------- */
 
@@ -240,7 +221,7 @@ function IntegrationsSection() {
                   <p className="truncate text-[13px] font-medium">{ch.name}</p>
                   <Badge
                     variant="outline"
-                    className={`ms-auto shrink-0 gap-1 text-[10px] ${ch.active ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400" : "border-border bg-muted text-muted-foreground"}`}
+                    className={`ms-auto shrink-0 gap-1 text-[11px] ${ch.active ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400" : "border-border bg-muted text-muted-foreground"}`}
                   >
                     {ch.active ? <CheckCircle2 className="h-3 w-3" aria-hidden /> : <CircleAlert className="h-3 w-3" aria-hidden />}
                     {ch.active ? t("channelActive") : t("channelSetupRequired")}
@@ -283,7 +264,7 @@ function IntegrationsSection() {
         <div className="flex items-center gap-2">
           <Webhook className="h-4 w-4 text-primary" aria-hidden />
           <p className="text-[13px] font-medium">{t("webhookUrl")}</p>
-          <Badge variant="outline" className="font-mono text-[10px]">POST</Badge>
+          <Badge variant="outline" className="font-mono text-[11px]">POST</Badge>
         </div>
         {loading ? (
           <div className="mt-3"><LoadingRows rows={1} /></div>
@@ -381,7 +362,7 @@ export function SettingsView() {
       {/* Profile & session — hairline document section (section rhythm hangs on inner sections) */}
       <section aria-label={t("session")} className="mt-7 border-b border-border pb-7">
         <SectionTitle title={t("session")} />
-        <div className="mt-4 flex items-center gap-3.5">
+        <div className="mt-4 flex items-center gap-3">
           {user && (
             <span className="rounded-full ring-2 ring-card">
               <UserAvatar name={user.name} hue={user.hue} size={44} />
@@ -487,7 +468,7 @@ export function SettingsView() {
                 <ScrollText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
                 <UserAvatar name={e.user.name} hue={e.user.hue} size={18} />
                 <span dir="auto" className="text-[12.5px] font-medium">{e.user.name.split(" ")[0]}</span>
-                <Badge variant="outline" className={cn("shrink-0 text-[10.5px]", auditActionTone(e.action))}>
+                <Badge variant="outline" className={cn("shrink-0 text-[11px] font-medium", actionTone(e.action))}>
                   {AUDIT_ACTION_LABELS[e.action]?.[lang] ?? e.action}
                 </Badge>
                 {/* governance log voice — entities read as machine refs, never prose */}

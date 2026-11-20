@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import {
   StatusBadge, PriorityBadge, LoadingRows, ErrorState, SectionTitle, ScoreRing, Money, EmptyState, UserAvatar,
-  InlineSpinner, ViewHeader, PageContainer, channelSpec, ChannelTile, relativeTime, DueChip, StatTile,
+  InlineSpinner, ViewHeader, PageContainer, Chip, channelSpec, ChannelTile, relativeTime, DueChip, StatTile,
 } from "../shared";
 import { Stagger, StaggerItem, CountUp } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
@@ -261,7 +261,9 @@ export function CommandCenterView() {
                 </p>
               ))
             ) : (
-              <p className="mt-1 text-[13px] text-muted-foreground">{t("noCommissionEntries")}</p>
+              <div className="mt-2">
+                <EmptyState compact icon={Handshake} title={t("noCommissionEntries")} />
+              </div>
             )}
           </div>
           {data && data.commissionSummary.items.length > 0 && (
@@ -444,9 +446,7 @@ function MatchSide({ opp }: { opp: Opportunity }) {
     <div className="flex min-w-0 items-center gap-2">
       <UserAvatar name={opp.owner?.name ?? "?"} hue={opp.owner?.hue ?? 220} size={20} />
       <span dir="auto" className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{opp.title}</span>
-      <span className="shrink-0 rounded-full border border-border bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
-        {t(CATEGORY_I18N[opp.category] ?? "other")}
-      </span>
+      <Chip>{t(CATEGORY_I18N[opp.category] ?? "other")}</Chip>
     </div>
   );
 }
@@ -530,7 +530,7 @@ function PriorityRow({
   return (
     <button
       onClick={onOpen}
-      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
@@ -538,7 +538,7 @@ function PriorityRow({
           <PriorityBadge priority={opp.priority} />
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
-          <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-[10.5px] font-medium">{t(CATEGORY_I18N[opp.category] ?? "other")}</span>
+          <Chip>{t(CATEGORY_I18N[opp.category] ?? "other")}</Chip>
           {opp.location && <span className="truncate">{opp.location}</span>}
           {opp.contact && <span className="truncate">· {opp.contact.name}</span>}
           <span className="ms-auto shrink-0 tnum">{relativeTime(opp.updatedAt, lang)}</span>
@@ -564,7 +564,7 @@ function CaptureRow({ capture, lang, onOpen }: { capture: InboxRow; lang: Lang; 
   return (
     <button
       onClick={onOpen}
-      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <ChannelTile channel={capture.channel} size={34} />
       <div className="min-w-0 flex-1">

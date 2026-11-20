@@ -70,7 +70,7 @@ export function Footer() {
                   <a
                     href={link.href}
                     className={cn(
-                      "flex min-h-9 items-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+                      "flex min-h-9 items-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
                       isAr && "font-arabic"
                     )}
                   >
@@ -93,7 +93,7 @@ export function Footer() {
                   <Link
                     href={link.href}
                     className={cn(
-                      "flex min-h-9 items-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+                      "flex min-h-9 items-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
                       isAr && "font-arabic"
                     )}
                   >

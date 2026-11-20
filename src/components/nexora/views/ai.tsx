@@ -4,7 +4,7 @@ import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT, serverMessage } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { PageContainer, UserAvatar, ViewHeader } from "../shared";
+import { PageContainer, UserAvatar, ViewHeader, Eyebrow } from "../shared";
 import { Shimmer, Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -371,7 +371,7 @@ export function AiView() {
             <span
               role="status"
               aria-live="polite"
-              className="hidden shrink-0 items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[10.5px] font-medium text-muted-foreground sm:inline-flex"
+              className="hidden shrink-0 items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground sm:inline-flex"
             >
               <span aria-hidden className={cn("size-1.5 rounded-full", busy ? "bg-amber-500 motion-safe:animate-pulse" : "bg-emerald-600")} />
               {busy ? lt(L.thinking, lang) : lt(L.standingBy, lang)}
@@ -403,7 +403,7 @@ export function AiView() {
              unreachable top edge instead). */
           <div className="flex flex-1 flex-col items-center justify-center">
             <div className="mx-auto w-full max-w-3xl">
-              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{lt(L.capabilities, lang)}</p>
+              <Eyebrow>{lt(L.capabilities, lang)}</Eyebrow>
               <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">{lt(L.askLine, lang)}</p>
               <Stagger as="ul" className="mt-4 grid gap-3 sm:grid-cols-3">
                 {CAPABILITIES.map((cap) => {
@@ -556,16 +556,16 @@ export function AiView() {
             <ArrowUp className="h-4 w-4" aria-hidden />
           </Button>
         </div>
-        <p className="flex items-center gap-1.5 px-2 pb-1 text-[10.5px] text-muted-foreground">
+        <p className="flex items-center gap-1.5 px-2 pb-1 text-[11px] text-muted-foreground">
           <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden />
           {t("aiFootnote")}
           {/* Keyboard hints — every Latin token lives inside its own dir="ltr"
               kbd so it never interleaves with the Arabic phrases under bidi. */}
           <span className="ms-auto hidden shrink-0 items-center gap-1.5 opacity-70 sm:flex">
-            <kbd dir="ltr" className="rounded border border-border bg-muted px-1 py-px text-[9.5px] font-medium">Enter ↵</kbd>
+            <kbd dir="ltr" className="rounded border border-border bg-muted px-1 py-px text-[10px] font-medium">Enter ↵</kbd>
             <span>{lt(L.enterToSend, lang)}</span>
             <span aria-hidden>·</span>
-            <kbd dir="ltr" className="rounded border border-border bg-muted px-1 py-px text-[9.5px] font-medium">Shift + Enter ↵</kbd>
+            <kbd dir="ltr" className="rounded border border-border bg-muted px-1 py-px text-[10px] font-medium">Shift + Enter ↵</kbd>
             <span>{lt(L.newLine, lang)}</span>
           </span>
         </p>

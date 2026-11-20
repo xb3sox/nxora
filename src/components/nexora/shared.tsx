@@ -122,7 +122,19 @@ export function relativeTime(date: string | Date, lang: "en" | "ar"): string {
 }
 
 /* ---------- Money (tabular numerals, hierarchical currency styling) ---------- */
-export function Money({ cents, currency, className }: { cents: number; currency?: string; className?: string }) {
+export function Money({
+  cents,
+  currency,
+  className,
+  hero,
+}: {
+  cents: number;
+  currency?: string;
+  className?: string;
+  /** Hero tier for card/stat anchors: muted symbol (never < 9px) + amount at 1.5×
+   *  the inherited size. Money is ALWAYS static — it never counts up. */
+  hero?: boolean;
+}) {
   const { lang } = useNexora();
   const text = formatMoney(cents, currency, lang === "ar" ? "ar" : "en").trim();
   // Split the leading currency symbol from the amount (digit-aware, Arabic-Indic safe).
@@ -132,6 +144,14 @@ export function Money({ cents, currency, className }: { cents: number; currency?
   }
   const symbol = match[1].trim();
   const amount = match[2].trim();
+  if (hero) {
+    return (
+      <span className={cn("tnum inline-flex items-baseline gap-1.5", className)}>
+        <span className="text-[max(0.5em,9px)] font-semibold tracking-wide text-muted-foreground">{symbol}</span>
+        <span className="text-[1.5em] font-semibold leading-none tracking-tight">{amount}</span>
+      </span>
+    );
+  }
   return (
     <span className={cn("tnum inline-flex items-baseline gap-1", className)}>
       <span className="text-[0.82em] font-medium text-muted-foreground">{symbol}</span>
@@ -192,6 +212,18 @@ const statusStyles: Record<string, string> = {
   LINKING: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
   DISCONNECTED: "bg-muted text-muted-foreground border-border",
   ERROR: "bg-destructive/10 text-destructive border-destructive/25",
+  /* Introduction lifecycle (network view) — same visual grammar. */
+  REQUESTED: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
+  MADE: "bg-primary/10 text-primary border-primary/20",
+  DECLINED: "bg-destructive/10 text-destructive border-destructive/20",
+  /* Ledger entry types (deal room) — statement semantics: expected = caution,
+     earned/agreement = positive, payment = contrast, note/adjustment = muted. */
+  EXPECTED: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
+  EARNED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
+  PAYMENT: "bg-secondary text-secondary-foreground border-foreground/15",
+  ADJUSTMENT: "bg-muted text-muted-foreground border-border",
+  NOTE: "bg-muted text-muted-foreground border-border",
+  AGREEMENT: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
 };
 
 const priorityStyles: Record<string, string> = {
@@ -226,6 +258,10 @@ const statusDots: Record<string, { dot: string; halo: string; pulse?: boolean }>
   LINKING: { dot: "bg-amber-500", halo: "ring-amber-500/25", pulse: true },
   DISCONNECTED: { dot: "bg-muted-foreground/60", halo: "ring-muted-foreground/15" },
   ERROR: { dot: "bg-destructive", halo: "ring-destructive/25" },
+  REQUESTED: { dot: "bg-amber-500", halo: "ring-amber-500/25" },
+  MADE: { dot: "bg-primary", halo: "ring-primary/25" },
+  DECLINED: { dot: "bg-destructive", halo: "ring-destructive/25" },
+  /* Ledger types render dot-free statement chips — no statusDots entries. */
 };
 
 const priorityDots: Record<string, { dot: string; halo: string }> = {
@@ -260,7 +296,35 @@ const statusLabels: Record<string, { en: string; ar: string }> = {
   LINKING: { en: "Linking", ar: "جارٍ الربط" },
   DISCONNECTED: { en: "Disconnected", ar: "غير متصل" },
   ERROR: { en: "Error", ar: "خطأ" },
+  REQUESTED: { en: "Requested", ar: "مطلوب" },
+  MADE: { en: "Made", ar: "تمّ" },
+  DECLINED: { en: "Declined", ar: "مرفوض" },
+  /* Ledger entry types (deal room). */
+  EXPECTED: { en: "Expected", ar: "متوقعة" },
+  EARNED: { en: "Earned", ar: "مكتسبة" },
+  PAYMENT: { en: "Payment", ar: "دفعة" },
+  ADJUSTMENT: { en: "Adjustment", ar: "تسوية" },
+  NOTE: { en: "Note", ar: "ملاحظة" },
+  AGREEMENT: { en: "Agreement", ar: "اتفاق" },
 };
+
+/** Governance verb tone (audit trail, `entity.verb` keys): create → positive,
+ *  update → caution, delete → destructive — one vocabulary with statusStyles. */
+export function actionTone(action: string): string {
+  if (/\.(DELETE|REMOVE|WIPE|DISCONNECT)$/i.test(action) || /^(DELETE|REMOVE|WIPE)/i.test(action)) {
+    return "border-destructive/25 bg-destructive/10 text-destructive";
+  }
+  if (/\.(CREATE|ADD|POST|APPEND|LINK|PROVISIONED)$/i.test(action) || /^(CREATE|ADD|POST|APPEND|LINK)/i.test(action)) {
+    return "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400";
+  }
+  if (
+    /\.(UPDATE|PATCH|SET|ROTATE|SWITCH|SHARE|UNSHARE|VERIFY|EXTRACT|STATUS|REQUEST|ACCEPTED|DISMISSED)$/i.test(action) ||
+    /^(UPDATE|PATCH|SET|ROTATE|SWITCH)/i.test(action)
+  ) {
+    return "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400";
+  }
+  return "border-border bg-muted text-muted-foreground";
+}
 
 const priorityLabels: Record<string, { en: string; ar: string }> = {
   URGENT: { en: "Urgent", ar: "عاجلة" },
@@ -269,7 +333,16 @@ const priorityLabels: Record<string, { en: string; ar: string }> = {
   LOW: { en: "Low", ar: "منخفضة" },
 };
 
-export function StatusBadge({ status, className }: { status: string; className?: string }) {
+export function StatusBadge({
+  status,
+  className,
+  icon: Icon,
+}: {
+  status: string;
+  className?: string;
+  /** Optional leading glyph (e.g. Handshake on AGREEMENT ledger chips). */
+  icon?: React.ComponentType<{ className?: string }>;
+}) {
   const { lang } = useNexora();
   const label = statusLabels[status]?.[lang] ?? status;
   const dot = statusDots[status];
@@ -278,6 +351,7 @@ export function StatusBadge({ status, className }: { status: string; className?:
       variant="outline"
       className={cn("text-[11px] font-medium gap-1.5", statusStyles[status] ?? "", className)}
     >
+      {Icon && <Icon className="h-3 w-3 shrink-0" aria-hidden />}
       {dot && (
         <span
           aria-hidden
@@ -334,7 +408,7 @@ export function DueChip({
         day: "numeric",
       })}
       className={cn(
-        "tnum inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-medium",
+        "tnum inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium",
         overdue
           ? "border-destructive/25 bg-destructive/10 text-destructive"
           : soon
@@ -349,6 +423,30 @@ export function DueChip({
 }
 
 export { statusLabels, priorityLabels, statusDots };
+
+/** Neutral meta chip — the ONE recipe for non-semantic tags (categories, tags,
+ *  sources). Color stays reserved for status; tone via className when truly needed. */
+export function Chip({
+  children,
+  className,
+  title,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  title?: string;
+}) {
+  return (
+    <span
+      title={title}
+      className={cn(
+        "inline-flex shrink-0 items-center rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground",
+        className
+      )}
+    >
+      {children}
+    </span>
+  );
+}
 
 export function VisibilityBadge({ visibility, label }: { visibility: "PRIVATE" | "SHARED" | string; label: string }) {
   const isPrivate = visibility === "PRIVATE";
@@ -412,6 +510,32 @@ export function PageContainer({
 }
 
 /* =====================================================================
+   Lang-aware eyebrow (micro-label tier) — the ONE recipe.
+   EN: the ViewHeader spec (11px/500, uppercase, 0.14em tracking).
+   AR: no case, no letter-spacing (tracking breaks Arabic ligatures) —
+   clean 11.5px semibold. `eyebrowClass` for the few non-<p> sites.
+   ===================================================================== */
+export function eyebrowClass(lang: "en" | "ar"): string {
+  return lang === "ar"
+    ? "font-arabic text-[11.5px] font-semibold text-muted-foreground"
+    : "text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground";
+}
+
+export function Eyebrow({
+  children,
+  className,
+  as = "p",
+}: {
+  children: React.ReactNode;
+  className?: string;
+  as?: "p" | "span";
+}) {
+  const { lang } = useNexora();
+  const Tag = as;
+  return <Tag className={cn(eyebrowClass(lang), className)}>{children}</Tag>;
+}
+
+/* =====================================================================
    Page header — the ONE standard view header (eyebrow + title + sub + action).
    Views render this instead of hand-rolled h1 blocks.
    ===================================================================== */
@@ -432,9 +556,7 @@ export function ViewHeader({
   return (
     <header className="animate-fade-in flex flex-wrap items-end justify-between gap-3 pb-1 pt-2">
       <div className="min-w-0">
-        {eyebrow && (
-          <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>
-        )}
+        {eyebrow && <Eyebrow className="mb-1.5">{eyebrow}</Eyebrow>}
         <h1 className="truncate text-[22px] font-semibold tracking-tight">{title}</h1>
         {sub && <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">{sub}</p>}
       </div>
@@ -458,6 +580,7 @@ export function SectionTitle({
 }: {
   title: string;
   sub?: string;
+  /** Micro-header above the h2 — lang-aware via <Eyebrow>. */
   eyebrow?: string;
   action?: React.ReactNode;
   className?: string;
@@ -465,6 +588,7 @@ export function SectionTitle({
   return (
     <div className={cn("flex items-center justify-between gap-3", className)}>
       <div className="min-w-0">
+        {eyebrow && <Eyebrow className="mb-1">{eyebrow}</Eyebrow>}
         <h2 className="text-[14.5px] font-semibold tracking-tight">{title}</h2>
         {sub && <p className="mt-0.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{sub}</p>}
       </div>
@@ -724,7 +848,7 @@ export function Segmented<T extends string>({
               {opt.count != null && opt.count > 0 && (
                 <span
                   className={cn(
-                    "tnum rounded-full px-1.5 text-[10.5px] font-semibold",
+                    "tnum rounded-full px-1.5 text-[11px] font-semibold",
                     active
                       ? "bg-primary/10 text-primary"
                       : "bg-muted-foreground/10 text-muted-foreground"
@@ -745,7 +869,7 @@ export function Segmented<T extends string>({
 export function KV({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={className}>
-      <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
+      <Eyebrow className="mb-1">{label}</Eyebrow>
       <div className="text-[13.5px]">{children}</div>
     </div>
   );
@@ -755,7 +879,7 @@ export function KV({ label, children, className }: { label: string; children: Re
 export function FormSection({ eyebrow, children }: { eyebrow: string; children: React.ReactNode }) {
   return (
     <section>
-      <p className="border-b border-border pb-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</p>
+      <Eyebrow className="border-b border-border pb-1.5">{eyebrow}</Eyebrow>
       <div className="mt-3 space-y-3">{children}</div>
     </section>
   );

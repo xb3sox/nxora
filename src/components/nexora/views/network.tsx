@@ -7,7 +7,7 @@ import { api, type Person, type CompanyRow, type IntroRow } from "@/lib/api-clie
 import { Stagger, StaggerItem } from "../motion-primitives";
 import {
   VisibilityBadge, ErrorState, EmptyState, UserAvatar, KV, InlineSpinner, LoadingRows, LoadingCards,
-  ViewHeader, Segmented, FormSection, PageContainer, hueFromString, relativeTime,
+  ViewHeader, Segmented, FormSection, PageContainer, StatusBadge, Eyebrow, hueFromString, relativeTime,
 } from "../shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,21 +56,8 @@ const RELATIONSHIP_KINDS: Record<string, { en: string; ar: string }> = {
   other: { en: "Other", ar: "أخرى" },
 };
 
-/** Bilingual labels for the introduction-status enum (schema: REQUESTED | MADE | ACCEPTED | DECLINED). */
-const INTRO_STATUS_LABELS: Record<string, { en: string; ar: string }> = {
-  REQUESTED: { en: "Requested", ar: "مطلوب" },
-  MADE: { en: "Made", ar: "تمّ" },
-  ACCEPTED: { en: "Accepted", ar: "مقبول" },
-  DECLINED: { en: "Declined", ar: "مرفوض" },
-};
-
-/** Intro-status chip tone — amber=waiting, primary=done, teal=positive, red=declined. */
-const INTRO_TONES: Record<string, string> = {
-  REQUESTED: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
-  MADE: "bg-primary/10 text-primary border-primary/20",
-  ACCEPTED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
-  DECLINED: "bg-destructive/10 text-destructive border-destructive/20",
-};
+/** Introduction status (REQUESTED | MADE | ACCEPTED | DECLINED) renders through the
+ *  shared StatusBadge — labels and tones live in the shared status dictionaries. */
 
 /** Company monogram tone — deterministic brand hue from the name. */
 const MONOGRAM_TONES = [
@@ -342,7 +329,7 @@ export function NetworkView() {
                       <UserAvatar name={c.name} hue={c.owner?.hue ?? hueFromString(c.name)} size={40} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline gap-2">
-                          <p dir="auto" className="truncate text-[13.5px] font-medium tracking-tight">{c.name}</p>
+                          <p dir="auto" className="truncate text-sm font-medium tracking-tight">{c.name}</p>
                           {!mine && c.owner && (
                             <span dir="auto" className="truncate text-[10.5px] text-muted-foreground">{" · "}{c.owner.name}</span>
                           )}
@@ -350,7 +337,7 @@ export function NetworkView() {
                         <p dir="auto" className="mt-0.5 truncate text-[12px] text-muted-foreground">{c.title ?? "—"}</p>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1">
                           {c.company && (
-                            <span className="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10.5px] font-medium text-primary">
+                            <span className="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                               <Building2 className="me-1 size-2.5" aria-hidden />
                               {c.company.name}
                             </span>
@@ -361,7 +348,7 @@ export function NetworkView() {
                             </span>
                           )}
                           {tags.slice(0, 2).map((tg) => (
-                            <span key={tg} className="rounded-full border border-border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                            <span key={tg} className="rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
                               {tg}
                             </span>
                           ))}
@@ -383,7 +370,7 @@ export function NetworkView() {
 
           {intros.length > 0 && (
             <div className="mt-6">
-              <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("introRequests")}</p>
+              <Eyebrow className="mb-2">{t("introRequests")}</Eyebrow>
               <Stagger as="ul" className="space-y-2">
                 {intros.map((it) => (
                   <StaggerItem as="li" key={it.id}>
@@ -398,12 +385,7 @@ export function NetworkView() {
                       <span className="tnum hidden shrink-0 text-[10.5px] text-muted-foreground sm:block">
                         {relativeTime(it.createdAt, lang)}
                       </span>
-                      <Badge
-                        variant="outline"
-                        className={`shrink-0 text-[10.5px] ${INTRO_TONES[it.status] ?? ""}`}
-                      >
-                        {INTRO_STATUS_LABELS[it.status]?.[lang] ?? it.status}
-                      </Badge>
+                      <StatusBadge status={it.status} className="shrink-0" />
                     </div>
                   </StaggerItem>
                 ))}
@@ -421,7 +403,7 @@ export function NetworkView() {
                 <div className="flex items-center gap-3">
                   <CompanyMonogram name={co.name} />
                   <div className="min-w-0">
-                    <p dir="auto" className="truncate text-[13.5px] font-semibold tracking-tight">{co.name}</p>
+                    <p dir="auto" className="truncate text-sm font-semibold tracking-tight">{co.name}</p>
                     <p dir="auto" className="truncate text-[12px] text-muted-foreground">{co.industry ?? "—"}{co.location ? ` · ${co.location}` : ""}</p>
                   </div>
                 </div>
@@ -500,7 +482,7 @@ export function NetworkView() {
                 <KV label={t("tags")}>
                   <div className="flex flex-wrap gap-1">
                     {parseTags(selected.tags).map((tg) => (
-                      <Badge key={tg} variant="outline" className="text-[10.5px]">{tg}</Badge>
+                      <Badge key={tg} variant="outline" className="text-[11px]">{tg}</Badge>
                     ))}
                     {parseTags(selected.tags).length === 0 && "—"}
                   </div>
@@ -527,7 +509,7 @@ export function NetworkView() {
 
               {/* Relationships */}
               <div className="mt-5">
-                <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("relationships")}</p>
+                <Eyebrow className="mb-2">{t("relationships")}</Eyebrow>
                 {detailLoading ? (
                   <LoadingRows rows={2} />
                 ) : detail && detail.relationships.length > 0 ? (
@@ -572,7 +554,7 @@ export function NetworkView() {
               {/* Relationship paths */}
               {detail && detail.paths.length > 0 && (
                 <div className="mt-5">
-                  <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("whoCanIntroduce")}</p>
+                  <Eyebrow className="mb-2">{t("whoCanIntroduce")}</Eyebrow>
                   <div className="space-y-1.5">
                     {detail.paths.map((p, idx) => (
                       <div key={idx} className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5">
@@ -754,7 +736,7 @@ function NewContactDialog({ open, onOpenChange, onCreated }: { open: boolean; on
               {tagPreview.length > 0 && (
                 <div className="flex flex-wrap gap-1">
                   {tagPreview.map((tg, i) => (
-                    <span key={`${tg}-${i}`} dir="auto" className="rounded-full border border-border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                    <span key={`${tg}-${i}`} dir="auto" className="rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
                       {tg}
                     </span>
                   ))}

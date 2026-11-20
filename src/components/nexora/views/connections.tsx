@@ -39,7 +39,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { EmptyState, ErrorState, InlineSpinner, LoadingCards, LoadingRows, PageContainer, Segmented, StatTile, StatusBadge, ViewHeader } from "../shared";
+import { EmptyState, ErrorState, InlineSpinner, LoadingCards, LoadingRows, PageContainer, Segmented, StatTile, StatusBadge, ViewHeader, eyebrowClass } from "../shared";
 import {
   ArrowRight,
   Check,
@@ -48,7 +48,7 @@ import {
   Copy,
   Eye,
   EyeOff,
-  Link,
+  Link2,
   MessageCircle,
   RefreshCcw,
   Search,
@@ -869,7 +869,7 @@ function SourcesCard({
                       <div className={`min-w-0 flex-1 ${s.enabled ? "" : "opacity-50"}`}>
                         <div className="flex items-center gap-2">
                           <p dir="auto" className="truncate text-[13px] font-medium">{s.name}</p>
-                          <Badge variant="outline" className="shrink-0 border-border bg-muted text-[10.5px] font-medium text-muted-foreground">
+                          <Badge variant="outline" className="shrink-0 border-border bg-muted text-[11px] font-medium text-muted-foreground">
                             {s.type === "GROUP" ? t("typeGroup") : t("typeDm")}
                           </Badge>
                         </div>
@@ -1056,10 +1056,10 @@ export function ConnectionsView() {
 
       {/* Channels */}
       <div className="mt-6 mb-3 flex items-center gap-2.5">
-        <h3 className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{t("channelsSection")}</h3>
+        <h3 className={eyebrowClass(lang)}>{t("channelsSection")}</h3>
         <div className="hairline flex-1" aria-hidden />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         {/* WhatsApp — channel identity is icon-only; status lives in the StatusBadge */}
         <section className="rounded-xl border border-border bg-card" aria-label={t("whatsapp")}>
           <div className="p-4">
@@ -1107,7 +1107,7 @@ export function ConnectionsView() {
                     <TooltipTrigger asChild>
                       <span title={t("serviceOfflineTitle")}>
                         <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled>
-                          <Link className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
+                          <Link2 className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
                         </Button>
                       </span>
                     </TooltipTrigger>
@@ -1117,7 +1117,7 @@ export function ConnectionsView() {
               )}
               {!offlineBanner && (!wa || wa.status === "DISCONNECTED" || wa.status === "ERROR") && (
                 <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled={busy} onClick={() => void connectWhatsApp()}>
-                  {busy ? <InlineSpinner className="h-3.5 w-3.5" /> : <Link className="h-3.5 w-3.5" aria-hidden />}
+                  {busy ? <InlineSpinner className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" aria-hidden />}
                   {wa?.status === "ERROR" ? t("reconnect") : t("connect")}
                 </Button>
               )}
@@ -1188,7 +1188,7 @@ export function ConnectionsView() {
                     <TooltipTrigger asChild>
                       <span title={t("serviceOfflineTitle")}>
                         <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled>
-                          <Link className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
+                          <Link2 className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
                         </Button>
                       </span>
                     </TooltipTrigger>
@@ -1198,7 +1198,7 @@ export function ConnectionsView() {
               )}
               {!offlineBanner && (!tg || tg.status !== "CONNECTED") && (
                 <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled={busy} onClick={() => setTgDialogOpen(true)}>
-                  <Link className="h-3.5 w-3.5" aria-hidden /> {tg?.status === "ERROR" ? t("reconnect") : t("connect")}
+                  <Link2 className="h-3.5 w-3.5" aria-hidden /> {tg?.status === "ERROR" ? t("reconnect") : t("connect")}
                 </Button>
               )}
               {(tg?.status === "CONNECTED" || tg?.status === "LINKING" || tg?.status === "ERROR") && (
@@ -1221,7 +1221,7 @@ export function ConnectionsView() {
           Native <details> keeps it keyboard-operable and out of the way. */}
       <details className="group mt-6">
         <summary className="flex cursor-pointer select-none list-none items-center gap-2.5 rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-          <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground transition-colors group-hover:text-foreground">
+          <span className={cn(eyebrowClass(lang), "transition-colors group-hover:text-foreground")}>
             {HOW_INGESTION[lang]}
           </span>
           <span className="hairline flex-1" aria-hidden />
@@ -1260,7 +1260,7 @@ export function ConnectionsView() {
         ))}
 
       {/* Loading */}
-      {loading && !data && <LoadingCards count={2} className="mt-6 grid gap-4 lg:grid-cols-2" />}
+      {loading && !data && <LoadingCards count={2} className="mt-6 grid gap-3 lg:grid-cols-2" />}
 
       {/* Disconnect confirmation */}
       <AlertDialog open={confirmFor !== null} onOpenChange={(v) => (!v ? setConfirmFor(null) : undefined)}>
