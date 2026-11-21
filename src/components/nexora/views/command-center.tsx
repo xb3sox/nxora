@@ -107,17 +107,26 @@ function SetupCard({ hasCaptures }: { hasCaptures: boolean }) {
 
   return (
     <section aria-label={t("setupCardTitle")} className="rounded-xl border border-primary/25 bg-primary/[0.04] p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+      {/* Header row carries the primary CTA — the strip stays two rows tall
+          (header + steps) instead of three; the CTA sits next to what it
+          starts (step 1), not parked in its own row below. */}
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2.5">
+        <div className="min-w-0 flex-1 sm:min-w-[280px]">
           <h2 className="flex items-center gap-2 text-[14px] font-semibold">
             <Zap className="h-4 w-4 text-primary" aria-hidden />
             {t("setupCardTitle")}
           </h2>
           <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{t("setupCardSub")}</p>
         </div>
-        <Button variant="ghost" size="icon" className="press h-9 w-9 shrink-0 sm:h-7 sm:w-7" onClick={dismiss} aria-label={t("setupDismiss")}>
-          <X className="h-3.5 w-3.5" aria-hidden />
-        </Button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button size="sm" className="press h-8 gap-1.5 text-[12.5px]" onClick={() => setView("channels")}>
+            <MessagesSquare className="h-3.5 w-3.5" aria-hidden />
+            {t("setupCta")}
+          </Button>
+          <Button variant="ghost" size="icon" className="press h-9 w-9 sm:h-8 sm:w-8" onClick={dismiss} aria-label={t("setupDismiss")}>
+            <X className="h-3.5 w-3.5" aria-hidden />
+          </Button>
+        </div>
       </div>
       <ol className="mt-3 grid gap-2 sm:grid-cols-3">
         {steps.map((s, i) => (
@@ -137,12 +146,6 @@ function SetupCard({ hasCaptures }: { hasCaptures: boolean }) {
           </li>
         ))}
       </ol>
-      <div className="mt-3 flex items-center justify-end">
-        <Button size="sm" className="press h-8 gap-1.5 text-[12.5px]" onClick={() => setView("channels")}>
-          <MessagesSquare className="h-3.5 w-3.5" aria-hidden />
-          {t("setupCta")}
-        </Button>
-      </div>
     </section>
   );
 }

@@ -1435,7 +1435,11 @@ export function ConnectionsView() {
 
       {/* Health tiles — every tile earns its place: connection state lives on
           the channel cards below (max 2), and the pipeline tile appears only
-          while there is work in flight (no steady-state "0 · up to date"). */}
+          while there is work in flight (no steady-state "0 · up to date").
+          With NO channel linked and nothing captured lately, the whole band
+          hides — "0 watched · 0 captured" under unconnected cards is
+          zero-state noise; the Connect CTAs own that moment instead. */}
+      {(data?.connections?.length ?? 0) > 0 || (stats?.ingested24h ?? 0) > 0 ? (
       <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <StatTile
           label={t("statWatched")}
@@ -1464,6 +1468,7 @@ export function ConnectionsView() {
           />
         )}
       </div>
+      ) : null}
 
       {/* Channels */}
       <div className="mt-6 mb-3 flex items-center gap-2.5">

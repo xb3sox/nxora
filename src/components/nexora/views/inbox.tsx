@@ -11,6 +11,7 @@ import { Stagger, StaggerItem, Shimmer } from "../motion-primitives";
 import {
   PageContainer, StatusBadge, ErrorState, EmptyState, OriginBadge, InlineSpinner, UserAvatar,
   ViewHeader, Segmented, LoadingRows, Eyebrow, channelSpec, ChannelTile, relativeTime, hueFromString, statusLabels,
+  LoadMore,
 } from "../shared";
 import { formatMoney } from "@/lib/money";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,15 @@ function emptyFilterSub(total: number, lang: Lang): string {
 /** Localized percent — Arabic-Indic digits with the Arabic percent sign (deal-room pattern). */
 function pct(lang: Lang, n: number): string {
   return `${localDigits(lang, n)}${lang === "ar" ? "٪" : "%"}`;
+}
+
+/** GET /api/inbox response (cursor pagination, register #9). */
+interface InboxPage {
+  items: InboxRow[];
+  pending: number;
+  /** Whole-inbox status counts — exact regardless of the loaded window. */
+  counts: Record<string, number>;
+  nextCursor: string | null;
 }
 
 /* ---------- Structured extraction draft (shape produced by lib/extract.ts) ---------- */
@@ -88,6 +98,10 @@ export function InboxView() {
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [filter, setFilter] = React.useState("ALL");
+  /** Whole-inbox status counts from the server — tabs stay exact under pagination. */
+  const [counts, setCounts] = React.useState<Record<string, number> | null>(null);
+  const [nextCursor, setNextCursor] = React.useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = React.useState(false);
   const [selected, setSelected] = React.useState<InboxRow | null>(null);
   const [extracting, setExtracting] = React.useState(false);
   const [extracted, setExtracted] = React.useState<EvidenceRow | null>(null);
@@ -96,11 +110,17 @@ export function InboxView() {
   const voiceInputRef = React.useRef<HTMLInputElement>(null);
   const sweepRef = React.useRef(false);
 
-  const load = React.useCallback(async () => {
+  // Cursor pagination (register #9): the filter is a SERVER query — the page
+  // window already matches it; `silent` refreshes (SSE, focus, interval)
+  // never blank the list the user is reading.
+  const load = React.useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
-      const d = await api<{ items: InboxRow[]; pending: number }>("/api/inbox");
+      const d = await api<InboxPage>(`/api/inbox${filter === "ALL" ? "" : `?status=${filter}`}`);
       setItems(d.items);
+      setCounts(d.counts);
+      setNextCursor(d.nextCursor);
       setLoading(false);
       // Zero-manual-work sweep: NEW items are processed automatically. The
       // refresh stream (D34) pushes each status transition — NEW → PROCESSING
@@ -116,16 +136,34 @@ export function InboxView() {
       setError(e instanceof Error ? e.message : String(e));
       setLoading(false);
     }
-  }, []);
+  }, [filter]);
+
+  /** Append the next window of the active filter (keyset cursor). */
+  const loadMore = React.useCallback(async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const params = new URLSearchParams({ cursor: nextCursor });
+      if (filter !== "ALL") params.set("status", filter);
+      const d = await api<InboxPage>(`/api/inbox?${params.toString()}`);
+      setItems((prev) => [...(prev ?? []), ...d.items]);
+      setCounts(d.counts);
+      setNextCursor(d.nextCursor);
+    } catch (e) {
+      toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [nextCursor, loadingMore, filter, t, toast]);
 
   // Server events (inbox transitions, new captures) + legacy local wildcards
   // both land here; the 2-min safety poll covers a degraded/dead stream.
-  useResourceRefresh(["inbox", "notifications"], load);
+  useResourceRefresh(["inbox", "notifications"], () => void load(true));
 
   React.useEffect(() => {
     setLoading(true);
     load();
-    const timer = setInterval(() => void load(), 120_000);
+    const timer = setInterval(() => void load(true), 120_000);
     return () => clearInterval(timer);
   }, [load]);
 
@@ -141,21 +179,30 @@ export function InboxView() {
   }, []);
 
   // Cross-view focus: Command Center (or search) can open THIS capture directly.
+  // Under pagination the focus target may sit outside the loaded window —
+  // widen to ALL once, then give up gracefully (never a stuck focus).
   React.useEffect(() => {
-    if (!focus || focus.kind !== "inbox" || !items) return;
+    if (!focus || focus.kind !== "inbox" || items == null) return;
     const item = items.find((i) => i.id === focus.id);
     if (item) {
       void openItem(item);
       clearFocus();
+    } else if (filter !== "ALL") {
+      setFilter("ALL");
+    } else {
+      clearFocus();
     }
-  }, [focus, items]);
+  }, [focus, items, filter, openItem, clearFocus]);
 
   // "NEW" means "needs you": NEW + PROCESSING rows, and the tab count matches
-  // the list exactly — one number, one meaning.
+  // the list exactly — one number, one meaning. Server counts are the truth
+  // (whole inbox); the client-side pass is a belt-and-braces filter so a row
+  // never renders under the wrong tab between refreshes.
   const matchesFilter = (i: InboxRow, f: string) =>
     f === "ALL" ? true : f === "NEW" ? i.status === "NEW" || i.status === "PROCESSING" : i.status === f;
   const visible = (items ?? []).filter((i) => matchesFilter(i, filter));
-  const counts: Record<string, number> = {
+  const totalInbox = counts?.ALL ?? items?.length ?? 0;
+  const countsEffective: Record<string, number> = counts ?? {
     ALL: items?.length ?? 0,
     NEW: items?.filter((i) => i.status === "NEW" || i.status === "PROCESSING").length ?? 0,
     PROCESSED: items?.filter((i) => i.status === "PROCESSED").length ?? 0,
@@ -258,7 +305,9 @@ export function InboxView() {
     value: f as string,
     label: f === "ALL" ? t("all") : statusLabels[f][lang],
     // Counts carry weight — render them only when there is something to count.
-    count: counts[f] > 0 ? counts[f] : undefined,
+    // NEW is the exception: it is the "needs you" tab, so its count shows even
+    // at zero — an absent count would read as "unknown", not "none".
+    count: f === "NEW" ? countsEffective.NEW : countsEffective[f] > 0 ? countsEffective[f] : undefined,
   }));
 
   return (
@@ -317,7 +366,7 @@ export function InboxView() {
       <div className="mt-6">
         {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} />}
         {loading && <LoadingRows rows={5} />}
-        {!loading && !error && visible.length === 0 && (items == null || items.length === 0) && (
+        {!loading && !error && visible.length === 0 && totalInbox === 0 && (
           <EmptyState
             icon={InboxIcon}
             title={t("emptyTitle")}
@@ -330,11 +379,11 @@ export function InboxView() {
             }
           />
         )}
-        {!loading && !error && visible.length === 0 && items != null && items.length > 0 && (
+        {!loading && !error && visible.length === 0 && totalInbox > 0 && (
           <EmptyState
             icon={Search}
             title={EMPTY_FILTER_TITLE[lang]}
-            sub={emptyFilterSub(items.length, lang)}
+            sub={emptyFilterSub(totalInbox, lang)}
             action={
               <Button size="sm" variant="outline" className="press" onClick={() => setFilter("ALL")}>
                 {t("all")}
@@ -370,6 +419,17 @@ export function InboxView() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-2">
                         <p dir="auto" className="min-w-0 truncate text-[13.5px] font-medium tracking-tight">{biText(lang, item.senderName, item.senderNameAr) ?? ""}</p>
+                        {/* Verified-draft tick rides the name line — the right
+                            rail is ALWAYS exactly one badge, so rows align. */}
+                        {item.verified && (
+                          <span
+                            className="inline-flex shrink-0 translate-y-px items-center text-emerald-600 dark:text-emerald-400"
+                            title={t("draftVerified")}
+                          >
+                            <ShieldCheck className="size-3" aria-hidden />
+                            <span className="sr-only">{t("draftVerified")}</span>
+                          </span>
+                        )}
                         <span className={cn("hidden shrink-0 text-[11px] font-medium sm:inline", spec.text)}>{spec.label[lang]}</span>
                         <span className="tnum ms-auto shrink-0 text-[11px] text-muted-foreground">
                           {relativeTime(item.receivedAt, lang)}
@@ -385,21 +445,27 @@ export function InboxView() {
                         {mention && <span dir="auto" className="text-muted-foreground">{" ·\u00A0"}{mention}</span>}
                       </p>
                     </div>
-                    <span className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="flex shrink-0 items-center">
                       <StatusBadge status={item.status} />
-                      {/* Verified verdict on the extraction — honest state from the evidence row. */}
-                      {item.verified && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                          <ShieldCheck className="size-2.5" aria-hidden />
-                          {t("draftVerified")}
-                        </span>
-                      )}
                     </span>
                   </button>
                 </StaggerItem>
               );
             })}
           </Stagger>
+        )}
+        {/* Cursor pagination (register #9) — only while a next window exists.
+            Per-filter total comes from the server counts, so the caption stays
+            honest even when the ALL window is only partially loaded. */}
+        {!loading && !error && nextCursor && visible.length > 0 && (
+          <LoadMore
+            className="mt-3"
+            onClick={() => void loadMore()}
+            loading={loadingMore}
+            label={t("loadMore")}
+            loaded={visible.length}
+            total={filter === "ALL" ? countsEffective.ALL : countsEffective[filter]}
+          />
         )}
       </div>
 

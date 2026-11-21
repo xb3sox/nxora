@@ -30,6 +30,8 @@ const dict = {
   shared: { en: "Shared", ar: "مشترك" },
   private: { en: "Private", ar: "خاص" },
   loading: { en: "Loading…", ar: "جارٍ التحميل…" },
+  // Cursor pagination (register #9) — Load more + honest window count.
+  loadMore: { en: "Load more", ar: "تحميل المزيد" },
   emptyTitle: { en: "Nothing here yet", ar: "لا يوجد شيء بعد" },
   errorTitle: { en: "Something went wrong", ar: "حدث خطأ ما" },
   retry: { en: "Retry", ar: "إعادة المحاولة" },
@@ -42,6 +44,10 @@ const dict = {
   opsErrorsAlert: { en: "Server errors in the last 24h", ar: "أخطاء خادم خلال ٢٤ ساعة" },
   opsErrorsSub: { en: "Open Mission Control → Error log", ar: "افتح مركز التحكم → سجل الأخطاء" },
   dueSoon: { en: "Due soon", ar: "تستحق قريبًا" },
+  // Follow-ups rhythm — future-dated tasks beyond the 3-day "due soon" window
+  // (the same threshold DueChip uses). Honest label: a due date is scheduled,
+  // not necessarily soon.
+  scheduled: { en: "Scheduled", ar: "مجدولة" },
   askAnything: { en: "Ask Nexora AI anything about your network…", ar: "اسأل نيكسورا الذكي عن شبكتك…" },
 
   // Command Center

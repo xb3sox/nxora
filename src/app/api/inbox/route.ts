@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
@@ -6,26 +7,59 @@ import { publishRefresh } from '@/lib/events-bus'
 import { processInBackground } from '@/lib/extract'
 import { queueTriage } from '@/lib/ai/triage'
 import { reconcileChannelContact } from '@/lib/contact-sync'
+import { decodeCursor, keysetBefore, pageLimit, windowResult } from '@/lib/cursor'
 
 /**
- * GET /api/inbox — unified inbox.
+ * GET /api/inbox — unified inbox, cursor-paginated (register #9).
  * Captures are owner-scoped: a partner's inbox never exposes another partner's
  * captures, regardless of how the item was received.
+ *
+ * Query: ?status=ALL|NEW|PROCESSED|ARCHIVED (NEW also covers PROCESSING),
+ * ?limit= (default 50, max 100), ?cursor= from a previous response.
+ * Status counts always reflect the WHOLE inbox (groupBy), never the loaded
+ * window — filter tabs and `pending` stay exact under pagination.
  */
 export async function GET(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    const status = req.nextUrl.searchParams.get('status')
+    const sp = req.nextUrl.searchParams
+    const status = sp.get('status')
+    const limit = pageLimit(sp.get('limit'), 50, 100)
+
+    const where: Prisma.InboxItemWhereInput = { ownerId: user.id }
+    if (status && status !== 'ALL') {
+      where.status = status === 'NEW' ? { in: ['NEW', 'PROCESSING'] } : status
+    }
+    const keyset = keysetBefore('receivedAt', decodeCursor(sp.get('cursor')))
+    if (keyset) where.AND = [keyset as Prisma.InboxItemWhereInput]
+
     const rows = await db.inboxItem.findMany({
-      where: { ownerId: user.id },
+      where,
       include: { contact: { select: { id: true, name: true, nameAr: true } } },
-      orderBy: { receivedAt: 'desc' },
+      orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
     })
-    const visible = status && status !== 'ALL' ? rows.filter(r => r.status === status) : rows
-    const pending = rows.filter(r => r.status === 'NEW' || r.status === 'PROCESSING').length
+    const { page, nextCursor } = windowResult(rows, limit, (r) => r.receivedAt.getTime())
+
+    // Whole-inbox status counts — exact regardless of the loaded window.
+    const grouped = await db.inboxItem.groupBy({
+      by: ['status'],
+      where: { ownerId: user.id },
+      _count: { _all: true },
+    })
+    const countOf = (s: string) => grouped.find(g => g.status === s)?._count._all ?? 0
+    const pending = countOf('NEW') + countOf('PROCESSING')
+    const counts = {
+      ALL: grouped.reduce((n, g) => n + g._count._all, 0),
+      NEW: pending,
+      PROCESSED: countOf('PROCESSED'),
+      ARCHIVED: countOf('ARCHIVED'),
+    }
+
     // Honest verified state: an inbox capture is "verified" when its AI-extracted
     // evidence has a human VERIFIED verdict. Derived from evidence, never faked.
-    const ids = rows.map(r => r.id)
+    // Per-row render flag → computed for the page window only.
+    const ids = page.map(r => r.id)
     const verifiedEvidence = ids.length
       ? await db.evidence.findMany({
           where: { subjectType: 'INBOX', subjectId: { in: ids }, status: 'VERIFIED' },
@@ -33,8 +67,8 @@ export async function GET(req: NextRequest) {
         })
       : []
     const verifiedIds = new Set(verifiedEvidence.map(e => e.subjectId))
-    const items = visible.map(r => ({ ...r, verified: verifiedIds.has(r.id) }))
-    return NextResponse.json({ items, pending })
+    const items = page.map(r => ({ ...r, verified: verifiedIds.has(r.id) }))
+    return NextResponse.json({ items, pending, counts, nextCursor })
   } catch (e) { return handleError(e, req) }
 }
 

@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
 import { requireUser, handleError } from '@/lib/session'
+import { decodeCursor, keysetBefore, pageLimit, windowResult } from '@/lib/cursor'
 
 /**
- * GET /api/audit — recent audit trail (shared, activity-level).
+ * GET /api/audit — audit trail (shared, activity-level), cursor-paginated
+ * (register #9): ?limit= (default 50, max 100) + ?cursor= from the previous
+ * response. Before pagination this endpoint hard-capped at 50 — older
+ * history was unreachable; now the whole trail is walkable.
  * Meta is redacted to non-sensitive values: private record names/titles
  * written into meta at audit time are stripped before leaving the server —
  * the trail shows WHAT happened and WHO did it, never the contents of
@@ -29,13 +34,26 @@ function redactMeta(raw: string | null): Record<string, unknown> {
 export async function GET(req: NextRequest) {
   try {
     await requireUser(req)
-    const rows = await db.auditLog.findMany({
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-      include: { user: { select: { id: true, name: true, nameAr: true, hue: true } } },
-    })
+    const sp = req.nextUrl.searchParams
+    const limit = pageLimit(sp.get('limit'), 50, 100)
+    const where: Prisma.AuditLogWhereInput = {}
+    const keyset = keysetBefore('createdAt', decodeCursor(sp.get('cursor')))
+    if (keyset) where.AND = [keyset as Prisma.AuditLogWhereInput]
+
+    const [rows, total] = await Promise.all([
+      db.auditLog.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: limit + 1,
+        include: { user: { select: { id: true, name: true, nameAr: true, hue: true } } },
+      }),
+      db.auditLog.count(),
+    ])
+    const { page, nextCursor } = windowResult(rows, limit, (r) => r.createdAt.getTime())
     return NextResponse.json({
-      entries: rows.map(r => ({ ...r, meta: redactMeta(r.meta) })),
+      entries: page.map(r => ({ ...r, meta: redactMeta(r.meta) })),
+      nextCursor,
+      total,
     })
   } catch (e) { return handleError(e, req) }
 }

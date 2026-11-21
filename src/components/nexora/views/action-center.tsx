@@ -32,8 +32,8 @@ const L = {
   filterLabel: { en: "Filter tasks", ar: "تصفية المهام" },
   rhythmLabel: { en: "Open tasks by due time", ar: "المهام المفتوحة حسب موعد الاستحقاق" },
   rhythmAria: {
-    en: "Open tasks by due rhythm: overdue, due soon, and no due date.",
-    ar: "المهام المفتوحة حسب موعد الاستحقاق: متأخرة، تستحق قريبًا، وبلا موعد.",
+    en: "Open tasks by due rhythm: overdue, due soon, scheduled, and no due date.",
+    ar: "المهام المفتوحة حسب موعد الاستحقاق: متأخرة، تستحق قريبًا، مجدولة، وبلا موعد.",
   },
   editTask: { en: "Edit follow-up", ar: "تعديل المتابعة" },
   editTaskDesc: { en: "Update the title, due date, priority or linked opportunity.", ar: "حدّث العنوان أو تاريخ الاستحقاق أو الأولوية أو الفرصة المرتبطة." },
@@ -262,14 +262,26 @@ export function ActionCenterView() {
   const done = visible.filter((tk) => tk.status === "DONE");
 
   // Due-time rhythm across ALL open tasks (independent of the filter).
+  // "Due soon" means ≤3 days out — the SAME threshold DueChip uses; anything
+  // further is "Scheduled". Before, every future-dated task read as due-soon.
+  const SOON_MS = 3 * 24 * 3600_000;
   const openAll = all.filter((tk) => tk.status === "OPEN");
   const overdueAll = openAll.filter((tk) => tk.dueAt && new Date(tk.dueAt).getTime() < now);
-  const dueSoonAll = openAll.filter((tk) => tk.dueAt && new Date(tk.dueAt).getTime() >= now);
+  const dueSoonAll = openAll.filter((tk) => {
+    if (!tk.dueAt) return false;
+    const due = new Date(tk.dueAt).getTime();
+    return due >= now && due - now <= SOON_MS;
+  });
+  const scheduledAll = openAll.filter((tk) => {
+    if (!tk.dueAt) return false;
+    return new Date(tk.dueAt).getTime() - now > SOON_MS;
+  });
   const laterAll = openAll.filter((tk) => !tk.dueAt);
   const rhythmSegments = [
     { label: t("overdue"), count: overdueAll.length, className: "bg-destructive/70" },
     { label: t("dueSoon"), count: dueSoonAll.length, className: "bg-amber-500/70" },
-    { label: t("noDueDate"), count: laterAll.length, className: "bg-primary/45" },
+    { label: t("scheduled"), count: scheduledAll.length, className: "bg-primary/45" },
+    { label: t("noDueDate"), count: laterAll.length, className: "bg-muted-foreground/40" },
   ].filter((s) => s.count > 0);
 
   return (
@@ -340,7 +352,8 @@ export function ActionCenterView() {
                 {[
                   { dot: "bg-destructive/70", label: t("overdue"), count: overdueAll.length },
                   { dot: "bg-amber-500/70", label: t("dueSoon"), count: dueSoonAll.length },
-                  { dot: "bg-primary/45", label: t("noDueDate"), count: laterAll.length },
+                  { dot: "bg-primary/45", label: t("scheduled"), count: scheduledAll.length },
+                  { dot: "bg-muted-foreground/40", label: t("noDueDate"), count: laterAll.length },
                 ].map((s) => (
                   <span key={s.label} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                     <span aria-hidden className={cn("size-1.5 rounded-full", s.dot)} />
@@ -475,7 +488,7 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
    *  the rhythm legend (KPI band) above — one count per screen region. */
   hideCount?: boolean;
 }) {
-  const { lang } = useNexora();
+  const { lang, openRecord } = useNexora();
   const safe = useMotionSafe();
   if (tasks.length === 0) return null;
   return (
@@ -549,13 +562,28 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
                     order (type → priority → due) instead of row-level gaps. */}
                 <span className="flex shrink-0 items-center gap-1.5">
                   {related && (
-                    <span
-                      className="hidden max-w-[180px] shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground sm:inline-flex"
-                      title={biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? tk.relatedTitle ?? undefined}
-                    >
-                      <Link2 className="h-3 w-3 shrink-0" aria-hidden />
-                      <span dir="auto" className="truncate">{biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? related}</span>
-                    </span>
+                    /* Linked-opportunity chips are click-through: they open the
+                       record (same openRecord recipe as Command Center rows).
+                       Other/missing links stay a plain chip. */
+                    tk.relatedType === "OPPORTUNITY" && tk.relatedId ? (
+                      <button
+                        type="button"
+                        onClick={() => openRecord("opportunity", tk.relatedId as string)}
+                        className="hidden max-w-[180px] shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:inline-flex"
+                        title={biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? tk.relatedTitle ?? undefined}
+                      >
+                        <Link2 className="h-3 w-3 shrink-0" aria-hidden />
+                        <span dir="auto" className="truncate">{biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? related}</span>
+                      </button>
+                    ) : (
+                      <span
+                        className="hidden max-w-[180px] shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground sm:inline-flex"
+                        title={biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? tk.relatedTitle ?? undefined}
+                      >
+                        <Link2 className="h-3 w-3 shrink-0" aria-hidden />
+                        <span dir="auto" className="truncate">{biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? related}</span>
+                      </span>
+                    )
                   )}
                   {/* Completed rows drop priority/due metadata — history stays quiet. */}
                   {!isDone && <PriorityBadge priority={tk.priority} />}

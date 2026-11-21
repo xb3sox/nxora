@@ -8,7 +8,7 @@ import { PageContainer, UserAvatar, ViewHeader, Eyebrow } from "../shared";
 import { Shimmer, Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ShieldCheck, Sparkles, Network, PenLine, Handshake, ArrowUp, AlertTriangle, Check, Copy, RotateCcw } from "lucide-react";
+import { ShieldCheck, Sparkles, Network, PenLine, Handshake, ArrowUp, AlertTriangle, Check, Copy, RotateCcw, Target } from "lucide-react";
 
 interface Turn {
   role: "user" | "assistant";
@@ -37,10 +37,15 @@ const L = {
     en: "Explain deal math, commission splits and ledger entries in plain language.",
     ar: "اشرح حساب الصفقات وتوزيع العمولات وقيود السجل بلغة مبسطة.",
   },
+  capFocusTitle: { en: "Prioritize", ar: "الترتيب حسب الأولوية" },
+  capFocusDesc: {
+    en: "Summarize your open opportunities and follow-ups by what needs you first.",
+    ar: "لخِّص فرصك ومتابعاتك المفتوحة حسب ما يحتاجك أولًا.",
+  },
   capabilities: { en: "What NEXORA AI can do", ar: "ماذا يفعل نيكسورا الذكي" },
   askLine: {
-    en: "Ask about your network, deals and follow-ups — or start with a prompt below.",
-    ar: "اسأل عن شبكتك وصفقاتك ومتابعاتك — أو ابدأ بسؤال جاهز أدناه.",
+    en: "Ask about your network, deals and follow-ups — or start with a card below.",
+    ar: "اسأل عن شبكتك وصفقاتك ومتابعاتك — أو ابدأ بإحدى البطاقات أدناه.",
   },
   copyAnswer: { en: "Copy answer", ar: "نسخ الإجابة" },
   copied: { en: "Copied", ar: "تم النسخ" },
@@ -52,6 +57,7 @@ const CAPABILITIES = [
   { icon: Network, title: L.capNetworkTitle, desc: L.capNetworkDesc, example: "suggestIntro" as const },
   { icon: PenLine, title: L.capDraftTitle, desc: L.capDraftDesc, example: "suggestFollowUps" as const },
   { icon: Handshake, title: L.capDealsTitle, desc: L.capDealsDesc, example: "suggestCommissions" as const },
+  { icon: Target, title: L.capFocusTitle, desc: L.capFocusDesc, example: "suggestPriority" as const },
 ] as const;
 
 function lt(map: (typeof L)[keyof typeof L], lang: "en" | "ar"): string {
@@ -349,13 +355,6 @@ export function AiView() {
     void submit(userTurn.content, history.slice(0, errorIndex - 1));
   };
 
-  const suggestions = [
-    { key: "suggestIntro" as const },
-    { key: "suggestPriority" as const },
-    { key: "suggestCommissions" as const },
-    { key: "suggestFollowUps" as const },
-  ];
-
   return (
     <PageContainer className="flex h-full min-h-0 flex-col">
       <ViewHeader
@@ -403,7 +402,7 @@ export function AiView() {
             <div className="mx-auto w-full max-w-3xl">
               <Eyebrow>{lt(L.capabilities, lang)}</Eyebrow>
               <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">{lt(L.askLine, lang)}</p>
-              <Stagger as="ul" className="mt-4 grid gap-3 sm:grid-cols-3">
+              <Stagger as="ul" className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {CAPABILITIES.map((cap) => {
                   const Icon = cap.icon;
                   return (
@@ -425,18 +424,9 @@ export function AiView() {
                   );
                 })}
               </Stagger>
-              <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {suggestions.map((s) => (
-                  <button
-                    key={s.key}
-                    type="button"
-                    onClick={() => setInput(t(s.key))}
-                    className="press rounded-full border border-border bg-card px-3.5 py-2 text-[12px] text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                  >
-                    {t(s.key)}
-                  </button>
-                ))}
-              </div>
+              {/* Suggestion chips removed — they duplicated the capability
+                  cards' exact action (insert example prompt) with less
+                  context. One affordance, four cards, no echo. */}
             </div>
           </div>
         )}

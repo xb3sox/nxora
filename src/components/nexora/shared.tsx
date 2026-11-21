@@ -647,6 +647,58 @@ export function InlineSpinner({ className }: { className?: string }) {
   return <Loader2 className={cn("h-4 w-4 animate-spin", className)} aria-hidden />;
 }
 
+/**
+ * Cursor-pagination footer (register #9). The caller renders it only while a
+ * next page exists (`nextCursor`). Shows an honest "loaded of total" caption
+ * when `total` is known, a Load-more button with an in-flight spinner state,
+ * and keeps the 44px mobile touch standard.
+ */
+export function LoadMore({
+  onClick,
+  loading = false,
+  label,
+  loaded,
+  total,
+  className,
+}: {
+  onClick: () => void;
+  loading?: boolean;
+  label: string;
+  /** Loaded row count — caption shown only together with `total`. */
+  loaded?: number;
+  total?: number;
+  className?: string;
+}) {
+  const { lang } = useNexora();
+  if (loading) {
+    return (
+      <div className={cn("flex justify-center py-2", className)} role="status" aria-live="polite">
+        <InlineSpinner className="text-muted-foreground" />
+      </div>
+    );
+  }
+  const caption =
+    typeof loaded === "number" && typeof total === "number" && total > loaded
+      ? lang === "ar"
+        ? `${localDigits("ar", loaded)} من ${localDigits("ar", total)}`
+        : `${loaded} of ${total}`
+      : null;
+  return (
+    <div className={cn("flex flex-col items-center gap-1.5 py-2", className)}>
+      {caption && <p className="tnum text-[11px] text-muted-foreground">{caption}</p>}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="h-11 px-5 text-[13px] text-muted-foreground"
+        onClick={onClick}
+      >
+        {label}
+      </Button>
+    </div>
+  );
+}
+
 export function EmptyState({
   title,
   sub,
@@ -861,13 +913,20 @@ export function Segmented<T extends string>({
             <span className="relative z-10 flex items-center gap-1.5">
               {Icon && <Icon className={cn("h-3.5 w-3.5", active ? "text-primary" : "opacity-70")} aria-hidden />}
               {opt.label}
-              {opt.count != null && opt.count > 0 && (
+              {/* Counts render whenever the caller provides one. Callers that
+                  want zero-suppression pass `undefined` (the established
+                  pattern); an explicit 0 renders stepped-down — absence of a
+                  count reads as "unknown", a visible 0 reads as "none". */}
+              {opt.count != null && (
                 <span
                   className={cn(
-                    "tnum rounded-full px-1.5 text-[11px] font-semibold",
-                    active
+                    "tnum rounded-full px-1.5 text-[11px]",
+                    opt.count === 0
+                      ? "font-medium text-muted-foreground"
+                      : "font-semibold",
+                    opt.count > 0 && (active
                       ? "bg-primary/10 text-primary"
-                      : "bg-muted-foreground/10 text-muted-foreground"
+                      : "bg-muted-foreground/10 text-muted-foreground")
                   )}
                 >
                   {localDigits(lang, opt.count)}

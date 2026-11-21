@@ -378,11 +378,13 @@ async function main() {
       ["Commission summary", "DONE"],
       ["Per-deal currency in summary", "NOT_STARTED"],
       ["Live refresh (SSE)", "DONE"],
+      ["Cursor pagination (feeds) — register #9", "DONE"],
     ],
     evidence: [
       { kind: "POC_RUN", title: "Command Center POC", whatWasChecked: "Personalized aggregates render for both partners", result: "PASS", reference: POC_REF, daysBack: 20 },
       { kind: "CODE_INSPECTION", title: "Currency audit", whatWasChecked: "dashboard/route.ts hardcodes currency: 'SAR' in commission summary", result: "FAIL", environment: "dev", reference: "src/app/api/dashboard/route.ts", daysBack: 7 },
       { kind: "EXECUTION", title: "SSE refresh stream live end-to-end", whatWasChecked: "E2E in-browser: a task created OUTSIDE the browser (curl, session header) appeared in the already-open Follow-ups view within ~2s and disappeared on DELETE; a manual capture via curl appeared in the open Inbox and settled NEW→PROCESSING→PROCESSED live; stream stable, ticket flow verified; probe ops.refresh-stream PASS", result: "PASS", environment: "dev", reference: "src/lib/events-bus.ts", daysBack: 0 },
+      { kind: "EXECUTION", title: "Cursor pagination live end-to-end", whatWasChecked: "API: inbox + audit keyset windows with nextCursor, whole-inbox counts exact under pagination, forged cursor degrades to page 1. E2E in-browser: Load more appended 14-capture inbox and retired the button; audit 50 of 64 → 64; filter tabs server-driven incl. explicit New 0; EN/AR × 390px clean; probe api.cursor-pagination PASS", result: "PASS", environment: "dev", reference: "src/lib/cursor.ts", daysBack: 0 },
     ],
   });
   await milestone(a3.id, 11, {

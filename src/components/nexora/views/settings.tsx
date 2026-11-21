@@ -7,7 +7,7 @@ import { makeT, biText, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { SPRINGS, springTransition, useMotionSafe } from "@/lib/motion";
-import { UserAvatar, LoadingRows, InlineSpinner, Segmented, ViewHeader, SectionTitle, EmptyState, ErrorState, PageContainer, actionTone, relativeTime } from "../shared";
+import { UserAvatar, LoadingRows, InlineSpinner, Segmented, ViewHeader, SectionTitle, EmptyState, ErrorState, PageContainer, actionTone, relativeTime, LoadMore } from "../shared";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -734,18 +734,39 @@ export function SettingsView() {
   const [entries, setEntries] = React.useState<AuditEntry[] | null>(null);
   const [auditError, setAuditError] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
+  /** Cursor pagination (register #9) — the whole trail is walkable now. */
+  const [nextCursor, setNextCursor] = React.useState<string | null>(null);
+  const [auditTotal, setAuditTotal] = React.useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = React.useState(false);
 
   const loadAudit = React.useCallback(() => {
     setLoading(true);
     setAuditError(false);
-    api<{ entries: AuditEntry[] }>("/api/audit")
-      .then((d) => setEntries(d.entries))
+    api<{ entries: AuditEntry[]; nextCursor: string | null; total: number }>("/api/audit")
+      .then((d) => {
+        setEntries(d.entries);
+        setNextCursor(d.nextCursor);
+        setAuditTotal(d.total);
+      })
       .catch(() => {
         setEntries([]);
         setAuditError(true);
       })
       .finally(() => setLoading(false));
   }, []);
+
+  /** Append the next window of the trail (keyset cursor). */
+  const loadMoreAudit = React.useCallback(() => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    api<{ entries: AuditEntry[]; nextCursor: string | null }>(`/api/audit?cursor=${encodeURIComponent(nextCursor)}`)
+      .then((d) => {
+        setEntries((prev) => [...(prev ?? []), ...d.entries]);
+        setNextCursor(d.nextCursor);
+      })
+      .catch(() => { /* best-effort — the retry path is the initial load */ })
+      .finally(() => setLoadingMore(false));
+  }, [nextCursor, loadingMore]);
 
   React.useEffect(() => {
     loadAudit();
@@ -906,7 +927,7 @@ export function SettingsView() {
             <ErrorState message={t("auditFetchFailed")} onRetry={loadAudit} retryLabel={t("retry")} title={t("errorTitle")} />
           )}
           <ul className="divide-y divide-border">
-            {entries?.slice(0, 50).map((e) => (
+            {entries?.map((e) => (
               <li key={e.id} className="flex items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-accent/50">
                 <ScrollText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
                 <UserAvatar name={biText(lang, e.user.name, e.user.nameAr) ?? e.user.name} hue={e.user.hue} size={18} />
@@ -928,6 +949,17 @@ export function SettingsView() {
               </li>
             ))}
           </ul>
+          {/* Cursor pagination (register #9) — before this the endpoint
+              hard-capped at 50 and older history was unreachable. */}
+          {!loading && !auditError && nextCursor && (
+            <LoadMore
+              onClick={loadMoreAudit}
+              loading={loadingMore}
+              label={t("loadMore")}
+              loaded={entries?.length}
+              total={auditTotal ?? undefined}
+            />
+          )}
         </div>
       </section>
 

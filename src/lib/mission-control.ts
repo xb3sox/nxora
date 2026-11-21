@@ -438,6 +438,45 @@ export const PROBES: ProbeDef[] = [
         : { result: "FAIL", detail: `missing: ${missing.join(", ")}` };
     },
   },
+  {
+    key: "api.cursor-pagination",
+    label: "Cursor pagination on the auto-fed feeds (register #9)",
+    milestoneKeys: ["feat-dashboard"],
+    gateKeys: [],
+    run: () => {
+      const missing: string[] = [];
+      // 1. One shared keyset helper lib.
+      const lib = readSrc("src/lib/cursor.ts") ?? "";
+      if (!/decodeCursor/.test(lib) || !/keysetBefore/.test(lib) || !/windowResult/.test(lib) || !/pageLimit/.test(lib)) {
+        missing.push("cursor lib");
+      }
+      // 2. Both auto-fed feeds paginate with it (inbox + audit).
+      for (const [file, name] of [
+        ["src/app/api/inbox/route.ts", "inbox"],
+        ["src/app/api/audit/route.ts", "audit"],
+      ] as const) {
+        const src = readSrc(file) ?? "";
+        if (!/decodeCursor/.test(src) || !/nextCursor/.test(src) || !/take: limit \+ 1/.test(src)) {
+          missing.push(`${name} endpoint`);
+        }
+      }
+      // 3. Inbox counts stay whole-inbox exact under pagination (groupBy, not window).
+      const inbox = readSrc("src/app/api/inbox/route.ts") ?? "";
+      if (!/groupBy/.test(inbox)) missing.push("exact counts");
+      // 4. UI: the shared LoadMore primitive + both consumers.
+      const shared = readSrc("src/components/nexora/shared.tsx") ?? "";
+      if (!/export function LoadMore/.test(shared)) missing.push("LoadMore primitive");
+      const inboxView = readSrc("src/components/nexora/views/inbox.tsx") ?? "";
+      if (!/LoadMore/.test(inboxView) || !/loadMore/.test(inboxView)) missing.push("inbox view");
+      const settingsView = readSrc("src/components/nexora/views/settings.tsx") ?? "";
+      if (!/LoadMore/.test(settingsView) || !/loadMoreAudit/.test(settingsView)) missing.push("settings audit view");
+      // 5. A stale/forged cursor degrades to the first page, never a 500.
+      if (!/return null/.test(lib)) missing.push("graceful cursor fallback");
+      return missing.length === 0
+        ? { result: "PASS", detail: "keyset cursor lib, inbox + audit paginated (whole-inbox counts), LoadMore in 2 views, forged cursor degrades to page 1" }
+        : { result: "FAIL", detail: `missing: ${missing.join(", ")}` };
+    },
+  },
 ];
 
 /* ============================ rollups ============================ */

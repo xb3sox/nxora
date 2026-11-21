@@ -31,6 +31,7 @@ export const MC_WATCHED_FILES: string[] = [
   "src/app/api/deals/[id]/ledger/route.ts",
   "src/app/api/dashboard/route.ts",
   "src/app/api/ai/route.ts",
+  "src/lib/cursor.ts",
 ];
 
 export type CodeFingerprint = {

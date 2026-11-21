@@ -65,7 +65,7 @@ Conventions:
 
 | Method & Path | Behavior |
 |---|---|
-| GET `/api/inbox?status=` | **owner-scoped only**; status NEW \| PROCESSING \| PROCESSED \| ARCHIVED \| ALL |
+| GET `/api/inbox?status=&limit=&cursor=` | **owner-scoped only**; status NEW (covers NEW+PROCESSING) \| PROCESSED \| ARCHIVED \| ALL — a server-side query, so the page window always matches the filter. **Cursor pagination (D37)**: `limit` default 50 (clamp 10–100), `cursor` from the previous response; keyset on `receivedAt desc, id desc`. Response `{ items, pending, counts, nextCursor }` — `counts` (ALL/NEW/PROCESSED/ARCHIVED) is the WHOLE inbox via groupBy, exact regardless of the loaded window; `nextCursor: null` = end. A stale/forged cursor degrades to the first page, never a 500 |
 | POST `/api/inbox` | `{ content (required), channel? (MANUAL\|WHATSAPP\|TELEGRAM\|VOICE\|EMAIL\|DOCUMENT), senderName?, senderInfo?, senderRef? (stable WA JID / TG user id), subject?, originalRef?, contactId?, receivedAt? }`; **idempotent** per `(ownerId, originalRef)` → `deduplicated: true`; audits `inbox.capture`. WHATSAPP/TELEGRAM captures auto-reconcile the sender into People (D19: match by externalRef → phone → create PRIVATE when allowed) and link `contactId` |
 | PATCH `/api/inbox/[id]` | owner-only; `{ status }`; audits `inbox.status` |
 | DELETE `/api/inbox/[id]` | owner-only; audits `inbox.delete` |
@@ -144,7 +144,7 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 
 | Method & Path | Behavior |
 |---|---|
-| GET `/api/audit` | shared trail, last 50, newest first; meta redacted |
+| GET `/api/audit?limit=&cursor=` | shared trail, newest first; meta redacted. **Cursor pagination (D37)**: `limit` default 50 (clamp 10–100) + `cursor` from the previous response — before, the endpoint hard-capped at 50 and older history was unreachable; now the whole trail is walkable. Response `{ entries, nextCursor, total }`; a forged cursor degrades to page 1 |
 
 ## Nexora AI
 
