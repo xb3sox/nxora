@@ -70,7 +70,7 @@ export function DayFlow() {
       aria-labelledby="day-title"
       className="relative scroll-mt-24 border-y border-border bg-muted/30"
     >
-      <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 md:px-8 md:py-24">
+      <div className="mx-auto w-full max-w-[1280px] px-4 py-16 sm:px-6 md:px-8 md:py-24">
         <div className="flex flex-wrap items-end justify-between gap-4 pb-12">
           <SectionHeading
             id="day-title"

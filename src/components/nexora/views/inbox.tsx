@@ -272,7 +272,7 @@ export function InboxView() {
   }));
 
   return (
-    <PageContainer width="reading">
+    <PageContainer>
       <ViewHeader title={t("inbox")} />
 
       {/* Toolbar — the standard row: status tabs at the inline start (the one

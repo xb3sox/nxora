@@ -333,7 +333,7 @@ export function OpportunitiesView() {
   };
 
   return (
-    <PageContainer width="reading">
+    <PageContainer>
       <ViewHeader
         title={t("opportunities")}
         action={

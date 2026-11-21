@@ -51,7 +51,7 @@ export function PrinciplesStrip() {
 
   return (
     <section aria-label="Working principles" className="relative">
-      <div className="mx-auto w-full max-w-6xl px-4 pb-4 sm:px-6 md:px-8">
+      <div className="mx-auto w-full max-w-[1280px] px-4 pb-4 sm:px-6 md:px-8">
         <ul className="grid grid-cols-1 gap-8 border-t border-border pt-9 sm:grid-cols-2 sm:gap-x-10 lg:grid-cols-4 lg:gap-x-0 lg:gap-y-0">
           {PRINCIPLES.map((principle, index) => (
             <Reveal

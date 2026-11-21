@@ -36,7 +36,7 @@ export function Footer() {
 
   return (
     <footer className="mt-auto border-t border-border bg-muted/30">
-      <div className="mx-auto w-full max-w-6xl px-4 pt-14 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 md:px-8">
+      <div className="mx-auto w-full max-w-[1280px] px-4 pt-14 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 md:px-8">
         <div className="grid grid-cols-2 gap-10 md:grid-cols-[1.5fr_1fr_1fr]">
           <div className="col-span-2 flex flex-col gap-3 md:col-span-1">
             <Logo />

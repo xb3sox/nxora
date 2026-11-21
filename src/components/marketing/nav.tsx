@@ -93,7 +93,7 @@ export function Nav() {
       </a>
       <nav
         aria-label="NEXORA"
-        className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 md:px-8"
+        className="mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-6 md:px-8"
       >
         <Link
           href="/"

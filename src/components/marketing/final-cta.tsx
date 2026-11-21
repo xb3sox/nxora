@@ -24,7 +24,7 @@ export function FinalCta() {
       aria-labelledby="cta-title"
       className="relative scroll-mt-24 overflow-hidden"
     >
-      <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 md:px-8 md:py-24">
+      <div className="mx-auto w-full max-w-[1280px] px-4 py-16 sm:px-6 md:px-8 md:py-24">
         <Reveal>
           <div className="flex flex-col items-center gap-6 rounded-2xl border border-border bg-card px-6 py-16 text-center sm:px-12 md:py-20">
             <SectionHeading

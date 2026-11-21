@@ -100,7 +100,7 @@ export function Hero() {
       aria-labelledby="hero-title"
       className="relative scroll-mt-24 px-4 pb-16 pt-6 sm:px-6 md:pb-24"
     >
-      <div className="mx-auto w-full max-w-6xl">
+      <div className="mx-auto w-full max-w-[1280px]">
         <div className="grid gap-10 rounded-2xl border border-border bg-card px-5 py-12 sm:px-10 sm:py-16 md:grid-cols-[1.02fr_0.98fr] md:items-center md:px-12 md:py-16 lg:gap-16 lg:px-16">
           {/* Copy — badge → headline → subcopy → CTAs → trust line */}
           <div className="flex flex-col items-start gap-6">

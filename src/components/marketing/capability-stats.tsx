@@ -133,7 +133,7 @@ export function CapabilityStats() {
       aria-labelledby="stats-title"
       className="relative border-y border-border bg-muted/30"
     >
-      <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 md:px-8 md:py-24">
+      <div className="mx-auto w-full max-w-[1280px] px-4 py-16 sm:px-6 md:px-8 md:py-24">
         <SectionHeading
           id="stats-title"
           index={7}

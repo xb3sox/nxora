@@ -36,7 +36,7 @@ export function Pricing() {
       aria-labelledby="pricing-title"
       className="relative scroll-mt-24"
     >
-      <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 md:px-8 md:py-24">
+      <div className="mx-auto w-full max-w-[1280px] px-4 py-16 sm:px-6 md:px-8 md:py-24">
         <SectionHeading
           id="pricing-title"
           index={5}

@@ -272,7 +272,7 @@ export function ActionCenterView() {
   ].filter((s) => s.count > 0);
 
   return (
-    <PageContainer width="reading">
+    <PageContainer>
       <ViewHeader
         title={t("actionCenter")}
         action={
@@ -510,7 +510,7 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
                 <p
                   dir="auto"
                   className={cn(
-                    "relative min-w-0 flex-1 truncate text-[13.5px] transition-colors duration-200",
+                    "relative min-w-0 max-w-2xl flex-1 truncate text-[13.5px] transition-colors duration-200",
                     isDone
                       ? safe
                         ? "text-muted-foreground"
@@ -530,8 +530,10 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
                     />
                   )}
                 </p>
-                {/* Row actions — edit + delete, revealed on hover/focus, keyboard operable */}
-                <span className="flex shrink-0 items-center gap-0.5 transition-opacity sm:opacity-0 sm:group-hover/row:opacity-100 sm:group-focus-within/row:opacity-100">
+                {/* Row actions — edit + delete, revealed on hover/focus, keyboard operable.
+                    ms-auto pins the row-end cluster (actions + pills) to the inline
+                    end so badges align across rows at any frame width. */}
+                <span className="ms-auto flex shrink-0 items-center gap-0.5 transition-opacity sm:opacity-0 sm:group-hover/row:opacity-100 sm:group-focus-within/row:opacity-100">
                   <button
                     type="button"
                     onClick={() => onEdit(tk)}
