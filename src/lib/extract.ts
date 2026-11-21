@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 import ZAI from 'z-ai-web-dev-sdk'
 
 /**
@@ -44,6 +45,7 @@ export async function processInboxItem(itemId: string, userId: string): Promise<
 
   try {
     await db.inboxItem.update({ where: { id: itemId }, data: { status: 'PROCESSING' } })
+    publishRefresh(userId, ['inbox'])
 
     const zai = await ZAI.create()
     const completion = await zai.chat.completions.create({
@@ -92,6 +94,8 @@ export async function processInboxItem(itemId: string, userId: string): Promise<
       },
     })
     await db.inboxItem.update({ where: { id: itemId }, data: { status: 'PROCESSED' } })
+    // Draft ready — refresh the owner's inbox row AND the notification bell.
+    publishRefresh(userId, ['inbox', 'notifications'])
     await audit(userId, 'inbox.extract', 'Evidence', evidence.id, {
       confidence: evidence.confidence,
       channel: item.channel,
@@ -103,6 +107,7 @@ export async function processInboxItem(itemId: string, userId: string): Promise<
     const current = await db.inboxItem.findUnique({ where: { id: itemId }, select: { status: true } })
     if (current?.status === 'PROCESSING') {
       await db.inboxItem.update({ where: { id: itemId }, data: { status: 'NEW' } })
+      publishRefresh(userId, ['inbox'])
     }
   }
 }

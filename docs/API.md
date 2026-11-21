@@ -26,6 +26,13 @@ Conventions:
 |---|---|---|
 | GET `/api/health` | none (by design) | `{ status, db: { connected, latencyMs }, uptimeSeconds, version }`; **503** when the DB is unreachable |
 
+## Events (refresh stream)
+
+| Method & Path | Auth | Behavior |
+|---|---|---|
+| GET `/api/events` | session cookie \| `?ticket=` stream ticket | **SSE refresh stream** (D34): `hello` on connect (client catch-up refetch), `changed` `{resources:[...]}` when a mutation publishes a resource change, `: hb` heartbeat every 20s. Events carry resource names only — never user data. Abort-safe cleanup; `X-Accel-Buffering: no` for proxies |
+| POST `/api/events/ticket` | session (cookie or `x-nexora-session`) | `{ ticket }` — short-lived (5 min) HMAC-signed stream ticket bound to the user (domain-separated key; EventSource cannot send headers, this is the cookie-blocked-context path). Rate-limit metered via `requireUser` |
+
 ## Contacts
 
 | Method & Path | Behavior |

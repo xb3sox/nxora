@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { publishRefresh } from "@/lib/events-bus";
 
 /**
  * Lightweight in-MC error tracking (D30, register #14).
@@ -55,6 +56,8 @@ export async function recordMcError(input: McErrorInput): Promise<void> {
       },
     });
     if (Math.random() < PRUNE_PROBABILITY) await pruneMcErrors();
+    // A new server error is ops-alert material (D32) — wake the bell.
+    if (input.kind === "API") publishRefresh("*", ["notifications"]);
   } catch {
     // Swallowed by design (fresh clone pre-migration, transient lock, ...).
   }

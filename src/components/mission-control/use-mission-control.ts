@@ -72,7 +72,13 @@ export function useMissionControlOverview() {
 
   React.useEffect(() => {
     refresh();
-    const onRefresh = () => refresh();
+    // Legacy local wildcards (in-app mutations) still refresh MC; detailed
+    // server refresh events (D34 SSE) are resource-scoped to app data and
+    // would run a heavy verify on every capture — MC keeps its own 60s poll.
+    const onRefresh = (ev: Event) => {
+      if ((ev as CustomEvent).detail) return;
+      refresh();
+    };
     window.addEventListener(MC_REFRESH_EVENT, onRefresh);
     window.addEventListener("nexora:refresh", onRefresh);
     const interval = window.setInterval(refresh, 60_000);

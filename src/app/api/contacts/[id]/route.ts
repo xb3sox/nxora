@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 
 async function loadVisibleContact(id: string, userId: string) {
   const partners = await orgPartnerIds()
@@ -74,6 +75,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     }
     const updated = await db.contact.update({ where: { id }, data })
     await audit(user.id, 'contact.update', 'Contact', id, { changed: Object.keys(data), visibility: updated.visibility })
+    publishRefresh('*', ['contacts'])
     return NextResponse.json({ contact: updated })
   } catch (e) { return handleError(e, req) }
 }
@@ -90,6 +92,7 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     await db.introduction.deleteMany({ where: { OR: [{ targetContactId: id }, { viaContactId: id }] } })
     await db.contact.delete({ where: { id } })
     await audit(user.id, 'contact.delete', 'Contact', id, { name: contact.name })
+    publishRefresh('*', ['contacts'])
     return NextResponse.json({ ok: true })
   } catch (e) { return handleError(e, req) }
 }

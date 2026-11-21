@@ -68,6 +68,7 @@ No secrets in code. `.env` (git-ignored) holds `DATABASE_URL`, `NEXORA_ACCESS_CO
 | Unauthorized financial action by AI | Advisory only; human approval required |
 | Connector service abuse | Internal-token guarded service routes; 410 dead-runtime contract prevents zombie runtimes |
 | Socket.io room eavesdrop (QR link-credential theft) | Closed (register #8): ticket-gated joins — session-authenticated issuance, HMAC-signed single-use tickets, room-pinned, replay-rejected |
+| SSE stream eavesdrop / forgery | Closed (D34): stream auth = session cookie or a short-lived (5 min) HMAC stream ticket issued only behind `requireUser` (domain-separated key — a socket ticket cannot open a stream and vice versa); events carry resource names only, never user data, so a replayed ticket leaks change timing at worst |
 
 ## 10. Backup & recovery (implemented + scheduled)
 

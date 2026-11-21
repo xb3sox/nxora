@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { useNexora } from "@/lib/store";
 import { makeT, localDigits, biText, placeListLabel, type Lang, type DictKey } from "@/lib/i18n";
 import { api, type Opportunity, type TaskRow, type InboxRow, type DealRow, type MatchRow } from "@/lib/api-client";
@@ -168,16 +169,20 @@ export function CommandCenterView() {
     }
   }, []);
 
+  // Refresh orchestrator (D34): the dashboard is live — any upstream change
+  // (captures, tasks, matches, deals, channels) silently refetches it.
+  useResourceRefresh(
+    ["opportunities", "inbox", "tasks", "deals", "connections", "contacts", "notifications"],
+    () => void load(true),
+  );
+
   React.useEffect(() => {
     load();
-    const onRefresh = () => load();
     // Refetch on window focus — silent, so returning to the tab never flashes
     // skeletons. Idle polling stays the shell's job, not the view's.
     const onFocus = () => load(true);
-    window.addEventListener("nexora:refresh", onRefresh);
     window.addEventListener("focus", onFocus);
     return () => {
-      window.removeEventListener("nexora:refresh", onRefresh);
       window.removeEventListener("focus", onFocus);
     };
   }, [load]);

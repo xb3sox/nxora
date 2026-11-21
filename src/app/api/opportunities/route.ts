@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 import { recomputeMatches } from '@/lib/match-service'
 
 /** GET /api/opportunities?q=&status=&category= — permission-aware list. */
@@ -62,6 +63,7 @@ export async function POST(req: NextRequest) {
       },
     })
     await audit(user.id, 'opportunity.create', 'Opportunity', opportunity.id, { title: opportunity.title, visibility: opportunity.visibility })
+    publishRefresh('*', ['opportunities'])
     // Live matching: recompute suggestions as soon as the inputs change so
     // the match queue reflects the current pipeline, never stale rows.
     await recomputeMatches(user.id)

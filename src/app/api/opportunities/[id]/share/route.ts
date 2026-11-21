@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 
 /**
  * POST /api/opportunities/[id]/share — share with the partner (keeps owner attribution).
@@ -36,6 +37,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     }
 
     await audit(user.id, visibility === 'SHARED' ? 'opportunity.share' : 'opportunity.unshare', 'Opportunity', id, { visibility, role })
+    publishRefresh('*', ['opportunities'])
     return NextResponse.json({ opportunity: updated })
   } catch (e) { return handleError(e, req) }
 }

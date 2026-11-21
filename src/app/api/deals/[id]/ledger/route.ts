@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 
 /** Ledger entry types accepted by POST (the DB type column is a plain string). */
 const LEDGER_TYPES = ['EXPECTED', 'EARNED', 'PAYMENT', 'PAYOUT', 'ADJUSTMENT', 'NOTE']
@@ -56,6 +57,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       },
     })
     await audit(user.id, 'ledger.append', 'LedgerEntry', entry.id, { dealId: id, type, amountCents })
+    publishRefresh('*', ['deals'])
     return NextResponse.json({ entry }, { status: 201 })
   } catch (e) { return handleError(e, req) }
 }
@@ -98,6 +100,7 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
       },
     })
     await audit(user.id, 'agreement.set', 'CommissionAgreement', id, { splits })
+    publishRefresh('*', ['deals'])
     return NextResponse.json({ ok: true })
   } catch (e) { return handleError(e, req) }
 }

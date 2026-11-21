@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 import { recomputeMatches } from '@/lib/match-service'
 import { scoreOpposites, nextAction, type Criterion, type LocalizedKey } from '@/lib/matching'
 
@@ -107,6 +108,7 @@ export async function POST(req: NextRequest) {
       await db.opportunity.updateMany({ where: { id: { in: [aId, bId] } }, data: { status: 'MATCHED' } })
     }
     await audit(user.id, `match.${status.toLowerCase()}`, 'Match', match.id, { a: aId, b: bId })
+    publishRefresh('*', ['opportunities'])
     return NextResponse.json({ match })
   } catch (e) { return handleError(e, req) }
 }

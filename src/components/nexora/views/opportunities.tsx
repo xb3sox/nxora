@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { useNexora, type OpportunityDraft, type DealDraft } from "@/lib/store";
 import { makeT, localDigits, biText, timelineLabel, placeListLabel, TIMELINE_OPTIONS, type Lang } from "@/lib/i18n";
 import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person, type ScopedMatchRow } from "@/lib/api-client";
@@ -182,11 +183,14 @@ export function OpportunitiesView() {
     }
   }, []);
 
+  // Refresh orchestrator (D34): shared-record changes (both partners)
+  // refresh the list live; the 2-min safety poll covers a dead stream.
+  useResourceRefresh(["opportunities", "contacts"], load);
+
   React.useEffect(() => {
     load();
-    const onRefresh = () => load();
-    window.addEventListener("nexora:refresh", onRefresh);
-    return () => window.removeEventListener("nexora:refresh", onRefresh);
+    const timer = setInterval(() => void load(), 120_000);
+    return () => clearInterval(timer);
   }, [load]);
 
   const openDetail = React.useCallback(async (o: Opportunity) => {

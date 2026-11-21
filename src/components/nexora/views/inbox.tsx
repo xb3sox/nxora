@@ -5,6 +5,7 @@ import { useNexora } from "@/lib/store";
 import { makeT, localDigits, biText, timelineLabel, placeListLabel, type Lang } from "@/lib/i18n";
 import { categoryLabel } from "@/lib/matching-i18n";
 import { api, getSessionToken, type InboxRow, type EvidenceRow } from "@/lib/api-client";
+import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { cn } from "@/lib/utils";
 import { Stagger, StaggerItem, Shimmer } from "../motion-primitives";
 import {
@@ -94,12 +95,6 @@ export function InboxView() {
   const docInputRef = React.useRef<HTMLInputElement>(null);
   const voiceInputRef = React.useRef<HTMLInputElement>(null);
   const sweepRef = React.useRef(false);
-  const pollRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const stopPolling = React.useCallback(() => {
-    if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
-    sweepRef.current = false;
-  }, []);
 
   const load = React.useCallback(async () => {
     setError(null);
@@ -107,36 +102,31 @@ export function InboxView() {
       const d = await api<{ items: InboxRow[]; pending: number }>("/api/inbox");
       setItems(d.items);
       setLoading(false);
-      // Zero-manual-work sweep: NEW items are processed automatically; poll
-      // briefly until they settle so the user sees the draft appear live.
+      // Zero-manual-work sweep: NEW items are processed automatically. The
+      // refresh stream (D34) pushes each status transition — NEW → PROCESSING
+      // → PROCESSED — so the draft appearing live needs no local poll; the
+      // sweep guard just prevents re-kicking the processor on every refetch.
       if (d.pending > 0 && !sweepRef.current) {
         sweepRef.current = true;
         try { await api("/api/inbox/process", { method: "POST" }); } catch { /* best-effort */ }
-        let polls = 0;
-        pollRef.current = setInterval(async () => {
-          polls++;
-          try {
-            const dd = await api<{ items: InboxRow[]; pending: number }>("/api/inbox");
-            setItems(dd.items);
-            if (dd.pending === 0 || polls >= 6) stopPolling();
-          } catch { /* keep polling silently */ }
-        }, 3000);
+      } else if (d.pending === 0) {
+        sweepRef.current = false;
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setLoading(false);
     }
-  }, [stopPolling]);
+  }, []);
+
+  // Server events (inbox transitions, new captures) + legacy local wildcards
+  // both land here; the 2-min safety poll covers a degraded/dead stream.
+  useResourceRefresh(["inbox", "notifications"], load);
 
   React.useEffect(() => {
     setLoading(true);
     load();
-    const onRefresh = () => load();
-    window.addEventListener("nexora:refresh", onRefresh);
-    return () => {
-      window.removeEventListener("nexora:refresh", onRefresh);
-      if (pollRef.current) clearInterval(pollRef.current);
-    };
+    const timer = setInterval(() => void load(), 120_000);
+    return () => clearInterval(timer);
   }, [load]);
 
   /** Load the existing extraction for an item when its sheet opens. */

@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { processInBackground } from '@/lib/extract'
+import { publishRefresh } from '@/lib/events-bus'
 import { queueTriage } from '@/lib/ai/triage'
 import ZAI from 'z-ai-web-dev-sdk'
 import type { CreateChatCompletionVisionBody, VisionMessage } from 'z-ai-web-dev-sdk'
@@ -105,6 +106,7 @@ export async function POST(req: NextRequest) {
     })
     processInBackground(item.id, user.id)
     queueTriage(item.id, user.id)
+    publishRefresh(user.id, ['inbox', 'notifications'])
     return NextResponse.json({ item, description }, { status: 201 })
   } catch (e) { return handleError(e, req) }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { useNexora } from "@/lib/store";
 import { makeT, localDigits, biText, placeLabel, placeListLabel, tagLabel, industryLabel, type Lang } from "@/lib/i18n";
 import { api, type Person, type CompanyRow, type IntroRow } from "@/lib/api-client";
@@ -199,11 +200,13 @@ export function NetworkView() {
     }
   }, []);
 
+  // Refresh orchestrator (D34): contact/company changes land live.
+  useResourceRefresh(["contacts"], load);
+
   React.useEffect(() => {
     load();
-    const onRefresh = () => load();
-    window.addEventListener("nexora:refresh", onRefresh);
-    return () => window.removeEventListener("nexora:refresh", onRefresh);
+    const timer = setInterval(() => void load(), 120_000);
+    return () => clearInterval(timer);
   }, [load]);
 
   const openDetail = async (p: Person) => {

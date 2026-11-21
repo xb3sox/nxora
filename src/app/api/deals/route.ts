@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 
 /** GET /api/deals — deal room list with computed commission state. */
 export async function GET(req: NextRequest) {
@@ -72,6 +73,7 @@ export async function POST(req: NextRequest) {
       })
     }
     await audit(user.id, 'deal.create', 'Deal', deal.id, { title: deal.title, valueCents })
+    publishRefresh('*', ['deals', 'opportunities'])
     return NextResponse.json({ deal }, { status: 201 })
   } catch (e) { return handleError(e, req) }
 }

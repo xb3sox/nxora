@@ -394,6 +394,50 @@ export const PROBES: ProbeDef[] = [
         : { result: "FAIL", detail: `missing: ${missing.join(", ")}` };
     },
   },
+  {
+    key: "ops.refresh-stream",
+    label: "SSE refresh orchestrator replaces the polling shell (register #10)",
+    milestoneKeys: ["feat-dashboard"],
+    gateKeys: [],
+    run: () => {
+      const missing: string[] = [];
+      // 1. The bus + SSE stream tickets live in one server lib.
+      const bus = readSrc("src/lib/events-bus.ts") ?? "";
+      if (!/publishRefresh/.test(bus) || !/subscribeRefresh/.test(bus) || !/issueSseTicket/.test(bus)) {
+        missing.push("event bus lib");
+      }
+      // 2. Stream + ticket endpoints.
+      if (!routeFile("src/app/api/events/route.ts")) missing.push("SSE endpoint");
+      if (!routeFile("src/app/api/events/ticket/route.ts")) missing.push("ticket endpoint");
+      const sse = readSrc("src/app/api/events/route.ts") ?? "";
+      if (!/text\/event-stream/.test(sse) || !/hello/.test(sse) || !/verifySseTicket/.test(sse)) {
+        missing.push("SSE stream shape");
+      }
+      // 3. Mutations publish: at least 12 route files carry publishRefresh.
+      const publishers = routesUsing("publishRefresh");
+      if (publishers.length < 12) missing.push(`publish sites (${publishers.length} < 12)`);
+      // 4. Async pipelines (capture processing) publish their transitions.
+      const extract = readSrc("src/lib/extract.ts") ?? "";
+      if (!/publishRefresh/.test(extract)) missing.push("extract pipeline");
+      // 5. Client: one stream hook + view subscriptions.
+      const hook = readSrc("src/lib/use-refresh-stream.ts") ?? "";
+      if (!/useRefreshStream/.test(hook) || !/useResourceRefresh/.test(hook) || !/EventSource/.test(hook)) {
+        missing.push("client hook");
+      }
+      const shell = readSrc("src/components/nexora/app-shell.tsx") ?? "";
+      if (!/useRefreshStream\(/.test(shell)) missing.push("shell mount");
+      const views = ["inbox", "connections", "command-center", "action-center", "opportunities", "deal-room", "network"]
+        .filter((v) => /useResourceRefresh/.test(readSrc(`src/components/nexora/views/${v}.tsx`) ?? ""));
+      if (views.length < 6) missing.push(`view subscriptions (${views.length} < 6)`);
+      // 6. The old polling shell is retired: no fast intervals left (the QR
+      //    dialog polls are open-dialog-scoped fallbacks and stay).
+      const conn = readSrc("src/components/nexora/views/connections.tsx") ?? "";
+      if (/setInterval\(\(\) => void load\(\), 20000\)/.test(conn)) missing.push("20s connections poll remains");
+      return missing.length === 0
+        ? { result: "PASS", detail: `bus + SSE + tickets, ${publishers.length} publish sites, ${views.length} live views, safety poll 120s` }
+        : { result: "FAIL", detail: `missing: ${missing.join(", ")}` };
+    },
+  },
 ];
 
 /* ============================ rollups ============================ */

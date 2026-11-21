@@ -1251,10 +1251,16 @@ export function ConnectionsView() {
     void load();
   }, [load]);
 
+  // Refresh orchestrator (D34, register #10): connector status transitions,
+  // discovered chats and message activity arrive the moment they happen
+  // (the connector reports to /api/connections/events → bus → stream) — no
+  // 20s tick. The slow safety poll covers a degraded/dead stream and pauses
+  // while any dialog is open (the dialogs own their tighter QR polls).
   const dialogBusy = waDialogFor !== null || tgDialogOpen || confirmFor !== null || removeFor !== null;
+  useResourceRefresh(["connections"], load);
   React.useEffect(() => {
     if (dialogBusy) return;
-    const timer = setInterval(() => void load(), 20000);
+    const timer = setInterval(() => void load(), 120_000);
     return () => clearInterval(timer);
   }, [dialogBusy, load]);
 
@@ -1805,3 +1811,4 @@ export function ConnectionsView() {
     </PageContainer>
   );
 }
+import { useResourceRefresh } from "@/lib/use-refresh-stream";

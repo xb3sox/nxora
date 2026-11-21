@@ -102,22 +102,29 @@ Invisible/inexistent records → **404** (never 403) to avoid existence leaks. O
 - Money = integer minor units; `percentOf = floor(cents × percent / 100)`; boundary conversion `Math.round(v × 100)`.
 - `LedgerEntry` append-only (no update/delete endpoints); EARNED requires an existing agreement (409); deal DELETE → 409 with history; commission computed from ledger sums at read time; split dialog shows live "Unassigned: X%".
 
-## 9. Audit & idempotency
+## 9. Refresh stream (live UI)
+
+- Mutations publish named resource changes to an in-process bus (`src/lib/events-bus.ts`, globalThis-cached — single-instance by design, same scale decision as the rest of the runtime).
+- `GET /api/events` (SSE) forwards them per user (`hello` catch-up + `changed` + 20s heartbeats); auth = session cookie → HMAC stream ticket (`POST /api/events/ticket`, D29-pattern, domain-separated from socket tickets).
+- Client: `useRefreshStream` (one EventSource in the shell, backoff reconnect, visibility resume) + `useResourceRefresh` (filtered, 250ms-debounced refetch; legacy plain `nexora:refresh` wildcards stay compatible). 7 views + the notification bell are live; every view keeps a 120s safety poll as the degraded-mode fallback.
+- Publish sites: 20 API route files (inbox/tasks/opportunities/contacts/companies/deals/ledger/matches/connections) + the extract & triage async pipelines + the error ring buffer (ops alerts).
+
+## 10. Audit & idempotency
 
 Append-only `AuditLog` for consequential actions (signin, CRUD, share/unshare, capture/extract, match decisions, ledger/agreement, evidence, introductions, ai.query, connections, token ops); audit meta is redacted server-side (private record names never cross the API); `audit()` never breaks the primary operation. Inbox capture is idempotent per `(ownerId, originalRef)` → `deduplicated: true` on replay.
 
-## 10. i18n & theming
+## 11. i18n & theming
 
 - Single EN/AR dictionary (`src/lib/i18n.ts`, ~340 keys), `makeT(lang)`; app shell sets `document.documentElement.dir/lang`; marketing uses a client language store + pre-paint `<html lang/dir>` script (SSR always EN) with `localStorage["nexora-lang"]` persistence.
 - Arabic dates use Gregorian (`calendar: "gregory"`), Arabic-Indic numerals for user-facing digits (money already; general digit rendering via the shared `localDigits` helper).
 - `globals.css` switches the font stack to IBM Plex Sans Arabic for `[dir="rtl"]`; logical properties (`ms-/me-/start-/end-`) throughout; `dir="auto"` on mixed-direction content.
 - Theming: `next-themes` (class attribute, System supported) — theme persists under next-themes' own storage; app-local `lang`/`view` persist via Zustand `nexora-prefs`; automation preferences are server-side (`UserPrefs`, D19) — lazy-provisioned, auto-saved from Settings.
 
-## 11. Frontend state
+## 12. Frontend state
 
 Zustand `useNexora` (session, lang, view, server-synced prefs, cmdkOpen, captureOpen, focus/oppDraft cross-view record focus); data fetching via typed `api-client.ts`; refreshes coordinate on the `nexora:refresh` event; polling intervals documented in ROADMAP (M5).
 
-## 12. Mission Control (opt-in dev tooling)
+## 13. Mission Control (opt-in dev tooling)
 
 Opt-in developer tooling, not product surface: the floating widget + side panel mount unless `NEXT_PUBLIC_MISSION_CONTROL=0` (ON by default since D24); never depends on conversation memory — the `Mc*` tables are the source of truth and survive restarts.
 

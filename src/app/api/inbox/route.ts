@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 import { processInBackground } from '@/lib/extract'
 import { queueTriage } from '@/lib/ai/triage'
 import { reconcileChannelContact } from '@/lib/contact-sync'
@@ -96,6 +97,7 @@ export async function POST(req: NextRequest) {
     // extraction + evidence record land a few seconds later.
     processInBackground(item.id, user.id)
     queueTriage(item.id, user.id)
+    publishRefresh(user.id, ['inbox', 'notifications', 'contacts'])
     return NextResponse.json({ item: contactId ? { ...item, contactId } : item, processing: true }, { status: 201 })
   } catch (e) { return handleError(e, req) }
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 
 /**
  * GET /api/contacts?q=&tag=
@@ -101,6 +102,7 @@ export async function POST(req: NextRequest) {
       },
     })
     await audit(user.id, 'contact.create', 'Contact', contact.id, { name: contact.name, visibility: contact.visibility })
+    publishRefresh('*', ['contacts'])
     return NextResponse.json({ contact }, { status: 201 })
   } catch (e) { return handleError(e, req) }
 }

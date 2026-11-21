@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { useNexora, type DealDraft } from "@/lib/store";
 import { makeT, localDigits, biText } from "@/lib/i18n";
 import { api, type DealRow, type LedgerRow, type Opportunity } from "@/lib/api-client";
@@ -188,11 +189,13 @@ export function DealRoomView() {
     }
   }, []);
 
+  // Refresh orchestrator (D34): deal/ledger changes land live.
+  useResourceRefresh(["deals", "opportunities"], load);
+
   React.useEffect(() => {
     load();
-    const onRefresh = () => load();
-    window.addEventListener("nexora:refresh", onRefresh);
-    return () => window.removeEventListener("nexora:refresh", onRefresh);
+    const timer = setInterval(() => void load(), 120_000);
+    return () => clearInterval(timer);
   }, [load]);
 
   const openDeal = async (deal: DealRow) => {

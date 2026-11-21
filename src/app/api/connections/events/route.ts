@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { handleError, clientIp, jsonError } from '@/lib/session'
 import { consumeRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { assertInternalToken, connectorNotify } from '@/lib/connector-client'
+import { publishRefresh } from '@/lib/events-bus'
 import { getOrCreatePrefs, safeWatchMode } from '@/lib/prefs'
 
 /**
@@ -73,6 +74,7 @@ export async function POST(req: NextRequest) {
       if (status === 'CONNECTED') {
         connectorNotify(`/sources/sync/${connection.id}`, { method: 'POST' })
       }
+      publishRefresh(connection.ownerId, ['connections'])
       return NextResponse.json({ ok: true })
     }
 
@@ -119,6 +121,7 @@ export async function POST(req: NextRequest) {
           data: { lastSyncAt: new Date() },
         })
       }
+      publishRefresh(connection.ownerId, ['connections'])
       return NextResponse.json({ ok: true, count: list.length })
     }
 
@@ -135,6 +138,7 @@ export async function POST(req: NextRequest) {
         },
         data: { lastMessageAt: at },
       })
+      publishRefresh(connection.ownerId, ['connections'])
       return NextResponse.json({ ok: true })
     }
 
@@ -150,6 +154,7 @@ export async function POST(req: NextRequest) {
         },
         data: { lastMessageAt: at },
       })
+      publishRefresh(connection.ownerId, ['connections'])
       return NextResponse.json({ ok: true })
     }
 

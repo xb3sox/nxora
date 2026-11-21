@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 
 async function ownedItem(id: string, userId: string) {
   const item = await db.inboxItem.findUnique({ where: { id } })
@@ -19,6 +20,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     if (!['NEW', 'PROCESSED', 'ARCHIVED'].includes(body.status)) throw new HttpError(400, 'Invalid status')
     const item = await db.inboxItem.update({ where: { id }, data: { status: body.status } })
     await audit(user.id, 'inbox.status', 'InboxItem', id, { status: body.status })
+    publishRefresh(user.id, ['inbox', 'notifications'])
     return NextResponse.json({ item })
   } catch (e) { return handleError(e, req) }
 }
@@ -34,6 +36,7 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     await db.evidence.deleteMany({ where: { subjectType: 'INBOX', subjectId: id } })
     await db.inboxItem.delete({ where: { id } })
     await audit(user.id, 'inbox.delete', 'InboxItem', id, { channel: item.channel })
+    publishRefresh(user.id, ['inbox', 'notifications'])
     return NextResponse.json({ ok: true })
   } catch (e) { return handleError(e, req) }
 }

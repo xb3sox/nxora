@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 import { processInboxItem } from '@/lib/extract'
 
 /**
@@ -25,6 +26,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     })
     const processed = await db.inboxItem.findUnique({ where: { id }, select: { status: true } })
     await audit(user.id, 'inbox.extract', 'Evidence', evidence?.id ?? id, { rerun: true })
+    publishRefresh(user.id, ['inbox'])
     return NextResponse.json({ evidence, status: processed?.status })
   } catch (e) { return handleError(e, req) }
 }

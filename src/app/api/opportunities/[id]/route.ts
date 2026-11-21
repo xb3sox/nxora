@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 import { recomputeMatches } from '@/lib/match-service'
 
 async function loadVisible(id: string, userId: string) {
@@ -60,6 +61,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     }
     const updated = await db.opportunity.update({ where: { id }, data })
     await audit(user.id, 'opportunity.update', 'Opportunity', id, { changed: Object.keys(data) })
+    publishRefresh('*', ['opportunities'])
     // Structured fields feed the matching engine — refresh suggestions on change.
     await recomputeMatches(user.id)
     return NextResponse.json({ opportunity: updated })
@@ -88,6 +90,7 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     await db.task.updateMany({ where: { relatedType: 'OPPORTUNITY', relatedId: id }, data: { relatedType: null, relatedId: null } })
     await db.opportunity.delete({ where: { id } })
     await audit(user.id, 'opportunity.delete', 'Opportunity', id, { title: opp.title })
+    publishRefresh('*', ['opportunities'])
     // Counterpart re-evaluation: an opportunity whose ONLY accepted match was
     // the deleted one is no longer matched — revert MATCHED → OPEN. Later
     // pipeline stages (NEGOTIATION/WON/LOST/ARCHIVED) are never touched, and a

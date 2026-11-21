@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 
 /** GET /api/companies — visible companies with contact counts. */
 export async function GET(req: NextRequest) {
@@ -42,6 +43,7 @@ export async function POST(req: NextRequest) {
       },
     })
     await audit(user.id, 'company.create', 'Company', company.id, { name: company.name })
+    publishRefresh('*', ['contacts'])
     return NextResponse.json({ company }, { status: 201 })
   } catch (e) { return handleError(e, req) }
 }

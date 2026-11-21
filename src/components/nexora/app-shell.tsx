@@ -37,6 +37,7 @@ import { AiView } from "./views/ai";
 import { SettingsView } from "./views/settings";
 import { MissionControl } from "@/components/mission-control";
 import { ErrorReporter } from "@/components/nexora/error-reporter";
+import { useRefreshStream, useResourceRefresh } from "@/lib/use-refresh-stream";
 
 /* ================= Navigation model =================
    IA principles:
@@ -92,6 +93,11 @@ const NAV_FLAT: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
 export function NexoraApp() {
   const { user, sessionLoading, lang, view, setSession, partners, setPrefs } = useNexora();
+
+  // The refresh stream (D34, register #10) — ONE EventSource for the whole
+  // app, alive exactly while signed in. Views subscribe per resource via
+  // useResourceRefresh; the bell rides it too (see TopBar).
+  useRefreshStream(!!user);
 
   React.useEffect(() => {
     api<{ user: unknown; partners: unknown[] }>("/api/session")
@@ -374,6 +380,11 @@ function TopBar() {
   const safe = useMotionSafe();
   const [notifOpen, setNotifOpen] = React.useState(false);
   const [notifications, setNotifications] = React.useState<Array<{ kind: string; id?: string; label: string; sub?: string }>>([]);
+  // Refresh orchestrator (D34, register #10): the bell recomputes the moment
+  // a capture lands, a task flips, or a server error is recorded — no polling
+  // tick to wait for. The ref bridges to the effect-scoped loader.
+  const reloadRef = React.useRef<() => void>(() => {});
+  useResourceRefresh(["notifications", "inbox", "tasks"], () => reloadRef.current());
 
   React.useEffect(() => {
     let alive = true;
@@ -427,7 +438,10 @@ function TopBar() {
       }
     };
     load();
-    const timer = setInterval(load, 30000);
+    reloadRef.current = load;
+    // Slow safety poll (2 min) covers the degraded case (SSE stream dead or
+    // unsupported) — the stream is the primary refresh path now.
+    const timer = setInterval(load, 120_000);
     return () => { alive = false; clearInterval(timer); };
   }, [t, prefs]);
 

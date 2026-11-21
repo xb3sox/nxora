@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { handleError, HttpError, clientIp, jsonError } from '@/lib/session'
 import { consumeRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 import { processInBackground } from '@/lib/extract'
 import { queueTriage } from '@/lib/ai/triage'
 import { reconcileChannelContact } from '@/lib/contact-sync'
@@ -101,6 +102,7 @@ export async function POST(req: NextRequest) {
 
     processInBackground(item.id, user.id)
     queueTriage(item.id, user.id)
+    publishRefresh(user.id, ['inbox', 'notifications', 'contacts'])
     return NextResponse.json({ item: contactId ? { ...item, contactId } : item, processing: true }, { status: 201 })
   } catch (e) { return handleError(e, req) }
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 import { connectorJson, connectorNotify } from '@/lib/connector-client'
 
 /**
@@ -72,6 +73,7 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
         provider: connection.provider,
         status: connection.status,
       })
+      publishRefresh(user.id, ['connections'])
       return NextResponse.json({ ok: true })
     }
 
@@ -89,6 +91,7 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
       provider: connection.provider,
       wipe,
     })
+    publishRefresh(user.id, ['connections'])
     return NextResponse.json({ connection: updated })
   } catch (e) { return handleError(e, req) }
 }

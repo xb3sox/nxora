@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { connectorJson, connectorNotify } from '@/lib/connector-client'
+import { publishRefresh } from '@/lib/events-bus'
 import { getOrCreatePrefs } from '@/lib/prefs'
 import { capturePrefixFor, sourceCapturedCounts } from '@/lib/connector-state'
 
@@ -121,6 +122,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       body: JSON.stringify({ connectionId: connection.id }),
     })
 
+    publishRefresh(user.id, ['connections'])
     return NextResponse.json({ source: updated })
   } catch (e) { return handleError(e, req) }
 }

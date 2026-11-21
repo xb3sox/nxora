@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { useNexora } from "@/lib/store";
 import { makeT, localDigits, biText } from "@/lib/i18n";
 import { api, type TaskRow, type Opportunity } from "@/lib/api-client";
@@ -137,6 +138,9 @@ export function ActionCenterView() {
   // The selector lists the user's opportunities every time the form opens —
   // in an effect because the toolbar button opens the dialog without
   // routing through Radix's onOpenChange.
+  // Refresh orchestrator (D34): task flips (either partner) land live.
+  useResourceRefresh(["tasks", "notifications"], () => void load(true));
+
   React.useEffect(() => {
     if (!dialogOpen) return;
     api<{ opportunities: Opportunity[] }>("/api/opportunities").then((d) => setOpportunities(d.opportunities)).catch(() => {});
@@ -144,14 +148,11 @@ export function ActionCenterView() {
 
   React.useEffect(() => {
     load();
-    const onRefresh = () => load();
     // Refetch on window focus — silent, so returning to the tab never flashes
     // skeletons. Idle polling stays the shell's job, not the view's.
     const onFocus = () => load(true);
-    window.addEventListener("nexora:refresh", onRefresh);
     window.addEventListener("focus", onFocus);
     return () => {
-      window.removeEventListener("nexora:refresh", onRefresh);
       window.removeEventListener("focus", onFocus);
     };
   }, [load]);

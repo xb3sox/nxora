@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { generateText, Output } from 'ai'
 import { db } from '@/lib/db'
+import { publishRefresh } from '@/lib/events-bus'
 import { zaiModel } from './provider'
 
 /**
@@ -104,6 +105,8 @@ export async function triageInBackground(itemId: string, userId: string): Promis
         ...(result.urgency === 'high' && item.status !== 'NEW' ? { status: 'NEW' } : {}),
       },
     })
+    // Triage can flip status back to NEW — the row and bell must follow.
+    publishRefresh(userId, ['inbox', 'notifications'])
   } catch (e) {
     console.error('[nexora:triage]', itemId, e instanceof Error ? e.message : e)
   }

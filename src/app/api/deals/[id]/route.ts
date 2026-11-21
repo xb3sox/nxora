@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 import { percentOf } from '@/lib/money'
 
 async function visibleDeal(id: string, userId: string) {
@@ -76,6 +77,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     }
     const updated = await db.deal.update({ where: { id }, data })
     await audit(user.id, 'deal.update', 'Deal', id, { changed: Object.keys(data) })
+    publishRefresh('*', ['deals'])
     return NextResponse.json({ deal: updated })
   } catch (e) { return handleError(e, req) }
 }
@@ -95,6 +97,7 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     await db.commissionAgreement.deleteMany({ where: { dealId: id } })
     await db.deal.delete({ where: { id } })
     await audit(user.id, 'deal.delete', 'Deal', id, { title: deal.title })
+    publishRefresh('*', ['deals'])
     return NextResponse.json({ ok: true })
   } catch (e) { return handleError(e, req) }
 }

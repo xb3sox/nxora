@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { visibleRelatedId } from '@/lib/related'
 import { audit } from '@/lib/audit'
+import { publishRefresh } from '@/lib/events-bus'
 
 async function visibleTask(id: string, userId: string) {
   const task = await db.task.findUnique({ where: { id } })
@@ -50,6 +51,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     if ('status' in data && task.assigneeId !== user.id) throw new HttpError(403, 'Only the assignee can change completion')
     const updated = await db.task.update({ where: { id }, data })
     await audit(user.id, 'task.update', 'Task', id, { changed: Object.keys(data) })
+    publishRefresh(user.id, ['tasks', 'notifications'])
     return NextResponse.json({ task: updated })
   } catch (e) { return handleError(e, req) }
 }
@@ -62,6 +64,7 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     if (task.createdById !== user.id && task.assigneeId !== user.id) throw new HttpError(403, 'Forbidden')
     await db.task.delete({ where: { id } })
     await audit(user.id, 'task.delete', 'Task', id, {})
+    publishRefresh(user.id, ['tasks', 'notifications'])
     return NextResponse.json({ ok: true })
   } catch (e) { return handleError(e, req) }
 }
