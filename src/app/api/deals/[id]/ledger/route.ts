@@ -20,7 +20,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const { id } = await ctx.params
     const deal = await db.deal.findUnique({
       where: { id },
-      include: { participants: true, agreements: true },
+      include: { participants: true, agreements: true, ledger: true },
     })
     if (!deal) throw new HttpError(404, 'Not found')
     const participates = deal.ownerId === user.id || deal.participants.some(p => p.userId === user.id)
@@ -44,6 +44,18 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     // Commission agreement required before EARNED entries (explicit split).
     if (type === 'EARNED' && deal.agreements.length === 0) {
       throw new HttpError(409, 'Define a commission agreement before recording earned commissions')
+    }
+
+    // Collection invariant (mirrors the MC ledger-integrity probe): total
+    // payments may never exceed the earned commission pool. Collecting money
+    // that was never earned is economically meaningless and would break the
+    // commission basis math.
+    if (type === 'PAYMENT') {
+      const earned = deal.ledger.filter(e => e.type === 'EARNED').reduce((s, e) => s + e.amountCents, 0)
+      const paid = deal.ledger.filter(e => e.type === 'PAYMENT').reduce((s, e) => s + e.amountCents, 0)
+      if (paid + amountCents > earned) {
+        throw new HttpError(409, 'Collection would exceed the earned commission pool')
+      }
     }
 
     const entry = await db.ledgerEntry.create({
@@ -86,6 +98,16 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
         create: { dealId: id, userId: s.userId, percent, basis: s.basis ?? 'collected', status: 'ACTIVE' },
         update: { percent, basis: s.basis ?? 'collected', status: 'ACTIVE' },
       })
+      // A split partner must be able to SEE the deal they are owed a share of.
+      // Deal visibility gates on owner OR DealParticipant — without this upsert
+      // a non-owner split partner gets a 404 on their own entitlement.
+      if (!deal.participants.some(p => p.userId === s.userId)) {
+        await db.dealParticipant.upsert({
+          where: { dealId_userId: { dealId: id, userId: s.userId } },
+          create: { dealId: id, userId: s.userId, role: 'CONTRIBUTOR', sharePercent: percent },
+          update: { sharePercent: percent },
+        })
+      }
     }
 
     // Agreement change itself is recorded in the ledger for auditability.

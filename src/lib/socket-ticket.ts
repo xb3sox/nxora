@@ -77,7 +77,7 @@ export function verifySocketTicket(ticket: unknown, expectedConnectionId: string
   } catch {
     return { ok: false, reason: 'malformed' }
   }
-  if (payload.v !== 1 || typeof payload.cid !== 'string' || typeof payload.uid !== 'string' || typeof payload.jti !== 'string') {
+  if (payload.v !== 1 || typeof payload.cid !== 'string' || typeof payload.uid !== 'string' || typeof payload.jti !== 'string' || typeof payload.exp !== 'number') {
     return { ok: false, reason: 'malformed' }
   }
   // Constant-time signature compare (length-checked first — timingSafeEqual

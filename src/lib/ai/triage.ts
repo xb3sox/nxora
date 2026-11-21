@@ -96,6 +96,12 @@ export async function triageInBackground(itemId: string, userId: string): Promis
     const result = await triageMessage(item.content, contact?.language ?? null)
     if (!result) return
 
+    // Re-check before persisting: the capture may have been deleted while the
+    // AI call was in flight (fire-and-forget + user DELETE race) — updating a
+    // dead subject throws P2025 and pollutes the log.
+    const stillExists = await db.inboxItem.findUnique({ where: { id: itemId }, select: { id: true } })
+    if (!stillExists) return
+
     await db.inboxItem.update({
       where: { id: itemId },
       data: {

@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXORA_SESSION_SECRET: ci-session-secret-for-tests-only
+      NEXT_INTERNAL_SERVICE_TOKEN: ci-internal-token-for-tests-only
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: bun run db:generate
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck
+        run: bunx tsc --noEmit
+
+      - name: Unit tests
+        run: bun run test
+
+      - name: Provision + start dev server (E2E lane)
+        run: |
+          bun prisma/provision.ts
+          nohup bun x next dev -p 3000 > dev-e2e.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:3000/api/health > /dev/null; then echo "server up"; exit 0; fi
+            sleep 2
+          done
+          echo "server failed to start"; cat dev-e2e.log; exit 1
+
+      - name: E2E API tests (privacy boundaries + deal flows)
+        run: bun run test:e2e
+
+      - name: Upload server log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-e2e-log
+          path: dev-e2e.log

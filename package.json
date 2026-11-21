@@ -12,7 +12,11 @@
     "db:backup": "bun scripts/backup.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:reset": "prisma migrate reset"
+    "db:reset": "prisma migrate reset",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "E2E_BASE=http://localhost:3000 vitest run --config vitest.e2e.config.ts",
+    "test:e2e:clean": "bun scripts/e2e-cleanup.ts"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.92",
@@ -49,7 +53,8 @@
     "eslint-config-next": "~16.1.5",
     "tailwindcss": "^4",
     "tw-animate-css": "^1.3.5",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.1"
   },
   "trustedDependencies": [
     "prisma",

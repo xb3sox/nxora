@@ -69,11 +69,20 @@ export function scoreOpposites(a: Record<string, unknown>, b: Record<string, unk
     }
   }
 
-  // 1. Category compatibility (complement categories)
-  const complementary = CATEGORIES[a.category as string] === b.category || CATEGORIES[b.category as string] === a.category
-  check('categoryCompat', 25, complementary,
-    { key: 'categoryComplements', params: { a: String(a.category), b: String(b.category) } },
-    { key: 'categoryNotComplementary', params: { a: String(a.category), b: String(b.category) } })
+  // 1. Category compatibility (complement categories).
+  // A missing category is unknown information, never a false "complements"
+  // (CATEGORIES[undefined] === undefined would make two category-less
+  // opportunities score as a perfect structural fit).
+  const catA = (a.category as string | null | undefined)?.trim()
+  const catB = (b.category as string | null | undefined)?.trim()
+  if (!catA || !catB) {
+    check('categoryCompat', 25, false, null, { key: 'categoryMissing' }, true)
+  } else {
+    const complementary = CATEGORIES[catA] === catB || CATEGORIES[catB] === catA
+    check('categoryCompat', 25, complementary,
+      { key: 'categoryComplements', params: { a: catA, b: catB } },
+      { key: 'categoryNotComplementary', params: { a: catA, b: catB } })
+  }
 
   // 2. Budget compatibility
   const ba = a.budgetCents as number | null
@@ -87,10 +96,17 @@ export function scoreOpposites(a: Record<string, unknown>, b: Record<string, unk
       { key: 'budgetDiffer' })
   }
 
-  // 3. Currency
-  check('currency', 10, a.currency === b.currency,
-    { key: 'currencyShared', params: { currency: String(a.currency) } },
-    { key: 'currencyDiffer', params: { a: String(a.currency), b: String(b.currency) } })
+  // 3. Currency — missing currency is unknown information (undefined ===
+  // undefined must not earn the points).
+  const curA = (a.currency as string | null | undefined)?.trim()
+  const curB = (b.currency as string | null | undefined)?.trim()
+  if (!curA || !curB) {
+    check('currency', 10, false, null, { key: 'currencyMissing' }, true)
+  } else {
+    check('currency', 10, curA === curB,
+      { key: 'currencyShared', params: { currency: curA } },
+      { key: 'currencyDiffer', params: { a: curA, b: curB } })
+  }
 
   // 4. Location / geographic overlap
   const la = (a.location as string | null)?.trim()
@@ -141,8 +157,8 @@ export function scoreOpposites(a: Record<string, unknown>, b: Record<string, unk
   // (BUYER↔BUYER, INVESTOR↔SELLER, …) can never become a deal. Cap the score
   // below the 40-point suggestion threshold so they never surface as matches,
   // no matter how well the other criteria align.
-  const bothDealSide = DEAL_SIDE.has(a.category as string) && DEAL_SIDE.has(b.category as string)
-  if (bothDealSide && !complementary) score = Math.min(score, 35)
+  const bothDealSide = DEAL_SIDE.has(catA as string) && DEAL_SIDE.has(catB as string)
+  if (bothDealSide && !(catA && catB && (CATEGORIES[catA] === catB || CATEGORIES[catB] === catA))) score = Math.min(score, 35)
 
   return { score, reasons, missing }
 }

@@ -207,13 +207,15 @@ export async function gcSessions(): Promise<void> {
 
 /** Constant-time access-code check against NEXORA_ACCESS_CODE. */
 export function accessCodeConfigured(): boolean {
-  return Boolean(process.env.NEXORA_ACCESS_CODE)
+  return Boolean(process.env.NEXORA_ACCESS_CODE?.trim())
 }
 
 export const DEFAULT_ACCESS_CODE = 'nexora'
 
 function expectedAccessCode(): string {
-  const code = process.env.NEXORA_ACCESS_CODE
+  // Trim: a whitespace-padded env value would otherwise be permanently
+  // unmatchable (verifyAccessCode trims the *provided* code only).
+  const code = process.env.NEXORA_ACCESS_CODE?.trim()
   if (code) return code
   // Fail closed in production: the well-known default code would let anyone
   // sign in. Development keeps the out-of-the-box experience; production

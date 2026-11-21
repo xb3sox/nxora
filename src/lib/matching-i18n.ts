@@ -63,6 +63,8 @@ const DETAIL_TEMPLATES: Record<string, { en: string; ar: string }> = {
   budgetCompatible: { en: "Budgets {a} / {b} {currency} are compatible", ar: "الميزانيتان {a} / {b} {currency} متوافقتان" },
   budgetDiffer: { en: "Budgets differ significantly", ar: "الميزانيتان مختلفتان بشكل كبير" },
   budgetMissing: { en: "Budget missing on one or both opportunities", ar: "الميزانية غير مذكورة في إحدى الفرصتين أو كلتيهما" },
+  categoryMissing: { en: "Category missing on one or both opportunities", ar: "التصنيف غير مذكور في إحدى الفرصتين أو كلتيهما" },
+  currencyMissing: { en: "Currency missing on one or both opportunities", ar: "العملة غير مذكورة في إحدى الفرصتين أو كلتيهما" },
   currencyShared: { en: "Shared currency {currency}", ar: "عملة مشتركة: {currency}" },
   currencyDiffer: { en: "Currencies differ ({a} vs {b})", ar: "العملتان مختلفتان ({a} مقابل {b})" },
   locationOverlap: { en: "Geographic overlap: {a}", ar: "تقاطع جغرافي: {a}" },
