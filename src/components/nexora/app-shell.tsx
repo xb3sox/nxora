@@ -931,18 +931,29 @@ function GlobalSearch() {
     return () => document.removeEventListener("keydown", down);
   }, [setCmdk]);
 
-  React.useEffect(() => {
+  // Closing the palette resets it — adjusted during render (react-hooks v7
+  // set-state-in-effect) instead of a synchronous setState in an effect body.
+  // `false` initial covers the mount-open edge the old effect handled too.
+  const [prevCmdkOpen, setPrevCmdkOpen] = React.useState(false);
+  if (cmdkOpen !== prevCmdkOpen) {
+    setPrevCmdkOpen(cmdkOpen);
     if (!cmdkOpen) {
       setQ("");
       setResults(null);
     }
-  }, [cmdkOpen]);
+  }
+
+  // Clearing the query clears the results — same render-time adjustment
+  // (react-hooks v7 set-state-in-effect); the debounce below only runs for
+  // non-empty queries, so its timer/cleanup semantics are untouched.
+  const [prevQ, setPrevQ] = React.useState("");
+  if (q !== prevQ) {
+    setPrevQ(q);
+    if (!q.trim()) setResults(null);
+  }
 
   React.useEffect(() => {
-    if (!q.trim()) {
-      setResults(null);
-      return;
-    }
+    if (!q.trim()) return;
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
@@ -1068,9 +1079,15 @@ function QuickCaptureDialog() {
   // decision on every capture. TELEGRAM is a first-class channel here too.
   const defaultChannel = prefs?.defaultCaptureChannel ?? "MANUAL";
 
-  React.useEffect(() => {
+  // Applied during render on every (captureOpen, defaultChannel) transition —
+  // react-hooks v7 set-state-in-effect — with the same semantics the effect
+  // had: the default (re)selects whenever the dialog opens or the preference
+  // changes while it is open; manual picks in between are left alone.
+  const [appliedChannel, setAppliedChannel] = React.useState<{ open: boolean; channel: string } | null>(null);
+  if (appliedChannel === null || appliedChannel.open !== captureOpen || appliedChannel.channel !== defaultChannel) {
+    setAppliedChannel({ open: captureOpen, channel: defaultChannel });
     if (captureOpen) setChannel(defaultChannel);
-  }, [captureOpen, defaultChannel]);
+  }
 
   const submit = async () => {
     // Client-side required validation — the message names the actual problem,

@@ -165,12 +165,20 @@ function Expandable({
   const [mounted, setMounted] = React.useState(false);
   const [shown, setShown] = React.useState(false);
 
+  // Expand/collapse is driven from render-time adjustment (react-hooks v7
+  // set-state-in-effect: no setState in the effect body): content lazy-mounts
+  // the moment `open` first flips true, and the panel collapses in the same
+  // commit when it flips false. The effect below only owns the double-rAF
+  // expand timing.
+  const [prevOpen, setPrevOpen] = React.useState(false);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) setMounted(true);
+    else setShown(false);
+  }
+
   React.useEffect(() => {
-    if (!open) {
-      setShown(false);
-      return;
-    }
-    setMounted(true);
+    if (!open) return;
     // Double rAF guarantees the collapsed frame paints before expanding,
     // so the grid-template-rows transition actually plays on first open.
     let raf2 = 0;

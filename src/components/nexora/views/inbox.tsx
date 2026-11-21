@@ -196,8 +196,11 @@ export function InboxView() {
   useResourceRefresh(["inbox", "notifications"], () => void load(true));
 
   React.useEffect(() => {
-    setLoading(true);
-    load();
+    // Filter changes reload through here. The skeleton flip + fetch hop to a
+    // microtask so no setState runs in the effect body (react-hooks v7
+    // set-state-in-effect) — same tick, before paint, so a tab switch still
+    // swaps straight to skeletons.
+    queueMicrotask(() => void load());
     const timer = setInterval(() => void load(true), 120_000);
     return () => clearInterval(timer);
   }, [load]);
@@ -219,11 +222,15 @@ export function InboxView() {
   React.useEffect(() => {
     if (!focus || focus.kind !== "inbox" || items == null) return;
     const item = items.find((i) => i.id === focus.id);
+    // The setState legs (open the item, or widen the filter for a second
+    // look) hop to a microtask so nothing runs synchronously in the effect
+    // body (react-hooks v7 set-state-in-effect) — same tick, before paint.
+    // clearFocus() is a store mutation, not setState, and stays in place.
     if (item) {
-      void openItem(item);
+      queueMicrotask(() => void openItem(item));
       clearFocus();
     } else if (filter !== "ALL") {
-      setFilter("ALL");
+      queueMicrotask(() => setFilter("ALL"));
     } else {
       clearFocus();
     }

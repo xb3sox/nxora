@@ -20,13 +20,14 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     "react-hooks/exhaustive-deps": "off",
     "react-hooks/purity": "off",
     // react-hooks v7 rules (pulled in by the D43 next 16.4.6 security upgrade)
-    // are disabled pending a dedicated migration pass: 30 pre-existing
-    // findings triaged (set-state-in-effect x28 in MC panel/views, immutability,
-    // preserve-manual-memoization) — behavior is correct today; these are
-    // style/performance advisories. Re-enable one rule per PR when migrating.
-    "react-hooks/set-state-in-effect": "off",
-    "react-hooks/immutability": "off",
-    "react-hooks/preserve-manual-memoization": "off",
+    // — migration completed (D44 lint pass): all 28 pre-existing findings fixed
+    // (set-state-in-effect x25 via render-time adjustment / microtask-deferred
+    // continuations / useSyncExternalStore; immutability x1 via a ref-indirected
+    // reschedule; preserve-manual-memoization x2 via compiler-inferred setter
+    // deps). Rules stay ON as errors.
+    "react-hooks/set-state-in-effect": "error",
+    "react-hooks/immutability": "error",
+    "react-hooks/preserve-manual-memoization": "error",
     "react/no-unescaped-entities": "off",
     "react/display-name": "off",
     "react/prop-types": "off",

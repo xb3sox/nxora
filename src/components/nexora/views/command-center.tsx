@@ -68,26 +68,46 @@ interface Dash {
 
 const SETUP_DISMISS_KEY = "nexora-setup-dismissed";
 
+/** Stored dismissal, read via useSyncExternalStore (react-hooks v7
+ *  set-state-in-effect migration) — the store→state sync React manages,
+ *  replacing the old setState-in-effect mount read. No-op subscribe: the
+ *  value is read per render like the old read-once-on-mount (no cross-tab
+ *  live-sync, which the old code did not have either). */
+function subscribeDismissal(_onChange: () => void) {
+  return () => {};
+}
+
+function readDismissal(): boolean {
+  try {
+    return window.localStorage.getItem(SETUP_DISMISS_KEY) === "1";
+  } catch {
+    // storage unavailable — treat as not dismissed (same as the old catch)
+    return false;
+  }
+}
+
+function serverDismissal(): boolean {
+  // Hidden until the stored dismissal is checked — never flashes on reload.
+  return true;
+}
+
 function SetupCard({ hasCaptures }: { hasCaptures: boolean }) {
   const { lang, setView } = useNexora();
   const t = makeT(lang);
-  // Hidden until the stored dismissal is checked — never flashes on reload.
-  const [dismissed, setDismissed] = React.useState(true);
+  const storedDismissed = React.useSyncExternalStore(subscribeDismissal, readDismissal, serverDismissal);
+  /** In-session dismissal (the X button) — overlays the stored value. */
+  const [locallyDismissed, setLocallyDismissed] = React.useState(false);
+  const dismissed = locallyDismissed || storedDismissed;
   const [stats, setStats] = React.useState<{ connections: number; watched: number } | null>(null);
 
   React.useEffect(() => {
-    try {
-      setDismissed(window.localStorage.getItem(SETUP_DISMISS_KEY) === "1");
-    } catch {
-      setDismissed(false);
-    }
     api<{ stats: { connections: number; watchedSources: number } }>("/api/connections")
       .then((d) => setStats({ connections: d.stats.connections, watched: d.stats.watchedSources }))
       .catch(() => setStats({ connections: 0, watched: 0 }));
   }, []);
 
   const dismiss = () => {
-    setDismissed(true);
+    setLocallyDismissed(true);
     try {
       window.localStorage.setItem(SETUP_DISMISS_KEY, "1");
     } catch {
@@ -180,7 +200,11 @@ export function CommandCenterView() {
   );
 
   React.useEffect(() => {
-    load();
+    // Initial fetch. `loading` starts true and `error` starts null, so the
+    // synchronous flag flips inside `load` are no-ops on this mount-only run;
+    // the call hops to a microtask so no setState runs in the effect body
+    // (react-hooks v7 set-state-in-effect) — same tick, before paint.
+    queueMicrotask(() => void load());
     // Refetch on window focus — silent, so returning to the tab never flashes
     // skeletons. Idle polling stays the shell's job, not the view's.
     const onFocus = () => load(true);

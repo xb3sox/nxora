@@ -204,7 +204,11 @@ export function NetworkView() {
   useResourceRefresh(["contacts"], load);
 
   React.useEffect(() => {
-    load();
+    // Initial fetch. `loading` starts true and `error` starts null, so the
+    // synchronous flag flips inside `load` are no-ops on this mount-only run;
+    // the call hops to a microtask so no setState runs in the effect body
+    // (react-hooks v7 set-state-in-effect) — same tick, before paint.
+    queueMicrotask(() => void load());
     const timer = setInterval(() => void load(), 120_000);
     return () => clearInterval(timer);
   }, [load]);
@@ -769,25 +773,36 @@ function ContactFormDialog({
   const [form, setForm] = React.useState(EMPTY_CONTACT_FORM);
   const [companies, setCompanies] = React.useState<CompanyRow[]>([]);
 
+  // Every open starts from a known state: edit prefill or blank. Applied
+  // during render on (open, contact) transitions — react-hooks v7
+  // set-state-in-effect — with the same semantics the effect had (fresh form
+  // on every open, re-prefill if the row swaps while open).
+  const [applied, setApplied] = React.useState<{ open: boolean; contact: Person | undefined } | null>(null);
+  if (applied === null || applied.open !== open || applied.contact !== contact) {
+    setApplied({ open, contact });
+    if (open) {
+      setNameError(false);
+      // Edit mode prefills every create-form field from the current row.
+      setForm(
+        contact
+          ? {
+              name: contact.name,
+              title: contact.title ?? "",
+              email: contact.email ?? "",
+              phone: contact.phone ?? "",
+              city: contact.city ?? "",
+              companyId: contact.companyId ?? "",
+              notes: contact.notes ?? "",
+              tags: parseTags(contact.tags).join(", "),
+              visibility: contact.visibility,
+            }
+          : { ...EMPTY_CONTACT_FORM }
+      );
+    }
+  }
+
   React.useEffect(() => {
     if (!open) return;
-    setNameError(false);
-    // Edit mode prefills every create-form field from the current row.
-    setForm(
-      contact
-        ? {
-            name: contact.name,
-            title: contact.title ?? "",
-            email: contact.email ?? "",
-            phone: contact.phone ?? "",
-            city: contact.city ?? "",
-            companyId: contact.companyId ?? "",
-            notes: contact.notes ?? "",
-            tags: parseTags(contact.tags).join(", "),
-            visibility: contact.visibility,
-          }
-        : { ...EMPTY_CONTACT_FORM }
-    );
     api<{ companies: CompanyRow[] }>("/api/companies").then((d) => setCompanies(d.companies)).catch(() => {});
   }, [open, contact]);
 

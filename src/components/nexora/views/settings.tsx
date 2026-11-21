@@ -396,8 +396,9 @@ function SecuritySection({ className }: { className?: string }) {
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [revokingAll, setRevokingAll] = React.useState(false);
 
-  const load = React.useCallback(() => {
-    setError(false);
+  /** Fetch only — every setState lands in a promise continuation, so this is
+   *  safe to call from an effect body (react-hooks v7 set-state-in-effect). */
+  const fetchSessions = React.useCallback(() => {
     api<{ sessions: SessionRow[] }>("/api/sessions")
       .then((d) =>
         setSessions(
@@ -413,9 +414,17 @@ function SecuritySection({ className }: { className?: string }) {
       });
   }, []);
 
+  const load = React.useCallback(() => {
+    setError(false);
+    fetchSessions();
+  }, [fetchSessions]);
+
   React.useEffect(() => {
-    load();
-  }, [load]);
+    // Mount-only fetch — `error` starts false, so the reset in `load` would
+    // be a no-op here; calling the fetch directly keeps setState out of the
+    // effect body (react-hooks v7 set-state-in-effect).
+    fetchSessions();
+  }, [fetchSessions]);
 
   const fail = () =>
     toast({ title: t("errorTitle"), description: lt(L.revokeFailed, lang), variant: "destructive" });
@@ -740,9 +749,9 @@ export function SettingsView() {
   const [auditTotal, setAuditTotal] = React.useState<number | null>(null);
   const [loadingMore, setLoadingMore] = React.useState(false);
 
-  const loadAudit = React.useCallback(() => {
-    setLoading(true);
-    setAuditError(false);
+  /** Fetch only — every setState lands in a promise continuation, so this is
+   *  safe to call from an effect body (react-hooks v7 set-state-in-effect). */
+  const fetchAudit = React.useCallback(() => {
     api<{ entries: AuditEntry[]; nextCursor: string | null; total: number }>("/api/audit")
       .then((d) => {
         setEntries(d.entries);
@@ -755,6 +764,12 @@ export function SettingsView() {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  const loadAudit = React.useCallback(() => {
+    setLoading(true);
+    setAuditError(false);
+    fetchAudit();
+  }, [fetchAudit]);
 
   /** Append the next window of the trail (keyset cursor). */
   const loadMoreAudit = React.useCallback(() => {
@@ -770,8 +785,12 @@ export function SettingsView() {
   }, [nextCursor, loadingMore]);
 
   React.useEffect(() => {
-    loadAudit();
-  }, [loadAudit]);
+    // Mount-only fetch — `loading` starts true and `auditError` starts false,
+    // so the resets in `loadAudit` would be no-ops here; calling the fetch
+    // directly keeps setState out of the effect body (react-hooks v7
+    // set-state-in-effect).
+    fetchAudit();
+  }, [fetchAudit]);
 
   return (
     <PageContainer>

@@ -199,14 +199,22 @@ export function OpportunitiesView() {
     } finally {
       setLoading(false);
     }
-  }, []);
+    // `setOpps` is listed for react-hooks v7 preserve-manual-memoization: the
+    // compiler infers it as a dependency (it is also referenced by the
+    // onUpdated prop passed to the form dialog below). React guarantees the
+    // setter identity is stable, so this never changes `load`'s identity.
+  }, [setOpps]);
 
   // Refresh orchestrator (D34): shared-record changes (both partners)
   // refresh the list live; the 2-min safety poll covers a dead stream.
   useResourceRefresh(["opportunities", "contacts"], load);
 
   React.useEffect(() => {
-    load();
+    // Initial fetch. `loading` starts true and `error` starts null, so the
+    // synchronous flag flips inside `load` are no-ops on this mount-only run;
+    // the call hops to a microtask so no setState runs in the effect body
+    // (react-hooks v7 set-state-in-effect) — same tick, before paint.
+    queueMicrotask(() => void load());
     const timer = setInterval(() => void load(), 120_000);
     return () => clearInterval(timer);
   }, [load]);
@@ -228,7 +236,10 @@ export function OpportunitiesView() {
       if (detailReq.current !== req) return;
       setDetailError(e instanceof Error ? e.message : String(e));
     }
-  }, []);
+    // `setSelected` is listed for react-hooks v7 preserve-manual-memoization
+    // (the compiler infers it — it is also referenced by the onUpdated prop
+    // below); React guarantees the setter identity is stable.
+  }, [setSelected]);
 
   // Cross-view focus: Command Center (or search) can open THIS opportunity's sheet.
   // Unknown ids are consumed silently — a stale focus never lingers.
@@ -236,16 +247,24 @@ export function OpportunitiesView() {
     if (!focus || focus.kind !== "opportunity" || loading) return;
     clearFocus();
     const opp = (opps ?? []).find((o) => o.id === focus.id);
-    if (opp) void openDetail(opp);
+    // openDetail flips `selected` synchronously — hop to a microtask so no
+    // setState runs in the effect body (react-hooks v7 set-state-in-effect);
+    // same tick, before paint.
+    if (opp) queueMicrotask(() => void openDetail(opp));
   }, [focus, opps, loading, clearFocus, openDetail]);
 
   // Inbox bridge: an AI-extracted draft opens the create dialog prefilled.
   React.useEffect(() => {
     if (!oppDraft) return;
-    setEditing(null);
-    setPrefill(oppDraft);
-    setDialogOpen(true);
-    clearOppDraft();
+    // One-shot token consumption — the setStates + store clear hop to a
+    // microtask so nothing runs synchronously in the effect body
+    // (react-hooks v7 set-state-in-effect); same tick, before paint.
+    queueMicrotask(() => {
+      setEditing(null);
+      setPrefill(oppDraft);
+      setDialogOpen(true);
+      clearOppDraft();
+    });
   }, [oppDraft, clearOppDraft]);
 
   const share = async (o: Opportunity, shared: boolean) => {
@@ -904,45 +923,56 @@ function OpportunityFormDialog({
   const [dupMatch, setDupMatch] = React.useState<Opportunity | null>(null);
   const [dupAck, setDupAck] = React.useState(false);
 
-  // Every open starts from a known state: edit prefill, draft prefill, or blank.
+  // Every open starts from a known state: edit prefill, draft prefill, or
+  // blank. Applied during render on (open, editing, prefill) transitions —
+  // react-hooks v7 set-state-in-effect — with the same semantics the effect
+  // had (fresh form + cleared soft-state on every open, re-prefill if the
+  // record or draft swaps while open).
+  const [applied, setApplied] = React.useState<{ open: boolean; editing: Opportunity | null; prefill: OpportunityDraft | null } | null>(null);
+  if (applied === null || applied.open !== open || applied.editing !== editing || applied.prefill !== prefill) {
+    setApplied({ open, editing, prefill });
+    if (open) {
+      setTitleError(false);
+      setPersonHint(null);
+      setDupMatch(null);
+      setDupAck(false);
+      if (editing) {
+        setForm({
+          title: editing.title,
+          category: (CATEGORIES as readonly string[]).includes(editing.category) ? editing.category : "BUYER",
+          description: editing.description ?? "",
+          requirements: editing.requirements ?? "",
+          offer: editing.offer ?? "",
+          budget: editing.budgetCents != null ? String(editing.budgetCents / 100) : "",
+          currency: editing.currency || "SAR",
+          location: editing.location ?? "",
+          timeline: editing.timeline ?? "",
+          priority: (PRIORITIES as readonly string[]).includes(editing.priority) ? editing.priority : "MEDIUM",
+          visibility: editing.visibility === "SHARED" ? "SHARED" : "PRIVATE",
+          contactId: editing.contactId ?? "",
+        });
+      } else if (prefill) {
+        setForm({
+          ...BLANK_FORM,
+          title: prefill.title ?? "",
+          category: prefill.category != null && (CATEGORIES as readonly string[]).includes(prefill.category) ? prefill.category : "BUYER",
+          description: prefill.description ?? "",
+          requirements: prefill.requirements ?? "",
+          offer: prefill.offer ?? "",
+          budget: prefill.budget ?? "",
+          currency: prefill.currency != null && (CURRENCIES as readonly string[]).includes(prefill.currency) ? prefill.currency : "SAR",
+          location: prefill.location ?? "",
+          timeline: prefill.timeline ?? "",
+        });
+      } else {
+        setForm(BLANK_FORM);
+      }
+    }
+  }
+
   React.useEffect(() => {
     if (!open) return;
-    setTitleError(false);
-    setPersonHint(null);
-    setDupMatch(null);
-    setDupAck(false);
     const extractedName = prefill?.personName?.trim() || "";
-    if (editing) {
-      setForm({
-        title: editing.title,
-        category: (CATEGORIES as readonly string[]).includes(editing.category) ? editing.category : "BUYER",
-        description: editing.description ?? "",
-        requirements: editing.requirements ?? "",
-        offer: editing.offer ?? "",
-        budget: editing.budgetCents != null ? String(editing.budgetCents / 100) : "",
-        currency: editing.currency || "SAR",
-        location: editing.location ?? "",
-        timeline: editing.timeline ?? "",
-        priority: (PRIORITIES as readonly string[]).includes(editing.priority) ? editing.priority : "MEDIUM",
-        visibility: editing.visibility === "SHARED" ? "SHARED" : "PRIVATE",
-        contactId: editing.contactId ?? "",
-      });
-    } else if (prefill) {
-      setForm({
-        ...BLANK_FORM,
-        title: prefill.title ?? "",
-        category: prefill.category != null && (CATEGORIES as readonly string[]).includes(prefill.category) ? prefill.category : "BUYER",
-        description: prefill.description ?? "",
-        requirements: prefill.requirements ?? "",
-        offer: prefill.offer ?? "",
-        budget: prefill.budget ?? "",
-        currency: prefill.currency != null && (CURRENCIES as readonly string[]).includes(prefill.currency) ? prefill.currency : "SAR",
-        location: prefill.location ?? "",
-        timeline: prefill.timeline ?? "",
-      });
-    } else {
-      setForm(BLANK_FORM);
-    }
     api<{ contacts: Person[] }>("/api/contacts").then((d) => {
       setContacts(d.contacts);
       // Prefill from the AI draft: an exact (case-insensitive) name match

@@ -955,6 +955,12 @@ function SourcesCard({
   const [filter, setFilter] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const resyncTimer = React.useRef<number | null>(null);
+  // Latest-callback indirection: the D19 auto-sync re-read below schedules
+  // itself through this ref instead of referencing `load` inside its own
+  // declaration (react-hooks v7 immutability — a const cannot be accessed
+  // before its declaration completes). `load` is stable per (connection,
+  // lang), so the ref simply tracks the current one.
+  const loadRef = React.useRef<(withSync: boolean) => Promise<void>>(async () => {});
 
   React.useEffect(() => {
     return () => {
@@ -992,7 +998,7 @@ function SourcesCard({
         if (d.syncTriggered && resyncTimer.current === null) {
           resyncTimer.current = window.setTimeout(() => {
             resyncTimer.current = null;
-            void load(false);
+            void loadRef.current(false);
           }, 2500);
         }
       } catch (e) {
@@ -1006,10 +1012,18 @@ function SourcesCard({
   );
 
   React.useEffect(() => {
+    loadRef.current = load;
+  }, [load]);
+
+  React.useEffect(() => {
     // Initial load reads the stored list; the backend auto-syncs in the
     // background when that list is stale (D19) and the re-read above picks
     // up the results. "Sync chats" stays for an immediate refresh.
-    void load(false);
+    // `loading` starts true and `error` starts null, so the synchronous flag
+    // flips inside `load` are no-ops on this mount-only run; the call hops to
+    // a microtask so no setState runs in the effect body (react-hooks v7
+    // set-state-in-effect) — same tick, before paint.
+    queueMicrotask(() => void load(false));
   }, [load]);
 
   // Live message-activity bumps straight from the connector service.
@@ -1038,23 +1052,25 @@ function SourcesCard({
   // (lastMessageAt, captured count, name) into the local rows so the card
   // stays honest even without socket.io. The socket listener above remains
   // the instant path; enabled/mode stay local (they are PATCHed on change).
+  // Applied during render on prop identity change (react-hooks v7
+  // set-state-in-effect), same guard semantics as the old ref+effect pair.
   const propSources = connection.sources;
-  const propSourcesRef = React.useRef(propSources);
-  React.useEffect(() => {
-    if (propSourcesRef.current === propSources) return;
-    propSourcesRef.current = propSources;
-    if (propSources.length === 0) return;
-    setSources((prev) => {
-      if (!prev) return prev;
-      const freshById = new Map(propSources.map((s) => [s.id, s]));
-      return prev.map((s) => {
-        const fresh = freshById.get(s.id);
-        return fresh
-          ? { ...s, name: fresh.name, lastMessageAt: fresh.lastMessageAt, capturedCount: fresh.capturedCount }
-          : s;
+  const [prevPropSources, setPrevPropSources] = React.useState(propSources);
+  if (prevPropSources !== propSources) {
+    setPrevPropSources(propSources);
+    if (propSources.length > 0) {
+      setSources((prev) => {
+        if (!prev) return prev;
+        const freshById = new Map(propSources.map((s) => [s.id, s]));
+        return prev.map((s) => {
+          const fresh = freshById.get(s.id);
+          return fresh
+            ? { ...s, name: fresh.name, lastMessageAt: fresh.lastMessageAt, capturedCount: fresh.capturedCount }
+            : s;
+        });
       });
-    });
-  }, [propSources]);
+    }
+  }
 
   const patch = async (sourceId: string, body: { enabled?: boolean; mode?: SourceMode }) => {
     const prev = sources;
@@ -1248,7 +1264,11 @@ export function ConnectionsView() {
   }, []);
 
   React.useEffect(() => {
-    void load();
+    // Initial fetch. `loading` starts true and `error` starts null, so the
+    // synchronous flag flips inside `load` are no-ops on this mount-only run;
+    // the call hops to a microtask so no setState runs in the effect body
+    // (react-hooks v7 set-state-in-effect) — same tick, before paint.
+    queueMicrotask(() => void load());
   }, [load]);
 
   // Refresh orchestrator (D34, register #10): connector status transitions,

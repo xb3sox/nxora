@@ -4,6 +4,7 @@ import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "next-themes";
 import { cn } from "@/lib/utils";
+import { LANG_BOOT_SCRIPT } from "@/lib/lang-boot";
 
 /*
  * Self-hosted fonts (next/font/local) — the previous next/font/google setup
@@ -85,6 +86,12 @@ export default function RootLayout({
       )}
     >
       <body className="antialiased bg-background text-foreground">
+        {/* Pre-paint RTL boot — see lib/lang-boot.ts (D42: hoisted here from
+            the two pages so client-side navigation never re-renders it). */}
+        <script
+          id="nexora-lang-boot"
+          dangerouslySetInnerHTML={{ __html: LANG_BOOT_SCRIPT }}
+        />
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
           {children}
           <Toaster />

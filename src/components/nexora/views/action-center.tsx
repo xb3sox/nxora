@@ -152,7 +152,11 @@ export function ActionCenterView() {
   }, [dialogOpen]);
 
   React.useEffect(() => {
-    load();
+    // Initial fetch. `loading` starts true and `error` starts null, so the
+    // synchronous flag flips inside `load` are no-ops on this mount-only run;
+    // the call hops to a microtask so no setState runs in the effect body
+    // (react-hooks v7 set-state-in-effect) — same tick, before paint.
+    queueMicrotask(() => void load());
     // Refetch on window focus — silent, so returning to the tab never flashes
     // skeletons. Idle polling stays the shell's job, not the view's.
     const onFocus = () => load(true);

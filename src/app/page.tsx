@@ -4,13 +4,11 @@ import { MarketingSite } from "@/components/marketing/marketing-site";
 import { FAQ_ITEMS } from "@/components/marketing/faq-data";
 
 /**
- * Runs before React hydrates: returning Arabic visitors get the RTL frame
- * (<html lang/dir>) set before first paint, so layout direction and Arabic
- * typography are correct immediately — the text content itself switches at
- * hydration (hydration-safe via useSyncExternalStore).
+ * The pre-paint lang boot script lives in the root layout (lib/lang-boot.ts)
+ * since D42 — rendering <script> inside a page made React 19 emit
+ * "Encountered a script tag while rendering React component" on every
+ * client-side navigation to this route.
  */
-const langBoot = `try{var l=localStorage.getItem("nexora-lang");if(l==="ar"||(!l&&(navigator.language||"").toLowerCase().indexOf("ar")===0)){document.documentElement.lang="ar";document.documentElement.dir="rtl";}}catch(e){}`;
-
 export const metadata: Metadata = {
   title: "NEXORA — Turn conversations into opportunities",
   description:
@@ -109,10 +107,6 @@ const jsonLd = {
 export default function Page() {
   return (
     <>
-      <script
-        id="nexora-lang-boot"
-        dangerouslySetInnerHTML={{ __html: langBoot }}
-      />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

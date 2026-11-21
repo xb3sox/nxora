@@ -14,22 +14,12 @@ export const metadata: Metadata = {
   },
 };
 
-/**
- * Runs before React hydrates: Arabic visitors (persisted choice, or an Arabic
- * browser on a true first visit) get the RTL frame (<html lang/dir>) set
- * before first paint, so a hard load of /app never flashes LTR→RTL. Same
- * pre-paint contract as src/app/page.tsx and lib/store.ts's detectInitialLang.
+/*
+ * The pre-paint lang boot script lives in the root layout (lib/lang-boot.ts)
+ * since D42 — rendering <script> inside this page made React 19 emit
+ * "Encountered a script tag while rendering React component" on every
+ * client-side navigation to /app, and the script was skipped on those navs.
  */
-const langBoot = `try{var l=localStorage.getItem("nexora-lang");if(l==="ar"||(!l&&(navigator.language||"").toLowerCase().indexOf("ar")===0)){document.documentElement.lang="ar";document.documentElement.dir="rtl";}}catch(e){}`;
-
 export default function AppPage() {
-  return (
-    <>
-      <script
-        id="nexora-lang-boot"
-        dangerouslySetInnerHTML={{ __html: langBoot }}
-      />
-      <AppClient />
-    </>
-  );
+  return <AppClient />;
 }

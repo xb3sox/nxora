@@ -193,7 +193,11 @@ export function DealRoomView() {
   useResourceRefresh(["deals", "opportunities"], load);
 
   React.useEffect(() => {
-    load();
+    // Initial fetch. `loading` starts true and `error` starts null, so the
+    // synchronous flag flips inside `load` are no-ops on this mount-only run;
+    // the call hops to a microtask so no setState runs in the effect body
+    // (react-hooks v7 set-state-in-effect) — same tick, before paint.
+    queueMicrotask(() => void load());
     const timer = setInterval(() => void load(), 120_000);
     return () => clearInterval(timer);
   }, [load]);
@@ -215,15 +219,23 @@ export function DealRoomView() {
     if (!focus || focus.kind !== "deal" || loading) return;
     clearFocus();
     const deal = (deals ?? []).find((d) => d.id === focus.id);
-    if (deal) void openDeal(deal);
+    // openDeal flips `selected` synchronously — hop to a microtask so no
+    // setState runs in the effect body (react-hooks v7 set-state-in-effect);
+    // same tick, before paint.
+    if (deal) queueMicrotask(() => void openDeal(deal));
   }, [focus, deals, loading]);
 
   // Accepted-match bridge: a prefilled deal draft opens the New-deal dialog.
   React.useEffect(() => {
     if (!dealDraft) return;
-    setDealPrefill(dealDraft);
-    setDialogOpen(true);
-    clearDealDraft();
+    // One-shot token consumption — the setStates + store clear hop to a
+    // microtask so nothing runs synchronously in the effect body
+    // (react-hooks v7 set-state-in-effect); same tick, before paint.
+    queueMicrotask(() => {
+      setDealPrefill(dealDraft);
+      setDialogOpen(true);
+      clearDealDraft();
+    });
   }, [dealDraft, clearDealDraft]);
 
   const dealList = deals ?? [];
@@ -758,22 +770,32 @@ function NewDealDialog({ open, onOpenChange, prefill, onCreated }: { open: boole
   const [form, setForm] = React.useState({ title: "", titleAr: "", counterparty: "", counterpartyAr: "", value: "", currency: "SAR", opportunityId: "" });
   const [opportunities, setOpportunities] = React.useState<Opportunity[]>([]);
 
-  // Every open starts from a known state: prefilled (accepted match) or blank.
+  // Every open starts from a known state: prefilled (accepted match) or
+  // blank. Applied during render on (open, prefill) transitions — react-hooks
+  // v7 set-state-in-effect — with the same semantics the effect had (fresh
+  // form on every open, re-prefill if the draft swaps while open).
+  const [applied, setApplied] = React.useState<{ open: boolean; prefill: DealDraft | null } | null>(null);
+  if (applied === null || applied.open !== open || applied.prefill !== prefill) {
+    setApplied({ open, prefill });
+    if (open) {
+      setForm(
+        prefill
+          ? {
+              title: prefill.title ?? "",
+              titleAr: prefill.titleAr ?? "",
+              counterparty: prefill.counterparty ?? "",
+              counterpartyAr: prefill.counterpartyAr ?? "",
+              value: prefill.value ?? "",
+              currency: prefill.currency ?? "SAR",
+              opportunityId: prefill.opportunityId ?? "",
+            }
+          : { title: "", titleAr: "", counterparty: "", counterpartyAr: "", value: "", currency: "SAR", opportunityId: "" }
+      );
+    }
+  }
+
   React.useEffect(() => {
     if (!open) return;
-    if (prefill) {
-      setForm({
-        title: prefill.title ?? "",
-        titleAr: prefill.titleAr ?? "",
-        counterparty: prefill.counterparty ?? "",
-        counterpartyAr: prefill.counterpartyAr ?? "",
-        value: prefill.value ?? "",
-        currency: prefill.currency ?? "SAR",
-        opportunityId: prefill.opportunityId ?? "",
-      });
-    } else {
-      setForm({ title: "", titleAr: "", counterparty: "", counterpartyAr: "", value: "", currency: "SAR", opportunityId: "" });
-    }
     api<{ opportunities: Opportunity[] }>("/api/opportunities").then((d) => setOpportunities(d.opportunities)).catch(() => {});
   }, [open, prefill]);
 

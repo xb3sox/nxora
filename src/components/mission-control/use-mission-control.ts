@@ -98,8 +98,18 @@ export function useMissionControlDetail(open: boolean) {
   const [error, setError] = React.useState<string | null>(null);
   const run = useAbortableFetch();
 
-  const refresh = React.useCallback(() => {
-    setLoading(true);
+  // Opening the panel flips the spinner during render (react-hooks v7
+  // set-state-in-effect: no setState in the effect body). The fetch itself
+  // runs from the effect below; `false` initial covers mount-with-open.
+  const [prevOpen, setPrevOpen] = React.useState(false);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) setLoading(true);
+  }
+
+  /** Fetch only — every setState lands in the abortable promise continuation,
+   *  safe to call from an effect body. */
+  const fetchDetail = React.useCallback(() => {
     run<DetailPayload>(
       "/api/mission-control/detail",
       (d) => {
@@ -114,13 +124,20 @@ export function useMissionControlDetail(open: boolean) {
     );
   }, [run]);
 
+  /** Full refresh (spinner on, then fetch) — event contexts only (retry,
+   *  refresh events, bump()). */
+  const refresh = React.useCallback(() => {
+    setLoading(true);
+    fetchDetail();
+  }, [fetchDetail]);
+
   React.useEffect(() => {
     if (!open) return;
-    refresh();
+    fetchDetail();
     const onRefresh = () => refresh();
     window.addEventListener(MC_REFRESH_EVENT, onRefresh);
     return () => window.removeEventListener(MC_REFRESH_EVENT, onRefresh);
-  }, [open, refresh]);
+  }, [open, fetchDetail, refresh]);
 
   return { detail, loading, error, refresh };
 }
