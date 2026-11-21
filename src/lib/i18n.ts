@@ -38,6 +38,9 @@ const dict = {
   priority: { en: "Priority", ar: "الأولوية" },
   due: { en: "Due", ar: "الاستحقاق" },
   overdue: { en: "Overdue", ar: "متأخرة" },
+  // Ops alert routing (D32) — surfaces server errors from the MC error log.
+  opsErrorsAlert: { en: "Server errors in the last 24h", ar: "أخطاء خادم خلال ٢٤ ساعة" },
+  opsErrorsSub: { en: "Open Mission Control → Error log", ar: "افتح مركز التحكم → سجل الأخطاء" },
   dueSoon: { en: "Due soon", ar: "تستحق قريبًا" },
   askAnything: { en: "Ask Nexora AI anything about your network…", ar: "اسأل نيكسورا الذكي عن شبكتك…" },
 

@@ -704,14 +704,14 @@ async function main() {
     name: "Monitoring & alerting",
     objective: "Health endpoint, uptime monitoring, error tracking, and alert routing to the partners.",
     criteria: ["Health endpoint", "Error tracking active", "Alerts reach a human"],
-    status: "IN_PROGRESS",
+    status: "IMPLEMENTED_UNVERIFIED",
     weight: 3,
     ownerName: "build-agent",
-    remainingWork: "Alert routing to a human channel; uptime monitoring is a production decision (register #14 decision recorded: lightweight in-MC counter shipped D30, third-party service deferred). /api/health is live.",
-    tasks: [["Health endpoint", "DONE"], ["Error tracking", "DONE"], ["Alert routing", "NOT_STARTED"]],
+    tasks: [["Health endpoint", "DONE"], ["Error tracking", "DONE"], ["Alert routing", "DONE"]],
     evidence: [
       { kind: "EXECUTION", title: "Health endpoint live", whatWasChecked: "GET /api/health returns status ok, db connected, latency, uptime, version; 503 when DB unreachable", result: "PASS", environment: "dev", reference: "src/app/api/health/route.ts", daysBack: 0 },
       { kind: "EXECUTION", title: "Lightweight in-MC error tracking live", whatWasChecked: "McErrorEvent ring buffer (cap 200 / 7-day retention) fed by three paths — instrumentation onRequestError (unhandled), handleError(err, req) (handled 500s, 71 call sites), and the bounded browser reporter (window error + unhandled rejection); surfaced via GET /api/mission-control/errors and the panel Error feed; probe ops.error-tracking PASS", result: "PASS", environment: "dev", reference: "src/lib/error-track.ts", daysBack: 0 },
+      { kind: "EXECUTION", title: "Alert routing reaches the human", whatWasChecked: "The notification bell polls the error ring buffer (30s, MC env-gated, best-effort) and surfaces a single bilingual ops alert when server errors exist in the last 24h; clicking it deep-links to the MC panel Error log via the mission-control:open event — browser-verified EN", result: "PASS", environment: "dev", reference: "src/components/nexora/app-shell.tsx", daysBack: 0 },
     ],
   });
 

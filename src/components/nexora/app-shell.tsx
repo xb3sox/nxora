@@ -379,9 +379,15 @@ function TopBar() {
     let alive = true;
     const load = async () => {
       try {
-        const [dash, tasks] = await Promise.all([
+        const [dash, tasks, errors] = await Promise.all([
           api<{ recentCaptures: InboxRow[]; counts: { newInbox: number } }>("/api/dashboard"),
           api<{ tasks: TaskRow[] }>("/api/tasks"),
+          // Alert routing (D32): server errors from the MC ring buffer reach
+          // the human through the same bell — one summary item, deep-links to
+          // the MC Error log. Rides the MC env gate; best-effort like the rest.
+          process.env.NEXT_PUBLIC_MISSION_CONTROL !== "0"
+            ? api<{ summary: { api24h: number } }>("/api/mission-control/errors").catch(() => null)
+            : Promise.resolve(null),
         ]);
         if (!alive) return;
         const items: Array<{ kind: string; id?: string; label: string; sub?: string }> = [];
@@ -404,6 +410,16 @@ function TopBar() {
               items.push({ kind: "task", id: tk.id, label: biText(lang, tk.title, tk.titleAr) ?? tk.title, sub: t("overdue") });
             }
           }
+        }
+        // Ops alerts are never preference-gated — they are rare by design and
+        // mean the deployment itself needs a human look.
+        const apiErrors = errors?.summary?.api24h ?? 0;
+        if (apiErrors > 0) {
+          items.push({
+            kind: "ops",
+            label: `${localDigits(lang, apiErrors)} ${t("opsErrorsAlert")}`,
+            sub: t("opsErrorsSub"),
+          });
         }
         setNotifications(items);
       } catch {
@@ -499,8 +515,14 @@ function TopBar() {
                 // one observed source of a stuck, invisible blocking overlay.
                 setNotifOpen(false);
                 window.setTimeout(() => {
-                  if (n.kind === "inbox" && n.id) openRecord("inbox", n.id);
-                  else setView("actions");
+                  if (n.kind === "ops") {
+                    // Ops alert deep-links to the MC panel's Error log (D32).
+                    window.dispatchEvent(new Event("mission-control:open"));
+                  } else if (n.kind === "inbox" && n.id) {
+                    openRecord("inbox", n.id);
+                  } else {
+                    setView("actions");
+                  }
                 }, 120);
               }}
             >

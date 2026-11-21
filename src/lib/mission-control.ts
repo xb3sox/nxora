@@ -361,7 +361,7 @@ export const PROBES: ProbeDef[] = [
   },
   {
     key: "ops.error-tracking",
-    label: "Lightweight error tracking wired end-to-end (server hook + client reporter + MC feed)",
+    label: "Lightweight error tracking wired end-to-end (server hook + client reporter + MC feed + human alert)",
     milestoneKeys: ["ops-monitoring"],
     gateKeys: [],
     run: () => {
@@ -385,8 +385,12 @@ export const PROBES: ProbeDef[] = [
       // 6. Reporter is mounted on the product surface.
       const shell = readSrc("src/components/nexora/app-shell.tsx") ?? "";
       if (!/ErrorReporter/.test(shell)) missing.push("shell mount");
+      // 7. Alerts reach a human (D32): the bell surfaces api24h and
+      //    deep-links to the MC panel via the open event.
+      const mcIndex = readSrc("src/components/mission-control/index.tsx") ?? "";
+      if (!/mission-control:open/.test(shell) || !/MC_OPEN_EVENT|mission-control:open/.test(mcIndex)) missing.push("alert routing");
       return missing.length === 0
-        ? { result: "PASS", detail: "instrumentation hook + handled-500 path + client reporter + /api/mission-control/errors + panel feed (ring buffer, cap 200 / 7d)" }
+        ? { result: "PASS", detail: "instrumentation hook + handled-500 path + client reporter + /api/mission-control/errors + panel feed + bell alert routing (ring buffer, cap 200 / 7d)" }
         : { result: "FAIL", detail: `missing: ${missing.join(", ")}` };
     },
   },
