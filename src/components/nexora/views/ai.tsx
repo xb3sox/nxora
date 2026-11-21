@@ -225,7 +225,7 @@ function CopyTurnButton({ value, lang }: { value: string; lang: "en" | "ar" }) {
       onClick={copy}
       aria-label={copied ? lt(L.copied, lang) : lt(L.copyAnswer, lang)}
       title={copied ? lt(L.copied, lang) : lt(L.copyAnswer, lang)}
-      className="press grid size-7 shrink-0 place-items-center self-end rounded-md text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="press grid size-7 shrink-0 place-items-center self-end rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       {copied ? (
         <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden />

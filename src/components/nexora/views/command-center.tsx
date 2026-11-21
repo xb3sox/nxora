@@ -535,7 +535,7 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
           <MatchSide opp={match.a} />
           <div className="my-1 flex items-center gap-2" aria-hidden>
             <span className="h-px flex-1 bg-border" />
-            <ArrowLeftRight className="h-3 w-3 text-muted-foreground/60 rtl:-scale-x-100" />
+            <ArrowLeftRight className="h-3 w-3 text-muted-foreground rtl:-scale-x-100" />
             <span className="h-px flex-1 bg-border" />
           </div>
           <MatchSide opp={match.b} />

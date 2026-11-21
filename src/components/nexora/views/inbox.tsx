@@ -390,9 +390,9 @@ export function InboxView() {
                         item.status === "NEW" ? "text-foreground/80" : "text-muted-foreground"
                       )}>
                         {item.subject && <span dir="auto" className="font-medium">{biText(lang, item.subject, item.subjectAr) ?? ""}</span>}
-                        {item.subject && item.content && <span className="text-muted-foreground/60">{" —\u00A0"}</span>}
+                        {item.subject && item.content && <span className="text-muted-foreground">{" —\u00A0"}</span>}
                         {biText(lang, item.content, item.contentAr) ?? ""}
-                        {mention && <span dir="auto" className="text-muted-foreground/60">{" ·\u00A0"}{mention}</span>}
+                        {mention && <span dir="auto" className="text-muted-foreground">{" ·\u00A0"}{mention}</span>}
                       </p>
                     </div>
                     <span className="flex shrink-0 flex-col items-end gap-1">
@@ -430,11 +430,11 @@ export function InboxView() {
                       </span>
                       {selected.senderInfo && (
                         <>
-                          <span aria-hidden className="text-muted-foreground/60">·</span>
+                          <span aria-hidden className="text-muted-foreground">·</span>
                           <span dir="auto">{selected.senderInfo}</span>
                         </>
                       )}
-                      <span aria-hidden className="text-muted-foreground/60">·</span>
+                      <span aria-hidden className="text-muted-foreground">·</span>
                       <span className="tnum">
                         {new Date(selected.receivedAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "medium", timeStyle: "short" })}
                       </span>

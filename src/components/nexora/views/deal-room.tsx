@@ -291,7 +291,7 @@ export function DealRoomView() {
                   ))}
                 </>
               ) : (
-                <span className="text-muted-foreground/60">—</span>
+                <span className="text-muted-foreground">—</span>
               )
             }
           />
@@ -315,7 +315,7 @@ export function DealRoomView() {
                   ))}
                 </>
               ) : (
-                <span className="text-muted-foreground/60">—</span>
+                <span className="text-muted-foreground">—</span>
               )
             }
           />
@@ -400,7 +400,7 @@ export function DealRoomView() {
                       <StatusBadge status={d.status} className="shrink-0" />
                       <ArrowUpRight
                         aria-hidden
-                        className="h-3.5 w-3.5 -translate-x-0.5 translate-y-0.5 text-muted-foreground opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:text-muted-foreground/70 group-hover:opacity-100 rtl:translate-x-0.5 rtl:group-hover:translate-x-0"
+                        className="h-3.5 w-3.5 -translate-x-0.5 translate-y-0.5 text-muted-foreground opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:text-muted-foreground group-hover:opacity-100 rtl:translate-x-0.5 rtl:group-hover:translate-x-0"
                       />
                     </span>
                   </div>
@@ -742,7 +742,7 @@ function LedgerFooter({ ledger, currency, lang }: { ledger: LedgerRow[]; currenc
         </span>
       </div>
       <div aria-hidden className="hairline" />
-      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground/80">{lt(L.netReceivedHint, lang)}</p>
+      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{lt(L.netReceivedHint, lang)}</p>
     </div>
   );
 }

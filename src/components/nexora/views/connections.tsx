@@ -1485,7 +1485,7 @@ export function ConnectionsView() {
                 <div className="mt-3 overflow-hidden rounded-lg border border-border divide-y divide-border">
                   <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
                     <span className="shrink-0 text-muted-foreground">{PREVIOUSLY_LINKED[lang]}</span>
-                    <span dir="ltr" className="tnum min-w-0 truncate text-muted-foreground/80">
+                    <span dir="ltr" className="tnum min-w-0 truncate text-muted-foreground">
                       {wa.phone ?? wa.accountName}
                     </span>
                   </div>
@@ -1602,7 +1602,7 @@ export function ConnectionsView() {
                 <div className="mt-3 overflow-hidden rounded-lg border border-border divide-y divide-border">
                   <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
                     <span className="shrink-0 text-muted-foreground">{PREVIOUSLY_LINKED[lang]}</span>
-                    <span dir="ltr" className="min-w-0 truncate text-muted-foreground/80">
+                    <span dir="ltr" className="min-w-0 truncate text-muted-foreground">
                       {tg.accountName}
                     </span>
                   </div>
@@ -1711,7 +1711,7 @@ export function ConnectionsView() {
           {PIPELINE_STEPS.map((step, i) => (
             <li key={step.num} className="relative rounded-xl border border-border bg-card p-4">
               <div className="flex items-center justify-between">
-                <span aria-hidden className="tnum font-mono text-[11px] font-semibold text-muted-foreground/70">
+                <span aria-hidden className="tnum font-mono text-[11px] font-semibold text-muted-foreground">
                   {step.num}
                 </span>
                 {i < PIPELINE_STEPS.length - 1 && (
@@ -1749,7 +1749,7 @@ export function ConnectionsView() {
           <AlertDialogFooter>
             <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              variant="destructive-solid"
               onClick={(e) => {
                 e.preventDefault();
                 if (confirmFor) void disconnect(confirmFor);
@@ -1771,7 +1771,7 @@ export function ConnectionsView() {
           <AlertDialogFooter>
             <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              variant="destructive-solid"
               onClick={(e) => {
                 e.preventDefault();
                 if (removeFor) void removeChannel(removeFor);

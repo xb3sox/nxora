@@ -349,7 +349,7 @@ export function ActionCenterView() {
                     <span
                       className={cn(
                         "tnum",
-                        s.count === 0 ? "font-normal text-muted-foreground/60" : "font-semibold text-foreground/70"
+                        s.count === 0 ? "font-normal text-muted-foreground" : "font-semibold text-foreground/70"
                       )}
                     >
                       {localDigits(lang, s.count)}
@@ -536,7 +536,7 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
                     type="button"
                     onClick={() => onEdit(tk)}
                     aria-label={`${lt(L.editTask, lang)} — ${biText(lang, tk.title, tk.titleAr) ?? tk.title}`}
-                    className="press relative grid size-7 place-items-center rounded-md text-muted-foreground/70 transition-colors after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    className="press relative grid size-7 place-items-center rounded-md text-muted-foreground transition-colors after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden />
                   </button>
@@ -601,7 +601,7 @@ function DeleteButton({ onDelete, taskTitle, lang }: { onDelete: () => void; tas
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`${lt(L.deleteTask, lang)} — ${taskTitle}`}
-        className="press relative grid size-7 place-items-center rounded-md text-muted-foreground/70 transition-colors after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="press relative grid size-7 place-items-center rounded-md text-muted-foreground transition-colors after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         <Trash2 className="h-3.5 w-3.5" aria-hidden />
       </button>
@@ -616,7 +616,8 @@ function DeleteButton({ onDelete, taskTitle, lang }: { onDelete: () => void; tas
           <AlertDialogFooter>
             <AlertDialogCancel className="press h-8 text-[12px]" disabled={busy}>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              className="press h-8 bg-destructive text-[12px] text-white hover:bg-destructive/90"
+              variant="destructive-solid"
+              className="press h-8 text-[12px]"
               disabled={busy}
               onClick={(e) => { e.preventDefault(); void confirmDelete(); }}
             >

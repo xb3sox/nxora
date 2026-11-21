@@ -87,8 +87,8 @@ export const MILESTONE_STATUS_META: Record<
   NOT_APPLICABLE: {
     label: { en: "Not applicable", ar: "لا ينطبق" },
     dot: "bg-muted-foreground/30",
-    text: "text-muted-foreground/70",
-    chip: "bg-muted/60 text-muted-foreground/70 ring-1 ring-border/60",
+    text: "text-muted-foreground",
+    chip: "bg-muted/60 text-muted-foreground ring-1 ring-border/60",
     bar: "bg-muted-foreground/30",
   },
 };
@@ -124,8 +124,8 @@ export const GATE_STATUS_META: Record<
   NOT_APPLICABLE: {
     label: { en: "N/A", ar: "لا ينطبق" },
     icon: MinusCircle,
-    text: "text-muted-foreground/70",
-    chip: "bg-muted/60 text-muted-foreground/70 ring-1 ring-border/60",
+    text: "text-muted-foreground",
+    chip: "bg-muted/60 text-muted-foreground ring-1 ring-border/60",
   },
 };
 
@@ -166,11 +166,11 @@ export function milestoneStatusIcon(status: MilestoneStatus, className = "h-3.5 
     case "BLOCKED":
       return <OctagonAlert className={cn(className, "text-red-500")} />;
     case "UNKNOWN":
-      return <CircleHelp className={cn(className, "text-muted-foreground/70")} />;
+      return <CircleHelp className={cn(className, "text-muted-foreground")} />;
     case "NOT_APPLICABLE":
-      return <CircleOff className={cn(className, "text-muted-foreground/50")} />;
+      return <CircleOff className={cn(className, "text-muted-foreground")} />;
     default:
-      return <CircleDashed className={cn(className, "text-muted-foreground/70")} />;
+      return <CircleDashed className={cn(className, "text-muted-foreground")} />;
   }
 }
 

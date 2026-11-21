@@ -404,7 +404,7 @@ export function DueChip({
   fallback?: string;
 }) {
   if (!iso) {
-    return fallback ? <span className="text-[11px] text-muted-foreground/60">{fallback}</span> : null;
+    return fallback ? <span className="text-[11px] text-muted-foreground">{fallback}</span> : null;
   }
   const dueTime = new Date(iso).getTime();
   const overdue = dueTime < Date.now();

@@ -886,7 +886,7 @@ export function SettingsView() {
             const Icon = [ShieldCheck, Lock, Bot, ScrollText][i];
             return (
               <li key={i} className="flex items-start gap-2.5 py-2.5 first:pt-1 last:pb-0">
-                <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground/80" aria-hidden />
+                <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
                 <span className="text-[12.5px] leading-relaxed text-muted-foreground">{policy}</span>
               </li>
             );
@@ -915,7 +915,7 @@ export function SettingsView() {
                   {AUDIT_ACTION_LABELS[e.action]?.[lang] ?? e.action}
                 </Badge>
                 {/* governance log voice — entities read as machine refs, never prose */}
-                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground/70" dir="ltr">
+                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground" dir="ltr">
                   {e.entity}
                 </span>
                 <time

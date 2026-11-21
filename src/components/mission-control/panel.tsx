@@ -648,7 +648,7 @@ function ProgressBar({ detail }: { detail: DetailPayload }) {
       <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2">
         <div>
           <p className="text-[11px] font-medium text-muted-foreground">{lt(L.evidenceConfidence, lang)}</p>
-          <p className="text-[10.5px] text-muted-foreground/70" dir="auto">{d.confidence.detail}</p>
+          <p className="text-[10.5px] text-muted-foreground" dir="auto">{d.confidence.detail}</p>
         </div>
         <span className={cn(
           "text-[16px] font-semibold tabular-nums",
@@ -675,7 +675,7 @@ function Metric({ label, value, hint }: { label: string; value: string; hint: st
     <div className="rounded-lg bg-muted/60 p-2.5">
       <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
       <p className="text-[16px] font-semibold tabular-nums leading-tight">{value}</p>
-      <p className="text-[10px] leading-tight text-muted-foreground/70">{hint}</p>
+      <p className="text-[10px] leading-tight text-muted-foreground">{hint}</p>
     </div>
   );
 }
@@ -853,7 +853,7 @@ function MilestoneRow({ milestone: m, expanded, onToggle }: { milestone: Milesto
       >
         <span className="shrink-0" aria-hidden="true">{milestoneStatusIcon(m.status, "h-3.5 w-3.5")}</span>
         <span className="sr-only">{meta?.label[lang] ?? m.status}</span>
-        <span className={cn("min-w-0 flex-1 truncate text-[13.5px]", m.status === "NOT_APPLICABLE" ? "text-muted-foreground/60 line-through decoration-muted-foreground/40" : "font-medium")} dir="auto">
+        <span className={cn("min-w-0 flex-1 truncate text-[13.5px]", m.status === "NOT_APPLICABLE" ? "text-muted-foreground line-through decoration-muted-foreground/40" : "font-medium")} dir="auto">
           {m.name}
         </span>
         <span className="hidden shrink-0 text-[10px] text-muted-foreground sm:block">{m.ownerType === "HUMAN" ? lt(L.human, lang) : m.ownerType === "JOINT" ? lt(L.joint, lang) : lt(L.agentWord, lang)}</span>
@@ -895,7 +895,7 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
           <ul className="space-y-0.5">
             {m.acceptanceCriteria.map((ac, i) => (
               <li key={i} className="flex items-start gap-1.5 text-[11.5px] leading-relaxed" dir="auto">
-                <CircleDot className="mt-1 h-2.5 w-2.5 shrink-0 text-muted-foreground/60" aria-hidden="true" />
+                <CircleDot className="mt-1 h-2.5 w-2.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 {ac}
               </li>
             ))}
@@ -914,7 +914,7 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
                   t.status === "DONE" ? "bg-emerald-500" : t.status === "IN_PROGRESS" ? "bg-primary" : t.status === "BLOCKED" ? "bg-red-500" : "bg-border"
                 )} aria-hidden="true" />
                 <span className={cn(t.status === "DONE" ? "text-muted-foreground" : "")} dir="auto">{t.title}</span>
-                {t.status === "NOT_STARTED" && <span className="text-[10px] text-muted-foreground/60">· {lt(L.notStartedLower, lang)}</span>}
+                {t.status === "NOT_STARTED" && <span className="text-[10px] text-muted-foreground">· {lt(L.notStartedLower, lang)}</span>}
                 {t.status === "BLOCKED" && <span className="text-[10px] text-red-500">· {lt(L.blockedLower, lang)}</span>}
               </li>
             ))}
@@ -954,10 +954,10 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
                   )}>{resultLabel(e.result, lang)}</span>
                   <span className="text-[11px] font-medium" dir="auto">{e.title}</span>
                   {e.status === "OUTDATED" && <span className={cn("rounded bg-muted px-1 py-px text-[10px] font-semibold text-muted-foreground ring-1 ring-border", ar ? "font-arabic" : "uppercase")}>{lt(L.stale, lang)}</span>}
-                  <span className="ms-auto text-[10px] text-muted-foreground/70" dir="auto">{e.environment} · {timeAgo(e.recordedAt, lang)}{e.commit ? ` · ${e.commit}` : ""}</span>
+                  <span className="ms-auto text-[10px] text-muted-foreground" dir="auto">{e.environment} · {timeAgo(e.recordedAt, lang)}{e.commit ? ` · ${e.commit}` : ""}</span>
                 </div>
                 <p className="pt-0.5 text-[10.5px] leading-relaxed text-muted-foreground" dir="auto">{e.whatWasChecked}</p>
-                {e.reference && <p className="pt-0.5 font-mono text-[10px] text-muted-foreground/70">{e.reference}</p>}
+                {e.reference && <p className="pt-0.5 font-mono text-[10px] text-muted-foreground">{e.reference}</p>}
               </div>
             ))}
           </div>
@@ -973,9 +973,9 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
                 <ProbeChip result={v.result} />
                 <span className="min-w-0 flex-1" dir="auto">
                   <span className="font-mono text-[10px] text-muted-foreground">{v.probeKey}</span> — {v.whatWasChecked}
-                  {v.detail && <span className="block text-[10px] text-muted-foreground/70">{v.detail}</span>}
+                  {v.detail && <span className="block text-[10px] text-muted-foreground">{v.detail}</span>}
                 </span>
-                <span className="shrink-0 text-[10px] text-muted-foreground/60">{timeAgo(v.createdAt, lang)}</span>
+                <span className="shrink-0 text-[10px] text-muted-foreground">{timeAgo(v.createdAt, lang)}</span>
               </div>
             ))}
           </div>
@@ -991,9 +991,9 @@ function MilestoneDetailCard({ milestone: m }: { milestone: MilestoneDetail }) {
             {m.history.map((h, i) => (
               <p key={i} dir="auto" className="text-[10.5px] leading-relaxed text-muted-foreground">
                 {ar ? (
-                  <>{lt(L.fromWord, lang)} <span className="font-medium text-foreground/75">{shortStatus(h.fromStatus, lang)}</span> {lt(L.toWord, lang)} <span className="font-medium text-foreground/75">{shortStatus(h.toStatus, lang)}</span> · {h.reason} <span className="text-muted-foreground/60">({h.actor}، {timeAgo(h.createdAt, lang)})</span></>
+                  <>{lt(L.fromWord, lang)} <span className="font-medium text-foreground/75">{shortStatus(h.fromStatus, lang)}</span> {lt(L.toWord, lang)} <span className="font-medium text-foreground/75">{shortStatus(h.toStatus, lang)}</span> · {h.reason} <span className="text-muted-foreground">({h.actor}، {timeAgo(h.createdAt, lang)})</span></>
                 ) : (
-                  <><span className="font-medium text-foreground/75">{shortStatus(h.toStatus, lang)}</span> ← {shortStatus(h.fromStatus, lang)} · {h.reason} <span className="text-muted-foreground/60">({h.actor}, {timeAgo(h.createdAt, lang)})</span></>
+                  <><span className="font-medium text-foreground/75">{shortStatus(h.toStatus, lang)}</span> ← {shortStatus(h.fromStatus, lang)} · {h.reason} <span className="text-muted-foreground">({h.actor}, {timeAgo(h.createdAt, lang)})</span></>
                 )}
               </p>
             ))}
@@ -1056,7 +1056,7 @@ function GatesSection({
                   {g.requiresHumanApproval && <span className={cn("rounded bg-secondary px-1.5 py-px text-[10px] font-semibold text-secondary-foreground ring-1 ring-foreground/15", ar ? "font-arabic" : "uppercase tracking-wide")}>{lt(L.humanGate, lang)}</span>}
                 </div>
                 <p className="text-[10.5px] leading-relaxed text-muted-foreground" dir="auto">{g.description}</p>
-                {g.note && <p className="pt-0.5 text-[10.5px] leading-relaxed text-muted-foreground/80" dir="auto">{g.note}</p>}
+                {g.note && <p className="pt-0.5 text-[10.5px] leading-relaxed text-muted-foreground" dir="auto">{g.note}</p>}
                 {g.approvedBy && (
                   <p className="pt-0.5 text-[10.5px] font-medium text-emerald-600">{lt(L.approvedBy, lang)} {g.approvedBy} · {timeAgo(g.approvedAt, lang)}</p>
                 )}
@@ -1117,7 +1117,7 @@ function ActivityList({ items }: { items: DetailPayload["activity"] }) {
             <div className="min-w-0 flex-1">
               <p className="text-[13.5px] font-medium leading-snug" dir="auto">{a.title}</p>
               {a.detail && <p className="text-[10.5px] leading-relaxed text-muted-foreground" dir="auto">{a.detail}</p>}
-              <p className="text-[10px] text-muted-foreground/70" dir="auto">{a.actor} · {timeAgo(a.createdAt, lang)}</p>
+              <p className="text-[10px] text-muted-foreground" dir="auto">{a.actor} · {timeAgo(a.createdAt, lang)}</p>
             </div>
           </div>
         );
@@ -1159,7 +1159,7 @@ function ErrorFeed({ data }: { data: McErrorsPayload | null }) {
                 {e.method ? `${e.method} ` : ""}{e.path}
               </p>
               <p className="text-[10.5px] leading-relaxed text-muted-foreground" dir="auto">{e.message}</p>
-              <p className="text-[10px] text-muted-foreground/70">
+              <p className="text-[10px] text-muted-foreground">
                 {isApi ? (ar ? "خادم" : "server") : ar ? "متصفح" : "browser"}
                 {e.status ? ` · ${localDigits(lang, e.status)}` : ""} · {timeAgo(e.createdAt, lang)}
               </p>

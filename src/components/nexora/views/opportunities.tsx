@@ -603,7 +603,7 @@ export function OpportunitiesView() {
                         <Trash2 className="size-3" aria-hidden /> {t("deleteTitle")}
                       </Button>
                     )}
-                    <span className="text-[11px] text-muted-foreground/70">{t(selected.visibility === "PRIVATE" ? "private" : "shared")}</span>
+                    <span className="text-[11px] text-muted-foreground">{t(selected.visibility === "PRIVATE" ? "private" : "shared")}</span>
                   </span>
                 </div>
                 <SheetTitle dir="auto" className="text-[17px] leading-snug tracking-tight">{biText(lang, selected.title, selected.titleAr) ?? ""}</SheetTitle>
@@ -824,7 +824,8 @@ export function OpportunitiesView() {
           <AlertDialogFooter>
             <AlertDialogCancel className="press h-8 text-[12.5px]" disabled={deleting}>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              className="press h-8 bg-destructive text-[12.5px] text-white hover:bg-destructive/90"
+              variant="destructive-solid"
+              className="press h-8 text-[12.5px]"
               disabled={deleting}
               onClick={(e) => { e.preventDefault(); void deleteSelected(); }}
             >

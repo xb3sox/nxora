@@ -680,7 +680,7 @@ export function NetworkView() {
                             <span dir="auto" className="truncate">{biText(lang, p.via.name, p.via.nameAr) ?? ""}</span>
                             {p.via2 && (
                               <>
-                                <ArrowRight className="size-3 shrink-0 text-muted-foreground/60 rtl:-scale-x-100" aria-hidden />
+                                <ArrowRight className="size-3 shrink-0 text-muted-foreground rtl:-scale-x-100" aria-hidden />
                                 <span dir="auto" className="truncate text-muted-foreground">{biText(lang, p.via2.name, p.via2.nameAr) ?? ""}</span>
                               </>
                             )}
@@ -726,7 +726,8 @@ export function NetworkView() {
           <AlertDialogFooter>
             <AlertDialogCancel className="press h-8 text-[12.5px]" disabled={deleting}>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              className="press h-8 bg-destructive text-[12.5px] text-white hover:bg-destructive/90"
+              variant="destructive-solid"
+              className="press h-8 text-[12.5px]"
               disabled={deleting}
               onClick={(e) => { e.preventDefault(); void deleteSelected(); }}
             >

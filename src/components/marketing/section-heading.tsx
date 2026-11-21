@@ -69,7 +69,7 @@ export function SectionHeading({
         {typeof index === "number" && !centered && (
           <span
             aria-hidden="true"
-            className="tnum ms-auto font-mono text-xs font-medium text-muted-foreground/70"
+            className="tnum ms-auto font-mono text-xs font-medium text-muted-foreground"
           >
             {String(index).padStart(2, "0")}
           </span>

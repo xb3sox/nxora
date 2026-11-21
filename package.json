@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "bun prisma/provision.ts && next dev -p 3000 2>&1 | tee dev.log",
+    "dev": "bun prisma/provision.ts && bun scripts/dev-connector.ts && next dev -p 3000 2>&1 | tee dev.log",
     "build": "prisma generate && bun prisma/provision.ts && next build && cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/ && cp -r db .next/standalone/",
     "start": "NODE_ENV=production bun .next/standalone/server.js 2>&1 | tee server.log",
     "lint": "eslint .",

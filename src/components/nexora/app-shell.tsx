@@ -195,7 +195,7 @@ function Sidebar() {
             {gi > 0 && <div aria-hidden className="mx-auto my-2.5 h-px w-6 bg-sidebar-border lg:hidden" />}
             {/* Eyebrow sizes come from eyebrowClass (11px EN / 11.5px AR — the
                 type floor); no smaller per-group override. */}
-            <p className={cn("hidden lg:block px-2.5 pb-1.5 pt-4", eyebrowClass(lang), "font-semibold text-muted-foreground/70")}>
+            <p className={cn("hidden lg:block px-2.5 pb-1.5 pt-4", eyebrowClass(lang), "font-semibold text-muted-foreground")}>
               {group.label[lang]}
             </p>
             <div className="space-y-0.5">
@@ -789,7 +789,7 @@ function SignInGate() {
                   placeholder={ar ? "••••••••" : "Enter your access code"}
                   aria-invalid={codeError}
                   className={cn(
-                    "w-full rounded-lg border bg-background px-3 py-2.5 text-[13px] text-foreground outline-none transition-colors duration-150 placeholder:text-muted-foreground/50",
+                    "w-full rounded-lg border bg-background px-3 py-2.5 text-[13px] text-foreground outline-none transition-colors duration-150 placeholder:text-muted-foreground",
                     codeError
                       ? "border-destructive/60 focus:border-destructive"
                       : "border-border focus:border-muted-foreground/40"
@@ -1092,7 +1092,7 @@ function StickyFooter() {
             v1.0
           </span>
         </span>
-        <p className="min-w-0 truncate text-[11px] text-muted-foreground/80">{tagline[lang]}</p>
+        <p className="min-w-0 truncate text-[11px] text-muted-foreground">{tagline[lang]}</p>
       </div>
     </footer>
   );
