@@ -362,6 +362,28 @@ const dict = {
   },
   disconnectedToast: { en: "Channel disconnected", ar: "تم إلغاء ربط القناة" },
 
+  // Task 2-a additions — honest connector-pipe feedback (live chips, listening
+  // state, honest sync outcomes, relink hints)
+  listeningNoMessages: { en: "Listening — no messages yet", ar: "بانتظار الرسائل — لا رسائل بعد" },
+  capturedWord: { en: "captured", ar: "التُقطت" },
+  liveChip: { en: "Live", ar: "نشط" },
+  lastActivity: { en: "last activity", ar: "آخر نشاط" },
+  liveNoActivity: { en: "Live · no activity yet", ar: "نشط · لا نشاط بعد" },
+  watchingChats: { en: "watching {n} chats", ar: "يراقب {n} محادثات" },
+  showLess: { en: "Show less", ar: "عرض أقل" },
+  reconnectNeeded: { en: "Reconnect needed", ar: "مطلوب إعادة الربط" },
+  serviceOnlineChip: { en: "Connector service online", ar: "خدمة الربط تعمل" },
+  serviceOfflineChip: { en: "Connector service offline", ar: "خدمة الربط متوقفة" },
+  checkConnection: { en: "Check connection", ar: "فحص الاتصال" },
+  checkNoRuntime: { en: "No live link — reconnect the channel", ar: "لا يوجد ربط مباشر — أعد ربط القناة" },
+  syncDoneTitle: { en: "Chats synced", ar: "تمت مزامنة المحادثات" },
+  syncFailedTitle: { en: "Chat sync failed", ar: "فشلت مزامنة المحادثات" },
+  ownPhoneNotCaptured: {
+    en: "Messages sent from the linked phone itself are not captured — test from a different phone or number.",
+    ar: "الرسائل المُرسلة من الهاتف المرتبط نفسه لا تُلتقط — جرّب الإرسال من هاتف أو رقم آخر.",
+  },
+  errConnectorRestarted: { en: "Connector restarted — relink required", ar: "أُعيد تشغيل خدمة الربط — أعد الربط من جديد" },
+
   // Task T-i18n additions — app shell & global search
   notifications: { en: "Notifications", ar: "الإشعارات" },
   allClear: { en: "All clear", ar: "لا توجد إشعارات" },
@@ -744,6 +766,18 @@ const SERVER_ERRORS: Record<string, { en: string; ar: string }> = {
   "Too many attempts. Try again in a few minutes.": {
     en: "Too many attempts. Try again in a few minutes.",
     ar: "محاولات كثيرة جدًا. حاول مجددًا بعد بضع دقائق.",
+  },
+  "Connector service is offline": {
+    en: "Connector service is offline",
+    ar: "خدمة الربط متوقفة عن العمل",
+  },
+  "WhatsApp is not connected": {
+    en: "WhatsApp is not connected",
+    ar: "واتساب غير متصل",
+  },
+  "No active runtime for this connection": {
+    en: "No active runtime for this connection",
+    ar: "لا يوجد اتصال مباشر لهذه القناة",
   },
   "Unknown user": { en: "Unknown user", ar: "مستخدم غير معروف" },
   "Message required": { en: "Message required", ar: "الرسالة مطلوبة" },

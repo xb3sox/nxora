@@ -14,11 +14,14 @@
  *     image         -> /api/inbox/image            (vision pipeline, cookie session)
  *
  * Live UI updates: socket.io emits qr / status / connected / error /
- * source-message into a room named by connectionId.
+ * source-message into a room named by connectionId. Watched chats also report
+ * a 'source-seen' heartbeat (chat activity, before any capture gate) and the
+ * /status endpoints expose per-runtime lastEventAt so the UI can tell a live
+ * pipe from a zombie row.
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { rmSync } from 'node:fs'
+import { readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { timingSafeEqual } from 'node:crypto'
 import { Server as SocketIOServer } from 'socket.io'
@@ -95,8 +98,13 @@ interface Runtime {
   sessionCookie: string | null
   watched: Map<string, WatchedSource>
   tgChats: Map<string, { externalId: string; name: string; type: 'GROUP' | 'DM' }>
-  // DMs seen on the WhatsApp socket since connect (groups are enumerated via API).
+  // Chats seen on the WhatsApp socket since connect, with an honest
+  // lastMessageAt from live traffic and history sync (groups get their name
+  // from groupFetchAllParticipating; DMs from pushName).
   waChats: Map<string, { name: string | null; lastMessageAt: string | null }>
+  // Last time any socket event / connection update reached this runtime —
+  // the honest "pipe is alive" signal surfaced through /status.
+  lastEventAt: string | null
   summaries: Map<string, SummaryEntry[]>
   reconnectAttempts: number
   stopping: boolean
@@ -108,6 +116,13 @@ const runtimes = new Map<string, Runtime>()
 
 function log(connId: string, ...parts: unknown[]): void {
   console.log(`[conn ${connId}]`, ...parts)
+}
+
+/** Refresh the runtime's "pipe is alive" timestamp — called from every socket
+ *  event / connection update so /status can answer "when did this link last
+ *  see anything" honestly. */
+function touchEvent(rt: Runtime): void {
+  rt.lastEventAt = new Date().toISOString()
 }
 
 function authOk(req: IncomingMessage): boolean {
@@ -154,6 +169,7 @@ function runtimeFor(connectionId: string): Runtime {
       watched: new Map(),
       tgChats: new Map(),
       waChats: new Map(),
+      lastEventAt: null,
       summaries: new Map(),
       reconnectAttempts: 0,
       stopping: false,
@@ -533,6 +549,33 @@ function textOf(msg: WAMessage): string | null {
   return null
 }
 
+/**
+ * Fold chat timestamps (history sync / chats.upsert) into the runtime's chat
+ * map — the only place Baileys hands us "when was this chat last active"
+ * (lastMessageRecvTimestamp, unix seconds). Never regresses a newer known
+ * timestamp; keeps known names intact.
+ */
+function recordChatTimestamps(
+  rt: Runtime,
+  chats: Array<{ id?: string; lastMessageRecvTimestamp?: number | null }>
+): void {
+  for (const chat of chats) {
+    const jid = chat.id
+    if (!jid || jid === 'status@broadcast' || jid.endsWith('@broadcast')) continue
+    const ts =
+      typeof chat.lastMessageRecvTimestamp === 'number' && chat.lastMessageRecvTimestamp > 0
+        ? new Date(chat.lastMessageRecvTimestamp * 1000).toISOString()
+        : null
+    const prev = rt.waChats.get(jid)
+    if (!ts) {
+      if (!prev) rt.waChats.set(jid, { name: null, lastMessageAt: null })
+      continue
+    }
+    if (prev?.lastMessageAt && new Date(prev.lastMessageAt).getTime() >= new Date(ts).getTime()) continue
+    rt.waChats.set(jid, { name: prev?.name ?? null, lastMessageAt: ts })
+  }
+}
+
 function startWhatsApp(rt: Runtime): void {
   rt.stopping = false
   rt.status = 'LINKING'
@@ -557,6 +600,7 @@ function startWhatsApp(rt: Runtime): void {
     sock.ev.on('creds.update', () => void saveCreds())
 
     const onConnectionUpdate: (update: BaileysEventMap['connection.update']) => void = (update) => {
+      touchEvent(rt)
       if (update.qr) {
         void QRCode.toDataURL(update.qr, { margin: 1, width: 320 })
           .then((dataUrl) => {
@@ -625,12 +669,25 @@ function startWhatsApp(rt: Runtime): void {
     }
 
     const onMessagesUpsert: (upsert: BaileysEventMap['messages.upsert']) => void = (upsert) => {
+      touchEvent(rt)
       if (upsert.type !== 'notify') return
       for (const msg of upsert.messages) void handleWhatsAppMessage(rt, msg)
     }
 
+    const onChatsUpsert: (chats: BaileysEventMap['chats.upsert']) => void = (chats) => {
+      touchEvent(rt)
+      recordChatTimestamps(rt, chats)
+    }
+
+    const onHistorySet: (history: BaileysEventMap['messaging-history.set']) => void = (history) => {
+      touchEvent(rt)
+      recordChatTimestamps(rt, history.chats)
+    }
+
     sock.ev.on('connection.update', onConnectionUpdate)
     sock.ev.on('messages.upsert', onMessagesUpsert)
+    sock.ev.on('chats.upsert', onChatsUpsert)
+    sock.ev.on('messaging-history.set', onHistorySet)
   })().catch((e) => {
     rt.status = 'ERROR'
     rt.lastError = e instanceof Error ? e.message : String(e)
@@ -643,6 +700,33 @@ async function handleWhatsAppMessage(rt: Runtime, msg: WAMessage): Promise<void>
   try {
     const chatId = msg.key.remoteJid
     if (!chatId || chatId === 'status@broadcast' || chatId.endsWith('@broadcast')) return
+
+    const receivedAt = msg.messageTimestamp
+      ? new Date(Number(msg.messageTimestamp) * 1000)
+      : new Date()
+
+    // Chat-activity heartbeat: a watched chat is "seen" the moment a message
+    // arrives, BEFORE any capture gate — the last-message column reflects
+    // pipe activity even when the message itself is dropped (sent from the
+    // linked phone, mentions filter, disabled mode…).
+    if (rt.watched.has(chatId)) {
+      void postEvent(rt, { type: 'source-seen', sourceExternalId: chatId, at: new Date().toISOString() })
+    }
+
+    // Remember the chat for source discovery. DMs carry a push name; groups
+    // take their subject from groupFetchAllParticipating at sync time. Both
+    // keep an honest lastMessageAt from live traffic (own messages included —
+    // they are still chat activity). Never regress a newer known timestamp.
+    if (chatId.endsWith('@s.whatsapp.net') || chatId.endsWith('@g.us')) {
+      const prev = rt.waChats.get(chatId)
+      if (!prev?.lastMessageAt || new Date(prev.lastMessageAt).getTime() <= receivedAt.getTime()) {
+        rt.waChats.set(chatId, {
+          name: prev?.name ?? (chatId.endsWith('@s.whatsapp.net') ? msg.pushName ?? null : null),
+          lastMessageAt: receivedAt.toISOString(),
+        })
+      }
+    }
+
     if (msg.key.fromMe) return
     if (!msg.message) return
     const source = rt.watched.get(chatId)
@@ -654,18 +738,7 @@ async function handleWhatsAppMessage(rt: Runtime, msg: WAMessage): Promise<void>
 
     const senderName =
       msg.pushName ?? (msg.key.participant ? msg.key.participant.split('@')[0] : source.name)
-    const receivedAt = msg.messageTimestamp
-      ? new Date(Number(msg.messageTimestamp) * 1000)
-      : new Date()
     const ref = refFor('WHATSAPP', chatId, msg.key.id)
-
-    // Remember the chat for source discovery (groups come from groupFetchAllParticipating).
-    if (chatId.endsWith('@s.whatsapp.net')) {
-      rt.waChats.set(chatId, {
-        name: msg.pushName ?? null,
-        lastMessageAt: receivedAt.toISOString(),
-      })
-    }
 
     const image = msg.message.imageMessage
     if (image) {
@@ -715,10 +788,15 @@ async function syncWhatsAppSources(rt: Runtime): Promise<Array<{ externalId: str
   if (!sock || rt.status !== 'CONNECTED') throw new Error('WhatsApp is not connected')
 
   const out: Array<{ externalId: string; name: string; type: string; lastMessageAt?: string }> = []
+  const emitted = new Set<string>()
   try {
     const groups = await sock.groupFetchAllParticipating()
     for (const [id, group] of Object.entries(groups)) {
-      out.push({ externalId: id, name: group.subject || id, type: 'GROUP' })
+      // groupFetchAllParticipating carries no timestamps — groups get an
+      // honest lastMessageAt from live traffic / history sync (waChats).
+      const chatTs = rt.waChats.get(id)?.lastMessageAt
+      out.push({ externalId: id, name: group.subject || id, type: 'GROUP', ...(chatTs ? { lastMessageAt: chatTs } : {}) })
+      emitted.add(id)
     }
   } catch (e) {
     log(rt.connectionId, 'group fetch failed:', e instanceof Error ? e.message : e)
@@ -727,6 +805,7 @@ async function syncWhatsAppSources(rt: Runtime): Promise<Array<{ externalId: str
   // Direct chats: what the socket has seen since connect (Baileys 6.x does
   // not expose a full chat store here — honest, incremental discovery).
   for (const [id, chat] of rt.waChats.entries()) {
+    if (emitted.has(id)) continue
     out.push({
       externalId: id,
       name: chat.name ?? id.split('@')[0],
@@ -893,6 +972,7 @@ const httpServer = createServer(async (req, res) => {
         accountName: rt.accountName,
         lastError: rt.lastError,
         watchedSources: rt.watched.size,
+        lastEventAt: rt.lastEventAt,
         qrLive: Boolean(rt.qrDataUrl && rt.qrExpiresAt && new Date(rt.qrExpiresAt).getTime() > now),
       }))
       return json(res, 200, {
@@ -959,10 +1039,23 @@ const httpServer = createServer(async (req, res) => {
       if (!connectionId) return json(res, 400, { error: 'Invalid connectionId' })
       const rt = runtimes.get(connectionId)
       if (!rt) {
-        return json(res, 200, { status: 'DISCONNECTED', provider: null, qrDataUrl: null, qrExpiresAt: null, pairingCode: null })
+        return json(res, 200, {
+          runtimePresent: false,
+          status: 'DISCONNECTED',
+          provider: null,
+          qrDataUrl: null,
+          qrExpiresAt: null,
+          pairingCode: null,
+          phone: null,
+          accountName: null,
+          lastError: null,
+          watchedSources: 0,
+          lastEventAt: null,
+        })
       }
       const qrValid = rt.qrExpiresAt ? new Date(rt.qrExpiresAt) > new Date() : false
       return json(res, 200, {
+        runtimePresent: true,
         status: rt.status,
         provider: rt.provider,
         qrDataUrl: qrValid ? rt.qrDataUrl : null,
@@ -971,6 +1064,8 @@ const httpServer = createServer(async (req, res) => {
         phone: rt.phone,
         accountName: rt.accountName,
         lastError: rt.lastError,
+        watchedSources: rt.watched.size,
+        lastEventAt: rt.lastEventAt,
       })
     }
 
@@ -1117,4 +1212,33 @@ setInterval(() => {
 
 httpServer.listen(PORT, () => {
   console.log(`nexora-connector-service listening on :${PORT} (nexora at ${NEXORA_URL})`)
+  rehydrateSessions()
 })
+
+/**
+ * Boot rehydration: runtimes are in-memory only, so a service restart used to
+ * kill every linked WhatsApp session while NEXORA's DB row still said
+ * CONNECTED (zombie — the app now demotes those rows via /status checks, but
+ * the link itself stayed dead until a human relinked). Scan SESSIONS_DIR for
+ * saved Baileys auth state and re-arm each one: startWhatsApp() with existing
+ * creds skips the QR flow, and pushStatus() reconciles the NEXORA row on
+ * connect. Telegram bots re-register lazily on their next message poll.
+ */
+function rehydrateSessions(): void {
+  try {
+    const ids = readdirSync(SESSIONS_DIR, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => safeConnectionId(entry.name))
+      .filter((id): id is string => id !== null)
+    if (ids.length === 0) return
+    console.log(`[rehydrate] ${ids.length} saved WhatsApp session(s) — re-arming`)
+    for (const connectionId of ids) {
+      const rt = runtimeFor(connectionId)
+      rt.provider = 'WHATSAPP'
+      startWhatsApp(rt)
+      void refreshWatched(rt)
+    }
+  } catch (err) {
+    console.warn('[rehydrate] session scan failed:', err)
+  }
+}

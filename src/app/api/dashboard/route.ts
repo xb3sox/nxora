@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError } from '@/lib/session'
 import { nextAction, type Criterion, type LocalizedKey } from '@/lib/matching'
+import { connectorHealthy } from '@/lib/connector-client'
 
 /** GET /api/dashboard — Command Center aggregate, personalized by ownership. */
 export async function GET(req: NextRequest) {
@@ -10,7 +11,7 @@ export async function GET(req: NextRequest) {
     const partners = await orgPartnerIds()
     const now = new Date()
 
-    const [opportunities, tasks, inbox, deals, matches] = await Promise.all([
+    const [opportunities, tasks, inbox, deals, matches, connections, serviceOnline] = await Promise.all([
       db.opportunity.findMany({
         where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
         include: { owner: { select: { id: true, name: true, nameAr: true, hue: true } }, contact: { select: { id: true, name: true, nameAr: true } } },
@@ -36,6 +37,10 @@ export async function GET(req: NextRequest) {
         },
       }),
       db.match.findMany({ where: { status: 'SUGGESTED' }, orderBy: { score: 'desc' }, take: 10 }),
+      // Channel health for the dashboard strip — DB truth + one cheap liveness
+      // probe; the deep runtime check stays on the Channels view.
+      db.integrationConnection.findMany({ include: { sources: { select: { enabled: true } } } }),
+      connectorHealthy(),
     ])
 
     // Hydrate raw match rows into the explainable shape the UI expects
@@ -121,6 +126,16 @@ export async function GET(req: NextRequest) {
         ).map(([currency, totalCents]) => ({ currency, totalCents })),
       },
       suggestedMatches,
+      channels: {
+        serviceOnline,
+        connections: connections.map(c => ({
+          id: c.id,
+          provider: c.provider,
+          status: c.status,
+          phone: c.phone,
+          watching: c.sources.filter(s => s.enabled).length,
+        })),
+      },
     })
   } catch (e) { return handleError(e) }
 }

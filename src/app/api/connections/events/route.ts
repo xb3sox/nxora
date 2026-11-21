@@ -15,12 +15,23 @@ import { getOrCreatePrefs, safeWatchMode } from '@/lib/prefs'
  *   { type: 'status',  connectionId, status, phone?, accountName?, lastError? }
  *   { type: 'sources', connectionId, sources: [{ externalId, name, type, lastMessageAt? }] }
  *   { type: 'source-message', connectionId, externalId, lastMessageAt? }
+ *   { type: 'source-seen', connectionId, sourceExternalId, at } — chat-activity
+ *     heartbeat from the connector, fired BEFORE any capture gate: the chat
+ *     was seen even when the message itself is dropped (own message, mentions
+ *     filter…). Updates WatchedSource.lastMessageAt exactly like source-message.
  *
  * Contract: an unknown connectionId (row deleted while the service still held
  * it in memory) answers 410 Gone — NOT 404 — so the service can treat it as a
  * definitive "drop this runtime" signal instead of a transient miss.
  */
 type SourcePayload = { externalId?: string; name?: string; type?: string; lastMessageAt?: string }
+
+/** Parse an event timestamp defensively — invalid input answers null. */
+function safeDate(value: unknown): Date | null {
+  if (typeof value !== 'string' || !value) return null
+  const d = new Date(value)
+  return Number.isNaN(d.getTime()) ? null : d
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -75,18 +86,31 @@ export async function POST(req: NextRequest) {
         for (const s of list) {
           if (!s.externalId || !s.name) continue
           const type = s.type === 'DM' ? 'DM' : 'GROUP'
+          const lastAt = safeDate(s.lastMessageAt)
           await db.watchedSource.upsert({
             where: { connectionId_externalId: { connectionId: connection.id, externalId: s.externalId } },
-            update: { name: s.name, type, ...(s.lastMessageAt ? { lastMessageAt: new Date(s.lastMessageAt) } : {}) },
+            update: { name: s.name, type },
             create: {
               connectionId: connection.id,
               externalId: s.externalId,
               name: s.name,
               type,
               mode: defaultMode,
-              ...(s.lastMessageAt ? { lastMessageAt: new Date(s.lastMessageAt) } : {}),
+              ...(lastAt ? { lastMessageAt: lastAt } : {}),
             },
           })
+          if (lastAt) {
+            // Forward-only: a re-discovered chat (e.g. an old history-sync
+            // timestamp) never drags lastMessageAt backwards.
+            await db.watchedSource.updateMany({
+              where: {
+                connectionId: connection.id,
+                externalId: s.externalId,
+                OR: [{ lastMessageAt: null }, { lastMessageAt: { lt: lastAt } }],
+              },
+              data: { lastMessageAt: lastAt },
+            })
+          }
         }
         // A landed sync is the honest lastSyncAt — beats the optimistic bump
         // the auto-trigger writes when it fires the background discovery.
@@ -100,9 +124,31 @@ export async function POST(req: NextRequest) {
 
     if (body.type === 'source-message') {
       if (!body.externalId) return NextResponse.json({ ok: false, error: 'externalId required' }, { status: 400 })
+      const at = safeDate(body.lastMessageAt) ?? new Date()
+      // Forward-only — a late replay of an older message never regresses the
+      // column the UI uses as the "pipe is alive" signal.
       await db.watchedSource.updateMany({
-        where: { connectionId: connection.id, externalId: String(body.externalId) },
-        data: { lastMessageAt: body.lastMessageAt ? new Date(body.lastMessageAt) : new Date() },
+        where: {
+          connectionId: connection.id,
+          externalId: String(body.externalId),
+          OR: [{ lastMessageAt: null }, { lastMessageAt: { lt: at } }],
+        },
+        data: { lastMessageAt: at },
+      })
+      return NextResponse.json({ ok: true })
+    }
+
+    if (body.type === 'source-seen') {
+      const externalId = body.sourceExternalId ? String(body.sourceExternalId) : ''
+      if (!externalId) return NextResponse.json({ ok: false, error: 'sourceExternalId required' }, { status: 400 })
+      const at = safeDate(body.at) ?? new Date()
+      await db.watchedSource.updateMany({
+        where: {
+          connectionId: connection.id,
+          externalId,
+          OR: [{ lastMessageAt: null }, { lastMessageAt: { lt: at } }],
+        },
+        data: { lastMessageAt: at },
       })
       return NextResponse.json({ ok: true })
     }

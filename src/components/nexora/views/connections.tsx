@@ -15,9 +15,10 @@ import * as React from "react";
 import Image from "next/image";
 import { io, type ManagerOptions, type SocketOptions } from "socket.io-client";
 import { useNexora } from "@/lib/store";
-import { makeT, localDigits, type Lang } from "@/lib/i18n";
+import { makeT, localDigits, serverMessage, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { ZOMBIE_RELINK_ERROR } from "@/lib/connector-strings";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -41,6 +42,7 @@ import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ChannelTile, EmptyState, ErrorState, InlineSpinner, LoadingCards, LoadingRows, PageContainer, Segmented, StatTile, StatusBadge, ViewHeader, eyebrowClass } from "../shared";
 import {
+  Activity,
   ArrowRight,
   Check,
   ChevronDown,
@@ -74,6 +76,8 @@ interface SourceRow {
   mode: SourceMode;
   enabled: boolean;
   lastMessageAt: string | null;
+  /** Live captures attributed to this chat (server-computed; seed rows never count). */
+  capturedCount?: number;
 }
 
 interface ConnRow {
@@ -85,6 +89,10 @@ interface ConnRow {
   lastError: string | null;
   connectedAt: string | null;
   lastSyncAt: string | null;
+  /** Live connector runtime present for this row (service /status). */
+  runtimePresent?: boolean;
+  /** Last socket event / connection update on the runtime, ISO. */
+  lastEventAt?: string | null;
   sources: SourceRow[];
 }
 
@@ -107,6 +115,24 @@ interface LinkStatusPayload {
   phone?: string | null;
   accountName?: string | null;
   lastError?: string | null;
+}
+
+/** GET /api/connections/[id]/check — live runtime state for the toast. */
+interface CheckPayload {
+  runtimePresent: boolean;
+  status: LinkStatus;
+  phone?: string | null;
+  accountName?: string | null;
+  lastError?: string | null;
+  watchedSources?: number;
+  lastEventAt?: string | null;
+}
+
+/** Sources route response — honest sync outcome + per-source capture counts. */
+interface SourcesResponse {
+  sources: SourceRow[];
+  sync?: { synced: boolean; count?: number; error?: string };
+  syncTriggered?: boolean;
 }
 
 type T = ReturnType<typeof makeT>;
@@ -184,6 +210,98 @@ function fmtTime(value: string | null | undefined, lang: Lang): string {
     dateStyle: "medium",
     timeStyle: "short",
   });
+}
+
+/** "Last message" rendering: today → time only, older days → date + time. */
+function fmtWhen(value: string, lang: Lang): string {
+  const d = new Date(value);
+  const now = new Date();
+  const sameDay =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  const locale = lang === "ar" ? "ar-SA" : "en-US";
+  if (sameDay) {
+    return d.toLocaleTimeString(locale, { calendar: "gregory", timeStyle: "short" });
+  }
+  return d.toLocaleString(locale, { calendar: "gregory", dateStyle: "medium", timeStyle: "short" });
+}
+
+/** Compact relative age for the live chips — native AR plural forms, never a
+ *  machine-stilted transliteration (قبل دقيقتين / قبل ٣ ساعات / قبل يومين…). */
+function fmtAgo(iso: string | null | undefined, lang: Lang): string | null {
+  if (!iso) return null;
+  const ms = Date.now() - new Date(iso).getTime();
+  if (Number.isNaN(ms) || ms < 0) return null;
+  const n = (v: number) => localDigits(lang, String(v));
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 1) return lang === "ar" ? "الآن" : "just now";
+  if (minutes < 60) {
+    if (lang === "ar") {
+      if (minutes === 1) return "قبل دقيقة";
+      if (minutes === 2) return "قبل دقيقتين";
+      return minutes <= 10 ? `قبل ${n(minutes)} دقائق` : `قبل ${n(minutes)} دقيقة`;
+    }
+    return `${minutes}m ago`;
+  }
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    if (lang === "ar") {
+      if (hours === 1) return "قبل ساعة";
+      if (hours === 2) return "قبل ساعتين";
+      return hours <= 10 ? `قبل ${n(hours)} ساعات` : `قبل ${n(hours)} ساعة`;
+    }
+    return `${hours}h ago`;
+  }
+  const days = Math.floor(hours / 24);
+  if (lang === "ar") {
+    if (days === 1) return "قبل يوم";
+    if (days === 2) return "قبل يومين";
+    return days <= 10 ? `قبل ${n(days)} أيام` : `قبل ${n(days)} يومًا`;
+  }
+  return `${days}d ago`;
+}
+
+/** Subtle per-source chip: EN "3 captured", AR "التُقطت ٣" (order flips). */
+function capturedLabel(count: number, lang: Lang): string {
+  return lang === "ar" ? `التُقطت ${localDigits(lang, count)}` : `${count} captured`;
+}
+
+/** Sync-success toast detail: EN "3 chats found", AR "عدد المحادثات: ٣". */
+function syncResultDesc(count: number, lang: Lang): string {
+  return lang === "ar"
+    ? `عدد المحادثات: ${localDigits(lang, count)}`
+    : `${count} ${count === 1 ? "chat" : "chats"} found`;
+}
+
+/** Check-connection toast detail: "Watching 3 chats · last activity 2h ago". */
+function checkLiveDesc(watched: number, lastEventAt: string | null | undefined, t: T, lang: Lang): string {
+  const watching =
+    lang === "ar"
+      ? watched === 1
+        ? "يراقب محادثة واحدة"
+        : watched === 2
+          ? "يراقب محادثتين"
+          : watched <= 10
+            ? `يراقب ${localDigits(lang, watched)} محادثات`
+            : `يراقب ${localDigits(lang, watched)} محادثة`
+      : `Watching ${watched} ${watched === 1 ? "chat" : "chats"}`;
+  const ago = fmtAgo(lastEventAt, lang);
+  const activity = ago
+    ? `${t("lastActivity")} ${ago}`
+    : lang === "ar"
+      ? "لا نشاط بعد"
+      : "no activity yet";
+  return `${watching} · ${activity}`;
+}
+
+/** Stored EN connector errors → friendly bilingual copy. The zombie marker
+ *  (ZOMBIE_RELINK_ERROR) is stored verbatim by the API; unknown strings pass
+ *  through unchanged — never guess. */
+function friendlyConnError(message: string | null | undefined, t: T): string | null {
+  if (!message) return null;
+  if (message === ZOMBIE_RELINK_ERROR) return t("errConnectorRestarted");
+  return message;
 }
 
 /* ---------- view-local bilingual strings (channel states, Telegram help) ---------- */
@@ -420,6 +538,11 @@ function WaLinkDialog({
                 {t("waLinkedBody")}
               </DialogDescription>
             </DialogHeader>
+            {/* Testing hint — the #1 "it didn't work" cause: the user tests by
+                texting from the very phone that hosts the linked session. */}
+            <p className="mt-3 max-w-xs text-center text-[11.5px] leading-relaxed text-muted-foreground">
+              {t("ownPhoneNotCaptured")}
+            </p>
             <Button className="mt-5 gap-1.5" onClick={onClose}>
               <Check className="h-4 w-4" aria-hidden /> {t("done")}
             </Button>
@@ -809,10 +932,24 @@ function SourcesCard({
       else setLoading(true);
       setError(null);
       try {
-        const d = await api<{ sources: SourceRow[]; syncTriggered?: boolean }>(
+        const d = await api<SourcesResponse>(
           `/api/connections/${connection.id}/sources${withSync ? "?sync=1" : ""}`
         );
         setSources(d.sources);
+        // Honest sync outcome (manual "Sync chats"): success carries the count
+        // the service found; failure carries the service's error verbatim —
+        // never a silent swallow.
+        if (withSync && d.sync) {
+          if (d.sync.synced) {
+            toast({ title: t("syncDoneTitle"), description: syncResultDesc(d.sync.count ?? 0, lang) });
+          } else {
+            toast({
+              title: t("syncFailedTitle"),
+              description: d.sync.error ? serverMessage(d.sync.error, lang) : undefined,
+              variant: "destructive",
+            });
+          }
+        }
         // D19 auto-sync: when the stored list is stale, the server kicks off a
         // background re-discovery and answers immediately — one silent re-read
         // a moment later picks up whatever landed. The list refreshes itself.
@@ -829,7 +966,7 @@ function SourcesCard({
         setLoading(false);
       }
     },
-    [connection.id]
+    [connection.id, lang, t]
   );
 
   React.useEffect(() => {
@@ -857,6 +994,29 @@ function SourcesCard({
       sock.disconnect();
     };
   }, [connection.id]);
+
+  // Polling fallback: the parent view refreshes its payload every 20s and the
+  // fresh rows arrive through the connection prop — fold the read-only fields
+  // (lastMessageAt, captured count, name) into the local rows so the card
+  // stays honest even without socket.io. The socket listener above remains
+  // the instant path; enabled/mode stay local (they are PATCHed on change).
+  const propSources = connection.sources;
+  const propSourcesRef = React.useRef(propSources);
+  React.useEffect(() => {
+    if (propSourcesRef.current === propSources) return;
+    propSourcesRef.current = propSources;
+    if (propSources.length === 0) return;
+    setSources((prev) => {
+      if (!prev) return prev;
+      const freshById = new Map(propSources.map((s) => [s.id, s]));
+      return prev.map((s) => {
+        const fresh = freshById.get(s.id);
+        return fresh
+          ? { ...s, name: fresh.name, lastMessageAt: fresh.lastMessageAt, capturedCount: fresh.capturedCount }
+          : s;
+      });
+    });
+  }, [propSources]);
 
   const patch = async (sourceId: string, body: { enabled?: boolean; mode?: SourceMode }) => {
     const prev = sources;
@@ -902,6 +1062,18 @@ function SourcesCard({
               {t("lastSync")}: {fmtTime(connection.lastSyncAt, lang)}
             </span>
           )}
+          {/* Manual sync is always available — not just in the empty state —
+              and its outcome is honest (toast with count or error). */}
+          <Button
+            variant="outline"
+            size="sm"
+            className="press h-7 gap-1.5 text-[12px]"
+            disabled={syncing}
+            onClick={() => void load(true)}
+          >
+            {syncing ? <InlineSpinner className="h-3.5 w-3.5" /> : <RefreshCcw className="h-3.5 w-3.5" aria-hidden />}
+            {syncing ? t("syncing") : t("syncChats")}
+          </Button>
         </div>
       </div>
 
@@ -953,10 +1125,20 @@ function SourcesCard({
                           <Badge variant="outline" className="shrink-0 border-border bg-muted text-[11px] font-medium text-muted-foreground">
                             {s.type === "GROUP" ? t("typeGroup") : t("typeDm")}
                           </Badge>
+                          {/* Live captures attributed to this chat — seed rows
+                              never count, so a non-zero chip means the pipe
+                              actually delivered. */}
+                          {(s.capturedCount ?? 0) > 0 && (
+                            <Badge variant="outline" className="shrink-0 border-border bg-muted/60 text-[11px] font-medium text-muted-foreground">
+                              {capturedLabel(s.capturedCount ?? 0, lang)}
+                            </Badge>
+                          )}
                         </div>
-                        {/* last-message time only — the ingestion mode lives in the Select */}
+                        {/* Last message: honest time when the pipe saw activity,
+                            a muted listening note when it has not — never "—". */}
                         <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
-                          {t("lastMessage")}: {fmtTime(s.lastMessageAt, lang)}
+                          {t("lastMessage")}:{" "}
+                          {s.lastMessageAt ? fmtWhen(s.lastMessageAt, lang) : t("listeningNoMessages")}
                         </p>
                       </div>
                       <Select
@@ -985,6 +1167,13 @@ function SourcesCard({
             )}
           </>
         )}
+        {/* Testing hint (WhatsApp only): the #1 "connected but nothing
+            arrived" cause is testing from the linked phone itself. */}
+        {connection.provider === "WHATSAPP" && !error && (
+          <p className="mt-3 border-t border-border pt-3 text-[11.5px] leading-relaxed text-muted-foreground">
+            {t("ownPhoneNotCaptured")}
+          </p>
+        )}
       </div>
     </section>
   );
@@ -1004,6 +1193,7 @@ export function ConnectionsView() {
   const [confirmFor, setConfirmFor] = React.useState<ConnRow | null>(null);
   const [removeFor, setRemoveFor] = React.useState<ConnRow | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [checkingId, setCheckingId] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     setError(null);
@@ -1084,6 +1274,38 @@ export function ConnectionsView() {
     }
   };
 
+  /** "Check connection" — one live service /status call at click time; the
+   *  toast answers the owner's real question: is the pipe alive, how many
+   *  chats is it watching, and when did it last see anything. */
+  const checkConnection = async (conn: ConnRow) => {
+    setCheckingId(conn.id);
+    try {
+      const d = await api<CheckPayload>(`/api/connections/${conn.id}/check`);
+      const label = conn.provider === "WHATSAPP" ? t("whatsapp") : t("telegram");
+      if (!d.runtimePresent) {
+        toast({ title: `${label} — ${t("checkNoRuntime")}`, variant: "destructive" });
+        await load(); // the endpoint already reconciled the zombie row
+      } else if (d.status === "CONNECTED") {
+        toast({
+          title: `${label} — ${t("liveChip")}`,
+          description: checkLiveDesc(d.watchedSources ?? 0, d.lastEventAt ?? null, t, lang),
+        });
+      } else if (d.status === "LINKING") {
+        toast({ title: `${label} — ${t("statusLinking")}` });
+      } else {
+        toast({
+          title: `${label} — ${t("reconnectNeeded")}`,
+          description: friendlyConnError(d.lastError, t) ?? undefined,
+          variant: "destructive",
+        });
+      }
+    } catch (e) {
+      toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setCheckingId(null);
+    }
+  };
+
   const connections = data?.connections ?? [];
   const wa = connections.find((c) => c.provider === "WHATSAPP") ?? null;
   const tg = connections.find((c) => c.provider === "TELEGRAM_BOT") ?? null;
@@ -1097,6 +1319,62 @@ export function ConnectionsView() {
         title={t("channelsSection")}
         sub={t("channelsSub")}
       />
+
+      {/* Live-status chips — service liveness + per-channel runtime state from
+          the API payload (runtimePresent + lastEventAt), never faked. While the
+          service is offline the per-channel chips are omitted: the DB status on
+          the cards below still tells the truth. */}
+      {!loading && (
+        <div className="mt-4 flex flex-wrap items-center gap-2" aria-live="off">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium",
+              online
+                ? "border-emerald-600/30 bg-emerald-600/[0.06] text-emerald-700 dark:text-emerald-400"
+                : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+            )}
+          >
+            <span
+              aria-hidden
+              className={cn("size-1.5 shrink-0 rounded-full", online ? "bg-emerald-600 motion-safe:animate-pulse" : "bg-amber-500")}
+            />
+            {online ? t("serviceOnlineChip") : t("serviceOfflineChip")}
+          </span>
+          {online &&
+            connections
+              .filter((c) => c.status !== "DISCONNECTED")
+              .map((c) => {
+                const label = c.provider === "WHATSAPP" ? t("whatsapp") : t("telegram");
+                const live = c.status === "CONNECTED" && c.runtimePresent;
+                const ago = fmtAgo(c.lastEventAt, lang);
+                const text =
+                  c.status === "LINKING"
+                    ? `${label} · ${t("statusLinking")}`
+                    : live && ago
+                      ? `${label} · ${t("liveChip")} · ${t("lastActivity")} ${ago}`
+                      : live
+                        ? `${label} · ${t("liveNoActivity")}`
+                        : `${label} · ${t("reconnectNeeded")}`; // ERROR or zombie
+                return (
+                  <span
+                    key={c.id}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium",
+                      live
+                        ? "border-emerald-600/30 bg-emerald-600/[0.06] text-emerald-700 dark:text-emerald-400"
+                        : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                    )}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn("size-1.5 shrink-0 rounded-full", live ? "bg-emerald-600" : "bg-amber-500", live && "motion-safe:animate-pulse")}
+                    />
+                    {text}
+                  </span>
+                );
+              })}
+        </div>
+      )}
 
       {serviceOffline && error && (
         <div className="mt-6">
@@ -1190,7 +1468,7 @@ export function ConnectionsView() {
                 {wa.status === "ERROR" && wa.lastError && (
                   <div className="px-3 py-2">
                     <p role="alert" className="text-[11.5px] leading-relaxed text-destructive break-words">
-                      {wa.lastError}
+                      {friendlyConnError(wa.lastError, t)}
                     </p>
                   </div>
                 )}
@@ -1221,6 +1499,19 @@ export function ConnectionsView() {
               {!offlineBanner && wa?.status === "LINKING" && (
                 <Button size="sm" variant="outline" className="press h-8 gap-1.5 text-[12px]" onClick={() => setWaDialogFor(wa.id)}>
                   <QrCode className="h-3.5 w-3.5" aria-hidden /> {t("continueLabel")}
+                </Button>
+              )}
+              {/* Verify the pipe at click time — live runtime state, watched count, last activity. */}
+              {wa?.status === "CONNECTED" && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="press h-8 gap-1.5 text-[12px]"
+                  disabled={checkingId === wa.id}
+                  onClick={() => void checkConnection(wa)}
+                >
+                  {checkingId === wa.id ? <InlineSpinner className="h-3.5 w-3.5" /> : <Activity className="h-3.5 w-3.5" aria-hidden />}
+                  {t("checkConnection")}
                 </Button>
               )}
               {/* Live/broken states: Disconnect stops the link but keeps the record for relink. */}
@@ -1294,7 +1585,7 @@ export function ConnectionsView() {
                 {tg.status === "ERROR" && tg.lastError && (
                   <div className="px-3 py-2">
                     <p role="alert" className="text-[11.5px] leading-relaxed text-destructive break-words">
-                      {friendlyTgError(tg.lastError, lang)}
+                      {friendlyTgError(friendlyConnError(tg.lastError, t) ?? "", lang)}
                     </p>
                   </div>
                 )}
@@ -1319,6 +1610,19 @@ export function ConnectionsView() {
               {!offlineBanner && (!tg || tg.status !== "CONNECTED") && (
                 <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled={busy} onClick={() => setTgDialogOpen(true)}>
                   <Link2 className="h-3.5 w-3.5" aria-hidden /> {tg?.status === "ERROR" ? t("reconnect") : t("connect")}
+                </Button>
+              )}
+              {/* Verify the pipe at click time — live runtime state, watched count, last activity. */}
+              {tg?.status === "CONNECTED" && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="press h-8 gap-1.5 text-[12px]"
+                  disabled={checkingId === tg.id}
+                  onClick={() => void checkConnection(tg)}
+                >
+                  {checkingId === tg.id ? <InlineSpinner className="h-3.5 w-3.5" /> : <Activity className="h-3.5 w-3.5" aria-hidden />}
+                  {t("checkConnection")}
                 </Button>
               )}
               {/* Live/broken states: Disconnect stops the link but keeps the record for relink. */}

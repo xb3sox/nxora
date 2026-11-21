@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { connectorJson, connectorHealthy } from '@/lib/connector-client'
+import { ZOMBIE_RELINK_ERROR, capturePrefixFor, sourceCapturedCounts } from '@/lib/connector-state'
 
 /**
  * GET /api/connections — the current partner's integration connections with
@@ -10,17 +11,23 @@ import { connectorJson, connectorHealthy } from '@/lib/connector-client'
  * and the stats the health tiles need (all computed server-side, owner-scoped):
  *   stats.connections   — total channels for this partner
  *   stats.watchedSources— watched chats/groups across those channels
- *   stats.ingested24h   — captures that flowed through connector channels
- *                         (WhatsApp / Telegram / voice) in the last 24 hours
+ *   stats.ingested24h   — LIVE captures that flowed through connector channels
+ *                         in the last 24 hours (originalRef "WHATSAPP:…" /
+ *                         "TELEGRAM:…"); seed rows ("wa:msg:…") never count
  *   stats.pipeline      — { pending, working }: captures still in NEW/PROCESSING
  *   serviceOnline       — honest liveness probe, never faked client-side
+ *
+ * Per-connection extras: runtimePresent + lastEventAt from one aggregate
+ * service /status call, and a zombie reconciliation — a CONNECTED row whose
+ * runtime is gone (the service restarted and lost its in-memory sockets) is
+ * flipped to ERROR with a relink marker instead of silently dropping messages.
  */
 export async function GET(req: NextRequest) {
   try {
     const user = await requireUser(req)
     const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000)
 
-    const [connections, serviceOnline, sourceCount, ingested24h, pending] = await Promise.all([
+    const [connections, serviceOnline, sourceCount, liveCaptured24h, pending, capturedBySource] = await Promise.all([
       db.integrationConnection.findMany({
         where: { ownerId: user.id },
         include: { sources: { orderBy: { name: 'asc' } } },
@@ -28,19 +35,65 @@ export async function GET(req: NextRequest) {
       }),
       connectorHealthy(),
       db.watchedSource.count({ where: { connection: { ownerId: user.id } } }),
+      // Live connector captures only — seed rows ("wa:msg:…") must not count.
       db.inboxItem.count({
-        where: { ownerId: user.id, receivedAt: { gte: since24h }, channel: { in: ['WHATSAPP', 'TELEGRAM', 'VOICE'] } },
+        where: {
+          ownerId: user.id,
+          receivedAt: { gte: since24h },
+          channel: { in: ['WHATSAPP', 'TELEGRAM', 'VOICE'] },
+          OR: [
+            { originalRef: { startsWith: 'WHATSAPP:' } },
+            { originalRef: { startsWith: 'TELEGRAM:' } },
+          ],
+        },
       }),
       db.inboxItem.count({ where: { ownerId: user.id, status: { in: ['NEW', 'PROCESSING'] } } }),
+      sourceCapturedCounts(user.id),
     ])
 
+    // Runtime reconciliation: one aggregate /status call maps DB rows to live
+    // connector runtimes. Only reconcile when the map was positively fetched —
+    // a flapping service must not produce false zombies.
+    let runtimeById = new Map<string, { status: string; lastEventAt: string | null }>()
+    let runtimeKnown = false
+    if (serviceOnline) {
+      const agg = await connectorJson<{ runtimes: Array<{ connectionId: string; status: string; lastEventAt: string | null }> }>('/status')
+        .catch(() => null)
+      if (agg) {
+        runtimeKnown = true
+        runtimeById = new Map(agg.runtimes.map((r) => [r.connectionId, { status: r.status, lastEventAt: r.lastEventAt ?? null }]))
+      }
+    }
+    if (runtimeKnown) {
+      for (const c of connections) {
+        if (c.status === 'CONNECTED' && !runtimeById.has(c.id)) {
+          await db.integrationConnection.update({
+            where: { id: c.id },
+            data: { status: 'ERROR', lastError: ZOMBIE_RELINK_ERROR },
+          })
+          c.status = 'ERROR'
+          c.lastError = ZOMBIE_RELINK_ERROR
+        }
+      }
+    }
+
+    const rows = connections.map((c) => ({
+      ...c,
+      runtimePresent: runtimeKnown ? runtimeById.has(c.id) : false,
+      lastEventAt: runtimeById.get(c.id)?.lastEventAt ?? null,
+      sources: c.sources.map((s) => ({
+        ...s,
+        capturedCount: capturedBySource.get(`${capturePrefixFor(c.provider)}:${s.externalId}`) ?? 0,
+      })),
+    }))
+
     return NextResponse.json({
-      connections,
+      connections: rows,
       serviceOnline,
       stats: {
         connections: connections.length,
         watchedSources: sourceCount,
-        ingested24h,
+        ingested24h: liveCaptured24h,
         pipeline: { pending, working: pending > 0 },
       },
     })

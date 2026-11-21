@@ -52,6 +52,10 @@ interface Dash {
     byCurrency: Array<{ currency: string; totalCents: number }>;
   };
   suggestedMatches: MatchRow[];
+  channels?: {
+    serviceOnline: boolean;
+    connections: Array<{ id: string; provider: string; status: string; phone: string | null; watching: number }>;
+  };
 }
 
 /* =====================================================================
@@ -179,6 +183,8 @@ export function CommandCenterView() {
   }, [load]);
 
   const hour = new Date().getHours();
+  // Today's focus expand state — declared before any early return (hooks order).
+  const [showAllMatches, setShowAllMatches] = React.useState(false);
   const greeting = hour < 12 ? GREETINGS.morning[lang] : hour < 18 ? GREETINGS.afternoon[lang] : GREETINGS.evening[lang];
   const firstName = user ? (biText(lang, user.name, user.nameAr) ?? user.name).split(" ")[0] : null;
 
@@ -213,6 +219,11 @@ export function CommandCenterView() {
 
   const matchCount = data?.suggestedMatches.length ?? 0;
 
+  // Today's focus shows the top 3 matches — the day's decisions, not the whole
+  // queue. The rest stay one "View all" tap away (expand-in-place).
+  const FOCUS_CAP = 3;
+  const focusMatches = data ? (showAllMatches ? data.suggestedMatches : data.suggestedMatches.slice(0, FOCUS_CAP)) : [];
+
   return (
     <PageContainer className="space-y-5">
       <ViewHeader
@@ -240,6 +251,45 @@ export function CommandCenterView() {
         ))}
       </div>
 
+      {/* Channel health strip — answers "is my listening working?" at a
+          glance: service dot + per-channel live/reconnect state + watched
+          count. Hidden entirely while no channel exists (SetupCard owns that
+          onboarding moment). Whole strip opens the Channels view. */}
+      {!loading && data?.channels && data.channels.connections.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setView("channels")}
+          className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-start transition-colors hover:border-border/80 hover:bg-muted/40"
+        >
+          <span
+            aria-hidden
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              data.channels.serviceOnline ? "bg-emerald-500" : "bg-destructive",
+            )}
+          />
+          <span className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+            <span className="font-medium text-foreground">{t("channelsSection")}</span>
+            {data.channels.connections.map((c) => {
+              const live = c.status === "CONNECTED" && data.channels!.serviceOnline;
+              return (
+                <span key={c.id} className="inline-flex items-center gap-1.5 text-muted-foreground">
+                  <span aria-hidden className="text-border">·</span>
+                  <span>{c.provider === "WHATSAPP" ? t("whatsapp") : t("telegram")}</span>
+                  <span className={live ? "font-medium text-emerald-600 dark:text-emerald-400" : "font-medium text-destructive"}>
+                    {live ? t("liveChip") : c.status === "LINKING" ? t("statusLinking") : t("reconnectNeeded")}
+                  </span>
+                  {live && c.watching > 0 && (
+                    <span className="tnum">{t("watchingChats").replace("{n}", localDigits(lang, c.watching))}</span>
+                  )}
+                </span>
+              );
+            })}
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" aria-hidden />
+        </button>
+      )}
+
       {/* Today's focus — the match queue. The core intelligent action. */}
       <section aria-label={t("suggestedMatches")} className="min-w-0 rounded-xl border border-border bg-card p-4">
         <SectionTitle
@@ -262,9 +312,21 @@ export function CommandCenterView() {
               action={<Button size="sm" variant="outline" className="press" onClick={() => setView("inbox")}>{t("inbox")}</Button>}
             />
           )}
-          {!loading && data?.suggestedMatches.map((m) => (
+          {!loading && focusMatches.map((m) => (
             <MatchCard key={`${m.a.id}-${m.b.id}`} match={m} onDecided={() => load(true)} />
           ))}
+          {!loading && matchCount > FOCUS_CAP && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="press h-9 w-full text-[12.5px] text-muted-foreground sm:h-8"
+              onClick={() => setShowAllMatches((v) => !v)}
+            >
+              {showAllMatches
+                ? t("showLess")
+                : `${t("viewAll")} ${localDigits(lang, matchCount)}`}
+            </Button>
+          )}
         </div>
       </section>
 
