@@ -19,7 +19,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Archive, AudioLines, Bot, CheckCheck, FileText, Inbox as InboxIcon, RotateCcw, Search, ShieldCheck,
+  Archive, AudioLines, Bot, CheckCheck, Download, FileText, Inbox as InboxIcon, RotateCcw, Search, ShieldCheck,
   ShieldX, Sparkles, Upload,
 } from "lucide-react";
 
@@ -44,6 +44,16 @@ function emptyFilterSub(total: number, lang: Lang): string {
 /** Localized percent — Arabic-Indic digits with the Arabic percent sign (deal-room pattern). */
 function pct(lang: Lang, n: number): string {
   return `${localDigits(lang, n)}${lang === "ar" ? "٪" : "%"}`;
+}
+
+/** Human file size for the stored-original row — Arabic-Indic digits and
+ * Arabic unit abbreviations in AR (same convention as the size-limit hints). */
+function humanFileSize(lang: Lang, bytes: number | null | undefined): string {
+  if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return "";
+  const t = makeT(lang);
+  if (bytes < 1024) return `${localDigits(lang, bytes)} ${t("unitBytes")}`;
+  if (bytes < 1024 * 1024) return `${localDigits(lang, Math.ceil(bytes / 1024))} ${t("unitKb")}`;
+  return `${localDigits(lang, Math.ceil(bytes / (1024 * 1024)))} ${t("unitMb")}`;
 }
 
 /** GET /api/inbox response (cursor pagination, register #9). */
@@ -129,6 +139,8 @@ export function InboxView() {
   const [extracting, setExtracting] = React.useState(false);
   const [extracted, setExtracted] = React.useState<EvidenceRow | null>(null);
   const [uploading, setUploading] = React.useState<"doc" | "voice" | null>(null);
+  /** Stored-original download in flight (D42) — one row, one spinner. */
+  const [downloading, setDownloading] = React.useState(false);
   const docInputRef = React.useRef<HTMLInputElement>(null);
   const voiceInputRef = React.useRef<HTMLInputElement>(null);
   const sweepRef = React.useRef(false);
@@ -258,6 +270,43 @@ export function InboxView() {
     }
   };
 
+  /* ---------- Stored original download (D42 int-file-storage) ---------- */
+  /** Fetch the stored original via the session-authenticated file route and
+   * hand it to the browser as a named download. Goes through fetch (not a
+   * plain anchor) so embedded contexts that block cookies still authenticate
+   * via the x-nexora-session header — same transport contract as api(). */
+  const downloadFile = async (item: InboxRow) => {
+    if (!item.fileName || downloading) return;
+    setDownloading(true);
+    try {
+      const token = getSessionToken();
+      const res = await fetch(`/api/inbox/${item.id}/file`, {
+        credentials: "include",
+        headers: token ? { "x-nexora-session": token } : undefined,
+      });
+      if (!res.ok) {
+        if (res.status === 401) {
+          window.dispatchEvent(new CustomEvent("nexora:unauthorized"));
+          throw new Error(serverMessage("Authentication required", lang));
+        }
+        throw new Error(serverMessage(`Request failed (${res.status})`, lang));
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = item.fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      toast({ title: t("fileDownloadFailed"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   /* ---------- Upload ingestion (documents / voice) ---------- */
   const ingestResponse = (d: { deduplicated?: boolean }, name: string) => {
     if (d.deduplicated) toast({ title: t("captureDeduped"), description: name });
@@ -316,7 +365,7 @@ export function InboxView() {
       });
       const d = await api<{ deduplicated?: boolean }>("/api/inbox/voice", {
         method: "POST",
-        json: { audioBase64, senderName: user?.name, originalRef: `voicefile:${file.name}:${file.size}` },
+        json: { audioBase64, senderName: user?.name, originalRef: `voicefile:${file.name}:${file.size}`, fileName: file.name, mimeType: file.type || undefined },
       });
       ingestResponse(d, file.name);
     } catch (e) {
@@ -532,6 +581,30 @@ export function InboxView() {
                   <p className="mt-3 font-mono text-[11px] text-muted-foreground">
                     {t("refShort")}: <span dir="ltr" className="break-all">{selected.originalRef}</span>
                   </p>
+                )}
+                {/* Stored original (D42) — ONE quiet row inside the original-content
+                    card, not a separate card: icon + truncated name + human size.
+                    44px touch target; dir-safe (dir="auto" name, ms-auto size). */}
+                {selected.fileName && (
+                  <button
+                    type="button"
+                    onClick={() => void downloadFile(selected)}
+                    disabled={downloading}
+                    className="press -mx-2 mt-2 flex min-h-11 items-center gap-2 rounded-lg px-2 text-start transition-colors hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-60"
+                  >
+                    {downloading ? (
+                      <InlineSpinner className="h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <Download className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                    )}
+                    <span className="sr-only">{t("downloadOriginalFile")}: </span>
+                    <span dir="auto" className="min-w-0 truncate text-[12.5px] font-medium">{selected.fileName}</span>
+                    {selected.fileSizeBytes != null && humanFileSize(lang, selected.fileSizeBytes) && (
+                      <span className="tnum ms-auto shrink-0 text-[11px] text-muted-foreground">
+                        {humanFileSize(lang, selected.fileSizeBytes)}
+                      </span>
+                    )}
+                  </button>
                 )}
               </div>
 

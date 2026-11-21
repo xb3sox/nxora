@@ -4,6 +4,7 @@ import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { processInBackground } from '@/lib/extract'
 import { publishRefresh } from '@/lib/events-bus'
+import { deleteCaptureFile, displayFileName, saveCaptureFile, stripStoragePath } from '@/lib/capture-files'
 
 /**
  * POST /api/inbox/document — document ingestion (multipart form-data, field "file").
@@ -11,15 +12,46 @@ import { publishRefresh } from '@/lib/events-bus'
  * (txt / md / csv / json / rtf / log). Extracted text is preserved as the
  * capture content and flows into the automatic pipeline. Idempotent per
  * owner on `doc:<name>:<size>`.
+ *
+ * D42 int-file-storage: the ORIGINAL binary is persisted for EVERY supported
+ * type (pdf, docx and the text formats alike — the original file is the
+ * artifact; the extraction is derived). On an idempotent replay (dedupe hit)
+ * nothing is re-stored. Storage is BEST-EFFORT: if the file write or the
+ * metadata update fails, the capture still succeeds with the extracted text
+ * (chosen over failing before row creation — text extraction + the pipeline
+ * are the product; original-bytes retrieval is a convenience layered on top).
  */
 const MAX_FILE_BYTES = 15 * 1024 * 1024 // 15 MB
 const MAX_CONTENT_CHARS = 40_000
 
 const TEXT_EXT = new Set(['txt', 'md', 'csv', 'json', 'rtf', 'log', 'vcf', 'yml', 'yaml', 'xml', 'html'])
 
+/** Content-Type for retrieval: the browser-supplied type wins; curl/raw
+ * multipart callers often omit it, so fall back to a per-extension map. */
+const MIME_BY_EXT: Record<string, string> = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  txt: 'text/plain',
+  md: 'text/markdown',
+  csv: 'text/csv',
+  json: 'application/json',
+  rtf: 'application/rtf',
+  log: 'text/plain',
+  vcf: 'text/vcard',
+  yml: 'text/yaml',
+  yaml: 'text/yaml',
+  xml: 'application/xml',
+  html: 'text/html',
+}
+
 function ext(name: string): string {
   const i = name.lastIndexOf('.')
   return i === -1 ? '' : name.slice(i + 1).toLowerCase()
+}
+
+function storedMime(name: string, provided: string): string {
+  if (provided && provided !== 'application/octet-stream') return provided.split(';')[0].trim()
+  return MIME_BY_EXT[ext(name)] ?? 'application/octet-stream'
 }
 
 async function extractText(name: string, buf: Buffer): Promise<string> {
@@ -55,11 +87,17 @@ export async function POST(req: NextRequest) {
     if (file.size === 0) throw new HttpError(400, 'File is empty')
 
     const name = file.name || 'document'
+    // Display-safe name (basename, control chars stripped, length-capped) —
+    // used everywhere the name is RENDERED; the raw name still feeds the
+    // dedupe key exactly as before.
+    const displayName = displayFileName(name, 'document')
     const originalRef = `doc:${name}:${file.size}`
     const dupe = await db.inboxItem.findFirst({
       where: { ownerId: user.id, originalRef },
     })
-    if (dupe) return NextResponse.json({ item: dupe, deduplicated: true }, { status: 200 })
+    // Idempotent replay — return the original record; the already-stored file
+    // (if any) keeps pointing at the same bytes, nothing is re-stored.
+    if (dupe) return NextResponse.json({ item: stripStoragePath(dupe), deduplicated: true }, { status: 200 })
 
     const buf = Buffer.from(await file.arrayBuffer())
     let text = ''
@@ -73,21 +111,53 @@ export async function POST(req: NextRequest) {
     if (!text.trim()) throw new HttpError(422, `No readable text found in ${name} (scanned image PDFs are not OCR-ready yet)`)
     if (text.length > MAX_CONTENT_CHARS) text = text.slice(0, MAX_CONTENT_CHARS) + '\n…[truncated]'
 
-    const item = await db.inboxItem.create({
+    let item = await db.inboxItem.create({
       data: {
         channel: 'DOCUMENT',
         senderName: (form.get('senderName') as string | null)?.trim() || user.name,
-        senderInfo: `${name} · ${Math.ceil(file.size / 1024)} KB`,
-        subject: name,
+        senderInfo: `${displayName} · ${Math.ceil(file.size / 1024)} KB`,
+        subject: displayName,
         content: text,
         originalRef,
         contactId: (form.get('contactId') as string | null) || null,
         ownerId: user.id,
       },
     })
-    await audit(user.id, 'inbox.capture', 'InboxItem', item.id, { channel: 'DOCUMENT', file: name, bytes: file.size })
+
+    // Persist the original binary (D42). BEST-EFFORT by design: a storage
+    // failure (disk full, stale client during a rolling deploy) must never
+    // lose the capture — the extracted text is already safe in the row. When
+    // the metadata update fails after the file landed, the just-written file
+    // is removed again so no unreachable orphan is left on disk.
+    const mime = storedMime(name, file.type)
+    try {
+      const relPath = await saveCaptureFile(item.id, name, mime, buf)
+      try {
+        item = await db.inboxItem.update({
+          where: { id: item.id },
+          data: {
+            fileName: displayName,
+            fileMime: mime,
+            fileSizeBytes: buf.length,
+            storagePath: relPath,
+          },
+        })
+      } catch (err) {
+        await deleteCaptureFile(relPath)
+        console.error('[nexora:document] capture file metadata not persisted (capture kept):', err)
+      }
+    } catch (err) {
+      console.error('[nexora:document] capture file storage failed (capture kept):', err)
+    }
+
+    await audit(user.id, 'inbox.capture', 'InboxItem', item.id, {
+      channel: 'DOCUMENT',
+      file: name,
+      bytes: file.size,
+      stored: item.storagePath != null,
+    })
     processInBackground(item.id, user.id)
     publishRefresh(user.id, ['inbox', 'notifications'])
-    return NextResponse.json({ item, chars: text.length, processing: true }, { status: 201 })
+    return NextResponse.json({ item: stripStoragePath(item), chars: text.length, processing: true }, { status: 201 })
   } catch (e) { return handleError(e, req) }
 }

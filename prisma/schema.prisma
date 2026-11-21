@@ -178,6 +178,15 @@ model InboxItem {
   content     String // original content preserved
   contentAr   String? // AR mirror (D23) — render-layer pick, never machine-translated
   originalRef String? // webhook id / message id / file name — used for dedup + idempotency
+  // Original binary retention (D42 int-file-storage) — document/voice captures
+  // keep the uploaded file on disk (upload/captures/<id><ext>) so the partner
+  // can retrieve the exact original, not just the extracted text. All nullable:
+  // storage is strictly best-effort, a capture without these columns is fully
+  // functional (pre-D42 rows, or a disk failure at capture time).
+  fileName       String? // display name from the ORIGINAL upload (basename, length-capped)
+  fileMime       String? // stored Content-Type for retrieval
+  fileSizeBytes  Int?    // exact byte length of the stored original
+  storagePath    String? // server-internal pointer (root-relative) — never serialized to clients
   status      String   @default("NEW") // NEW | PROCESSING | PROCESSED | ARCHIVED
   // Agent triage attached by the AI layer (never a human verdict).
   // JSON: { kind, urgency, summary, entities[], suggestedActions[] }

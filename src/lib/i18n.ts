@@ -563,6 +563,14 @@ const dict = {
   },
   relatedOpportunity: { en: "Related opportunity (optional)", ar: "فرصة مرتبطة (اختياري)" },
   draftVerified: { en: "Verified", ar: "موثّقة" },
+
+  // D42 int-file-storage — original capture file download (inbox detail sheet)
+  captureFile: { en: "Original file", ar: "الملف الأصلي" },
+  downloadOriginalFile: { en: "Download the original file", ar: "تنزيل الملف الأصلي" },
+  fileDownloadFailed: { en: "Could not download the file", ar: "تعذّر تنزيل الملف" },
+  unitBytes: { en: "B", ar: "ب" },
+  unitKb: { en: "KB", ar: "ك.ب" },
+  unitMb: { en: "MB", ar: "م.ب" },
 } as const;
 
 export type DictKey = keyof typeof dict;

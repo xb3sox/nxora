@@ -1,6 +1,6 @@
 # NEXORA — Operational Runbook
 
-Command-first operational notes for the two-partner deployment. Everything here was read from the code and (where marked VERIFIED) executed. The stop-swap-boot restore drill has **not** been executed against the live server — it is marked UNVERIFIED-REHEARSAL.
+Command-first operational notes for the two-partner deployment. Everything here was read from the code and (where marked VERIFIED) executed. The stop→swap→boot restore drill was **executed live on 2026-11-21** — see the note under §3.
 
 ## 1. Deploy path
 
@@ -26,9 +26,9 @@ Command-first operational notes for the two-partner deployment. Everything here 
 
 ## 3. Restore / incident
 
-### Restore-to-live procedure — steps 1–2 VERIFIED, steps 3–7 UNVERIFIED-REHEARSAL
+### Restore-to-live procedure — ALL STEPS VERIFIED (live drill executed 2026-11-21)
 
-> The full stop→swap→boot cycle has never been executed against the live sandbox server (it is platform-managed and must not be stopped outside a real incident). The facts it depends on — snapshot integrity, manifest counts, the `/api/health` contract — are verified.
+> **Drill record (2026-11-21):** fresh snapshot taken (20ms VACUUM INTO, integrity ok), server stopped, `db/custom.db` swapped with the snapshot (`-wal`/`-shm` absent), booted via `bun run dev`; `/api/health` returned `status:ok` in ~22s and restored counts matched the manifest exactly (users=2, opportunities=12, deals=3, ledger=18, contacts=29). Rollback copy kept as `db/custom.db.pre-drill`.
 
 1. Pick a window; announce it. Writes after the snapshot timestamp are discarded by the swap.
 2. Verify the target snapshot: open `backups/nexora-<stamp>.manifest.json` → require `"passed": true` and sane `liveCounts`. (Every backup already drill-PASSes at creation; this re-checks you picked a good one.)

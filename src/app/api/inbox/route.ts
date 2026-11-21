@@ -8,6 +8,7 @@ import { processInBackground } from '@/lib/extract'
 import { queueTriage } from '@/lib/ai/triage'
 import { reconcileChannelContact } from '@/lib/contact-sync'
 import { decodeCursor, keysetBefore, pageLimit, windowResult } from '@/lib/cursor'
+import { stripStoragePath } from '@/lib/capture-files'
 
 /**
  * GET /api/inbox — unified inbox, cursor-paginated (register #9).
@@ -67,7 +68,9 @@ export async function GET(req: NextRequest) {
         })
       : []
     const verifiedIds = new Set(verifiedEvidence.map(e => e.subjectId))
-    const items = page.map(r => ({ ...r, verified: verifiedIds.has(r.id) }))
+    // stripStoragePath: the disk pointer is server-internal; the client renders
+    // fileName/fileMime/fileSizeBytes only (D42).
+    const items = page.map(r => stripStoragePath({ ...r, verified: verifiedIds.has(r.id) }))
     return NextResponse.json({ items, pending, counts, nextCursor })
   } catch (e) { return handleError(e, req) }
 }

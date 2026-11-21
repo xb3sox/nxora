@@ -1,4 +1,5 @@
 import { db } from '@/lib/db'
+import { deleteCaptureFile } from '@/lib/capture-files'
 
 async function main() {
   const deals = await db.deal.findMany({ where: { OR: [{ title: { startsWith: 'E2E-' } }, { title: { startsWith: 'e2e-' } }] }, select: { id: true, title: true } })
@@ -27,11 +28,14 @@ async function main() {
 
   const pwCaptures = await db.inboxItem.findMany({
     where: { OR: [{ senderName: { startsWith: 'PW-' } }, { content: { startsWith: 'PW-' } }] },
-    select: { id: true },
+    select: { id: true, storagePath: true },
   })
   for (const c of pwCaptures) {
     await db.evidence.deleteMany({ where: { subjectType: 'INBOX', subjectId: c.id } })
     await db.inboxItem.delete({ where: { id: c.id } })
+    // Mirror the DELETE /api/inbox/[id] route: remove the stored original
+    // so direct-row cleanup never strands a file on disk.
+    await deleteCaptureFile(c.storagePath)
   }
   console.log('PW- captures deleted:', pwCaptures.length)
 

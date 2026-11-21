@@ -162,6 +162,12 @@ export interface InboxRow {
   receivedAt: string
   /** True when the capture's AI-extracted evidence carries a human VERIFIED verdict. */
   verified?: boolean
+  /** Stored original file (D42 int-file-storage) — present when the capture
+   *  kept its binary (document/voice uploads). The download affordance in the
+   *  inbox detail sheet appears only when fileName is set. */
+  fileName?: string | null
+  fileMime?: string | null
+  fileSizeBytes?: number | null
 }
 
 export interface EvidenceRow {

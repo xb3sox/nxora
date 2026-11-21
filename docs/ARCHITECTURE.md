@@ -1,6 +1,6 @@
 # NEXORA — Architecture
 
-Describes the system **as actually implemented**. Product context: [README.md](../README.md). Data: [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). Endpoints: [API.md](API.md).
+Describes the system **as actually implemented**. Product context: [README.md](../README.md). Data: [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). Endpoints: [API.md](API.md). Performance baseline & scale ceilings: [PERFORMANCE.md](PERFORMANCE.md).
 
 ## 1. Topology
 
@@ -135,3 +135,14 @@ Opt-in developer tooling, not product surface: the floating widget + side panel 
 - **Error tracking (D30)**: a lightweight in-app counter instead of a third-party service — the `McErrorEvent` ring buffer (cap 200 / 7-day retention) is fed by `src/instrumentation.ts` `onRequestError` (unhandled server errors), `handleError(err, req)` (handled 500s across all API routes), and the bounded browser reporter (`src/components/nexora/error-reporter.tsx`, MC env-gated); surfaced as the panel's bilingual "Error log" section via `/api/mission-control/errors`. Capture is best-effort and never throws; POST accepts CLIENT rows only so the feed cannot be forged into fake server failures.
 - **Live state comes from the MC panel, not this doc**: run verify/reconcile for current numbers. Baseline rebuild: `bun prisma/seed-mission-control.ts` (touches only `Mc*` tables); `scripts/mc-unblock.ts` corrects baseline data (never grants verified status).
 - Single-node SQLite — do not add horizontal-scaling assumptions to MC or the app.
+
+## 14. Performance & scale ceilings
+
+Measured baseline (API/page latencies, matching-engine timings, scaling probe) and the
+recorded trigger points for re-architecture live in **[PERFORMANCE.md](PERFORMANCE.md)**.
+Re-measure with one command: `bun scripts/perf-baseline.ts`. Summary of the recorded
+boundaries: matching is O(n²) per opportunity mutation (uncapped compute, capped
+persistence — `src/lib/match-service.ts`); `/api/search` filters fixed take-windows in
+JS; SQLite is single-writer with a rate-limit write on every authenticated request; the
+SSE bus is in-process by design (D34); capture originals live on local disk outside the
+backup drill. Acceptable at the two-partner scale this deployment serves.
