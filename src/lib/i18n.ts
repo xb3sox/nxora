@@ -796,11 +796,119 @@ const SERVER_ERRORS: Record<string, { en: string; ar: string }> = {
   "Stream unavailable": { en: "Stream unavailable", ar: "البث غير متاح" },
   "Invalid status": { en: "Invalid status", ar: "حالة غير صالحة" },
   "Request failed": { en: "Request failed", ar: "فشل الطلب" },
+  // Rate limiting / transport
+  "Too many requests — slow down.": {
+    en: "Too many requests — slow down.",
+    ar: "طلبات كثيرة — تمهّل قليلًا.",
+  },
+  "Internal server error": { en: "Internal server error", ar: "خطأ داخلي في الخادم" },
+  // Document / voice ingestion
+  "Transcription returned no text": {
+    en: "Transcription returned no text",
+    ar: "لم يُرجع تحويل الصوت أي نص",
+  },
+  "Legacy .doc is not supported — save as .docx or PDF": {
+    en: "Legacy .doc is not supported — save as .docx or PDF",
+    ar: "صيغة .doc القديمة غير مدعومة — احفظ الملف بصيغة .docx أو PDF",
+  },
+  // Deal ledger / commissions
+  "Deal has financial history. Close it instead of deleting — ledger entries are immutable.": {
+    en: "Deal has financial history. Close it instead of deleting — ledger entries are immutable.",
+    ar: "للصفقة سجل مالي. أغلقها بدلًا من حذفها — قيود السجل المالي غير قابلة للتغيير.",
+  },
+  "Define a commission agreement before recording earned commissions": {
+    en: "Define a commission agreement before recording earned commissions",
+    ar: "حدّد اتفاقية العمولة قبل تسجيل العمولات المكتسبة",
+  },
+  "Commission percentages exceed 100%": {
+    en: "Commission percentages exceed 100%",
+    ar: "نسب العمولة تتجاوز ١٠٠٪",
+  },
+  "Amount must be positive": { en: "Amount must be positive", ar: "يجب أن يكون المبلغ موجبًا" },
+  // Channels / connections
+  "This channel is already connected": {
+    en: "This channel is already connected",
+    ar: "هذه القناة متصلة بالفعل",
+  },
+  "A valid phone number is required": {
+    en: "A valid phone number is required",
+    ar: "رقم هاتف صالح مطلوب",
+  },
+  "Pairing codes apply to WhatsApp only": {
+    en: "Pairing codes apply to WhatsApp only",
+    ar: "أكواب الإقران خاصة بواتساب فقط",
+  },
+  "Disconnect the channel before removing it": {
+    en: "Disconnect the channel before removing it",
+    ar: "افصل القناة قبل إزالتها",
+  },
+  "token is required for Telegram (paste the BotFather token)": {
+    en: "token is required for Telegram (paste the BotFather token)",
+    ar: "الرمز مطلوب لتيليجرام (الصق رمز BotFather)",
+  },
+  // Ownership guards
+  "Only the owner can edit/delete this opportunity": {
+    en: "Only the owner can edit/delete this opportunity",
+    ar: "مالك الفرصة فقط يمكنه تعديلها أو حذفها",
+  },
+  // The server emits the ownership guard as separate edit/delete strings
+  // (opportunities/[id]/route.ts) — map each so the guard is live in AR.
+  "Only the owner can edit this opportunity": {
+    en: "Only the owner can edit this opportunity",
+    ar: "مالك الفرصة فقط يمكنه تعديلها",
+  },
+  "Only the owner can delete this opportunity": {
+    en: "Only the owner can delete this opportunity",
+    ar: "مالك الفرصة فقط يمكنه حذفها",
+  },
+  "Only the owner can edit this contact": {
+    en: "Only the owner can edit this contact",
+    ar: "مالك جهة الاتصال فقط يمكنه تعديلها",
+  },
+  "Only the author can remove an evidence note": {
+    en: "Only the author can remove an evidence note",
+    ar: "كاتب الملاحظة فقط يمكنه إزالتها",
+  },
+  // Matching / sync
+  "Matched opportunities not found": {
+    en: "Matched opportunities not found",
+    ar: "لم يتم العثور على الفرص المتطابقة",
+  },
+  "Sync failed": { en: "Sync failed", ar: "فشلت المزامنة" },
 };
+
+/** Dynamic document-error prefixes (api/inbox/document) — the file name is
+ *  interpolated by the server, so the exact-match table can't cover them.
+ *  Each rule takes the text AFTER the prefix and renders the Arabic sentence;
+ *  English keeps the server's original wording (API contract is English). */
+const SERVER_ERROR_PREFIXES: Array<{ prefix: string; renderAr: (rest: string) => string }> = [
+  {
+    // `No readable text found in <name> (scanned image PDFs are not OCR-ready yet)`
+    // The parenthetical tail is the server's static wording — re-authored in
+    // Arabic below rather than translated inline; strip it before naming the file.
+    prefix: "No readable text found in ",
+    renderAr: (rest) => {
+      const name = rest.replace(/ \(scanned image PDFs are not OCR-ready yet\)$/, "");
+      return `لم يُعثر على نص قابل للقراءة في ${name} (ملفات PDF الممسوحة ضوئيًا لا تدعم التعرّف الضوئي بعد)`;
+    },
+  },
+  {
+    // `Could not read <name> — <parser detail>` — the detail after the dash is a
+    // raw library message; Arabic keeps the clean sentence and drops it.
+    prefix: "Could not read ",
+    renderAr: (rest) => `تعذّرت قراءة ${rest.split(" — ")[0]}`,
+  },
+];
 
 export function serverMessage(msg: string, lang: Lang): string {
   const known = SERVER_ERRORS[msg];
   if (known) return known[lang];
+  // Dynamic document errors — extract the file name and localize (AR only).
+  if (lang === "ar") {
+    for (const rule of SERVER_ERROR_PREFIXES) {
+      if (msg.startsWith(rule.prefix)) return rule.renderAr(msg.slice(rule.prefix.length));
+    }
+  }
   // "Request failed (429)" → "فشل الطلب (٤٢٩)" — status digit localized in AR.
   const failed = /^Request failed \((\d+)\)$/.exec(msg);
   if (failed) {

@@ -851,7 +851,7 @@ function ContactFormDialog({
                   <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">—</SelectItem>
-                    {companies.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                    {companies.map((c) => <SelectItem key={c.id} value={c.id}>{biText(lang, c.name, c.nameAr) ?? c.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>

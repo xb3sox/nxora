@@ -54,7 +54,7 @@ function Waveform({ className }: { className?: string }) {
 
 /** WhatsApp voice note with Arabic transcript and the AI-understood chip. */
 function VoiceBubble() {
-  const { isAr } = useLang();
+  const { lang, isAr } = useLang();
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-muted/50 p-3.5">
       <div className="flex items-center gap-2">
@@ -67,7 +67,7 @@ function VoiceBubble() {
             isAr ? "font-arabic" : "font-mono uppercase tracking-[0.12em]"
           )}
         >
-          {isAr ? copy.visVoiceLabel.ar : copy.visVoiceLabel.en} · {copy.visVoiceTime.en}
+          {isAr ? copy.visVoiceLabel.ar : copy.visVoiceLabel.en} · {copy.visVoiceTime[lang]}
         </span>
         <Waveform className="ms-2.5 flex-1" />
       </div>

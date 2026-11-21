@@ -124,7 +124,7 @@ export function VoiceWaveform({ className }: { className?: string }) {
  * Arabic text on the English page), rendered LTR/RTL accordingly.
  */
 export function VoiceNoteBubble({ className }: { className?: string }) {
-  const { isAr } = useLang();
+  const { lang, isAr } = useLang();
   const transcript = isAr ? copy.visTranscript.ar : copy.visTranscript.en;
   return (
     <div
@@ -143,7 +143,7 @@ export function VoiceNoteBubble({ className }: { className?: string }) {
             isAr ? "font-arabic" : "font-mono uppercase tracking-[0.12em]"
           )}
         >
-          {isAr ? copy.visVoiceLabel.ar : copy.visVoiceLabel.en} · {copy.visVoiceTime.en}
+          {isAr ? copy.visVoiceLabel.ar : copy.visVoiceLabel.en} · {copy.visVoiceTime[lang]}
         </span>
         <VoiceWaveform className="ms-1 flex-1" />
       </div>

@@ -134,6 +134,12 @@ function lt(map: (typeof L)[keyof typeof L], lang: Lang): string {
   return map[lang];
 }
 
+/** Localized percent — Arabic-Indic digits with the Arabic percent sign (٪),
+ *  never a Latin % beside Arabic digits (same contract as deal-room/inbox). */
+function pct(lang: Lang, n: number | string): string {
+  return `${localDigits(lang, n)}${lang === "ar" ? "٪" : "%"}`;
+}
+
 const BLOCKER_STATUS: Record<string, { en: string; ar: string }> = {
   IN_PROGRESS: { en: "in progress", ar: "قيد العمل" },
   RESOLVED: { en: "resolved", ar: "محلول" },
@@ -349,10 +355,10 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
                     {/* WHERE ARE WE, answered in the first line */}
                     <span className="font-medium text-foreground/80">
-                      {lt(L.verifiedWord, lang)} <span className="tabular-nums">{localDigits(lang, detail.dimensions.verification.percent)}%</span>
+                      {lt(L.verifiedWord, lang)} <span className="tabular-nums">{pct(lang, detail.dimensions.verification.percent)}</span>
                     </span>
                     <span className="text-border">·</span>
-                    <span>{lt(L.deliveryWord, lang)} <span className="tabular-nums">{localDigits(lang, detail.dimensions.delivery.percent)}%</span></span>
+                    <span>{lt(L.deliveryWord, lang)} <span className="tabular-nums">{pct(lang, detail.dimensions.delivery.percent)}</span></span>
                     <span className="text-border">·</span>
                     <span>{lt(L.codeWord, lang)} <code dir="ltr" className="rounded bg-muted px-1 font-mono text-[10px]">{prod.codeVersion ?? "—"}</code></span>
                     <span className="text-border">·</span>
@@ -637,8 +643,8 @@ function ProgressBar({ detail }: { detail: DetailPayload }) {
       </div>
       <Separator />
       <div className="grid grid-cols-3 gap-3">
-        <Metric label={lt(L.metricDelivery, lang)} value={`${localDigits(lang, d.delivery.percent)}%`} hint={lt(L.hintDelivery, lang)} />
-        <Metric label={lt(L.metricVerification, lang)} value={`${localDigits(lang, d.verification.percent)}%`} hint={lt(L.hintVerification, lang)} />
+        <Metric label={lt(L.metricDelivery, lang)} value={pct(lang, d.delivery.percent)} hint={lt(L.hintDelivery, lang)} />
+        <Metric label={lt(L.metricVerification, lang)} value={pct(lang, d.verification.percent)} hint={lt(L.hintVerification, lang)} />
         <Metric
           label={lt(L.metricReadiness, lang)}
           value={`${localDigits(lang, detail.gates.filter((g) => g.mandatory && g.status !== "NOT_APPLICABLE" && g.status === "PASS").length)}/${localDigits(lang, detail.gates.filter((g) => g.mandatory && g.status !== "NOT_APPLICABLE").length)}`}
@@ -654,7 +660,7 @@ function ProgressBar({ detail }: { detail: DetailPayload }) {
           "text-[16px] font-semibold tabular-nums",
           d.confidence.percent >= 70 ? "text-emerald-600" : d.confidence.percent >= 40 ? "text-amber-600" : "text-red-600"
         )}>
-          {localDigits(lang, d.confidence.percent)}%
+          {pct(lang, d.confidence.percent)}
         </span>
       </div>
     </div>
@@ -662,8 +668,9 @@ function ProgressBar({ detail }: { detail: DetailPayload }) {
 }
 
 function Legend({ color, label, value }: { color: string; label: string; value: number | string }) {
+  const { lang } = useNexora();
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className={cn("inline-flex items-center gap-1.5", lang === "ar" && "font-arabic")}>
       <span className={cn("h-2 w-2 rounded-sm", color)} aria-hidden="true" />
       {label} <span className="font-semibold text-foreground/80 tabular-nums">{value}</span>
     </span>
@@ -671,9 +678,11 @@ function Legend({ color, label, value }: { color: string; label: string; value: 
 }
 
 function Metric({ label, value, hint }: { label: string; value: string; hint: string }) {
+  const { lang } = useNexora();
   return (
     <div className="rounded-lg bg-muted/60 p-2.5">
-      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
+      {/* AR drops uppercase + tracking (they break ligatures) — mcEyebrowClass. */}
+      <p className={mcEyebrowClass(lang)}>{label}</p>
       <p className="text-[16px] font-semibold tabular-nums leading-tight">{value}</p>
       <p className="text-[10px] leading-tight text-muted-foreground">{hint}</p>
     </div>

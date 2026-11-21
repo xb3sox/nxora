@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT, localDigits, biText, timelineLabel, placeListLabel, type Lang } from "@/lib/i18n";
+import { makeT, localDigits, biText, timelineLabel, placeListLabel, serverMessage, type Lang } from "@/lib/i18n";
 import { categoryLabel } from "@/lib/matching-i18n";
 import { api, getSessionToken, type InboxRow, type EvidenceRow } from "@/lib/api-client";
 import { useResourceRefresh } from "@/lib/use-refresh-stream";
@@ -284,12 +284,14 @@ export function InboxView() {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
         // Same contract as api(): a 401 means the session died — route back to
-        // the sign-in gate instead of a dead-end toast.
+        // the sign-in gate instead of a dead-end toast. Error strings are
+        // English (API contract) — AR users see them localized via serverMessage
+        // (exact table + dynamic document-error prefixes), same as ai.tsx.
         if (res.status === 401) {
           window.dispatchEvent(new CustomEvent("nexora:unauthorized"));
-          throw new Error(d.error || "Authentication required");
+          throw new Error(serverMessage(String(d.error || "Authentication required"), lang));
         }
-        throw new Error(d.error || `Request failed (${res.status})`);
+        throw new Error(serverMessage(String(d.error || `Request failed (${res.status})`), lang));
       }
       ingestResponse(d, file.name);
     } catch (e) {

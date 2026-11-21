@@ -59,6 +59,8 @@ export async function POST(req: NextRequest) {
         opportunityId,
         ownerId: user.id,
         counterparty: body.counterparty?.trim() || null,
+        // AR mirror (D23) — same trim/normalize contract as counterparty/titleAr.
+        counterpartyAr: body.counterpartyAr?.trim() || null,
         valueCents,
         currency: body.currency ?? 'SAR',
         status: 'ACTIVE',

@@ -460,7 +460,7 @@ export function DealRoomView() {
                           <Handshake className="h-3 w-3" aria-hidden />
                           <span className="tnum">{agreementsLabel(d.agreements.length, lang)}</span>
                           <span className="tnum text-emerald-700/80 dark:text-emerald-400/80">
-                            · {localDigits(lang, d.agreements.slice(0, 3).map((a) => `${a.percent}%`).join(" / "))}
+                            · {d.agreements.slice(0, 3).map((a) => pct(lang, a.percent)).join(" / ")}
                             {d.agreements.length > 3 ? " …" : ""}
                           </span>
                         </span>
@@ -625,7 +625,7 @@ export function DealRoomView() {
                       >
                         <UserAvatar name={biText(lang, a.user.name, a.user.nameAr) ?? a.user.name} hue={a.user.hue} size={16} />
                         <span dir="auto" className="max-w-[140px] truncate">{biText(lang, a.user.name, a.user.nameAr) ?? ""}</span>
-                        <span className="tnum font-semibold">{localDigits(lang, a.percent)}%</span>
+                        <span className="tnum font-semibold">{pct(lang, a.percent)}</span>
                         <span className="text-emerald-700/70 dark:text-emerald-400/70">· {basisLabel(a.basis, lang)}</span>
                       </li>
                     ))}
@@ -755,7 +755,7 @@ function NewDealDialog({ open, onOpenChange, prefill, onCreated }: { open: boole
   const t = makeT(lang);
   const { toast } = useToast();
   const [saving, setSaving] = React.useState(false);
-  const [form, setForm] = React.useState({ title: "", titleAr: "", counterparty: "", value: "", currency: "SAR", opportunityId: "" });
+  const [form, setForm] = React.useState({ title: "", titleAr: "", counterparty: "", counterpartyAr: "", value: "", currency: "SAR", opportunityId: "" });
   const [opportunities, setOpportunities] = React.useState<Opportunity[]>([]);
 
   // Every open starts from a known state: prefilled (accepted match) or blank.
@@ -766,12 +766,13 @@ function NewDealDialog({ open, onOpenChange, prefill, onCreated }: { open: boole
         title: prefill.title ?? "",
         titleAr: prefill.titleAr ?? "",
         counterparty: prefill.counterparty ?? "",
+        counterpartyAr: prefill.counterpartyAr ?? "",
         value: prefill.value ?? "",
         currency: prefill.currency ?? "SAR",
         opportunityId: prefill.opportunityId ?? "",
       });
     } else {
-      setForm({ title: "", titleAr: "", counterparty: "", value: "", currency: "SAR", opportunityId: "" });
+      setForm({ title: "", titleAr: "", counterparty: "", counterpartyAr: "", value: "", currency: "SAR", opportunityId: "" });
     }
     api<{ opportunities: Opportunity[] }>("/api/opportunities").then((d) => setOpportunities(d.opportunities)).catch(() => {});
   }, [open, prefill]);
@@ -786,6 +787,7 @@ function NewDealDialog({ open, onOpenChange, prefill, onCreated }: { open: boole
           title: form.title,
           titleAr: form.titleAr || null,
           counterparty: form.counterparty || null,
+          counterpartyAr: form.counterpartyAr || null,
           value: form.value || null,
           currency: form.currency,
           opportunityId: form.opportunityId || null,
@@ -796,7 +798,7 @@ function NewDealDialog({ open, onOpenChange, prefill, onCreated }: { open: boole
         description: form.opportunityId ? `${form.title} — ${t("dealLinkedToast")}` : form.title,
       });
       onOpenChange(false);
-      setForm({ title: "", titleAr: "", counterparty: "", value: "", currency: "SAR", opportunityId: "" });
+      setForm({ title: "", titleAr: "", counterparty: "", counterpartyAr: "", value: "", currency: "SAR", opportunityId: "" });
       onCreated();
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
@@ -980,8 +982,8 @@ function SplitDialog({ open, onOpenChange, deal, onDone }: { open: boolean; onOp
             return (
               <div key={s.userId} className="space-y-1">
                 <div className="flex items-center gap-3">
-                  {p && <UserAvatar name={p.user.name} hue={p.user.hue} size={26} />}
-                  <span className="min-w-0 flex-1 truncate text-[13px]">{p?.user.name}</span>
+                  {p && <UserAvatar name={biText(lang, p.user.name, p.user.nameAr) ?? p.user.name} hue={p.user.hue} size={26} />}
+                  <span dir="auto" className="min-w-0 flex-1 truncate text-[13px]">{biText(lang, p?.user.name, p?.user.nameAr) ?? ""}</span>
                   <Input
                     type="number"
                     min="0"

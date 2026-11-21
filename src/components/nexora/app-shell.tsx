@@ -712,8 +712,18 @@ function SignInGate() {
           </div>
           <motion.div {...enter(0.1)} className="text-center">
             <p className="text-[20px] font-semibold tracking-[0.28em] text-foreground">NEXORA</p>
-            <p className="mt-1.5 text-[12px] tracking-wide text-muted-foreground">Connections. Intelligence. Opportunity.</p>
-            <p className="mt-0.5 text-[12px] text-muted-foreground" dir="rtl">الاتصال الذي يصنع الفرص</p>
+            {/* One tagline, in the active language only — rendering both here
+                leaked Arabic under English (and vice-versa). The Latin line is
+                an LTR island so RTL bidi never re-anchors its periods. */}
+            {ar ? (
+              <p className="mt-1.5 font-arabic text-[12.5px] text-muted-foreground" dir="rtl">
+                الاتصال الذي يصنع الفرص
+              </p>
+            ) : (
+              <p className="mt-1.5 text-[12px] tracking-wide text-muted-foreground" dir="ltr">
+                Connections. Intelligence. Opportunity.
+              </p>
+            )}
           </motion.div>
         </div>
         <motion.div
@@ -817,6 +827,12 @@ function SignInGate() {
                   onChange={(e) => { setCode(e.target.value); setCodeError(false); }}
                   onKeyDown={(e) => {
                     if (e.key !== "Enter") return;
+                    // Empty code: a POST would flash a false "Incorrect code"
+                    // error before anything was typed — just prompt for input.
+                    if (!code.trim()) {
+                      requestAnimationFrame(() => codeRef.current?.focus());
+                      return;
+                    }
                     // Sign in the partner the user focused (or hovered into the
                     // code field from); fall back to the first partner.
                     const target = partners.find((p) => p.id === selectedPartner) ?? partners[0];
@@ -839,6 +855,27 @@ function SignInGate() {
                   {ar ? "رمز غير صحيح — حاول مرة أخرى." : "Incorrect code — try again."}
                 </p>
               )}
+              {/* Visible submit affordance — Enter-only submission is hostile
+                  on touch devices. Disabled until a code is typed so an eager
+                  tap never flashes a false "Incorrect code" error. */}
+              <Button
+                type="submit"
+                onClick={() => {
+                  const target = partners.find((p) => p.id === selectedPartner) ?? partners[0];
+                  if (target) signIn(target);
+                }}
+                disabled={!code.trim() || !!signingIn || succeeded !== null}
+                className="press mt-3.5 h-10 w-full text-[13.5px] font-semibold"
+              >
+                {signingIn ? (
+                  <>
+                    <InlineSpinner className="h-4 w-4" />
+                    {ar ? "جارٍ الدخول…" : "Signing in…"}
+                  </>
+                ) : (
+                  ar ? "تسجيل الدخول" : "Sign in"
+                )}
+              </Button>
             </motion.div>
           )}
         </motion.div>

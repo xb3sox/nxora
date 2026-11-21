@@ -55,6 +55,9 @@ export interface DealDraft {
   /** Arabic mirror of the title — authored from the records' AR sides, never machine-translated. */
   titleAr?: string;
   counterparty?: string;
+  /** Arabic mirror of the counterparty name — authored from the records' AR
+   *  sides (contact/owner nameAr), never machine-translated. */
+  counterpartyAr?: string;
   value?: string;
   currency?: string;
 }

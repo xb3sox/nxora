@@ -48,6 +48,11 @@ function lt(map: (typeof L)[keyof typeof L], lang: "en" | "ar"): string {
   return map[lang];
 }
 
+/** Localized percent — Arabic-Indic digits with the Arabic percent sign (deal-room pattern). */
+function pct(lang: "en" | "ar", n: number): string {
+  return `${localDigits(lang, n)}${lang === "ar" ? "٪" : "%"}`;
+}
+
 /** Bilingual labels for related-entity types (TaskRow.relatedType). */
 const RELATED_LABELS: Record<string, { en: string; ar: string }> = {
   CONTACT: { en: "Contact", ar: "جهة اتصال" },
@@ -304,9 +309,9 @@ export function ActionCenterView() {
               size={42}
               strokeWidth={4}
               color={overdueAll.length > 0 ? "var(--match-medium)" : "var(--match-strong)"}
-              label={localDigits(lang, `${doneAll} / ${all.length} — ${ratio}%`)}
+              label={`${localDigits(lang, doneAll)} ${lang === "ar" ? "من" : "of"} ${localDigits(lang, all.length)} — ${pct(lang, ratio)}`}
             >
-              <CountUp value={ratio} format={(n) => localDigits(lang, `${Math.round(n)}%`)} className="text-[11px] font-semibold" />
+              <CountUp value={ratio} format={(n) => pct(lang, Math.round(n))} className="text-[11px] font-semibold" />
             </ProgressRing>
             <div className="min-w-0">
               <Eyebrow>{lt(L.completedRatio, lang)}</Eyebrow>

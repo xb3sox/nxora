@@ -309,6 +309,8 @@ export function OpportunitiesView() {
       title: `${selected.title} × ${other.title}`,
       titleAr: `${selected.titleAr ?? selected.title} × ${other.titleAr ?? other.title}`,
       counterparty: other.contact?.name ?? other.owner?.name ?? "",
+      // AR mirror authored from the other side's AR name columns (D23).
+      counterpartyAr: other.contact?.nameAr ?? other.owner?.nameAr ?? "",
       value: selected.budgetCents != null ? String(selected.budgetCents / 100) : "",
       currency: selected.currency || "SAR",
     };
@@ -1144,7 +1146,7 @@ function OpportunityFormDialog({
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">—</SelectItem>
-                  {contacts.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                  {contacts.map((c) => <SelectItem key={c.id} value={c.id}>{biText(lang, c.name, c.nameAr) ?? c.name}</SelectItem>)}
                 </SelectContent>
               </Select>
               {/* Honest AI-draft hint: the extracted person exists in the capture

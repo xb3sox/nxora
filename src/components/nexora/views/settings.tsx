@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useNexora, type UserPrefs } from "@/lib/store";
-import { makeT, biText, type Lang } from "@/lib/i18n";
+import { makeT, biText, localDigits, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { SPRINGS, springTransition, useMotionSafe } from "@/lib/motion";
@@ -97,6 +97,7 @@ const AUDIT_ACTION_LABELS: Record<string, Record<Lang, string>> = {
   "introduction.update": { en: "Updated introduction", ar: "حدّث طلب تعريف" },
   "connections.link": { en: "Linked channel", ar: "ربط قناة" },
   "connections.disconnect": { en: "Disconnected channel", ar: "فصل قناة" },
+  "connections.remove": { en: "Removed channel", ar: "أزال قناة" },
   "ai.query": { en: "Asked Nexora AI", ar: "سأل المساعد الذكي" },
   "integrations.token.provisioned": { en: "Issued integration token", ar: "أصدر رمز التكامل" },
   "integrations.token.rotated": { en: "Rotated integration token", ar: "جدّد رمز التكامل" },
@@ -441,7 +442,7 @@ function SecuritySection({ className }: { className?: string }) {
     setRevokingAll(true);
     try {
       const d = await api<{ revoked: number }>("/api/sessions?others=true", { method: "DELETE" });
-      toast({ title: lt(L.revokedCountToast, lang), description: String(d.revoked) });
+      toast({ title: lt(L.revokedCountToast, lang), description: localDigits(lang, d.revoked) });
     } catch {
       setSessions(prev);
       fail();

@@ -6,7 +6,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/money";
-import { localDigits } from "@/lib/i18n";
+import { localDigits, makeT } from "@/lib/i18n";
 import { useNexora } from "@/lib/store";
 import { SPRINGS, useMotionSafe } from "@/lib/motion";
 import { CountUp, ProgressRing, Shimmer } from "./motion-primitives";
@@ -738,13 +738,15 @@ export function ErrorState({
   message,
   onRetry,
   retryLabel,
-  title = "Something went wrong",
+  title,
 }: {
   message: string;
   onRetry?: () => void;
   retryLabel?: string;
   title?: string;
 }) {
+  const { lang } = useNexora();
+  const t = makeT(lang);
   return (
     <div
       role="alert"
@@ -753,12 +755,12 @@ export function ErrorState({
       <div className="mb-3 grid size-11 place-items-center rounded-full bg-destructive/10">
         <AlertTriangle className="h-5 w-5 text-destructive" aria-hidden />
       </div>
-      <p className="text-[14px] font-semibold text-foreground">{title}</p>
+      <p className="text-[14px] font-semibold text-foreground">{title ?? t("errorTitle")}</p>
       <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-muted-foreground">{message}</p>
       {onRetry && (
         <Button variant="outline" size="sm" className="press mt-4 gap-1.5" onClick={onRetry}>
           <RotateCcw className="h-3.5 w-3.5" />
-          {retryLabel ?? "Retry"}
+          {retryLabel ?? t("retry")}
         </Button>
       )}
     </div>
