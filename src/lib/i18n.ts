@@ -86,7 +86,6 @@ const dict = {
 
   // Inbox — AI draft review
   inboxExtractedDraft: { en: "AI-extracted draft", ar: "مسودة مستخرجة بالذكاء" },
-  inboxDraftSub: { en: "Nothing is created until you confirm.", ar: "لا يُنشأ شيء قبل تأكيدك." },
   inboxDraftSummary: { en: "Summary", ar: "الملخص" },
   inboxDraftPerson: { en: "Person", ar: "الشخص" },
   inboxDraftOpportunity: { en: "Opportunity signals", ar: "مؤشرات الفرصة" },
@@ -530,7 +529,6 @@ const dict = {
     en: "No matches yet for this opportunity.",
     ar: "لا مطابقات بعد لهذه الفرصة.",
   },
-  matchWithSide: { en: "Matched with", ar: "مطابقة مع" },
   createDealFromMatch: { en: "Create deal from this match", ar: "إنشاء صفقة من هذه المطابقة" },
   matchAcceptedDealHint: {
     en: "Next step: open either opportunity and create the deal from its Matches section.",

@@ -48,7 +48,6 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertTriangle,
-  ArrowLeftRight,
   ArrowUpRight,
   Banknote,
   CalendarClock,
@@ -116,6 +115,25 @@ function matchSummaryLabel(count: number, best: number, lang: Lang): string {
   return `Matches: ${count} · best ${best}/100`;
 }
 const MATCH_CHIP_TITLE: { en: string; ar: string } = { en: "Jump to matches", ar: "الانتقال إلى المطابقات" };
+
+/** Source rendering — capture sources are stored as lowercase English keys
+ *  ("whatsapp", "referral", …). Raw keys read as leaks inside the Arabic UI;
+ *  known sources get their bilingual label, anything else stays verbatim
+ *  (free-text sources are user data, never mangled). */
+const SOURCE_LABELS: Record<string, { en: string; ar: string }> = {
+  whatsapp: { en: "WhatsApp", ar: "واتساب" },
+  telegram: { en: "Telegram", ar: "تيليجرام" },
+  email: { en: "Email", ar: "بريد إلكتروني" },
+  voice: { en: "Voice note", ar: "رسالة صوتية" },
+  document: { en: "Document", ar: "مستند" },
+  manual: { en: "Manual", ar: "إدخال يدوي" },
+  referral: { en: "Referral", ar: "إحالة" },
+};
+function sourceLabel(source: string | null | undefined, lang: Lang): string {
+  if (!source) return "—";
+  const known = SOURCE_LABELS[source.trim().toLowerCase()];
+  return known ? known[lang] : source;
+}
 /** Duplicate-title soft warning — bilingual, date pre-localized by the caller. */
 function dupTitleWarning(dateLabel: string, lang: Lang): string {
   return lang === "ar"
@@ -607,7 +625,13 @@ export function OpportunitiesView() {
                         <Trash2 className="size-3" aria-hidden /> {t("deleteTitle")}
                       </Button>
                     )}
-                    <span className="text-[11px] text-muted-foreground">{t(selected.visibility === "PRIVATE" ? "private" : "shared")}</span>
+                    {/* Visibility said once per audience: owners get the Share
+                        row (live switch) further down — repeating the word here
+                        was a third copy. Non-owners keep it as their only
+                        "this was shared with you" signal. */}
+                    {!selectedIsOwner && (
+                      <span className="text-[11px] text-muted-foreground">{t(selected.visibility === "PRIVATE" ? "private" : "shared")}</span>
+                    )}
                   </span>
                 </div>
                 <SheetTitle dir="auto" className="text-[17px] leading-snug tracking-tight">{biText(lang, selected.title, selected.titleAr) ?? ""}</SheetTitle>
@@ -646,7 +670,7 @@ export function OpportunitiesView() {
               <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
                 <KV label={t("location")}><span dir="auto">{selected.location ? placeListLabel(selected.location, lang) : "—"}</span></KV>
                 <KV label={t("timeline")}><span dir="auto">{selected.timeline ? timelineLabel(selected.timeline, lang) : "—"}</span></KV>
-                <KV label={t("source")} className="col-span-2"><span dir="auto">{selected.source ?? "—"}</span></KV>
+                <KV label={t("source")} className="col-span-2"><span dir="auto">{sourceLabel(selected.source, lang)}</span></KV>
               </div>
 
               {selected.description && (
@@ -772,11 +796,12 @@ export function OpportunitiesView() {
                             <div className="flex items-center gap-3">
                               <ScoreRing score={m.score} size={40} />
                               <div className="min-w-0 flex-1">
-                                <Eyebrow className="flex items-center gap-1">
-                                  <ArrowLeftRight className="size-3 rtl:-scale-x-100" aria-hidden /> {t("matchWithSide")}
-                                </Eyebrow>
-                                <p dir="auto" className="mt-0.5 truncate text-[13.5px] font-semibold leading-snug">{biText(lang, other.title, other.titleAr) ?? ""}</p>
-                                <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+                                {/* The section is already titled "Matches" —
+                                    every card here IS the counterpart, so the
+                                    per-card "matched with" eyebrow only added
+                                    a row of noise. Title + owner + verdict. */}
+                                <p dir="auto" className="truncate text-[13.5px] font-semibold leading-snug">{biText(lang, other.title, other.titleAr) ?? ""}</p>
+                                <p className="mt-1 flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
                                   {other.owner && <UserAvatar name={biText(lang, other.owner.name, other.owner.nameAr) ?? other.owner.name} hue={other.owner.hue} size={16} />}
                                   <span dir="auto" className="truncate">{biText(lang, other.owner?.name, other.owner?.nameAr) ?? ""}</span>
                                   <span aria-hidden className="text-muted-foreground/50">·</span>

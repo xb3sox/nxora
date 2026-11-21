@@ -9,7 +9,7 @@ import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { cn } from "@/lib/utils";
 import { Stagger, StaggerItem, Shimmer } from "../motion-primitives";
 import {
-  PageContainer, StatusBadge, ErrorState, EmptyState, OriginBadge, InlineSpinner, UserAvatar,
+  PageContainer, StatusBadge, ErrorState, EmptyState, InlineSpinner, UserAvatar,
   ViewHeader, Segmented, LoadingRows, Eyebrow, channelSpec, ChannelTile, relativeTime, hueFromString, statusLabels,
   LoadMore,
 } from "../shared";
@@ -19,7 +19,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Archive, AudioLines, Bot, CheckCheck, FileText, Inbox as InboxIcon, Search, ShieldCheck,
+  Archive, AudioLines, Bot, CheckCheck, FileText, Inbox as InboxIcon, RotateCcw, Search, ShieldCheck,
   ShieldX, Sparkles, Upload,
 } from "lucide-react";
 
@@ -86,6 +86,29 @@ function parseDraft(evidence: EvidenceRow | null): ExtractionDraft | null {
 /** True when the draft carries at least one usable opportunity signal. */
 function draftHasSignals(d: ExtractionDraft | null): boolean {
   return !!d?.opportunity && Object.values(d.opportunity).some((v) => v != null && v !== "");
+}
+
+/** Normalized comparison form — whitespace-folded, case/diacritic-insensitive
+ *  enough for a containment check (Arabic tashkeel stripped, both cases). */
+function normText(s: string): string {
+  return s
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+/** True when the AI summary just restates the original capture — showing it
+ *  again ("Summary" box above the identical "Original content" box) doubles
+ *  the reading with zero signal. The structured fields stay; only the prose
+ *  echo is dropped. Verified against live data: short notes produce
+ *  summaries that are near-prefixes of the content. */
+function summaryDuplicatesContent(summary: string | null | undefined, content: string | null | undefined): boolean {
+  const s = normText(summary ?? "");
+  const c = normText(content ?? "");
+  if (!s || !c) return false;
+  // Containment either way (the summary may compress the head of the note).
+  return c.includes(s) || s.includes(c);
 }
 
 /* ---------- View ---------- */
@@ -516,6 +539,7 @@ export function InboxView() {
                 extracting={extracting}
                 onRerun={() => extract(selected)}
                 onChanged={(e) => setExtracted(e)}
+                originalContent={biText(lang, selected.content, selected.contentAr) ?? selected.content}
                 onVerified={(verified) => {
                   // Keep the row's honest verified flag in sync with the evidence verdict.
                   setItems((prev) => prev?.map((i) => (i.id === selected.id ? { ...i, verified } : i)) ?? null);
@@ -551,6 +575,7 @@ function DraftPanel({
   onRerun,
   onChanged,
   onVerified,
+  originalContent,
 }: {
   evidence: EvidenceRow | null;
   lang: Lang;
@@ -559,6 +584,8 @@ function DraftPanel({
   onChanged: (e: EvidenceRow | null) => void;
   /** Reports the human verdict so the row's verified flag stays honest. */
   onVerified: (verified: boolean) => void;
+  /** The capture's own text — powers the summary-echo guard. */
+  originalContent: string | null | undefined;
 }) {
   const t = makeT(lang);
   const { toast } = useToast();
@@ -627,32 +654,48 @@ function DraftPanel({
 
   const o = draft.opportunity;
   const person = draft.person;
+  // Summary-echo guard: hide the prose summary when it merely restates the
+  // capture the user just read above ("Original content" card).
+  const showSummary = !!draft.summary && !summaryDuplicatesContent(draft.summary, originalContent);
   return (
     <div className="mt-3 rounded-xl border border-border bg-card p-4">
-      {/* Draft header */}
+      {/* Draft header — Sparkles + title already say "AI"; the verdict +
+          confidence are the two numbers that matter. Re-run lives here (an
+          icon affordance on what it re-runs) instead of competing with the
+          three decision actions below. */}
       <div className="flex flex-wrap items-center gap-2">
-        <Sparkles className="h-4 w-4 text-primary" aria-hidden />
+        <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden />
         <p className="text-[13px] font-semibold">{t("inboxExtractedDraft")}</p>
-        <OriginBadge origin={evidence.origin} label={t("aiExtracted")} />
         {/* The verification verdict, visible — no silent state changes. */}
         <StatusBadge status={evidence.status} className="shrink-0" />
-        {evidence.confidence != null && (
-          <Badge variant="outline" className="tnum ms-auto text-[11px]">{t("confidenceShort")} {pct(lang, evidence.confidence)}</Badge>
-        )}
+        <span className="ms-auto flex shrink-0 items-center gap-2">
+          {evidence.confidence != null && (
+            <Badge variant="outline" className="tnum text-[11px]">{t("confidenceShort")} {pct(lang, evidence.confidence)}</Badge>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="press h-8 w-8 shrink-0 gap-1.5 p-0"
+            onClick={onRerun}
+            aria-label={t("rerunExtraction")}
+            title={t("rerunExtraction")}
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+          </Button>
+        </span>
       </div>
-      <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">{t("inboxDraftSub")}</p>
 
-      {/* Summary */}
-      {draft.summary && (
-        <div className="mt-3 rounded-lg bg-muted/40 p-3">
+      {/* Sections separated by hairlines — same recipe as the opportunity
+          detail sheet. No muted box-in-box stacking: one card, one rhythm. */}
+      {showSummary && (
+        <div className="mt-3">
           <Eyebrow className="mb-1">{t("inboxDraftSummary")}</Eyebrow>
           <p dir="auto" className="text-[13px] leading-relaxed">{draft.summary}</p>
         </div>
       )}
 
-      {/* Person */}
       {person && (person.name || person.company || person.role) && (
-        <div className="mt-2 rounded-lg bg-muted/40 p-3">
+        <div className={cn(showSummary && "mt-3")}>
           <Eyebrow className="mb-1">{t("inboxDraftPerson")}</Eyebrow>
           <p dir="auto" className="text-[13px] leading-relaxed">
             {person.name}
@@ -664,7 +707,7 @@ function DraftPanel({
 
       {/* Opportunity signals */}
       {hasSignals && o && (
-        <div className="mt-2 rounded-lg bg-muted/40 p-3">
+        <div className="mt-3">
           <Eyebrow className="mb-2">{t("inboxDraftOpportunity")}</Eyebrow>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12.5px]">
             {o.title && <p dir="auto" className="col-span-2 font-medium">{o.title}</p>}
@@ -682,7 +725,7 @@ function DraftPanel({
 
       {/* Suggested follow-ups */}
       {draft.tasks && draft.tasks.length > 0 && (
-        <div className="mt-2 rounded-lg bg-muted/40 p-3">
+        <div className="mt-3">
           <Eyebrow className="mb-1.5">{t("inboxDraftTasks")}</Eyebrow>
           <ul className="space-y-1">
             {draft.tasks.map((tk, i) => (
@@ -695,7 +738,10 @@ function DraftPanel({
         </div>
       )}
 
-      {/* Verification + act */}
+      {((showSummary || person) || hasSignals || (draft.tasks?.length ?? 0) > 0) && <div className="hairline mt-3.5" />}
+
+      {/* Decision row — three actions, one hierarchy: create (primary),
+          verify, dispute. Re-run moved to the card header. */}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button size="sm" className="press h-9 gap-1.5 text-[12.5px] sm:h-8 sm:text-[12px]" onClick={createFromDraft} disabled={!hasSignals}>
           <FileText className="h-3.5 w-3.5" aria-hidden /> {t("inboxCreateFromDraft")}
@@ -710,9 +756,6 @@ function DraftPanel({
             <ShieldX className="h-3.5 w-3.5" aria-hidden /> {t("markDisputed")}
           </Button>
         )}
-        <Button size="sm" variant="outline" className="press ms-auto h-9 shrink-0 text-[12.5px] sm:h-8 sm:text-[12px]" onClick={onRerun}>
-          <Sparkles className="h-3.5 w-3.5" aria-hidden /> {t("rerunExtraction")}
-        </Button>
       </div>
       <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{t("aiConfidenceNotVerification")}</p>
     </div>
