@@ -48,7 +48,7 @@ HTTPS terminates at the sandbox gateway (Caddy); the app serves plain HTTP local
 
 ## 8. Secrets
 
-No secrets in code. `.env` (git-ignored) holds `DATABASE_URL`, `NEXORA_ACCESS_CODE`, `NEXORA_SESSION_SECRET`, `NEXT_INTERNAL_SERVICE_TOKEN`, `CONNECTOR_SERVICE_URL`, `CONNECTOR_ALLOWED_ORIGINS` (connector CORS allowlist — required in production when the browser origin differs from the default); AI credentials are managed by the `z-ai-web-dev-sdk` runtime; AI calls backend-only. `.env*`, `db/*.db`, `backups/`, logs and evidence dirs are git-ignored.
+No secrets in code. `.env` (git-ignored) holds `DATABASE_URL`, `NEXORA_ACCESS_CODE`, `NEXORA_SESSION_SECRET`, `NEXT_INTERNAL_SERVICE_TOKEN`, `CONNECTOR_SERVICE_URL`, `CONNECTOR_ALLOWED_ORIGINS` (connector CORS allowlist — required in production when the browser origin differs from the default), `NEXORA_ALLOWED_ORIGINS` (optional D39 CSRF origin pin — exact origins allowed to make state-changing requests, e.g. `https://nexora.example.com,https://www.nexora.example.com`; unset = same-origin attestation rule); AI credentials are managed by the `z-ai-web-dev-sdk` runtime; AI calls backend-only. `.env*`, `db/*.db`, `backups/`, logs and evidence dirs are git-ignored.
 
 ## 9. Threat model (considered → current handling)
 
@@ -62,7 +62,7 @@ No secrets in code. `.env` (git-ignored) holds `DATABASE_URL`, `NEXORA_ACCESS_CO
 | **Brute force of the access code** | Rate limited: 10 attempts / 5 min / IP → 429 with `Retry-After`; counter is DB-backed and survives restarts (D20) |
 | Credential-free session minting | Closed — POST requires code / service token / existing valid session |
 | Session theft via XSS | httpOnly cookie (JS cannot read); React escapes output |
-| CSRF | No token; SameSite cookies mitigate; advisable before multi-org exposure |
+| CSRF | Same-origin guard on all state-changing routes (D39): `Sec-Fetch-Site: same-origin` attestation or Origin/Referer-vs-Host hostname match; `NEXORA_ALLOWED_ORIGINS` pin optional; non-browser callers pass by absence — token-based CSRF remains advisable before multi-org exposure |
 | Duplicate webhook/retry double-entry | `originalRef` idempotency |
 | Financial history tampering | Append-only ledger + 409 delete guard |
 | Unauthorized financial action by AI | Advisory only; human approval required |
@@ -84,7 +84,7 @@ No secrets in code. `.env` (git-ignored) holds `DATABASE_URL`, `NEXORA_ACCESS_CO
 ## 12. Known limitations (honest register)
 
 1. **Rate limiting is per-deployment, not global** — fixed windows in SQLite are correct for the single-instance two-partner deployment; multi-instance hosting would need a shared store.
-2. **No CSRF token**; SameSite mitigates at current scale.
+2. **No CSRF token** — same-origin guard (D39: Fetch Metadata + Origin/Referer-vs-Host) + SameSite mitigate; add token-based CSRF before multi-org exposure.
 3. **No password authentication** — trusted two-partner deployment only.
 4. SQLite file permissions rely on host filesystem; no encryption at rest.
 5. No in-app HTTPS termination (gateway handles it).

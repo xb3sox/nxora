@@ -299,7 +299,12 @@ export function Hero() {
               <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-emerald-600/25 bg-emerald-50 p-3 dark:border-emerald-500/25 dark:bg-emerald-500/10">
                 <div className="flex flex-col gap-0.5">
                   <span className="flex items-center gap-2">
-                    <span className="tnum text-sm font-semibold text-emerald-800 dark:text-emerald-300">
+                    <span
+                      className={cn(
+                        "tnum text-sm font-semibold text-emerald-800 dark:text-emerald-300",
+                        isAr && "font-arabic"
+                      )}
+                    >
                       {copy.visMatchBadge[lang]}
                     </span>
                     <span

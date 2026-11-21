@@ -35,12 +35,28 @@ export const metadata: Metadata = {
     title: "NEXORA — Turn conversations into opportunities",
     description:
       "NEXORA listens to the WhatsApp groups, voice notes and documents you choose, and turns them into clear opportunities you can act on.",
+    images: [
+      {
+        url: "/og.png",
+        width: 1200,
+        height: 630,
+        alt: "NEXORA — Connections. Intelligence. Opportunity.",
+      },
+    ],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "NEXORA — Turn conversations into opportunities",
     description:
       "Your next deal is already in your chats. NEXORA turns WhatsApp conversations, voice notes and documents into clear opportunities.",
+    images: [
+      {
+        url: "/og.png",
+        width: 1200,
+        height: 630,
+        alt: "NEXORA — Connections. Intelligence. Opportunity.",
+      },
+    ],
   },
   robots: {
     index: true,

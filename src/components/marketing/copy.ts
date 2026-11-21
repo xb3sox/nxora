@@ -23,7 +23,7 @@ export const copy = {
   navHow: { en: "How it works", ar: "كيف يعمل" },
   navChannels: { en: "Channels", ar: "القنوات" },
   navPricing: { en: "Pricing", ar: "الأسعار" },
-  navFaq: { en: "FAQ", ar: "الأسئلة" },
+  navFaq: { en: "FAQ", ar: "الأسئلة الشائعة" },
   navCta: { en: "Open NEXORA", ar: "افتح نيكسورا" },
   navMenu: { en: "Menu", ar: "القائمة" },
   languageSwitch: { en: "Language", ar: "اللغة" },
@@ -40,7 +40,7 @@ export const copy = {
   heroTitleAccent: { en: "already", ar: "بالفعل" },
   heroSub: {
     en: "NEXORA listens to the WhatsApp groups, voice notes and documents you choose — and quietly turns them into clear opportunities, ready to act on.",
-    ar: "نيكسورا يصغي إلى مجموعات واتساب والملاحظات الصوتية والمستندات التي تختارها، ويحوّلها بهدوء إلى فرص واضحة جاهزة للتحرك.",
+    ar: "نيكسورا يصغي إلى مجموعات واتساب والرسائل الصوتية والمستندات التي تختارها، ويحوّلها بهدوء إلى فرص واضحة جاهزة للتحرك.",
   },
   heroCtaPrimary: { en: "Open NEXORA", ar: "افتح نيكسورا" },
   heroCtaSecondary: { en: "See how it works", ar: "شاهد كيف يعمل" },
@@ -54,7 +54,7 @@ export const copy = {
   visChatTitle: { en: "WhatsApp · Partners group", ar: "واتساب · مجموعة الشركاء" },
   visChatGroup: { en: "Partners · Riyadh", ar: "الشركاء · الرياض" },
   visVoiceLabel: { en: "Voice note", ar: "رسالة صوتية" },
-  visVoiceTime: { en: "0:42", ar: "0:42" },
+  visVoiceTime: { en: "0:42", ar: "٠:٤٢" },
   visTranscript: {
     en: "“I have a serious buyer for industrial equipment in Riyadh. His budget is around SAR 800,000 and he wants to close this quarter.”",
     ar: "«عندي مشترٍ جاد لمعدات صناعية في الرياض، ميزانيته حوالي 800 ألف ريال، ويريد إتمام الصفقة هذا الربع.»",
@@ -69,7 +69,7 @@ export const copy = {
   visBudgetValue: { en: "SAR 800,000", ar: "800,000 ريال" },
   visTiming: { en: "Timing", ar: "التوقيت" },
   visTimingValue: { en: "This quarter", ar: "هذا الربع" },
-  visMatchBadge: { en: "92%", ar: "92%" },
+  visMatchBadge: { en: "92%", ar: "٩٢٪" },
   visMatchLine: { en: "A matching seller · Jeddah", ar: "بائع مطابق · جدة" },
   visMatchWhy: { en: "Same field, similar budget, same city", ar: "نفس المجال، وميزانية متقاربة، ونفس المدينة" },
   visConfirmChip: { en: "You confirm first", ar: "تأكيدك أولًا" },
@@ -120,7 +120,7 @@ export const copy = {
     en: "Who agreed to what, how much was earned, what was paid — kept in one clean record nobody can quietly change.",
     ar: "من اتفق على ماذا، وكم تم كسبه، وكم دُفع — كل ذلك في سجل واحد نظيف لا يمكن لأحد أن يغيّره بصمت.",
   },
-  ledgerAgreed: { en: "Agreed", ar: "متُفق عليه" },
+  ledgerAgreed: { en: "Agreed", ar: "متفق عليه" },
   ledgerAgreedNote: { en: "Commission confirmed by both partners", ar: "العمولة متفق عليها بين الشريكين" },
   ledgerEarned: { en: "Earned", ar: "مكتسب" },
   ledgerEarnedNote: { en: "Deal signed", ar: "تم توقيع الصفقة" },
@@ -133,7 +133,7 @@ export const copy = {
   tileAskTitle: { en: "Ask your network anything", ar: "اسأل شبكتك أي شيء" },
   tileAskCopy: {
     en: "“Who can introduce me to this company?” — get an answer drawn only from your own conversations.",
-    ar: "«من يعرفني بشركة كذا؟» — جواب مأخوذ من محادثاتك أنت فقط.",
+    ar: "«من يعرّفني بشركة كذا؟» — جواب مأخوذ من محادثاتك أنت فقط.",
   },
   tileAskQ: { en: "Who can introduce me to Tamkeen Metals?", ar: "من يمكنه تعريفي بشركة تمكين للمعادن؟" },
   tileAskA: { en: "Fahad can — you met him at last month’s forum.", ar: "فهد يستطيع — قابلته في ملتقى الشهر الماضي." },
@@ -150,7 +150,7 @@ export const copy = {
   // ---------- How it works ----------
   howEyebrow: { en: "How it works", ar: "كيف يعمل" },
   howTitle: { en: "Three steps. Then it runs itself.", ar: "ثلاث خطوات، ثم يعمل وحده." },
-  howDesc: { en: "Setup takes minutes. After that, NEXORA quietly does the busywork.", ar: "الإعداد لا يأخذ سوى دقائق، وبعدها يتولى نيكسورا العمل المكرر." },
+  howDesc: { en: "Setup takes minutes. After that, NEXORA quietly does the busywork.", ar: "الإعداد لا يأخذ سوى دقائق، وبعدها يتولى نيكسورا العمل المكرر بهدوء." },
   step1Title: { en: "Link", ar: "اربط" },
   step1Copy: { en: "Scan one QR code with your phone. Your WhatsApp connects in seconds.", ar: "امسح رمز QR واحد بهاتفك، فيتصل واتسابك خلال ثوانٍ." },
   step2Title: { en: "Choose", ar: "اختر" },
@@ -191,7 +191,7 @@ export const copy = {
 
   // ---------- Who it's for ----------
   operatorsEyebrow: { en: "Who it’s for", ar: "لمن صُمم" },
-  operatorsTitle: { en: "Built by a builder and a dealmaker.", ar: "صُمم من تقني وصانع علاقات." },
+  operatorsTitle: { en: "Built by a builder and a dealmaker.", ar: "صُمم على يد تقني وصانع علاقات." },
   operatorsDesc: {
     en: "One builds the machine. One owns the relationships. NEXORA is where they meet.",
     ar: "أحدهما يبني النظام والآخر يملك العلاقات — ونيكسورا هو المكان الذي يلتقيان فيه.",
@@ -242,7 +242,7 @@ export const copy = {
 
   // ---------- Pricing ----------
   pricingEyebrow: { en: "Pricing", ar: "الأسعار" },
-  pricingTitle: { en: "Private, and by invitation.", ar: "خاص، وبالتعريف." },
+  pricingTitle: { en: "Private, and by invitation.", ar: "خاص، وبالدعوة." },
   pricingDesc: {
     en: "NEXORA runs as a private network, not a public subscription. While in beta, access is free for invited partners.",
     ar: "يعمل نيكسورا كشبكة خاصة لا كاشتراك عام. وخلال الفترة التجريبية، الوصول مجاني للشركاء المدعوين.",
@@ -268,7 +268,7 @@ export const copy = {
   tierOrgPrice: { en: "Talk to us", ar: "تحدث معنا" },
   tierOrg1: { en: "Everything in Partnership", ar: "كل ما في خطة الشراكة" },
   tierOrg2: { en: "Official WhatsApp connection for larger teams", ar: "ربط واتساب رسمي للفرق الأكبر" },
-  tierOrg3: { en: "Onboarding and priority support", ar: "تجهيز ودعم مميز" },
+  tierOrg3: { en: "Onboarding and priority support", ar: "تجهيز وأولوية في الدعم" },
 
   // ---------- FAQ ----------
   faqEyebrow: { en: "FAQ", ar: "الأسئلة الشائعة" },
@@ -292,7 +292,7 @@ export const copy = {
   },
   footerProduct: { en: "Product", ar: "المنتج" },
   footerApp: { en: "App", ar: "التطبيق" },
-  footerRequestAccess: { en: "Request access", ar: "اطلب وصولًا" },
+  footerRequestAccess: { en: "Request access", ar: "اطلب الوصول" },
   footerAccessNote: {
     en: "Access is limited to the network’s partners.",
     ar: "الوصول محدود بشبكة الشركاء.",
@@ -484,7 +484,7 @@ export const FAQ: readonly FaqEntry[] = [
     },
   },
   {
-    question: { en: "Is Arabic really first-class?", ar: "هل العربية مدعومة بشكل حقيقي؟" },
+    question: { en: "Is Arabic really first-class?", ar: "هل العربية مدعومة فعلًا؟" },
     answer: {
       en: "Yes. The whole experience was built right-to-left from day one — not translated afterwards.",
       ar: "نعم. التجربة كلها بُنيت من اليمين إلى اليسار منذ اليوم الأول، ولم تُترجم لاحقًا.",
@@ -498,7 +498,7 @@ export const FAQ: readonly FaqEntry[] = [
     },
   },
   {
-    question: { en: "Who is NEXORA for?", ar: "لمن هو نيكسورا؟" },
+    question: { en: "Who is NEXORA for?", ar: "لمن صُمم نيكسورا؟" },
     answer: {
       en: "For people whose best opportunities come through relationships — and whose relationships live on WhatsApp.",
       ar: "للأشخاص الذين تأتيهم أفضل فرصهم عبر العلاقات، وعلاقاتهم تعيش على واتساب.",

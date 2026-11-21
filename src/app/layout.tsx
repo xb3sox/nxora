@@ -46,6 +46,14 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
+  /*
+   * metadataBase — resolves relative metadata URLs (og:image, twitter:image,
+   * icons) to absolute URLs. Falls back to the dev origin until the founder
+   * supplies the production domain; swap via NEXT_PUBLIC_SITE_URL.
+   */
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  ),
   title: "NEXORA — Intelligent Business Network",
   description:
     "Connections. Intelligence. Opportunity. NEXORA turns relationships, conversations and business information into actionable commercial opportunities.",

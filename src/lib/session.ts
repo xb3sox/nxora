@@ -111,7 +111,75 @@ export async function getSessionUser(req: NextRequest) {
   return user
 }
 
+/**
+ * Same-origin guard for state-changing requests (CSRF hardening, D39).
+ * The session cookie is SameSite=None (sandbox preview requirement), so
+ * cross-site POSTs from a hostile page would ride it. A browser call is
+ * accepted on either of two attestations: Fetch Metadata
+ * (`Sec-Fetch-Site: same-origin` — a browser-set header JS cannot forge, and
+ * the only reliable signal behind the sandbox proxy chain, which rewrites
+ * Host to an internal name so Origin≠Host for legitimate calls), or an
+ * Origin/Referer whose hostname matches the request Host (scheme and port
+ * are rewritten in flight, so hostnames are compared case-insensitively).
+ * Non-browser callers (connector service, webhooks, curl) send no Origin or
+ * Referer — and no Sec-Fetch-Site — and pass. Exact production origins can
+ * be pinned via NEXORA_ALLOWED_ORIGINS.
+ */
+export function assertSameOrigin(req: NextRequest): void {
+  const method = req.method.toUpperCase()
+  if (method !== 'POST' && method !== 'PATCH' && method !== 'PUT' && method !== 'DELETE') return
+  const origin = req.headers.get('origin') || req.headers.get('referer') || ''
+  const fetchSite = req.headers.get('sec-fetch-site')
+  if (!origin && !fetchSite) return // non-browser caller (connector service, webhooks, curl)
+  const pinned = process.env.NEXORA_ALLOWED_ORIGINS
+    ?.split(',')
+    .map(o => o.trim())
+    .filter(Boolean)
+  // 1) Pinned deployments: whenever an Origin/Referer is present it must
+  //    exactly match one pinned origin — even a same-origin Fetch Metadata
+  //    attestation cannot bypass the pin.
+  if (pinned?.length) {
+    if (!origin) return // token-authenticated non-browser caller — CSRF does not apply
+    let url: URL
+    try {
+      url = new URL(origin)
+    } catch {
+      throw new HttpError(403, 'Cross-origin request rejected')
+    }
+    if (!pinned.includes(url.origin)) throw new HttpError(403, 'Cross-origin request rejected')
+    return
+  }
+  // 2) Browser-attested same-origin (Fetch Metadata is a forbidden header —
+  //    JS cannot forge it). Needed because the sandbox proxy chain rewrites
+  //    Host, so a legitimate browser Origin can mismatch the Host header.
+  if (fetchSite === 'same-origin') return
+  // 3) Legacy/default: the Origin (or Referer fallback) hostname must equal
+  //    the request's Host hostname. IPv6 literals keep their [::1] brackets;
+  //    URL.hostname is already port-free and lowercased.
+  if (origin) {
+    let url: URL
+    try {
+      url = new URL(origin)
+    } catch {
+      // Unparseable Origin/Referer (e.g. "null" from sandboxed frames) — fail closed.
+      throw new HttpError(403, 'Cross-origin request rejected')
+    }
+    const host = req.headers.get('host') ?? ''
+    const requestHost = (
+      host.startsWith('[') ? host.slice(0, host.indexOf(']') + 1) : host.split(':')[0]
+    ).toLowerCase()
+    if (url.hostname.toLowerCase() === requestHost) return
+    throw new HttpError(403, 'Cross-origin request rejected')
+  }
+  // 4) Sec-Fetch-Site present without a same-origin attestation (cross-site,
+  //    same-site sibling, none) — reject the state-changing request.
+  throw new HttpError(403, 'Cross-origin request rejected')
+}
+
 export async function requireUser(req: NextRequest) {
+  // D39 CSRF guard first — a no-op for GET/HEAD/OPTIONS and for non-browser
+  // callers that send no Origin/Referer (header-token same-origin calls pass).
+  assertSameOrigin(req)
   const user = await getSessionUser(req)
   if (!user) throw new HttpError(401, 'Authentication required')
   // Endpoint-wide budget: every authenticated route funnels through here.

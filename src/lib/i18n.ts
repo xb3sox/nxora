@@ -802,6 +802,11 @@ const SERVER_ERRORS: Record<string, { en: string; ar: string }> = {
     ar: "طلبات كثيرة — تمهّل قليلًا.",
   },
   "Internal server error": { en: "Internal server error", ar: "خطأ داخلي في الخادم" },
+  // Same-origin CSRF guard (D39)
+  "Cross-origin request rejected": {
+    en: "Cross-origin request rejected",
+    ar: "طلب من مصدر غير موثوق — تم رفضه.",
+  },
   // Document / voice ingestion
   "Transcription returned no text": {
     en: "Transcription returned no text",

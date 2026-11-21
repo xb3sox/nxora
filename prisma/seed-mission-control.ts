@@ -597,10 +597,38 @@ async function main() {
     name: "Transport & input hardening",
     objective: "Rate limiting on auth/session routes, CSRF token for mutations, security headers (CSP/HSTS), per SECURITY.md §12.",
     criteria: ["Rate limiting active", "Security headers set", "CSRF strategy decided"],
-    status: "NOT_STARTED",
+    status: "IN_PROGRESS",
     weight: 2,
     ownerName: "build-agent",
-    tasks: [["Security headers", "NOT_STARTED"], ["Rate limiting", "NOT_STARTED"]],
+    remainingWork:
+      "Security headers (CSP/HSTS) remain open — transport terminates at the sandbox gateway; configure there before hosted exposure.",
+    tasks: [
+      ["Security headers", "NOT_STARTED"],
+      ["Rate limiting", "DONE"],
+      ["Origin-check CSRF guard", "DONE"],
+    ],
+    evidence: [
+      {
+        kind: "EXECUTION",
+        title: "Endpoint-wide rate limiting (D20)",
+        whatWasChecked:
+          "Sign-in 10/5 min/IP with internal-token exemption, 300/60 s/user via requireUser, 120/min/IP anonymous, 600/min/IP webhook/service — 429 + Retry-After burst-verified at exactly 10 and 300; persistent SQLite fixed-window survives dev-server restart",
+        result: "PASS",
+        environment: "dev",
+        reference: "src/lib/rate-limit.ts",
+        daysBack: 6,
+      },
+      {
+        kind: "EXECUTION",
+        title: "Same-origin guard on state-changing requests (D39)",
+        whatWasChecked:
+          "assertSameOrigin at the top of requireUser (all 39 mutation routes) + POST /api/session: Sec-Fetch-Site same-origin attestation or Origin/Referer-vs-Host hostname match; NEXORA_ALLOWED_ORIGINS pin; non-browser callers (connector, webhooks, curl) pass by header absence — curl-verified 12 cases",
+        result: "PASS",
+        environment: "dev",
+        reference: "src/lib/session.ts",
+        daysBack: 1,
+      },
+    ],
   });
 
   /* ================= Area 7 — Performance & Scalability ================= */

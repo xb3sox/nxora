@@ -4,7 +4,7 @@ import { ensureSeeded } from '@/lib/bootstrap'
 import {
   SESSION_COOKIE, signSessionCookie, verifyAccessCode,
   hasInternalToken, getSessionUser, revokeSession, gcSessions, sessionTokenFromRequest,
-  verifySessionCookie, clientIp, accessCodeConfigured, jsonError,
+  verifySessionCookie, clientIp, accessCodeConfigured, jsonError, assertSameOrigin, HttpError,
 } from '@/lib/session'
 import { consumeRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { audit } from '@/lib/audit'
@@ -41,6 +41,15 @@ export async function GET(req: NextRequest) {
  * entropy, so limiting it only risks locking out ingestion.
  */
 export async function POST(req: NextRequest) {
+  // D39 login-CSRF guard: this route bypasses requireUser (anonymous gate),
+  // so the same-origin check runs here. Non-browser callers (connector
+  // service, curl) send no Origin/Referer and pass.
+  try {
+    assertSameOrigin(req)
+  } catch (e) {
+    if (e instanceof HttpError) return jsonError(e.status, e.message, e.retryAfterSec)
+    throw e
+  }
   const serviceAuth = hasInternalToken(req)
 
   if (!serviceAuth) {
