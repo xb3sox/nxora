@@ -223,7 +223,7 @@ export function Nav() {
   );
 }
 
-/** EN / العربية segmented language switch with a sliding indicator. */
+/** EN / AR segmented language switch with a sliding indicator. */
 export function LangToggle({ compact = false }: { compact?: boolean }) {
   const { lang } = useLang();
   const motionSafe = useMotionSafe();
@@ -267,7 +267,7 @@ export function LangToggle({ compact = false }: { compact?: boolean }) {
               )
             ) : null}
             <span className={cn("relative", value === "ar" && "font-arabic")}>
-              {value === "en" ? "EN" : compact ? "ع" : "العربية"}
+              {value === "en" ? "EN" : "AR"}
             </span>
           </button>
         );

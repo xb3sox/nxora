@@ -292,9 +292,11 @@ function MainColumn({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <TopBar />
       <MobileNav />
-      {/* pb-6 breathing room only — the mobile nav is an in-flow top pill bar
-          (not a bottom bar), and every view already pads itself p-4 md:p-6. */}
-      <main className="app-scroll min-h-0 min-w-0 flex-1 overflow-y-auto pb-6" aria-label={current?.label[lang] ?? t("commandCenter")}>
+      {/* pb-20 (md+): reserves clearance for the Mission Control FAB (48px)
+          floating at the scroll area's bottom-inline-end — content never ends
+          underneath an interactive element. Mobile keeps pb-6 (FAB sits above
+          the footer with the nav as an in-flow top pill bar). */}
+      <main className="app-scroll min-h-0 min-w-0 flex-1 overflow-y-auto pb-6 md:pb-20" aria-label={current?.label[lang] ?? t("commandCenter")}>
         {/* The chat view fills the viewport height; other views scroll naturally. */}
         <PageFade viewKey={view} className={view === "ai" ? "h-full min-h-0" : undefined}>
           {children}
@@ -555,10 +557,10 @@ function TopBar() {
             className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/60 px-2.5 text-[11.5px] font-semibold text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             <Languages className="h-3.5 w-3.5" aria-hidden />
-            <span>{lang === "en" ? "عربي" : "EN"}</span>
+            <span>{lang === "en" ? "AR" : "EN"}</span>
           </button>
         </TooltipTrigger>
-        <TooltipContent side="bottom">{lang === "en" ? "العربية" : "English"}</TooltipContent>
+        <TooltipContent side="bottom">{lang === "en" ? "Switch to Arabic" : "التبديل إلى الإنجليزية"}</TooltipContent>
       </Tooltip>
 
       <Tooltip>
@@ -729,11 +731,11 @@ function SignInGate() {
               type="button"
               onClick={() => setLang(lang === "en" ? "ar" : "en")}
               aria-label={t("language")}
-              title={lang === "en" ? "العربية" : "English"}
+              title={lang === "en" ? "Switch to Arabic" : "التبديل إلى الإنجليزية"}
               className="press flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/60 px-2.5 text-[11.5px] font-semibold text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
             >
               <Languages className="h-3.5 w-3.5" aria-hidden />
-              <span>{lang === "en" ? "عربي" : "EN"}</span>
+              <span>{lang === "en" ? "AR" : "EN"}</span>
             </button>
           </div>
           <div className="space-y-2">

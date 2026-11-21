@@ -171,8 +171,8 @@ const dict = {
 
   // AI
   aiDisclaimer: {
-    en: "Ask about your network, deals and follow-ups.",
-    ar: "اسأل عن شبكتك وصفقاتك ومتابعاتك.",
+    en: "Grounded in your opportunities, deals and follow-ups.",
+    ar: "مستند إلى فرصك وصفقاتك ومتابعاتك.",
   },
 
   // Settings
@@ -436,7 +436,7 @@ const dict = {
   // Task T-i18n additions — Settings
   theme: { en: "Theme", ar: "السمة" },
   themeDarkHint: { en: "Dark surfaces with the same layout", ar: "أسطح داكنة بالتخطيط نفسه" },
-  languageDirectionNote: { en: "English LTR · العربية RTL", ar: "English LTR · العربية RTL" },
+  languageDirectionNote: { en: "English LTR · Arabic RTL", ar: "الإنجليزية LTR · العربية RTL" },
   policyPrivateRecords: {
     en: "PRIVATE records are visible only to their owner — enforced at the API, search, AI and export layers.",
     ar: "السجلات الخاصة لا يراها إلا مالكها — ويُفرض ذلك على مستوى الواجهة البرمجية والبحث والذكاء الاصطناعي والتصدير.",

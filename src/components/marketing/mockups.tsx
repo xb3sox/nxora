@@ -120,15 +120,12 @@ export function VoiceWaveform({ className }: { className?: string }) {
 
 /**
  * WhatsApp-style chat bubble: voice note with its static waveform and
- * transcript. The transcript is shown in the language of the sample
- * conversation (Arabic — the network's real language), and stays
- * right-to-left even on the English page, as it would in WhatsApp.
+ * transcript. The transcript follows the interface language (D33 — no
+ * Arabic text on the English page), rendered LTR/RTL accordingly.
  */
 export function VoiceNoteBubble({ className }: { className?: string }) {
   const { isAr } = useLang();
-  // The sample conversation is Arabic — the network's real language —
-  // regardless of the interface language.
-  const transcript = copy.visTranscript.ar;
+  const transcript = isAr ? copy.visTranscript.ar : copy.visTranscript.en;
   return (
     <div
       className={cn(
@@ -151,9 +148,9 @@ export function VoiceNoteBubble({ className }: { className?: string }) {
         <VoiceWaveform className="ms-1 flex-1" />
       </div>
       <p
-        lang="ar"
-        dir="rtl"
-        className="text-start font-arabic text-[13px] leading-relaxed text-foreground"
+        lang={isAr ? "ar" : "en"}
+        dir={isAr ? "rtl" : "ltr"}
+        className={cn("text-start text-[13px] leading-relaxed text-foreground", isAr && "font-arabic")}
       >
         {transcript}
       </p>

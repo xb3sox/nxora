@@ -135,7 +135,7 @@ export function Showcase() {
                     aria-hidden="true"
                     className="flex size-7 items-center justify-center rounded-full border border-border bg-background font-arabic text-[11px] font-semibold text-muted-foreground"
                   >
-                    س
+                    {isAr ? "س" : "P"}
                   </span>
                   <span
                     className={cn("text-xs text-muted-foreground", isAr && "font-arabic")}

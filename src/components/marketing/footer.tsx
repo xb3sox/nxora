@@ -123,7 +123,9 @@ export function Footer() {
           </p>
           <div className="flex items-center gap-3">
             <LangToggle compact />
-            <p className="text-xs text-muted-foreground">English · العربية</p>
+            <p className={cn("text-xs text-muted-foreground", isAr && "font-arabic")}>
+              {isAr ? "English · العربية" : "English · Arabic"}
+            </p>
           </div>
         </div>
       </div>

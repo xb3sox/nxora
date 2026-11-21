@@ -233,26 +233,27 @@ export function FeaturesBento() {
                 <p className={cn("text-sm leading-relaxed text-muted-foreground", isAr && "font-arabic")}>
                   {copy.tileArabicCopy[lang]}
                 </p>
-                {/* Always-Arabic miniature card — proof of native RTL. Its
-                    content intentionally uses the .ar values on either page. */}
+                {/* Miniature card follows the interface language (D33 — no
+                    Arabic text on the English page); RTL proof lives on the
+                    Arabic page. */}
                 <div
-                  dir="rtl"
-                  lang="ar"
+                  dir={isAr ? "rtl" : "ltr"}
+                  lang={isAr ? "ar" : "en"}
                   role="img"
-                  aria-label={`${copy.tileArabicCardA.ar} — ${copy.tileArabicPrivate.ar} · ${copy.tileArabicCardB.ar}: 3`}
-                  className="mt-auto flex flex-col gap-2 rounded-xl border border-border bg-background p-3 text-start font-arabic"
+                  aria-label={`${copy.tileArabicCardA[lang]} — ${copy.tileArabicPrivate[lang]} · ${copy.tileArabicCardB[lang]}: 3`}
+                  className={cn("mt-auto flex flex-col gap-2 rounded-xl border border-border bg-background p-3 text-start", isAr && "font-arabic")}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-semibold text-foreground">
-                      {copy.tileArabicCardA.ar}
+                      {copy.tileArabicCardA[lang]}
                     </span>
                     <span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                      {copy.tileArabicPrivate.ar}
+                      {copy.tileArabicPrivate[lang]}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs text-muted-foreground">
-                      {copy.tileArabicCardB.ar}
+                      {copy.tileArabicCardB[lang]}
                     </span>
                     <span className="tnum text-xs font-semibold text-foreground">
                       3

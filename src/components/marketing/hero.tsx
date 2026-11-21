@@ -72,11 +72,11 @@ function VoiceBubble() {
         <Waveform className="ms-2.5 flex-1" />
       </div>
       <p
-        lang="ar"
-        dir="rtl"
-        className="text-start font-arabic text-[13px] font-medium leading-relaxed text-foreground"
+        lang={isAr ? "ar" : "en"}
+        dir={isAr ? "rtl" : "ltr"}
+        className={cn("text-start text-[13px] font-medium leading-relaxed text-foreground", isAr && "font-arabic")}
       >
-        {copy.visTranscript.ar}
+        {isAr ? copy.visTranscript.ar : copy.visTranscript.en}
       </p>
       <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-border bg-background px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
         <Sparkles className="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -233,7 +233,7 @@ export function Hero() {
                 aria-hidden="true"
                 className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-muted font-arabic text-[11px] font-semibold text-muted-foreground"
               >
-                س
+                {isAr ? "س" : "P"}
               </span>
               <span className={cn("text-xs text-muted-foreground", isAr && "font-arabic")}>
                 {copy.visChatGroup[lang]}

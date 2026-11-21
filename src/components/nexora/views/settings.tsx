@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useNexora, type UserPrefs } from "@/lib/store";
-import { makeT, langMeta, biText, type Lang } from "@/lib/i18n";
+import { makeT, biText, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { SPRINGS, springTransition, useMotionSafe } from "@/lib/motion";
@@ -844,8 +844,8 @@ export function SettingsView() {
               onChange={(v) => setLang(v as Lang)}
               ariaLabel={t("language")}
               options={[
-                { value: "en", label: langMeta.en.label },
-                { value: "ar", label: langMeta.ar.label },
+                { value: "en", label: lang === "en" ? "English" : "الإنجليزية" },
+                { value: "ar", label: lang === "en" ? "Arabic" : "العربية" },
               ]}
             />
           }
