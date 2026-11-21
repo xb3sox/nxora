@@ -53,3 +53,85 @@ jobs:
         with:
           name: dev-e2e-log
           path: dev-e2e.log
+
+  # Browser-driven E2E journeys (D41, qa-e2e) — Playwright over the real UI:
+  # sign-in gate (wrong code / empty submit / success), 9-view navigation sweep
+  # with zero console errors, EN↔AR RTL toggle, Quick Capture → Inbox row,
+  # API-created data surfacing in the UI, and a 390×844 mobile no-overflow
+  # check. Requires the dev server (started here on its own runner) and a
+  # chromium install — the sandbox cache is not available on GitHub runners.
+  browser-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXORA_SESSION_SECRET: ci-session-secret-for-tests-only
+      NEXT_INTERNAL_SERVICE_TOKEN: ci-internal-token-for-tests-only
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: bun run db:generate
+
+      - name: Install Playwright chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Provision + start dev server (browser lane)
+        run: |
+          bun prisma/provision.ts
+          nohup bun x next dev -p 3000 > dev-browser.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:3000/api/health > /dev/null; then echo "server up"; exit 0; fi
+            sleep 2
+          done
+          echo "server failed to start"; cat dev-browser.log; exit 1
+
+      - name: Browser E2E tests (Playwright)
+        run: bun run test:browser
+
+      - name: Upload artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-e2e-artifacts
+          path: |
+            test-results/
+            dev-browser.log
+
+  # Dependency vulnerability scanning (D41) — see docs/SECURITY.md §13 for the
+  # audit baseline and triage. `bun audit --prod` reports on the production
+  # dependency tree; the full `bun audit` (incl. dev tooling) runs as a second
+  # informational step. Both are ADVISORY today (continue-on-error) because the
+  # current baseline has a known, triaged backlog (next <16.2.5, sharp <0.35,
+  # shadcn CLI misfiled under dependencies) that cannot be burned down inside
+  # this repo without a package.json change. Promote to a hard gate by removing
+  # `continue-on-error` from the audit steps after that upgrade lands.
+  deps-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: bun run db:generate
+
+      - name: Production dependency audit (bun audit --prod)
+        run: bun audit --prod
+        continue-on-error: true
+
+      - name: Full dependency audit (informational, includes dev tooling)
+        run: bun audit
+        continue-on-error: true

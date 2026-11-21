@@ -89,7 +89,26 @@ No secrets in code. `.env` (git-ignored) holds `DATABASE_URL`, `NEXORA_ACCESS_CO
 4. SQLite file permissions rely on host filesystem; no encryption at rest.
 5. No in-app HTTPS termination (gateway handles it).
 6. No security monitoring/alerting; audit review is manual.
-7. No dependency/vulnerability scanning pipeline.
+7. Dependency scanning is advisory-only (D41 §13): the `deps-audit` CI lane reports but does not block — a known, triaged backlog (next < 16.2.5, sharp < 0.35) is deferred until a controlled upgrade window; promote the lane to a hard gate then.
 8. The v1 → v2 session cutover (D20) invalidated all pre-existing tokens once — every client re-signed-in with the access code; dev `db:push`/DB resets likewise require a fresh sign-in.
+
+## 13. Dependency vulnerability scanning (D41)
+
+First audit **2026-11-21** (bun 1.3.14; re-run locally with `bun run audit:deps`). CI lane: **`deps-audit`** job in `.github/workflows/ci.yml` runs `bun audit --prod` (plus a full informational `bun audit`) after install on every push/PR — advisory (`continue-on-error`) while the baseline below stands; promote to a hard gate by removing `continue-on-error` from the audit steps after the deferred upgrades land.
+
+Baseline (exact `bun audit` summary counts, 2026-11-21): full tree **90 vulnerabilities (4 critical, 53 high, 29 moderate, 4 low)**; production tree (`--prod`) **83 (4 critical, 48 high, 27 moderate, 4 low)**. The 7-advisory delta is dev-only (eslint's `flatted` ×2, `js-yaml` ×4, `@humanfs/node` ×1 — lint-time, never shipped).
+
+Triage — no upgrades were applied in-sandbox (both direct-dep fixes require `package.json` changes and a controlled restart window):
+
+| Finding (prod tree) | Triage |
+|---|---|
+| `next` 16.1.7 < 16.2.5 — 37 advisories (4 critical RCE, 14 high, 16 moderate, 3 low: middleware/proxy bypass, SSRF, cache poisoning, DoS) | **Deferred to owner**: bump to ≥ 16.2.5 in a controlled window. Applicability verified in code: no middleware/proxy (auth is in-route `requireUser`, so bypass advisories open no authz hole), no Server Actions, no rewrites, no `use cache`; the only `next/image` usage is `unoptimized` (QR code), so the Image-Optimization RCEs are not exercised; Linux host (Windows RCE N/A). Self-hosted standalone → the cache-poisoning class remains theoretically applicable (static marketing page). |
+| `sharp` 0.34.5 < 0.35.0 — 3 high (libvips/libheif/librsvg decoder CVEs) | **Deferred to owner**: bump to ^0.35.0 with the next upgrade. No optimized image pipeline in use at runtime; upload caps + MIME allowlist bound the surface. |
+| `zod` < 4.6.6 — 1 high | **No action**: the app's direct zod is 4.6.7 (patched); the only vulnerable copy (4.3.5) is pinned inside `eslint-plugin-react-hooks` (lint tooling). |
+| `prisma › @prisma/config` tree (`effect` ×2, `defu`, `deepmerge-ts`) — 4 high | **Accepted for now**: CLI/config machinery (generate/push/build time), not the request path; fixes arrive with a future prisma bump. |
+| `shadcn` CLI tree (`postcss`/`source-map-js`/`nanoid`/`minimatch`/`brace-expansion`/`picomatch`/`browserslist`/`ajv`/`@babel/core`) — bulk of the remaining prod count | **Deferred to owner**: `shadcn` is a component-generator CLI sitting in `dependencies`; its `bin` code never runs in the deployed app. Moving it to `devDependencies` is a one-line change that removes most of the prod count. |
+| 7 dev-only advisories (eslint's `flatted`, `js-yaml`, `@humanfs/node`) | **Accepted**: lint-time only, never shipped. |
+
+Re-audit after any dependency change; the CI lane keeps every push/PR's counts visible in the job log.
 
 Changes touching Sections 1, 2, 5 or 6 require human approval (AGENTS.md Section 6).

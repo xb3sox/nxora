@@ -1,0 +1,85 @@
+# NEXORA — Operational Runbook
+
+Command-first operational notes for the two-partner deployment. Everything here was read from the code and (where marked VERIFIED) executed. The stop-swap-boot restore drill has **not** been executed against the live server — it is marked UNVERIFIED-REHEARSAL.
+
+## 1. Deploy path
+
+| Phase | Command (package.json script) | What actually runs |
+|---|---|---|
+| Dev (this sandbox) | `bun run dev` | `prisma/provision.ts` (idempotent: healthy DB untouched, empty/missing → `db push` + seeds) → `scripts/dev-connector.ts` (keeps connector on :3031 alive) → `next dev -p 3000 \| tee dev.log` |
+| Build | `bun run build` | `prisma generate` → provision → `next build` → copies `static/`, `public/`, `db/` into `.next/standalone/` |
+| Prod boot | `bun run start` | `NODE_ENV=production bun .next/standalone/server.js \| tee server.log` |
+
+- **Sandbox caveat**: `bun run build` must NOT run in this sandbox (AGENTS.md §7). The build→boot chain was proven by the D15 fresh-clone simulation (provision → build → standalone boot → 200s with real data).
+- **DB location** (`src/lib/db.ts` fallback chain): `DATABASE_URL` env → `db/custom.db` at CWD → `.next/standalone/db/custom.db`. Here: `file:/home/z/my-project/db/custom.db`.
+- **Prod secrets fail closed**: `NODE_ENV=production` without `NEXORA_SESSION_SECRET`, `NEXORA_ACCESS_CODE`, `NEXT_INTERNAL_SERVICE_TOKEN` → hard error (never run on defaults; SECURITY.md §1).
+- The connector is an independent Bun project (`mini-services/connector-service`, port 3031) with its own package.json — start it with `bun run dev` in its directory.
+- `.zscripts/` holds the platform's own harness (`dev.sh`, `start.sh`, build scripts) — environment infrastructure, not project commands.
+
+## 2. Backup — VERIFIED
+
+- `bun run db:backup` → `scripts/backup.ts`: online `VACUUM INTO` snapshot (safe while the app writes), then a restore drill on the snapshot itself — `PRAGMA integrity_check` + per-table count comparison (users/opportunities/deals/ledger/contacts) — a JSON manifest, and retention (keeps newest **14**).
+- Snapshots: `backups/nexora-<ISO-stamp>.db` + `.manifest.json` (git-ignored). Exit 0 only when the drill PASSED.
+- Schedule: daily 03:00 Asia/Riyadh, platform job `nexora-daily-db-backup` (documented SECURITY.md §10; the scheduler lives outside the repo).
+- **Executed 2026-11-21 (this runbook's verification)**: snapshot created in 23 ms, integrity ok, live=snapshot counts (2 users / 12 opportunities / 2 deals / 10 ledger entries / 29 contacts), drill PASSED, exit 0.
+- Off-site storage is NOT configured — snapshots sit on the same host (SECURITY.md §12.4 area; copy `backups/` elsewhere if the host matters).
+
+## 3. Restore / incident
+
+### Restore-to-live procedure — steps 1–2 VERIFIED, steps 3–7 UNVERIFIED-REHEARSAL
+
+> The full stop→swap→boot cycle has never been executed against the live sandbox server (it is platform-managed and must not be stopped outside a real incident). The facts it depends on — snapshot integrity, manifest counts, the `/api/health` contract — are verified.
+
+1. Pick a window; announce it. Writes after the snapshot timestamp are discarded by the swap.
+2. Verify the target snapshot: open `backups/nexora-<stamp>.manifest.json` → require `"passed": true` and sane `liveCounts`. (Every backup already drill-PASSes at creation; this re-checks you picked a good one.)
+3. Stop the app server (dev: kill the `next dev` process; prod: stop `bun .next/standalone/server.js`). The connector (:3031) can keep running.
+4. Keep the incumbent copy, then swap (drop stale `-wal`/`-shm` sidecars if present):
+   ```bash
+   cd /home/z/my-project
+   cp db/custom.db db/custom.db.pre-restore
+   cp backups/nexora-<stamp>.db db/custom.db
+   rm -f db/custom.db-wal db/custom.db-shm
+   ```
+5. Boot again (`bun run dev`, or `bun run start` in prod) and watch `tail -f dev.log` (or `server.log`) for `✓ Ready`.
+6. Verify:
+   ```bash
+   curl -s http://localhost:3000/api/health   # expect {"status":"ok","db":{"connected":true,...}}
+   ```
+   then sign in and spot-check counts against the manifest (Inbox / People / Deals) and the Settings audit trail.
+7. If verification fails: `mv db/custom.db.pre-restore db/custom.db` and reboot — you are back to the pre-restore state, and the snapshot is still intact in `backups/`.
+
+### Incident-response checklist
+
+1. **Symptom** — app down, errors, or wrong data.
+2. **App log** — `tail -n 100 dev.log` (dev) / `server.log` (prod): status codes, stack traces.
+3. **Error log** — Mission Control panel → Error log, or `GET /api/mission-control/errors` with a partner session (401 unauthenticated): ring buffer of the last 200 server/client errors with 24h counts.
+4. **Health split** — `/api/health` 200 ok = app+DB up; 503 degraded = app up, DB down (check the `db/` path + file); connection refused = process down (restart).
+5. **Connector** — `curl -s http://localhost:3031/health` (expect `{"ok":true,...}`); the Channels view shows the same status chips.
+6. **Rollback options** — (a) code: `git revert <commit>` (dev server hot-reloads); (b) data: newest PASSing snapshot via the procedure above; (c) both, if a migration and its data landed together.
+7. **After a data restore** — sessions live in the DB: a partner whose sign-in postdates the snapshot re-authenticates with the access code. Tell the other partner what happened (shared audit trail retains the restore-window gap).
+
+## 4. Log rotation
+
+Facts: `dev.log` is written via `tee` (dev script), `server.log` via `tee` (start script); the connector writes `mini-services/connector-service/connector.log`; `logrotate` is NOT installed in this sandbox. Measured here (2026-11-21): truncating a tee-held file frees the disk blocks (`du` 24M → 0) but `tee` keeps its write offset, so the logical size rebounds with a NUL-padded head until writes catch up — read with `tail`, not `head`, right after truncating.
+
+- **Sandbox practice (no new daemons)**:
+  ```bash
+  du -sh dev.log server.log            # inspect real usage
+  truncate -s 0 dev.log                # reclaim; NUL-prefix caveat above
+  ```
+- **Real-host option (proposed, not configured)** — `/etc/logrotate.d/nexora`:
+  ```
+  /home/z/my-project/dev.log /home/z/my-project/server.log {
+    daily
+    rotate 7
+    maxsize 50M
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+  }
+  ```
+  `copytruncate` is required because `tee` holds the file descriptor (a plain rotate would keep feeding the renamed file) and inherits the same NUL-prefix trade-off. Lossless rotation would come from switching the scripts from `| tee <file>` to `>> <file>` (O_APPEND) — a one-line `package.json` change deferred to the owner.
+
+— End of runbook. Update this file when any command, path, or schedule above changes.

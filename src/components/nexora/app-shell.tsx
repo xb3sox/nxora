@@ -376,7 +376,8 @@ const isApple =
   /Mac|iPhone|iPad/.test(navigator.userAgent || navigator.platform || "");
 
 function TopBar() {
-  const { user, lang, setLang, setCmdk, setCapture, setSession, setView, openRecord, prefs } = useNexora();
+  const { user, lang, view, setLang, setCmdk, setCapture, setSession, setView, openRecord, prefs } = useNexora();
+  const current = NAV_FLAT.find((n) => n.key === view);
   const { theme, setTheme } = useTheme();
   const t = makeT(lang);
   const safe = useMotionSafe();
@@ -467,6 +468,20 @@ function TopBar() {
 
   return (
     <header className="glass sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 px-3 md:px-5">
+      {/* Current view title — the one view-context label left after eyebrows
+          were retired (D24). Hidden below md: there the MobileNav active pill
+          already names the view and the topbar is icon-dense; from md up the
+          sidebar rail may be icon-only (md–lg), so this becomes the primary
+          label. Visual only — <main> keeps the aria-label (no duplication). */}
+      <p
+        className={cn(
+          "hidden min-w-0 truncate text-[13px] font-medium text-foreground md:block",
+          lang === "ar" && "font-arabic"
+        )}
+      >
+        {current?.label[lang]}
+      </p>
+
       <div className="flex-1" />
 
       <button

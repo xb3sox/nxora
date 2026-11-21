@@ -15,5 +15,51 @@ async function main() {
   console.log('opps deleted:', opps.count, 'contacts deleted:', contacts.count)
   const remaining = await db.deal.count()
   console.log('deals remaining:', remaining)
+
+  // ---------------------------------------------------------------------
+  // PW- sweep (browser E2E journeys, tests/browser — additive section).
+  // Every record those journeys create is prefixed "PW-": manual captures
+  // (sender name or content), opportunities, tasks, and (defensively) deals
+  // and contacts. Cascades mirror the public DELETE routes so no orphans
+  // are left behind (evidence rows, matches, deal children, task links).
+  // ---------------------------------------------------------------------
+  const pwTitle = [{ title: { startsWith: 'PW-' } }, { title: { startsWith: 'pw-' } }]
+
+  const pwCaptures = await db.inboxItem.findMany({
+    where: { OR: [{ senderName: { startsWith: 'PW-' } }, { content: { startsWith: 'PW-' } }] },
+    select: { id: true },
+  })
+  for (const c of pwCaptures) {
+    await db.evidence.deleteMany({ where: { subjectType: 'INBOX', subjectId: c.id } })
+    await db.inboxItem.delete({ where: { id: c.id } })
+  }
+  console.log('PW- captures deleted:', pwCaptures.length)
+
+  const pwDeals = await db.deal.findMany({ where: { OR: pwTitle }, select: { id: true, title: true } })
+  for (const d of pwDeals) {
+    await db.ledgerEntry.deleteMany({ where: { dealId: d.id } })
+    await db.commissionAgreement.deleteMany({ where: { dealId: d.id } })
+    await db.dealParticipant.deleteMany({ where: { dealId: d.id } })
+    await db.deal.delete({ where: { id: d.id } })
+  }
+  console.log('PW- deals deleted:', pwDeals.length)
+
+  const pwOpps = await db.opportunity.findMany({ where: { OR: pwTitle }, select: { id: true, title: true } })
+  for (const o of pwOpps) {
+    // Same cascade as DELETE /api/opportunities/[id]: collaborators, matches,
+    // evidence and task links go before the parent.
+    await db.opportunityCollaborator.deleteMany({ where: { opportunityId: o.id } })
+    await db.match.deleteMany({ where: { OR: [{ opportunityAId: o.id }, { opportunityBId: o.id }] } })
+    await db.evidence.deleteMany({ where: { subjectType: 'OPPORTUNITY', subjectId: o.id } })
+    await db.task.updateMany({ where: { relatedType: 'OPPORTUNITY', relatedId: o.id }, data: { relatedType: null, relatedId: null } })
+    await db.opportunity.delete({ where: { id: o.id } })
+  }
+  console.log('PW- opportunities deleted:', pwOpps.length)
+
+  const pwTasks = await db.task.deleteMany({ where: { OR: [{ title: { startsWith: 'PW-' } }, { title: { startsWith: 'pw-' } }] } })
+  console.log('PW- tasks deleted:', pwTasks.count)
+
+  const pwContacts = await db.contact.deleteMany({ where: { OR: [{ name: { startsWith: 'PW-' } }, { name: { startsWith: 'pw-' } }] } })
+  console.log('PW- contacts deleted:', pwContacts.count)
 }
 main().then(() => process.exit(0)).catch(e => { console.error(e); process.exit(1) })

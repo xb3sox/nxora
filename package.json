@@ -16,7 +16,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "E2E_BASE=http://localhost:3000 vitest run --config vitest.e2e.config.ts",
-    "test:e2e:clean": "bun scripts/e2e-cleanup.ts"
+    "test:e2e:clean": "bun scripts/e2e-cleanup.ts",
+    "test:browser": "playwright test",
+    "audit:deps": "bun audit --prod"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.92",
@@ -45,6 +47,7 @@
     "zustand": "^5.0.6"
   },
   "devDependencies": {
+    "@playwright/test": "1.57.0",
     "@tailwindcss/postcss": "^4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
