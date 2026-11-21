@@ -282,7 +282,10 @@ export function OpportunitiesView() {
     const other = m.a.id === selected.id ? m.b : m.a;
     const draft: DealDraft = {
       opportunityId: selected.id,
+      // Base title from the EN sides; AR mirror authored from the AR sides —
+      // the mirror column convention (base=EN, Ar=mirror), never a runtime swap.
       title: `${selected.title} × ${other.title}`,
+      titleAr: `${selected.titleAr ?? selected.title} × ${other.titleAr ?? other.title}`,
       counterparty: other.contact?.name ?? other.owner?.name ?? "",
       value: selected.budgetCents != null ? String(selected.budgetCents / 100) : "",
       currency: selected.currency || "SAR",
@@ -330,7 +333,7 @@ export function OpportunitiesView() {
   };
 
   return (
-    <PageContainer>
+    <PageContainer width="reading">
       <ViewHeader
         title={t("opportunities")}
         action={
@@ -655,13 +658,13 @@ export function OpportunitiesView() {
               <div className="space-y-4">
                 {selected.requirements && (
                   <KV label={t("requirements")}>
-                    <p dir="auto" className="whitespace-pre-line text-[13px] leading-relaxed text-foreground/90">{selected.requirements}</p>
+                    <p dir="auto" className="whitespace-pre-line text-[13px] leading-relaxed text-foreground/90">{biText(lang, selected.requirements, selected.requirementsAr) ?? ""}</p>
                   </KV>
                 )}
                 {selected.requirements && selected.offer && <div className="hairline" />}
                 {selected.offer && (
                   <KV label={t("offer")}>
-                    <p dir="auto" className="whitespace-pre-line text-[13px] leading-relaxed text-foreground/90">{selected.offer}</p>
+                    <p dir="auto" className="whitespace-pre-line text-[13px] leading-relaxed text-foreground/90">{biText(lang, selected.offer, selected.offerAr) ?? ""}</p>
                   </KV>
                 )}
               </div>

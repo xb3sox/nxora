@@ -54,6 +54,7 @@ export async function POST(req: NextRequest) {
     const deal = await db.deal.create({
       data: {
         title: body.title.trim(),
+        titleAr: body.titleAr?.trim() || null,
         opportunityId,
         ownerId: user.id,
         counterparty: body.counterparty?.trim() || null,

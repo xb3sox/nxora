@@ -272,7 +272,7 @@ export function ActionCenterView() {
   ].filter((s) => s.count > 0);
 
   return (
-    <PageContainer>
+    <PageContainer width="reading">
       <ViewHeader
         title={t("actionCenter")}
         action={
@@ -443,7 +443,7 @@ export function ActionCenterView() {
                 <SelectTrigger className="h-9 text-[13px]" aria-label={t("relatedOpportunity")}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">{t("selectOpportunityNone")}</SelectItem>
-                  {opportunities.map((o) => <SelectItem key={o.id} value={o.id}>{o.title}</SelectItem>)}
+                  {opportunities.map((o) => <SelectItem key={o.id} value={o.id}>{biText(lang, o.title, o.titleAr) ?? ""}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

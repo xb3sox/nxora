@@ -102,12 +102,14 @@ function noPathHint(lang: "en" | "ar", ownerFirst: string, contactFirst: string)
     : `No recorded path yet. Ask ${ownerFirst} — they may know how to reach ${contactFirst}.`;
 }
 
-/** Follow-up task title — bilingual-appropriate, stored as one string. */
-function followUpTitle(lang: "en" | "ar", ownerName: string, contactName: string): string {
-  return lang === "ar"
-    ? `اطلب من ${ownerName} تعريفك بـ${contactName}`
-    : `Ask ${ownerName} to introduce ${contactName}`;
-};
+/** Follow-up task titles — authored EN + AR pair (base=EN, mirror=AR),
+ *  both stored at creation so either interface language shows its own side. */
+function followUpTitles(ownerEn: string, contactEn: string, ownerAr: string, contactAr: string): { title: string; titleAr: string } {
+  return {
+    title: `Ask ${ownerEn} to introduce ${contactEn}`,
+    titleAr: `اطلب من ${ownerAr} تعريفك بـ${contactAr}`,
+  };
+}
 
 interface ContactDetail {
   relationships: Array<{ id: string; kind: string; strength: number; note?: string | null; from: { id: string; name: string; nameAr?: string | null } | null; to: { id: string; name: string; nameAr?: string | null } | null }>;
@@ -265,17 +267,23 @@ export function NetworkView() {
   };
 
   /** Dead-end rescue: ask the owning partner for an intro, tracked as a follow-up
-   *  task linked to the contact (Task.relatedType CONTACT — schema-supported). */
+   *  task linked to the contact (Task.relatedType CONTACT — schema-supported).
+   *  Both language sides are authored up front (base EN + mirror AR) so the
+   *  task renders in the partner's interface language, not the creator's. */
   const createFollowUp = async (p: Person) => {
     if (!p.owner) return;
     setFollowUpBusy(true);
     try {
-      const title = followUpTitle(lang, p.owner.name, p.name);
+      const ownerEn = biText("en", p.owner.name, p.owner.nameAr) ?? p.owner.name;
+      const ownerAr = biText("ar", p.owner.name, p.owner.nameAr) ?? p.owner.name;
+      const contactEn = biText("en", p.name, p.nameAr) ?? p.name;
+      const contactAr = biText("ar", p.name, p.nameAr) ?? p.name;
+      const { title, titleAr } = followUpTitles(ownerEn, contactEn, ownerAr, contactAr);
       await api("/api/tasks", {
         method: "POST",
-        json: { title, priority: "MEDIUM", relatedType: "CONTACT", relatedId: p.id },
+        json: { title, titleAr, priority: "MEDIUM", relatedType: "CONTACT", relatedId: p.id },
       });
-      toast({ title: FOLLOWUP_CREATED[lang], description: title });
+      toast({ title: FOLLOWUP_CREATED[lang], description: biText(lang, title, titleAr) ?? title });
       window.dispatchEvent(new Event("nexora:refresh"));
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
@@ -558,7 +566,7 @@ export function NetworkView() {
               {selected.notes !== undefined && selected.ownerId === user?.id && (
                 <div className="mt-4">
                   <KV label={t("notes")}>
-                    <p className="text-[13px] leading-relaxed text-foreground/90">{selected.notes ?? "—"}</p>
+                    <p className="text-[13px] leading-relaxed text-foreground/90">{biText(lang, selected.notes, selected.notesAr) ?? "—"}</p>
                   </KV>
                 </div>
               )}

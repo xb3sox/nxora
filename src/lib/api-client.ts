@@ -88,6 +88,7 @@ export interface Person {
   city?: string | null
   tags: string
   notes?: string | null
+  notesAr?: string | null
   companyId?: string | null
   company?: { id: string; name: string; nameAr?: string | null } | null
   language: string
@@ -119,7 +120,9 @@ export interface Opportunity {
   description?: string | null
   descriptionAr?: string | null
   requirements?: string | null
+  requirementsAr?: string | null
   offer?: string | null
+  offerAr?: string | null
   budgetCents?: number | null
   currency: string
   location?: string | null
@@ -146,6 +149,7 @@ export interface InboxRow {
   subject?: string | null
   subjectAr?: string | null
   content: string
+  contentAr?: string | null
   originalRef?: string | null
   status: "NEW" | "PROCESSING" | "PROCESSED" | "ARCHIVED"
   contactId?: string | null

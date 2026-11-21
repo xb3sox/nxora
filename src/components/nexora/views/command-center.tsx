@@ -698,7 +698,7 @@ function CaptureRow({ capture, lang, onOpen }: { capture: InboxRow; lang: Lang; 
           <span className={cn("shrink-0 text-[11px] font-medium", spec.text)}>{spec.label[lang]}</span>
           <span className="tnum ms-auto shrink-0 text-[11px] text-muted-foreground">{relativeTime(capture.receivedAt, lang)}</span>
         </div>
-        <p dir="auto" className="mt-0.5 truncate text-[12.5px] leading-relaxed text-muted-foreground">{biText(lang, capture.subject, capture.subjectAr) ?? capture.content}</p>
+        <p dir="auto" className="mt-0.5 truncate text-[12.5px] leading-relaxed text-muted-foreground">{biText(lang, capture.subject, capture.subjectAr) ?? biText(lang, capture.content, capture.contentAr)}</p>
       </div>
       <StatusBadge status={capture.status} />
     </button>

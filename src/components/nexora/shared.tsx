@@ -510,15 +510,29 @@ export function ScoreRing({ score, size = 52 }: { score: number; size?: number }
    1280px cap (D26): calmer scan lines on large monitors — 1440 stretched
    rows/cards edge-to-edge; 1280 keeps every existing grid intact
    (4-tile KPI bands, 3-col sections, 2-col card grids).
+   width="reading" (D27): 896px column for list/reading views (inbox,
+   action-center, opportunities) — long single-line rows don't stretch
+   to the full frame; dense grid views stay on the default width.
    ===================================================================== */
 export function PageContainer({
   children,
   className,
+  width = "default",
 }: {
   children: React.ReactNode;
   className?: string;
+  width?: "default" | "reading";
 }) {
-  return <div className={cn("mx-auto w-full max-w-[1280px] p-4 md:p-6", className)}>{children}</div>;
+  return (
+    <div
+      className={cn(
+        width === "reading" ? "mx-auto w-full max-w-4xl p-4 md:p-6" : "mx-auto w-full max-w-[1280px] p-4 md:p-6",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 
 /* =====================================================================

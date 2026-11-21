@@ -52,6 +52,8 @@ export interface OpportunityDraft {
 export interface DealDraft {
   opportunityId?: string;
   title?: string;
+  /** Arabic mirror of the title — authored from the records' AR sides, never machine-translated. */
+  titleAr?: string;
   counterparty?: string;
   value?: string;
   currency?: string;

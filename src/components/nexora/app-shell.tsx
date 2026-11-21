@@ -390,7 +390,7 @@ function TopBar() {
           // "things awaiting you", matching the Inbox NEW/PROCESSING count).
           for (const c of dash.recentCaptures ?? []) {
             if (c.status === "NEW" || c.status === "PROCESSING") {
-              items.push({ kind: "inbox", id: c.id, label: biText(lang, c.senderName, c.senderNameAr) ?? c.senderName, sub: c.content.slice(0, 70) });
+              items.push({ kind: "inbox", id: c.id, label: biText(lang, c.senderName, c.senderNameAr) ?? c.senderName, sub: (biText(lang, c.content, c.contentAr) ?? "").slice(0, 70) });
             }
           }
         }
@@ -946,7 +946,7 @@ function GlobalSearch() {
                 {results.inbox.map((m) => (
                   <CommandItem key={m.id} onSelect={() => go("inbox")} value={`i-${m.id}`}>
                     <Inbox className="h-4 w-4 text-muted-foreground" />
-                    <span dir="auto" className="truncate">{biText(lang, m.senderName, m.senderNameAr) ?? ""}: {m.content.slice(0, 50)}</span>
+                    <span dir="auto" className="truncate">{biText(lang, m.senderName, m.senderNameAr) ?? ""}: {(biText(lang, m.content, m.contentAr) ?? "").slice(0, 50)}</span>
                   </CommandItem>
                 ))}
               </CommandGroup>

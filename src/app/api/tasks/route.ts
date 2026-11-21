@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
     const task = await db.task.create({
       data: {
         title: body.title.trim(),
+        titleAr: body.titleAr?.trim() || null,
         notes: body.notes?.trim() || null,
         dueAt: body.dueAt ? new Date(body.dueAt) : null,
         priority: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'].includes(body.priority) ? body.priority : 'MEDIUM',

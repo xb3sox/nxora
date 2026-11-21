@@ -85,7 +85,7 @@ async function main() {
   const faisal = await c({ name: 'Faisal Al-Ibrahim', nameAr: 'فيصل الإبراهيم', title: 'General Partner', titleAr: 'شريك عام', email: 'faisal@raydcapital.sa', phone: '+966 50 342 7788', city: 'Riyadh', companyId: rayd.id, ownerId: ibrahem.id, visibility: 'SHARED', tags: JSON.stringify(['investor', 'vc']) })
 
   // Tamkeen Metals (Basem)
-  const layla = await c({ name: 'Layla Al-Harbi', nameAr: 'ليلى الحربي', title: 'Purchasing Manager', titleAr: 'مديرة المشتريات', phone: '+966 56 331 7788', city: 'الدمام', companyId: tamkeen.id, ownerId: basem.id, visibility: 'PRIVATE', tags: JSON.stringify(['metals', 'buyer']), language: 'AR', notes: 'تفضّل التواصل عبر واتساب صباحاً فقط.' })
+  const layla = await c({ name: 'Layla Al-Harbi', nameAr: 'ليلى الحربي', title: 'Purchasing Manager', titleAr: 'مديرة المشتريات', phone: '+966 56 331 7788', city: 'الدمام', companyId: tamkeen.id, ownerId: basem.id, visibility: 'PRIVATE', tags: JSON.stringify(['metals', 'buyer']), language: 'AR', notes: 'Prefers WhatsApp contact — mornings only.', notesAr: 'تفضّل التواصل عبر واتساب صباحاً فقط.' })
   const noor = await c({ name: 'Noor Al-Qahtani', nameAr: 'نور القحطاني', title: 'Head of Procurement', titleAr: 'رئيسة قسم المشتريات', email: 'noor@tamkeen.sa', phone: '+966 53 202 4455', city: 'Dammam', companyId: tamkeen.id, ownerId: basem.id, visibility: 'SHARED', tags: JSON.stringify(['procurement']) })
   const mansour = await c({ name: 'Mansour Al-Amri', nameAr: 'منصور العمري', title: 'Warehouse Operations Manager', titleAr: 'مدير عمليات المستودعات', email: 'mansour@tamkeen.sa', phone: '+966 59 224 8811', city: 'Dammam', companyId: tamkeen.id, ownerId: basem.id, visibility: 'PRIVATE', tags: JSON.stringify(['metals', 'warehouse']) })
 
@@ -295,7 +295,8 @@ async function main() {
     category: 'BUYER',
     description: 'Tamkeen procures 300-500t of aluminum scrap per month for the Dammam facility.',
     descriptionAr: 'تشتري تمكين للمعادن ٣٠٠–٥٠٠ طن من خردة الألمنيوم شهريًا لمصنعها في الدمام.',
-    requirements: 'Purity 99.7%+, delivered Dammam, monthly 300-500t. المواصفات: نقاء عالي، والتسليم للدمام',
+    requirements: 'Purity 99.7%+, delivered Dammam, monthly 300-500t.',
+    requirementsAr: 'المواصفات: نقاء عالي، والتسليم للدمام',
     offer: 'Monthly supply contract, 30-day payment terms',
     budgetCents: 180000000, // SAR 1,800,000
     currency: 'SAR',
@@ -313,7 +314,8 @@ async function main() {
     description: 'Gulf Recycling Partners can commit 400t/month of graded aluminum scrap with site collection in the Eastern Province.',
     descriptionAr: 'تستطيع مجموعة إعادة التدوير الخليجية الالتزام بتوريد ٤٠٠ طن شهريًا من خردة الألمنيوم المصنّفة مع الجمع من المواقع في المنطقة الشرقية.',
     requirements: null,
-    offer: 'Graded aluminum scrap, purity 99.7%+, monthly 400t, delivered Dammam. نقاء 99.7٪ والتسليم للدمام',
+    offer: 'Graded aluminum scrap, purity 99.7%+, monthly 400t, delivered Dammam.',
+    offerAr: 'نقاء 99.7٪ والتسليم للدمام',
     budgetCents: 150000000, // SAR 1,500,000
     currency: 'SAR',
     location: 'Dammam / Jubail',
@@ -329,8 +331,10 @@ async function main() {
     category: 'BUYER',
     description: 'Shifa Medical is looking for a pharmaceutical cold-storage partner in Jeddah, with later expansion to Riyadh.',
     descriptionAr: 'مجموعة الشفاء تبحث عن شريك تخزين مبرد للأدوية في جدة مع توسع لاحق إلى الرياض.',
-    requirements: 'مستودع مبرد للأدوية في جدة، سلسلة تبريد كاملة، ترخيص هيئة الغذاء والدواء',
-    offer: 'عقد توريد خدمات لوجستية لثلاث سنوات',
+    requirements: 'Refrigerated pharmaceutical warehouse in Jeddah, unbroken cold chain, SFDA license.',
+    requirementsAr: 'مستودع مبرد للأدوية في جدة، سلسلة تبريد كاملة، ترخيص هيئة الغذاء والدواء',
+    offer: 'Three-year logistics services supply contract.',
+    offerAr: 'عقد توريد خدمات لوجستية لثلاث سنوات',
     budgetCents: 220000000, // SAR 2,200,000
     currency: 'SAR',
     location: 'جدة',
@@ -347,7 +351,8 @@ async function main() {
     description: 'Wasl Cold Storage operates licensed refrigerated warehouses with daily temperature-tracking reports.',
     descriptionAr: 'وصل للتخزين تدير مستودعات مبردة مرخصة مع تقارير تتبع حروري يومية.',
     requirements: null,
-    offer: 'مستودعات مبردة في جدة والرياض مع سلسلة تبريد مرخصة من هيئة الغذاء والدواء وتتبع حروري',
+    offer: 'Refrigerated warehouses in Jeddah and Riyadh with an SFDA-licensed cold chain and daily temperature tracking.',
+    offerAr: 'مستودعات مبردة في جدة والرياض مع سلسلة تبريد مرخصة من هيئة الغذاء والدواء وتتبع حروري',
     budgetCents: 260000000, // SAR 2,600,000
     currency: 'SAR',
     location: 'جدة / الرياض',
@@ -501,7 +506,8 @@ async function main() {
   const ibLaylaWA = await ib({
     channel: 'WHATSAPP', senderName: 'Layla Al-Harbi', senderNameAr: 'ليلى الحربي', senderInfo: '+966 56 331 7788',
     subject: null,
-    content: 'الأخت سارة، الملف فيه مواصفات الخردة المطلوبة. نحتاج عينات قبل نهاية الشهر والتسليم للدمام.',
+    content: 'Dear Sarah, the file has the required scrap specifications. We need samples before the end of the month and delivery to Dammam.',
+    contentAr: 'الأخت سارة، الملف فيه مواصفات الخردة المطلوبة. نحتاج عينات قبل نهاية الشهر والتسليم للدمام.',
     originalRef: 'wa:msg:LH-4471',
     status: 'PROCESSED', ownerId: basem.id, contactId: layla.id, receivedAt: daysAgo(5),
   })

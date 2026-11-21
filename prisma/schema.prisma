@@ -67,6 +67,7 @@ model Contact {
   city      String?
   tags      String   @default("[]") // JSON array
   notes     String? // private notes (owner only)
+  notesAr   String? // AR mirror (D23) — render-layer pick, never machine-translated
   companyId String?
   language  String   @default("EN") // EN | AR
   ownerId   String
@@ -130,7 +131,9 @@ model Opportunity {
   description String?
   descriptionAr String? // AR mirror (D23) — render-layer pick, never machine-translated
   requirements String? // structured: what we need
+  requirementsAr String? // AR mirror (D23) — render-layer pick, never machine-translated
   offer       String? // structured: what we provide
+  offerAr     String? // AR mirror (D23) — render-layer pick, never machine-translated
   budgetCents Int? // decimal-safe
   currency    String   @default("SAR")
   location    String?
@@ -173,6 +176,7 @@ model InboxItem {
   subject     String?
   subjectAr   String? // AR mirror (D23) — render-layer pick, never machine-translated
   content     String // original content preserved
+  contentAr   String? // AR mirror (D23) — render-layer pick, never machine-translated
   originalRef String? // webhook id / message id / file name — used for dedup + idempotency
   status      String   @default("NEW") // NEW | PROCESSING | PROCESSED | ARCHIVED
   // Agent triage attached by the AI layer (never a human verdict).

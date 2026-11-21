@@ -14,10 +14,12 @@ import ZAI from 'z-ai-web-dev-sdk'
 
 const SYSTEM_PROMPT =
   'You are NEXORA extraction engine. Extract structured business information from the message. ' +
-  'Return STRICT JSON only, no markdown: {"summary": string, "person": {"name": string|null, "company": string|null, "role": string|null}, ' +
+  'Return STRICT JSON only, no markdown: {"contentAr": string|null, "summary": string, "person": {"name": string|null, "company": string|null, "role": string|null}, ' +
   '"opportunity": {"title": string|null, "category": "BUYER"|"SELLER"|"INVESTOR"|"PARTNERSHIP"|"INTERMEDIARY"|null, "budget": number|null, "currency": string|null, "location": string|null, "timeline": string|null, "requirements": string|null, "offer": string|null}, ' +
   '"tasks": [{"title": string, "priority": "LOW"|"MEDIUM"|"HIGH"|"URGENT"}], "confidence": number}. ' +
-  'The message may be in Arabic or English. Use null for anything not present. Never invent facts.'
+  'The message may be in Arabic or English. ALWAYS write every JSON field value in English (proper nouns may keep their original spelling); ' +
+  'if the message itself is in another language (e.g. Arabic), set "contentAr" to that original text verbatim, otherwise "contentAr" must be null. ' +
+  'Use null for anything not present. Never invent facts.'
 
 function stripFence(raw: string): string {
   return raw.replace(/^```json\s*|```\s*$/g, '').trim()
@@ -59,6 +61,15 @@ export async function processInboxItem(itemId: string, userId: string): Promise<
       parsed = { summary: raw, confidence: 40 }
     }
 
+    // The model pins the structured draft to English; the verbatim original
+    // text (e.g. an Arabic capture) travels in "contentAr" and is mapped to
+    // the Evidence AR mirror column so AR mode can show the original wording.
+    const contentAr =
+      typeof parsed.contentAr === 'string' && parsed.contentAr.trim()
+        ? parsed.contentAr.trim()
+        : null
+    delete parsed.contentAr
+
     // Re-check before persisting: the capture may have been deleted while the
     // AI call was in flight (fire-and-forget + user DELETE race) — writing
     // evidence for a dead subject is exactly how orphaned rows happen.
@@ -71,6 +82,7 @@ export async function processInboxItem(itemId: string, userId: string): Promise<
         subjectId: item.id,
         kind: item.channel === 'VOICE' ? 'transcription' : 'message',
         content: JSON.stringify(parsed),
+        contentAr,
         sourceRef: item.originalRef ?? `inbox:${item.id}`,
         origin: 'AI_EXTRACTED',
         status: 'UNVERIFIED',

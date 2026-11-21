@@ -752,7 +752,7 @@ function NewDealDialog({ open, onOpenChange, prefill, onCreated }: { open: boole
   const t = makeT(lang);
   const { toast } = useToast();
   const [saving, setSaving] = React.useState(false);
-  const [form, setForm] = React.useState({ title: "", counterparty: "", value: "", currency: "SAR", opportunityId: "" });
+  const [form, setForm] = React.useState({ title: "", titleAr: "", counterparty: "", value: "", currency: "SAR", opportunityId: "" });
   const [opportunities, setOpportunities] = React.useState<Opportunity[]>([]);
 
   // Every open starts from a known state: prefilled (accepted match) or blank.
@@ -761,13 +761,14 @@ function NewDealDialog({ open, onOpenChange, prefill, onCreated }: { open: boole
     if (prefill) {
       setForm({
         title: prefill.title ?? "",
+        titleAr: prefill.titleAr ?? "",
         counterparty: prefill.counterparty ?? "",
         value: prefill.value ?? "",
         currency: prefill.currency ?? "SAR",
         opportunityId: prefill.opportunityId ?? "",
       });
     } else {
-      setForm({ title: "", counterparty: "", value: "", currency: "SAR", opportunityId: "" });
+      setForm({ title: "", titleAr: "", counterparty: "", value: "", currency: "SAR", opportunityId: "" });
     }
     api<{ opportunities: Opportunity[] }>("/api/opportunities").then((d) => setOpportunities(d.opportunities)).catch(() => {});
   }, [open, prefill]);
@@ -780,6 +781,7 @@ function NewDealDialog({ open, onOpenChange, prefill, onCreated }: { open: boole
         method: "POST",
         json: {
           title: form.title,
+          titleAr: form.titleAr || null,
           counterparty: form.counterparty || null,
           value: form.value || null,
           currency: form.currency,
@@ -791,7 +793,7 @@ function NewDealDialog({ open, onOpenChange, prefill, onCreated }: { open: boole
         description: form.opportunityId ? `${form.title} — ${t("dealLinkedToast")}` : form.title,
       });
       onOpenChange(false);
-      setForm({ title: "", counterparty: "", value: "", currency: "SAR", opportunityId: "" });
+      setForm({ title: "", titleAr: "", counterparty: "", value: "", currency: "SAR", opportunityId: "" });
       onCreated();
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
@@ -827,7 +829,7 @@ function NewDealDialog({ open, onOpenChange, prefill, onCreated }: { open: boole
               <SelectTrigger className="h-9 text-[13px]" aria-label={t("linkOpportunity")}><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">{t("selectOpportunityNone")}</SelectItem>
-                {opportunities.map((o) => <SelectItem key={o.id} value={o.id}>{o.title}</SelectItem>)}
+                {opportunities.map((o) => <SelectItem key={o.id} value={o.id}>{biText(lang, o.title, o.titleAr) ?? ""}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>

@@ -272,7 +272,7 @@ export function InboxView() {
   }));
 
   return (
-    <PageContainer>
+    <PageContainer width="reading">
       <ViewHeader title={t("inbox")} />
 
       {/* Toolbar — the standard row: status tabs at the inline start (the one
@@ -391,7 +391,7 @@ export function InboxView() {
                       )}>
                         {item.subject && <span dir="auto" className="font-medium">{biText(lang, item.subject, item.subjectAr) ?? ""}</span>}
                         {item.subject && item.content && <span className="text-muted-foreground/60">{" —\u00A0"}</span>}
-                        {item.content}
+                        {biText(lang, item.content, item.contentAr) ?? ""}
                         {mention && <span dir="auto" className="text-muted-foreground/60">{" ·\u00A0"}{mention}</span>}
                       </p>
                     </div>
@@ -446,7 +446,7 @@ export function InboxView() {
 
               <div className="mt-4 rounded-xl border border-border bg-muted/40 p-4">
                 <Eyebrow className="mb-2">{t("originalContentPreserved")}</Eyebrow>
-                <p dir="auto" className="whitespace-pre-wrap text-[13.5px] leading-relaxed">{selected.content}</p>
+                <p dir="auto" className="whitespace-pre-wrap text-[13.5px] leading-relaxed">{biText(lang, selected.content, selected.contentAr) ?? ""}</p>
                 {selected.originalRef && (
                   <p className="mt-3 font-mono text-[11px] text-muted-foreground">
                     {t("refShort")}: <span dir="ltr" className="break-all">{selected.originalRef}</span>
