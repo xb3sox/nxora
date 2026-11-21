@@ -1022,7 +1022,7 @@ function OpportunityFormDialog({
                 </div>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label className="text-[12.5px]">{t("category")}</Label>
                 <Select value={form.category} onValueChange={set("category")}>
@@ -1075,7 +1075,7 @@ function OpportunityFormDialog({
                 <Input value={form.location} onChange={(e) => set("location")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} aria-label={t("location")} placeholder={lang === "ar" ? "الرياض" : "Riyadh"} />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label className="text-[12.5px]">{t("timeline")}</Label>
                 {/* Canonical keys authored here (D25); a stored value outside the

@@ -23,7 +23,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { timingSafeEqual } from 'node:crypto'
+import { createHmac, timingSafeEqual } from 'node:crypto'
 import { Server as SocketIOServer } from 'socket.io'
 import QRCode from 'qrcode'
 import {
@@ -147,6 +147,68 @@ function safeConnectionId(id: string): string | null {
   // Blocks traversal, separators, and degenerate ids like "." outright.
   if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) return null
   return id
+}
+
+/* ---------- socket-room tickets (register #8) ---------- */
+
+/**
+ * Room joins carry WhatsApp QR link credentials, so they are bound to an
+ * authenticated NEXORA API call: the client first POSTs
+ * /api/connections/:id/socket-ticket (session + ownership checked there) and
+ * gets a short-lived (~2 min, single-use) HMAC ticket. We verify it
+ * statelessly with a domain-separated digest of the shared internal token —
+ * the same derivation as NEXORA's lib/socket-ticket.ts. A ticket for
+ * connection A can never join connection B's room (cid pin), and replays are
+ * rejected (nonce cache).
+ */
+function ticketKey(): Buffer {
+  return createHmac('sha256', INTERNAL_TOKEN).update('connector-socket-ticket-v1').digest()
+}
+
+interface TicketPayload {
+  v: 1
+  cid: string
+  uid: string
+  exp: number
+  jti: string
+}
+
+function ticketSign(body: string): string {
+  return createHmac('sha256', ticketKey()).update(body).digest('base64url')
+}
+
+// Single-use enforcement: jti -> expiry. Pruned lazily; tickets live 2 min.
+const usedTickets = new Map<string, number>()
+
+function pruneUsedTickets(): void {
+  if (usedTickets.size < 500) return
+  const now = Date.now()
+  for (const [jti, exp] of usedTickets) if (exp < now) usedTickets.delete(jti)
+}
+
+function verifyTicket(ticket: unknown, expectedConnectionId: string): { ok: true; payload: TicketPayload } | { ok: false; reason: string } {
+  if (typeof ticket !== 'string') return { ok: false, reason: 'malformed' }
+  const parts = ticket.split('.')
+  if (parts.length !== 3 || parts[0] !== 'v1' || !parts[1] || !parts[2]) return { ok: false, reason: 'malformed' }
+  let payload: TicketPayload
+  try {
+    payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as TicketPayload
+  } catch {
+    return { ok: false, reason: 'malformed' }
+  }
+  if (payload.v !== 1 || typeof payload.cid !== 'string' || typeof payload.uid !== 'string' || typeof payload.jti !== 'string') {
+    return { ok: false, reason: 'malformed' }
+  }
+  const expected = ticketSign(parts[1])
+  const given = Buffer.from(parts[2])
+  const want = Buffer.from(expected)
+  if (given.length !== want.length || !timingSafeEqual(given, want)) return { ok: false, reason: 'bad-signature' }
+  if (Date.now() >= payload.exp) return { ok: false, reason: 'expired' }
+  if (payload.cid !== expectedConnectionId) return { ok: false, reason: 'wrong-room' }
+  if (usedTickets.has(payload.jti)) return { ok: false, reason: 'replayed' }
+  usedTickets.set(payload.jti, payload.exp)
+  pruneUsedTickets()
+  return { ok: true, payload }
 }
 
 function runtimeFor(connectionId: string): Runtime {
@@ -1172,20 +1234,38 @@ const io = new SocketIOServer(httpServer, {
 })
 
 io.on('connection', (socket) => {
-  socket.on('subscribe', (connectionId: unknown) => {
-    if (typeof connectionId === 'string' && safeConnectionId(connectionId)) {
-      void socket.join(connectionId)
-      const rt = runtimes.get(connectionId)
-      if (rt) {
-        socket.emit('status', {
-          connectionId,
-          provider: rt.provider,
-          status: rt.status,
-          phone: rt.phone,
-          accountName: rt.accountName,
-          lastError: rt.lastError,
-        })
-      }
+  // Ticket-gated room join (register #8): the payload must carry a valid
+  // single-use ticket issued by NEXORA's session-authenticated endpoint for
+  // THIS connectionId. Rejections are reported back so the client can fall
+  // back to its authenticated polling paths — never a silent no-op.
+  socket.on('subscribe', (payload: unknown) => {
+    if (typeof payload !== 'object' || payload === null) {
+      socket.emit('unauthorized', { reason: 'malformed' })
+      return
+    }
+    const { connectionId, ticket } = payload as { connectionId?: unknown; ticket?: unknown }
+    if (typeof connectionId !== 'string' || !safeConnectionId(connectionId)) {
+      socket.emit('unauthorized', { reason: 'malformed' })
+      return
+    }
+    const check = verifyTicket(ticket, connectionId)
+    if (!check.ok) {
+      log(connectionId, `socket subscribe rejected (${check.reason})`)
+      socket.emit('unauthorized', { connectionId, reason: check.reason })
+      return
+    }
+    void socket.join(connectionId)
+    log(connectionId, `socket subscribe ok (user ${check.payload.uid})`)
+    const rt = runtimes.get(connectionId)
+    if (rt) {
+      socket.emit('status', {
+        connectionId,
+        provider: rt.provider,
+        status: rt.status,
+        phone: rt.phone,
+        accountName: rt.accountName,
+        lastError: rt.lastError,
+      })
     }
   })
 })

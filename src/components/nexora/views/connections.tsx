@@ -351,6 +351,26 @@ function friendlyTgError(message: string, lang: Lang): string {
   return message;
 }
 
+/** Ticket-gated room join (register #8): fetch a short-lived single-use ticket
+ *  from the session-authenticated API, then subscribe. Returns false when the
+ *  ticket can't be obtained — callers fall back to their polling paths, which
+ *  are authenticated REST calls, so live updates degrade but never die. */
+async function emitSubscribe(
+  sock: { emit: (event: string, payload: unknown) => void },
+  connectionId: string
+): Promise<boolean> {
+  try {
+    const d = await api<{ ticket: string }>(`/api/connections/${connectionId}/socket-ticket`, {
+      method: "POST",
+    });
+    if (!d?.ticket) return false;
+    sock.emit("subscribe", { connectionId, ticket: d.ticket });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /* ============================ WhatsApp link dialog ============================ */
 
 function WaLinkDialog({
@@ -427,12 +447,23 @@ function WaLinkDialog({
     void fetchQr();
 
     // Live updates: socket.io room per connectionId, polling as the fallback.
+    // Room joins are ticket-gated (register #8) — each connect (incl. reconnects)
+    // fetches a fresh single-use ticket; rejection or ticket failure falls back
+    // to the authenticated /qr polling path.
     const sock = io("/?XTransformPort=3031", SOCKET_OPTS);
     sock.on("connect", () => {
       if (disposed) return;
-      socketOk = true;
-      sock.emit("subscribe", connectionId);
-      stopPolling();
+      void emitSubscribe(sock, connectionId).then((ok) => {
+        if (disposed) return;
+        socketOk = ok;
+        if (ok) stopPolling();
+        else startPolling();
+      });
+    });
+    sock.on("unauthorized", () => {
+      if (disposed) return;
+      socketOk = false;
+      startPolling();
     });
     sock.on("connect_error", () => {
       if (disposed) return;
@@ -582,7 +613,8 @@ function WaLinkDialog({
                   <span aria-hidden className="absolute -right-2 -top-2 h-5 w-5 rounded-tr-lg border-r-2 border-t-2 border-emerald-600/60" />
                   <span aria-hidden className="absolute -bottom-2 -left-2 h-5 w-5 rounded-bl-lg border-b-2 border-l-2 border-emerald-600/60" />
                   <span aria-hidden className="absolute -bottom-2 -right-2 h-5 w-5 rounded-br-lg border-b-2 border-r-2 border-emerald-600/60" />
-                  <div className="relative flex h-[260px] w-[260px] items-center justify-center overflow-hidden rounded-xl border border-border bg-white ring-1 ring-inset ring-foreground/5">
+                  {/* min() keeps the plate inside sm:max-w-md dialogs on sub-340px phones */}
+                  <div className="relative flex size-[min(260px,calc(100vw-8rem))] items-center justify-center overflow-hidden rounded-xl border border-border bg-white ring-1 ring-inset ring-foreground/5">
                     {qrLoading ? (
                       <Skeleton className="h-full w-full rounded-xl" />
                     ) : qr && !qrExpired ? (
@@ -592,7 +624,7 @@ function WaLinkDialog({
                         width={244}
                         height={244}
                         unoptimized
-                        className="h-[244px] w-[244px]"
+                        className="h-full w-full"
                       />
                     ) : (
                       <div className="flex flex-col items-center gap-2 px-6 text-center" aria-live="polite">
@@ -761,8 +793,12 @@ function TgLinkDialog({
       }
     };
 
+    // Ticket-gated subscribe (register #8); the 2s /qr polling below already
+    // runs alongside, so a rejected join just means the socket stays quiet.
     sock = io("/?XTransformPort=3031", SOCKET_OPTS);
-    sock.on("connect", () => sock?.emit("subscribe", watchId));
+    sock.on("connect", () => {
+      if (sock && !disposed) void emitSubscribe(sock, watchId);
+    });
     sock.on("connected", (p: { accountName?: string } | undefined) => {
       if (p?.accountName) setAccountName(p.accountName);
       finishLinked();
@@ -977,9 +1013,11 @@ function SourcesCard({
   }, [load]);
 
   // Live message-activity bumps straight from the connector service.
+  // Ticket-gated room join (register #8); the 20s parent refresh folds fresh
+  // rows in via props, so a rejected join only loses the instant path.
   React.useEffect(() => {
     const sock = io("/?XTransformPort=3031", SOCKET_OPTS);
-    sock.on("connect", () => sock.emit("subscribe", connection.id));
+    sock.on("connect", () => void emitSubscribe(sock, connection.id));
     sock.on("source-message", (p: { externalId?: string } | undefined) => {
       if (!p?.externalId) return;
       setSources((prev) =>
@@ -1113,15 +1151,17 @@ function SourcesCard({
               <div className="nexora-scroll max-h-96 overflow-y-auto -mx-1 px-1">
                 <ul className="divide-y divide-border">
                   {filtered.map((s) => (
-                    <li key={s.id} className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-accent/50">
+                    <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-3 py-2.5 transition-colors hover:bg-accent/50">
                       {/* watch-state dot — teal while the source feeds the pipeline */}
                       <span
                         aria-hidden
                         className={cn("size-1.5 shrink-0 rounded-full", s.enabled ? "bg-emerald-600" : "bg-muted-foreground/35")}
                       />
-                      <div className={`min-w-0 flex-1 ${s.enabled ? "" : "opacity-50"}`}>
-                        <div className="flex items-center gap-2">
-                          <p dir="auto" className="truncate text-[13px] font-medium">{s.name}</p>
+                      {/* basis keeps desktop one-line; below ~430px the mode select +
+                          switch wrap under the chat instead of crushing its name. */}
+                      <div className={`min-w-0 flex-1 basis-52 ${s.enabled ? "" : "opacity-50"}`}>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <p dir="auto" className="min-w-[120px] flex-1 truncate text-[13px] font-medium">{s.name}</p>
                           <Badge variant="outline" className="shrink-0 border-border bg-muted text-[11px] font-medium text-muted-foreground">
                             {s.type === "GROUP" ? t("typeGroup") : t("typeDm")}
                           </Badge>
@@ -1146,7 +1186,7 @@ function SourcesCard({
                         onValueChange={(v) => void patch(s.id, { mode: v as SourceMode })}
                         disabled={!s.enabled}
                       >
-                        <SelectTrigger size="sm" className="w-[132px] shrink-0 text-[12px]" aria-label={t("watchedTitle")}>
+                        <SelectTrigger size="sm" className="w-[132px] shrink-0 text-[12px]" aria-label={`${s.name} — ${t("modeLabel")}`}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>

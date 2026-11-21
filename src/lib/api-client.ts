@@ -97,6 +97,10 @@ export interface Person {
   visibility: "PRIVATE" | "SHARED"
   updatedAt: string
   createdAt: string
+  /** Semantic last activity (register #12): newest of the requesting user's own
+   *  captures from this person, their visible opportunities, and the record edit. */
+  lastActivityAt?: string | null
+  lastActivityKind?: 'capture' | 'opportunity' | 'edit' | null
 }
 
 export interface CompanyRow {

@@ -902,8 +902,8 @@ function GlobalSearch() {
                 {results.contacts.map((c) => (
                   <CommandItem key={c.id} onSelect={() => go("network")} value={`c-${c.id}`}>
                     <Users className="h-4 w-4 text-muted-foreground" />
-                    <span dir="auto">{biText(lang, c.name, c.nameAr) ?? ""}</span>
-                    <span dir="auto" className="text-muted-foreground text-[12px]">{biText(lang, c.title, c.titleAr) ?? biText(lang, c.company?.name, c.company?.nameAr) ?? ""}</span>
+                    <span dir="auto" className="min-w-0 truncate">{biText(lang, c.name, c.nameAr) ?? ""}</span>
+                    <span dir="auto" className="hidden min-w-0 truncate text-muted-foreground text-[12px] sm:inline">{biText(lang, c.title, c.titleAr) ?? biText(lang, c.company?.name, c.company?.nameAr) ?? ""}</span>
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -1020,7 +1020,7 @@ function QuickCaptureDialog() {
           <DialogDescription className="text-[12.5px]">{t("captureDialogSub")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label className="text-[12.5px]">{t("channel")}</Label>
               <Select value={channel} onValueChange={setChannel}>

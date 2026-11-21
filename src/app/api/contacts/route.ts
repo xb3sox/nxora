@@ -33,11 +33,46 @@ export async function GET(req: NextRequest) {
     }
     if (tag) visible = visible.filter(r => (JSON.parse(r.tags || '[]') as string[]).includes(tag))
 
+    // Semantic last activity (register #12): the newest of the user's own
+    // captures from this person, opportunities they are the counterpart of
+    // (visible ones only), and the record's own edit. Owner-scoped by design —
+    // a capture is the capturing partner's private signal, so each partner
+    // sees their own truth on a shared contact card (privacy boundaries both
+    // directions).
+    const ids = visible.map(r => r.id)
+    const noCaptures = [] as Array<{ contactId: string | null; _max: { receivedAt: Date | null } }>
+    const noOpps = [] as Array<{ contactId: string | null; _max: { updatedAt: Date | null } }>
+    const [captures, opps] = ids.length
+      ? await Promise.all([
+          db.inboxItem.groupBy({
+            by: ['contactId'],
+            _max: { receivedAt: true },
+            where: { contactId: { in: ids }, ownerId: user.id },
+          }),
+          db.opportunity.groupBy({
+            by: ['contactId'],
+            _max: { updatedAt: true },
+            where: { contactId: { in: ids }, OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
+          }),
+        ])
+      : ([noCaptures, noOpps] as const)
+    const lastCapture = new Map(captures.map(c => [c.contactId as string, c._max.receivedAt as Date]))
+    const lastOpp = new Map(opps.map(o => [o.contactId as string, o._max.updatedAt as Date]))
+
     // Mask private notes for non-owners (defense in depth beyond SELECT scoping).
-    const safe = visible.map(r => ({
-      ...r,
-      notes: r.ownerId === user.id ? r.notes : undefined,
-    }))
+    const safe = visible.map(r => {
+      const capAt = lastCapture.get(r.id) ?? null
+      const oppAt = lastOpp.get(r.id) ?? null
+      const newest = Math.max(capAt?.getTime() ?? 0, oppAt?.getTime() ?? 0, r.updatedAt.getTime())
+      const lastActivityKind: 'capture' | 'opportunity' | 'edit' =
+        newest === capAt?.getTime() ? 'capture' : newest === oppAt?.getTime() ? 'opportunity' : 'edit'
+      return {
+        ...r,
+        notes: r.ownerId === user.id ? r.notes : undefined,
+        lastActivityAt: new Date(newest).toISOString(),
+        lastActivityKind,
+      }
+    })
     return NextResponse.json({ contacts: safe })
   } catch (e) { return handleError(e) }
 }

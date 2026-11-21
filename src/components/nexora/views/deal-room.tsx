@@ -585,7 +585,7 @@ export function DealRoomView() {
                                 <UserAvatar name={biText(lang, pu.user.name, pu.user.nameAr) ?? pu.user.name} hue={pu.user.hue} size={22} />
                                 <span dir="auto" className="min-w-0 flex-1 truncate">{biText(lang, pu.user.name, pu.user.nameAr) ?? ""}</span>
                                 <span className="tnum shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{pct(lang, pu.percent)}</span>
-                                <span className="w-[96px] shrink-0 text-end tracking-tight">
+                                <span className="max-w-[144px] shrink-0 truncate text-end tracking-tight">
                                   <Money cents={pu.entitledCents} currency={selected.currency} className="text-[12.5px]" />
                                 </span>
                               </li>
@@ -833,7 +833,7 @@ function NewDealDialog({ open, onOpenChange, prefill, onCreated }: { open: boole
               </SelectContent>
             </Select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label className="text-[12.5px]">{t("dealValue")}</Label>
               <Input type="number" min="0" value={form.value} onChange={(e) => setForm((f) => ({ ...f, value: e.target.value }))} className="tnum h-9 text-[13px]" aria-label={t("dealValue")} />
@@ -895,7 +895,7 @@ function LedgerEntryDialog({ open, onOpenChange, dealId, currency, onDone }: { o
           <DialogDescription className="text-[12.5px]">{t("immutableNote")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label className="text-[12.5px]">{t("entryType")}</Label>
               <Select value={type} onValueChange={setType}>

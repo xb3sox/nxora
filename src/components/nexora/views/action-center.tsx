@@ -419,7 +419,7 @@ export function ActionCenterView() {
               <Label className="text-[12.5px]">{t("name")}</Label>
               <Input value={title} onChange={(e) => setTitle(e.target.value)} className="h-9 text-[13px]" placeholder={t("taskTitlePlaceholder")} aria-label={t("name")} dir="auto" />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label className="text-[12.5px]">{t("due")}</Label>
                 <Input type="date" value={dueAt} onChange={(e) => setDueAt(e.target.value)} className="tnum h-9 text-[13px]" aria-label={t("due")} />

@@ -10,6 +10,7 @@ Security posture for a private two-partner deployment, proportionate to deployme
 | Session token | Cookie value `v2.<userId>.<jti>.<expiresAtMs>.<HMAC-SHA256(base64url)>` — signed, timing-safely verified, **backed by a server-side `SessionRecord`** (D20): verification requires the record to be live, so sign-out and "revoke other sessions" kill a token before its 30-day expiry. httpOnly; `SameSite=Lax` locally, `SameSite=None; Secure` + CHIPS `Partitioned` under HTTPS (cookie-blocked preview iframes). Sessions list + revoke: `GET/DELETE /api/sessions` (own sessions only) |
 | Token transport fallback | The same signed token is returned by `POST /api/session` and accepted via the **`x-nexora-session` header** (embedded/cookie-blocked contexts) |
 | Service authentication | Internal service token (`x-internal-token`, constant-time compare) lets the connector service sign in as the connection owner for ingestion routes |
+| Socket-room tickets | **Connector socket.io joins are ticket-gated (register #8)**: `POST /api/connections/[id]/socket-ticket` (session + ownership checked) issues a ~2-min single-use HMAC ticket (`v1.<payload>.<sig>`, domain-separated key derived from the shared internal token). The connector verifies statelessly and pins the ticket to the requested room; no-ticket / expired / replayed / wrong-room / forged joins are rejected with an `unauthorized` event and never join the room. Rooms carry WhatsApp QR link credentials, so an unauthorized join = link-credential theft; verified E2E (7 rejection/acceptance cases). Clients fall back to session-authenticated polling |
 | Rate limiting | **Persistent fixed-window counters** in SQLite (`RateLimitBucket`, D20 — survive restarts; fail-open on DB error, the limiter is a protection layer, not the auth boundary). Sign-in: 10 attempts / 5 min / IP → 429 (internal-token path exempt — high-entropy, constant-time). Authenticated API: 300 req / 60 s / user via `requireUser` (~10× polling headroom). Anonymous (roster, health): 120/min/IP. Webhook + connector service routes: 600/min/IP. 429s carry `Retry-After` |
 | Roster privacy | Anonymous `GET /api/session` returns partners **without emails**; emails revealed only to an authenticated session |
 | Production secret discipline | `NODE_ENV=production` without `NEXORA_SESSION_SECRET`, `NEXORA_ACCESS_CODE`, or `NEXT_INTERNAL_SERVICE_TOKEN` → hard error (app fails closed per-request with 500s; connector service refuses to boot at module load; never run on fallback/default credentials) |
@@ -66,6 +67,7 @@ No secrets in code. `.env` (git-ignored) holds `DATABASE_URL`, `NEXORA_ACCESS_CO
 | Financial history tampering | Append-only ledger + 409 delete guard |
 | Unauthorized financial action by AI | Advisory only; human approval required |
 | Connector service abuse | Internal-token guarded service routes; 410 dead-runtime contract prevents zombie runtimes |
+| Socket.io room eavesdrop (QR link-credential theft) | Closed (register #8): ticket-gated joins — session-authenticated issuance, HMAC-signed single-use tickets, room-pinned, replay-rejected |
 
 ## 10. Backup & recovery (implemented + scheduled)
 

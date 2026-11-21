@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT, localDigits, biText, placeLabel, placeListLabel, tagLabel, industryLabel } from "@/lib/i18n";
+import { makeT, localDigits, biText, placeLabel, placeListLabel, tagLabel, industryLabel, type Lang } from "@/lib/i18n";
 import { api, type Person, type CompanyRow, type IntroRow } from "@/lib/api-client";
 import { Stagger, StaggerItem } from "../motion-primitives";
 import {
@@ -126,6 +126,17 @@ function parseTags(raw: string | null | undefined): string[] {
   } catch {
     return [];
   }
+}
+
+/** People-card last-activity label — the semantic KIND matters as much as the
+ *  age (register #12): "Captured 2d ago" says the person fed the pipeline,
+ *  "Opportunity 5d ago" says a deal is moving, "Edited 3w ago" is honest
+ *  fallback for a quiet record. AR mirrors the capturedLabel verb form. */
+function lastActivityLabel(kind: string | null | undefined, at: string, lang: Lang): string {
+  const r = relativeTime(at, lang);
+  if (kind === "capture") return lang === "ar" ? `التُقطت ${r}` : `Captured ${r}`;
+  if (kind === "opportunity") return lang === "ar" ? `فرصة ${r}` : `Opportunity ${r}`;
+  return lang === "ar" ? `عُدّل ${r}` : `Edited ${r}`;
 }
 
 /** Logo-less company monogram tile — deterministic brand tone from the name. */
@@ -419,6 +430,14 @@ export function NetworkView() {
                         </div>
                       </div>
                       <span className="flex shrink-0 items-center gap-1.5">
+                        {/* Semantic last activity (register #12) — same recipe as
+                            intro rows: muted, tnum, desktop-up (mobile keeps the
+                            card a single compact touch row). */}
+                        {c.lastActivityAt && (
+                          <span className="tnum hidden shrink-0 text-[11px] text-muted-foreground sm:block">
+                            {lastActivityLabel(c.lastActivityKind, c.lastActivityAt, lang)}
+                          </span>
+                        )}
                         <VisibilityBadge visibility={c.visibility} label={t(c.visibility === "PRIVATE" ? "private" : "shared")} />
                         <ChevronRight
                           className="size-3.5 shrink-0 text-muted-foreground/50 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 rtl:-scale-x-100"
@@ -817,7 +836,7 @@ function ContactFormDialog({
               />
               {nameError && <p className="text-[11.5px] text-destructive">{t("nameRequired")}</p>}
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label className="text-[12.5px]">{t("jobTitle")}</Label>
                 <Input value={form.title} onChange={(e) => set("title")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} dir="auto" />
@@ -836,7 +855,7 @@ function ContactFormDialog({
           </FormSection>
 
           <FormSection eyebrow={FORM_REACH[lang]}>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label className="text-[12.5px]">{t("email")}</Label>
                 <Input type="email" value={form.email} onChange={(e) => set("email")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} />

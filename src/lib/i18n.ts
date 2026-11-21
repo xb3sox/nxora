@@ -343,6 +343,7 @@ const dict = {
   modeAll: { en: "All messages", ar: "كل الرسائل" },
   modeMentions: { en: "Mentions only", ar: "الإشارات فقط" },
   modeSummary: { en: "Summary only", ar: "الملخص فقط" },
+  modeLabel: { en: "Capture mode", ar: "وضع الالتقاط" },
   lastMessage: { en: "Last message", ar: "آخر رسالة" },
   watchedEmptyWa: {
     en: "No chats yet. Send a message in a chat, or press Sync now.",

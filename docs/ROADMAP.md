@@ -11,7 +11,7 @@ Phased delivery with honest statuses, the current verified state, and ONE priori
 | Sign-in | Partner roster + access code (`nexora` in dev); wrong code → inline error; 429 after 10 attempts/5 min; header-token transport works cookie-less |
 | Core loop | Verified end-to-end: Quick Capture → Inbox → auto-process → AI structured draft → Verify/Dispute → Create opportunity → engine matches (recompute on POST/PATCH) → accept/dismiss persisted → deal settlement math exact (integer halalas) |
 | Nav IA | DOM-verified: 4 groups, 9 views; Evidence view removed — verification lives in the Inbox draft panel |
-| Width system | DOM-measured: single tier — `PageContainer` `max-w-[1440px]` on all 9 views |
+| Width system | DOM-measured: two tiers via `PageContainer` — default frame `max-w-[1280px]` (dense grid views) + reading `max-w-4xl` (inbox, follow-ups, opportunities); in-dialog field pairs collapse to 1 column below `sm`; zero horizontal overflow at 390px on all 9 views |
 | AI | Streaming (TTFB ~0.9s) + inline markdown; error turns styled destructive and excluded from context; AR answers use Arabic-Indic numerals (live-verified) |
 | Responsive / RTL / dark | 390→1920 × EN/AR × light/dark sweeps — zero horizontal overflow |
 | Security hardening | Production fails closed without required env secrets ([SECURITY.md](SECURITY.md)) |
@@ -26,6 +26,7 @@ Phased delivery with honest statuses, the current verified state, and ONE priori
 | Mission Control | 14 probes → 12 PASS / 2 FAIL (no test suite, no CI — honest gaps); status honestly **"Not production ready"** |
 | Channels verifiable + dashboard focus (D28) | Connect flow observable end-to-end: service/runtime chips, listening states, captured counts, Check connection probe, honest sync, zombie demote + boot rehydration (self-heal verified); dashboard caps focus at 3 matches + Channels health strip; browser-verified EN/AR |
 | Settings frame + MC product surface (D24) | Settings joins the standard view frame (max-w-3xl centered wrapper removed; every section in the shared bordered card; density grids Appearance 2-col lg / Automation rows 2-col lg / Integrations tiles 3-col xl; PrefRow wraps control under label below sm; sessions/audit lists = muted-inset recipe; "This device" said once); Mission Control ON by default in the shell (NEXT_PUBLIC_MISSION_CONTROL !== "0", opt-out via =0) with bilingual chrome (~70 strings + toasts/dialogs), RTL panel (dir per language, mirrored chevrons, Arabic-Indic digits, counted-noun agreement via arNoun, AR micro-headings without uppercase/tracking); manifest content stays English by design (dev content, dir=auto); live verify run: verified 48% / delivery 59% / gates 6/11 / evidence 30 PASS · 4 PARTIAL · 1 FAIL; EN/AR × light/dark × 1440/390 browser-verified, zero console errors |
+| Layout hardening + ticket auth + People activity (D29) | Width audit across all 9 views fixed the last overflow (connections watched-source row wraps controls under the chat name ≤ ~430px, desktop density unchanged), in-dialog field pairs collapse to 1 column below `sm` (8 sites), GlobalSearch people rows truncate, deal-room money slot max-w+truncate, QR plate `min()` sizing; connector socket.io rooms are ticket-gated (register #8: session-issued ~2-min single-use HMAC tickets, room-pinned, replay/forgery/wrong-room rejected — E2E 7 cases + browser-verified live UI, graceful polling fallback); People cards show semantic last-activity (register #12: Captured/Opportunity/Edited + relative age, bilingual, owner-scoped captures — each partner sees their own truth on shared contacts); EN/AR × 390/1440 sweeps zero overflow, zero console errors |
 
 ## 2. QA verdict & scenario verification
 
@@ -81,9 +82,9 @@ One prioritized list of everything open; numbering is continuous across tiers.
 | 5 | WhatsApp Business Cloud API credentials | Human decision (Meta app + phone + verify token) |
 | 6 | Arabic-capable ASR service credentials/confirmation | Human decision; code path verified |
 | 7 | ~~Normalize opportunity `timeline` values~~ | **DONE in D25** — canonical keys + cutover + bilingual render + Select-authored form |
-| 8 | Connector socket.io per-connection ticket auth | QR credential flows over socket; CORS allowlist + fail-closed token shipped; ticket binds room join to an authenticated API call |
+| 8 | ~~Connector socket.io per-connection ticket auth~~ | **DONE in D29** — HMAC single-use room tickets, E2E-verified (7 cases incl. replay/wrong-room/forgery); see [SECURITY.md](SECURITY.md) socket-room tickets |
 
-> Retired: #3 (persistent + endpoint-wide rate limiting) and #4 (revocable sessions) — DONE in D20, E2E-verified (see §1); #7 (normalize opportunity `timeline` values) — DONE in D25, canonical cutover verified on the live DB. Register numbers of remaining items are kept stable.
+> Retired: #3 (persistent + endpoint-wide rate limiting) and #4 (revocable sessions) — DONE in D20, E2E-verified (see §1); #7 (normalize opportunity `timeline` values) — DONE in D25, canonical cutover verified on the live DB; #8 (connector socket.io ticket auth) and #12 (People/Channels last-activity) — DONE in D29. Register numbers of remaining items are kept stable.
 
 ### P2 — polish & hygiene
 | # | Item | Notes |
@@ -91,7 +92,7 @@ One prioritized list of everything open; numbering is continuous across tiers.
 | 9 | Cursor pagination before data growth | M4 |
 | 10 | SSE single refresh orchestrator (replace polling shell: 30s dashboard/tasks, 20s connections, 3s inbox) | M5 — accepted at current scale |
 | 11 | Dead-code sweep: marketing PrinciplesStrip/Operators/CapabilityStats (unrendered) + ~30 scaffold packages + 27 unused ui components | M10 — coupled: unused ui comps import the packages; scaffold policy keeps them until decision |
-| 12 | People/Channels cards: last-activity timestamps | Channels side DONE in D28 (listening state + last-message + captured counts, honest pipe); People still needs semantic data |
+| 12 | ~~People/Channels cards: last-activity timestamps~~ | **DONE** — Channels side in D28 (listening state + last-message + captured counts); People side in D29 (semantic last-activity: own captures / visible opportunities / record edit, owner-scoped by design) |
 | 13 | Human sign-off on passwordless access-code sign-in for production | MC gate g-release-approval dependency |
 | 14 | Error tracking / uptime monitoring decision | Lightweight in-MC counter vs third-party |
 | 15 | Brand validation: domain availability + trademark search | Human action (BRAND validation pending) |
