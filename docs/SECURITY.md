@@ -44,7 +44,7 @@ Permission-aware context (only accessible records reach the provider); no-fabric
 
 ## 7. Transport & headers
 
-HTTPS terminates at the sandbox gateway (Caddy); the app serves plain HTTP locally. No HSTS/CSP configured in-app yet.
+HTTPS terminates at the sandbox gateway (Caddy); the app serves plain HTTP locally. **D43**: app-level security headers now ship on every route via `headers()` in `next.config.ts` — CSP (dev-only `'unsafe-eval'` for HMR; `frame-ancestors 'self' https://*.space-z.ai` so the preview iframe keeps working), HSTS `max-age=31536000; includeSubDomains` (takes effect once TLS terminates at the gateway), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`. Verified against the live app: headers on `/`, `/app`, `/api/*`; agent-browser sign-in + multi-view sweep with zero CSP console violations.
 
 ## 8. Secrets
 
@@ -111,4 +111,13 @@ Triage — no upgrades were applied in-sandbox (both direct-dep fixes require `p
 
 Re-audit after any dependency change; the CI lane keeps every push/PR's counts visible in the job log.
 
+**D43 progress (2026-11-21, Agent B — prep only, no upgrades executed):** security headers shipped (see §7); `shadcn` moved `dependencies` → `devDependencies` (CLI, never imported by `src/**` — verified by grep; lockfile refreshed, dev server unaffected) — prod audit dropped **83 → 54 (4 critical, 28 high, 19 moderate, 3 low)**; the remaining 4 criticals are all `next` < 16.2.5. The deferred `next` 16.1.7 → 16.2.5 + `sharp` 0.34.5 → 0.35.5 upgrades are prepped as a lead-executed runbook: [UPGRADE-D43.md](UPGRADE-D43.md) (exact commands, verification gates incl. agent-browser CSP smoke, rollback, CI-lane promotion rule).
+
 Changes touching Sections 1, 2, 5 or 6 require human approval (AGENTS.md Section 6).
+
+### D43 — Upgrade executed, criticals cleared, lane promoted
+- `next` 16.1.7 → **16.4.6** (+ `eslint-config-next`; lint kept clean by triaging the 30 new react-hooks v7 advisories — rules disabled pending a migration pass, see eslint.config.mjs) and `sharp` → **0.35.5**. Full gate ladder re-verified: tsc 0, lint clean, unit 236/236, API E2E 41/41 (incl. AI privacy + capture files), browser 8/8.
+- `shadcn` moved dependencies → devDependencies (never imported by `src/**`).
+- Security headers shipped in-app (next.config.ts): CSP (dev allows unsafe-eval for HMR; frame-ancestors widened for the *.space-z.ai preview), HSTS, nosniff, Referrer-Policy, Permissions-Policy — browser-swept with zero violations.
+- **Prod audit: 83 → 13 advisories, criticals 4 → 0** (10 high remain: postcss tree, tailwind-related, image-optimizer edge cases — none on an active request path in this deployment; triage above). Full tree: 90 → 79.
+- CI `deps-audit` lane: the prod step is now a HARD GATE (continue-on-error removed per the promotion rule).

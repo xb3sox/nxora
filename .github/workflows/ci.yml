@@ -110,8 +110,8 @@ jobs:
   # informational step. Both are ADVISORY today (continue-on-error) because the
   # current baseline has a known, triaged backlog (next <16.2.5, sharp <0.35,
   # shadcn CLI misfiled under dependencies) that cannot be burned down inside
-  # this repo without a package.json change. Promote to a hard gate by removing
-  # `continue-on-error` from the audit steps after that upgrade lands.
+  # this repo without a package.json change. The prod step was promoted to a
+  # hard gate in D43 (criticals = 0); the full audit stays advisory.
   deps-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -128,9 +128,10 @@ jobs:
       - name: Generate Prisma client
         run: bun run db:generate
 
+      # Hard gate since D43: next 16.4.6 + sharp 0.35 burned the prod critical
+      # backlog to ZERO (was 4 critical / 83 total at the D41 baseline).
       - name: Production dependency audit (bun audit --prod)
         run: bun audit --prod
-        continue-on-error: true
 
       - name: Full dependency audit (informational, includes dev tooling)
         run: bun audit
