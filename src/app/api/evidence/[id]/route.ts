@@ -46,7 +46,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     })
     await audit(user.id, 'evidence.verify', 'Evidence', id, { status: body.status, prior: evidence.status })
     return NextResponse.json({ evidence: updated })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
@@ -59,5 +59,5 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     await db.evidence.delete({ where: { id } })
     await audit(user.id, 'evidence.delete', 'Evidence', id, {})
     return NextResponse.json({ ok: true })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

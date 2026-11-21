@@ -1,6 +1,6 @@
 # NEXORA — Database Schema Reference
 
-Source of truth: `prisma/schema.prisma` (SQLite via Prisma 6). Database file: `db/custom.db`. **31 models**: 17 core product + 2 auth/ops (SessionRecord, RateLimitBucket) + 2 connector (IntegrationConnection, WatchedSource) + 10 Mission Control (`Mc*` — condensed below).
+Source of truth: `prisma/schema.prisma` (SQLite via Prisma 6). Database file: `db/custom.db`. **32 models**: 17 core product + 2 auth/ops (SessionRecord, RateLimitBucket) + 2 connector (IntegrationConnection, WatchedSource) + 11 Mission Control (`Mc*` — condensed below).
 
 Global conventions:
 
@@ -80,6 +80,7 @@ Ten `Mc*` tables persist delivery/readiness state in the same SQLite DB (source 
 - **McBlocker** — `impactScore` 0..100, `criticality`, `blocksProduction`, `externalDependency`, `status` (OPEN|IN_PROGRESS|RESOLVED|WAIVED).
 - **McReleaseGate** — mandatory release gates; `status` (PASS|FAIL|PARTIAL|UNVERIFIED|NOT_APPLICABLE), `requiresHumanApproval`, immutable `approvedBy/approvedAt`.
 - **McStatusChange** (append-only history) and **McActivity** (feed: VERIFICATION|STATUS_CHANGE|RECONCILIATION|BLOCKER|GATE|NOTE|AUDIT_DETECTED).
+- **McErrorEvent** (D30) — lightweight error-tracking ring buffer: `kind` (API|CLIENT), `method?`, `path`, `status?`, `message`, `userAgent?`, `createdAt`. Cap 200 rows / 7-day retention, pruned in-band on insert. API rows come only from server capture (instrumentation `onRequestError` + `handleError`); CLIENT rows only from the signed-in browser reporter — the feed cannot be forged.
 
 Mission Control behavior: [ARCHITECTURE.md](ARCHITECTURE.md) §12 — Mission Control (opt-in dev tooling).
 

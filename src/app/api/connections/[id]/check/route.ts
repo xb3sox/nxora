@@ -58,5 +58,5 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     }
 
     return NextResponse.json(status)
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

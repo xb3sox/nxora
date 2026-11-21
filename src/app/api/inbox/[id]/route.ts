@@ -20,7 +20,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     const item = await db.inboxItem.update({ where: { id }, data: { status: body.status } })
     await audit(user.id, 'inbox.status', 'InboxItem', id, { status: body.status })
     return NextResponse.json({ item })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 /** DELETE /api/inbox/[id] */
@@ -35,5 +35,5 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     await db.inboxItem.delete({ where: { id } })
     await audit(user.id, 'inbox.delete', 'InboxItem', id, { channel: item.channel })
     return NextResponse.json({ ok: true })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

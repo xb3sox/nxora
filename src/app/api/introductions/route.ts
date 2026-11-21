@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
       },
     })
     return NextResponse.json({ introductions: rows })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 export async function POST(req: NextRequest) {
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
     })
     await audit(user.id, 'introduction.request', 'Introduction', intro.id, { target: target.name, via: via.name })
     return NextResponse.json({ introduction: intro }, { status: 201 })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 /** PATCH — update intro status (REQUESTED → MADE → ACCEPTED / DECLINED). */
@@ -71,5 +71,5 @@ export async function PATCH(req: NextRequest) {
     const updated = await db.introduction.update({ where: { id: body.id }, data: { status: body.status } })
     await audit(user.id, 'introduction.update', 'Introduction', body.id, { status: body.status })
     return NextResponse.json({ introduction: updated })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
     const user = await requireUser(req)
     const token = await ensureToken(user.id)
     return NextResponse.json({ token })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 export async function POST(req: NextRequest) {
@@ -33,5 +33,5 @@ export async function POST(req: NextRequest) {
     await db.user.update({ where: { id: user.id }, data: { webhookToken: token } })
     await audit(user.id, 'integrations.token.rotated', 'User', user.id)
     return NextResponse.json({ token })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

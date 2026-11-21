@@ -37,5 +37,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       entries: rows.map(r => ({ ...r, meta: redactMeta(r.meta) })),
     })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

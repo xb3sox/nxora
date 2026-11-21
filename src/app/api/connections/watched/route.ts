@@ -57,5 +57,5 @@ export async function GET(req: NextRequest) {
       webhookToken,
       sources,
     })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

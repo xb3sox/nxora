@@ -53,5 +53,5 @@ export async function POST(req: NextRequest) {
     await audit(user.id, 'inbox.capture', 'InboxItem', item.id, { channel: 'VOICE', audioBytes: approxBytes })
     processInBackground(item.id, user.id)
     return NextResponse.json({ item, transcript, processing: true }, { status: 201 })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

@@ -24,6 +24,6 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const { ticket, expiresAt } = issueSocketTicket(connection.id, user.id)
     return Response.json({ ticket, expiresAt })
   } catch (err) {
-    return handleError(err)
+    return handleError(err, req)
   }
 }

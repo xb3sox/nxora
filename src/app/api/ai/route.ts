@@ -162,5 +162,5 @@ export async function POST(req: NextRequest) {
         'X-Accel-Buffering': 'no',
       },
     })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

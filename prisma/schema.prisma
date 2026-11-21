@@ -596,6 +596,24 @@ model SessionRecord {
   @@index([userId, expiresAt])
 }
 
+// Lightweight error tracker (D30, register #14 — decision: in-MC counter
+// instead of a third-party service). Ring buffer: inserts prune past the cap
+// and rows older than the retention window. Capture is strictly best-effort —
+// a tracking failure must never break the request it is observing.
+model McErrorEvent {
+  id        String   @id @default(cuid())
+  kind      String   // API (server-captured) | CLIENT (browser-reported)
+  method    String?
+  path      String
+  status    Int?
+  message   String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([kind, createdAt])
+}
+
 // Persistent fixed-window rate-limit counters (D20). One row per key
 // ("signin:<ip>", "api:<userId>", "webhook:<ip>", ...); survives restarts,
 // replacing the in-memory sign-in-only limiter.

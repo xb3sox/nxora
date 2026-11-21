@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       sessions: rows.map(r => ({ ...r, current: r.id === claims?.jti })),
     })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 export async function DELETE(req: NextRequest) {
@@ -52,5 +52,5 @@ export async function DELETE(req: NextRequest) {
     await revokeSession(id)
     await audit(user.id, 'session.revoke', 'SessionRecord', id)
     return NextResponse.json({ ok: true, revoked: 1 })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

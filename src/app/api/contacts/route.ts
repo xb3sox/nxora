@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
       }
     })
     return NextResponse.json({ contacts: safe })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 /** POST /api/contacts — create with minimal mandatory fields. */
@@ -102,5 +102,5 @@ export async function POST(req: NextRequest) {
     })
     await audit(user.id, 'contact.create', 'Contact', contact.id, { name: contact.name, visibility: contact.visibility })
     return NextResponse.json({ contact }, { status: 201 })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

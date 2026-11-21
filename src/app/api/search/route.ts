@@ -46,5 +46,5 @@ export async function GET(req: NextRequest) {
       tasks: tasks.filter(t => like(t.title)).slice(0, 5),
       inbox: inbox.filter(i => [i.senderName, i.content, i.subject].some(like)).slice(0, 5),
     })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

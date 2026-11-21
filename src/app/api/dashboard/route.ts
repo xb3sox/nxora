@@ -137,5 +137,5 @@ export async function GET(req: NextRequest) {
         })),
       },
     })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

@@ -46,7 +46,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       data: { status: 'LINKING', phone },
     })
     return NextResponse.json({ pairingCode: res.pairingCode })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
@@ -90,5 +90,5 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
       wipe,
     })
     return NextResponse.json({ connection: updated })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

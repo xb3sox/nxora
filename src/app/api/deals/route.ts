@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
     })
     void partners
     return NextResponse.json({ deals })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 /** POST /api/deals — create deal. Human approval handled in-product (audited). */
@@ -73,5 +73,5 @@ export async function POST(req: NextRequest) {
     }
     await audit(user.id, 'deal.create', 'Deal', deal.id, { title: deal.title, valueCents })
     return NextResponse.json({ deal }, { status: 201 })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

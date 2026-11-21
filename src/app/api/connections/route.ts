@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
         pipeline: { pending, working: pending > 0 },
       },
     })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 const PROVIDERS = ['WHATSAPP', 'TELEGRAM_BOT'] as const
@@ -152,5 +152,5 @@ export async function POST(req: NextRequest) {
 
     await audit(user.id, 'connections.link', 'IntegrationConnection', connection.id, { provider })
     return NextResponse.json({ connection }, { status: 201 })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

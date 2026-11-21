@@ -57,7 +57,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     })
     await audit(user.id, 'ledger.append', 'LedgerEntry', entry.id, { dealId: id, type, amountCents })
     return NextResponse.json({ entry }, { status: 201 })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 /** PUT /api/deals/[id]/ledger — set commission agreement split (owner only). */
@@ -99,7 +99,7 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
     })
     await audit(user.id, 'agreement.set', 'CommissionAgreement', id, { splits })
     return NextResponse.json({ ok: true })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 function percentLabel(p: number, name: string | undefined) {

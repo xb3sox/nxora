@@ -75,5 +75,5 @@ export async function GET(req: NextRequest) {
       return true
     })
     return NextResponse.json({ paths: unique.slice(0, 10) })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

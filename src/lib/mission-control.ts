@@ -359,6 +359,37 @@ export const PROBES: ProbeDef[] = [
         : { result: "FAIL", detail: "no health endpoint, no error/uptime monitoring" };
     },
   },
+  {
+    key: "ops.error-tracking",
+    label: "Lightweight error tracking wired end-to-end (server hook + client reporter + MC feed)",
+    milestoneKeys: ["ops-monitoring"],
+    gateKeys: [],
+    run: () => {
+      const missing: string[] = [];
+      // 1. Capture lib: best-effort ring buffer with cap + retention prune.
+      const lib = readSrc("src/lib/error-track.ts") ?? "";
+      if (!/recordMcError/.test(lib) || !/pruneMcErrors/.test(lib)) missing.push("capture lib");
+      // 2. Handled 500s feed the buffer from the API error path.
+      const session = readSrc("src/lib/session.ts") ?? "";
+      if (!/recordMcError/.test(session)) missing.push("handled-500 path");
+      // 3. Unhandled errors via the Next.js instrumentation hook.
+      const hook = readSrc("src/instrumentation.ts") ?? "";
+      if (!/onRequestError/.test(hook) || !/recordMcError/.test(hook)) missing.push("instrumentation hook");
+      // 4. Browser reporter: window errors + unhandled rejections, bounded.
+      const reporter = readSrc("src/components/nexora/error-reporter.tsx") ?? "";
+      if (!/unhandledrejection/.test(reporter) || !/MAX_REPORTS_PER_SESSION/.test(reporter)) missing.push("client reporter");
+      // 5. Feed endpoint + panel surface.
+      if (!routeFile("src/app/api/mission-control/errors/route.ts")) missing.push("errors endpoint");
+      const panel = readSrc("src/components/mission-control/panel.tsx") ?? "";
+      if (!/ErrorFeed/.test(panel) || !/useMissionControlErrors/.test(panel)) missing.push("panel feed");
+      // 6. Reporter is mounted on the product surface.
+      const shell = readSrc("src/components/nexora/app-shell.tsx") ?? "";
+      if (!/ErrorReporter/.test(shell)) missing.push("shell mount");
+      return missing.length === 0
+        ? { result: "PASS", detail: "instrumentation hook + handled-500 path + client reporter + /api/mission-control/errors + panel feed (ring buffer, cap 200 / 7d)" }
+        : { result: "FAIL", detail: `missing: ${missing.join(", ")}` };
+    },
+  },
 ];
 
 /* ============================ rollups ============================ */

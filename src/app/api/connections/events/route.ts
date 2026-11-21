@@ -154,5 +154,5 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ ok: false, error: 'unknown event type' }, { status: 400 })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

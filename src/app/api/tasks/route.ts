@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
       relatedTitleAr: t.relatedType === 'OPPORTUNITY' && t.relatedId ? titleArById.get(t.relatedId) ?? null : null,
     }))
     return NextResponse.json({ tasks })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 export async function POST(req: NextRequest) {
@@ -50,5 +50,5 @@ export async function POST(req: NextRequest) {
     })
     await audit(user.id, 'task.create', 'Task', task.id, { title: task.title })
     return NextResponse.json({ task }, { status: 201 })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

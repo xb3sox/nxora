@@ -88,7 +88,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       ...(sync ? { sync } : {}),
       ...(syncTriggered ? { syncTriggered } : {}),
     })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
@@ -122,5 +122,5 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     })
 
     return NextResponse.json({ source: updated })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

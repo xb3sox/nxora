@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     // Subject-based visibility check.
     const visible = await filterBySubjectAccess(rows, user.id, partners)
     return NextResponse.json({ evidence: visible })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 async function filterBySubjectAccess(
@@ -112,5 +112,5 @@ export async function POST(req: NextRequest) {
     })
     await audit(user.id, 'evidence.create', 'Evidence', evidence.id, { subjectType: body.subjectType, subjectId: body.subjectId })
     return NextResponse.json({ evidence }, { status: 201 })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

@@ -26,5 +26,5 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const processed = await db.inboxItem.findUnique({ where: { id }, select: { status: true } })
     await audit(user.id, 'inbox.extract', 'Evidence', evidence?.id ?? id, { rerun: true })
     return NextResponse.json({ evidence, status: processed?.status })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

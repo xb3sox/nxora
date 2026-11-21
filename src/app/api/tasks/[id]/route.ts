@@ -51,7 +51,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     const updated = await db.task.update({ where: { id }, data })
     await audit(user.id, 'task.update', 'Task', id, { changed: Object.keys(data) })
     return NextResponse.json({ task: updated })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
@@ -63,5 +63,5 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     await db.task.delete({ where: { id } })
     await audit(user.id, 'task.delete', 'Task', id, {})
     return NextResponse.json({ ok: true })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

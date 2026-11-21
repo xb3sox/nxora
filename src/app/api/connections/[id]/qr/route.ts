@@ -49,5 +49,5 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       accountName: status.accountName ?? connection.accountName,
       lastError: status.lastError ?? connection.lastError,
     })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     const user = await requireUser(req)
     const prefs = await getOrCreatePrefs(user.id)
     return NextResponse.json({ prefs })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 export async function PATCH(req: NextRequest) {
@@ -40,5 +40,5 @@ export async function PATCH(req: NextRequest) {
 
     const prefs = await updatePrefs(user.id, body)
     return NextResponse.json({ prefs })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

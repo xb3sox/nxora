@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { createHmac, randomUUID, timingSafeEqual } from 'crypto'
 import { db } from '@/lib/db'
 import { consumeRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
+import { recordMcError } from '@/lib/error-track'
 
 /**
  * NEXORA session model.
@@ -244,8 +245,18 @@ export function jsonError(status: number, message: string, retryAfterSec?: numbe
   return Response.json({ error: message }, { status, headers })
 }
 
-export function handleError(e: unknown) {
+export function handleError(e: unknown, req?: NextRequest) {
   if (e instanceof HttpError) return jsonError(e.status, e.message, e.retryAfterSec)
   console.error('[nexora:api]', e)
+  // Handled 500s feed the Mission Control error ring buffer (D30).
+  // Unhandled ones are captured by src/instrumentation.ts onRequestError.
+  // Fire-and-forget + swallowed inside — tracking must never break the response.
+  void recordMcError({
+    kind: 'API',
+    path: req?.nextUrl?.pathname ?? 'api:unknown',
+    message: e instanceof Error ? `${e.name}: ${e.message}` : String(e),
+    method: req?.method,
+    status: 500,
+  }).catch(() => {})
   return jsonError(500, 'Internal server error')
 }

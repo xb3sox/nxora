@@ -31,7 +31,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       where: { relatedType: 'OPPORTUNITY', relatedId: id, OR: [{ assigneeId: user.id }, { createdById: user.id }] },
     })
     return NextResponse.json({ opportunity: opp, evidence, tasks })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
@@ -63,7 +63,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     // Structured fields feed the matching engine — refresh suggestions on change.
     await recomputeMatches(user.id)
     return NextResponse.json({ opportunity: updated })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
@@ -107,5 +107,5 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
       }
     }
     return NextResponse.json({ ok: true })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

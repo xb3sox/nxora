@@ -25,7 +25,8 @@ import {
   SegmentedBar, SectionHeading, ProbeChip, timeAgo, milestoneStatusIcon, resultLabel,
   productStatusLabel, mcEyebrowClass, arNoun,
 } from "./shared";
-import { MC_REFRESH_EVENT, useMissionControlDetail } from "./use-mission-control";
+import { MC_REFRESH_EVENT, useMissionControlDetail, useMissionControlErrors } from "./use-mission-control";
+import type { McErrorsPayload } from "./use-mission-control";
 import type { DetailPayload, MilestoneDetail, AreaDetail, BlockerDetail, VerifyResponse, ReconcileResponse } from "./types";
 
 /* ---------------- bilingual chrome (D24 — MC is on the product surface) ----------------
@@ -55,6 +56,13 @@ const L = {
   oneAction: { en: "one action · highest impact", ar: "إجراء واحد · أعلى أثر" },
   readinessHeading: { en: "Production readiness — release gates", ar: "جاهزية الإنتاج — بوابات الإطلاق" },
   recentActivity: { en: "Recent activity", ar: "النشاط الأخير" },
+  errorLog: { en: "Error log", ar: "سجل الأخطاء" },
+  errorLogEmpty: { en: "No errors recorded — the ring buffer is empty.", ar: "لا أخطاء مسجّلة — المخزن المؤقت فارغ." },
+  errorLogLoading: { en: "Loading error log…", ar: "جارٍ تحميل سجل الأخطاء…" },
+  errorKindApi: { en: "server", ar: "خادم" },
+  errorKindClient: { en: "browser", ar: "متصفح" },
+  errorIn24h: { en: "in 24h", ar: "في ٢٤ ساعة" },
+  errorKept: { en: "kept", ar: "محفوظة" },
   approveTitle: { en: "Record production release approval", ar: "تسجيل موافقة إطلاق الإنتاج" },
   approvePlaceholder: {
     en: "Optional note — e.g. approved for private deployment v1.0",
@@ -189,6 +197,7 @@ function Expandable({
 export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const { toast } = useToast();
   const { detail, loading, error, refresh } = useMissionControlDetail(open);
+  const errorFeed = useMissionControlErrors(open);
   const lang = useNexora((s) => s.lang);
   const ar = lang === "ar";
   const rtl = langMeta[lang].dir === "rtl";
@@ -449,6 +458,24 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
                 <section className="space-y-3">
                   <SectionHeading>{lt(L.recentActivity, lang)}</SectionHeading>
                   <ActivityList items={detail.activity} />
+                </section>
+
+                <section className="space-y-3">
+                  <SectionHeading
+                    right={
+                      errorFeed ? (
+                        <span className="text-[10.5px] text-muted-foreground">
+                          <span className={errorFeed.summary.last24h > 0 ? "font-semibold text-red-600 dark:text-red-400" : ""}>
+                            {localDigits(lang, errorFeed.summary.last24h)} {lt(L.errorIn24h, lang)}
+                          </span>
+                          {" · "}{lt(L.errorKept, lang)} {localDigits(lang, errorFeed.summary.kept)}/{localDigits(lang, errorFeed.summary.cap)}
+                        </span>
+                      ) : undefined
+                    }
+                  >
+                    {lt(L.errorLog, lang)}
+                  </SectionHeading>
+                  <ErrorFeed data={errorFeed} />
                 </section>
               </>
             )}
@@ -1091,6 +1118,51 @@ function ActivityList({ items }: { items: DetailPayload["activity"] }) {
               <p className="text-[13.5px] font-medium leading-snug" dir="auto">{a.title}</p>
               {a.detail && <p className="text-[10.5px] leading-relaxed text-muted-foreground" dir="auto">{a.detail}</p>}
               <p className="text-[10px] text-muted-foreground/70" dir="auto">{a.actor} · {timeAgo(a.createdAt, lang)}</p>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Error feed (D30) — the newest rows of the McErrorEvent ring buffer.
+ * Same visual recipe as ActivityList (muted-inset list rows); messages are
+ * server-provided so they render through dir="auto". Shows the 10 newest of
+ * the fetched window — the full buffer lives in the API, the panel is a
+ * health glance, not a log viewer.
+ */
+function ErrorFeed({ data }: { data: McErrorsPayload | null }) {
+  const { lang } = useNexora();
+  const ar = lang === "ar";
+  if (!data) {
+    return <EmptyState compact title={ar ? "جارٍ تحميل سجل الأخطاء…" : "Loading error log…"} />;
+  }
+  if (data.events.length === 0) {
+    return (
+      <EmptyState
+        compact
+        title={ar ? "لا أخطاء مسجّلة — المخزن المؤقت فارغ." : "No errors recorded — the ring buffer is empty."}
+      />
+    );
+  }
+  return (
+    <div className="rounded-xl border bg-card px-3 py-2">
+      {data.events.slice(0, 10).map((e, i) => {
+        const isApi = e.kind === "API";
+        return (
+          <div key={e.id} className={cn("flex items-start gap-2.5 py-2.5", i > 0 && "border-t border-border/50")}>
+            <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500/80" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[12.5px] font-medium leading-snug" dir="ltr">
+                {e.method ? `${e.method} ` : ""}{e.path}
+              </p>
+              <p className="text-[10.5px] leading-relaxed text-muted-foreground" dir="auto">{e.message}</p>
+              <p className="text-[10px] text-muted-foreground/70">
+                {isApi ? (ar ? "خادم" : "server") : ar ? "متصفح" : "browser"}
+                {e.status ? ` · ${localDigits(lang, e.status)}` : ""} · {timeAgo(e.createdAt, lang)}
+              </p>
             </div>
           </div>
         );

@@ -43,6 +43,6 @@ export async function POST(req: NextRequest) {
       runs,
     });
   } catch (err) {
-    return handleError(err);
+    return handleError(err, req);
   }
 }

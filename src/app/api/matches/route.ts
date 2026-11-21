@@ -77,7 +77,7 @@ export async function GET(req: NextRequest) {
     results.sort((x, y) => y.score - x.score)
 
     return NextResponse.json({ matches: results.slice(0, 24), engine: 'deterministic-rules-v2' })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 /** POST /api/matches — record user decision on a suggested pair (both opportunities must be visible). */
@@ -108,5 +108,5 @@ export async function POST(req: NextRequest) {
     }
     await audit(user.id, `match.${status.toLowerCase()}`, 'Match', match.id, { a: aId, b: bId })
     return NextResponse.json({ match })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

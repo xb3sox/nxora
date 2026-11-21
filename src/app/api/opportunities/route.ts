@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
     if (category && category !== 'ALL') visible = visible.filter(r => r.category === category)
 
     return NextResponse.json({ opportunities: visible })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 /** POST /api/opportunities */
@@ -66,5 +66,5 @@ export async function POST(req: NextRequest) {
     // the match queue reflects the current pipeline, never stale rows.
     await recomputeMatches(user.id)
     return NextResponse.json({ opportunity }, { status: 201 })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

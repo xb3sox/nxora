@@ -187,3 +187,5 @@ Server-side automation preferences (D19) — channels are the source of truth. T
 | POST `/api/mission-control/reconcile` | fingerprint + audit-drift reconciliation (idempotent) |
 | PATCH `/api/mission-control/blockers/[id]` | `{ status: OPEN\|IN_PROGRESS\|RESOLVED\|WAIVED, note? }`; history + activity recorded |
 | POST `/api/mission-control/gates/[id]/approve` | human release approval only; 409 while mandatory gates unmet or already approved |
+| GET `/api/mission-control/errors` | error ring buffer: `{ summary: { kept, last24h, api24h, client24h, cap }, events[] }` (newest 50) |
+| POST `/api/mission-control/errors` | browser error report `{ message, path? }` → 204; records CLIENT rows only (API rows are server-captured); caps message 600 / path 300 |

@@ -53,7 +53,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
         settledCents,
       },
     })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 /**
@@ -77,7 +77,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     const updated = await db.deal.update({ where: { id }, data })
     await audit(user.id, 'deal.update', 'Deal', id, { changed: Object.keys(data) })
     return NextResponse.json({ deal: updated })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 /** DELETE — owner only, allowed only for draft mistakes; audited. */
@@ -96,5 +96,5 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     await db.deal.delete({ where: { id } })
     await audit(user.id, 'deal.delete', 'Deal', id, { title: deal.title })
     return NextResponse.json({ ok: true })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

@@ -12,6 +12,6 @@ export async function GET(req: NextRequest) {
     }
     return NextResponse.json(data);
   } catch (err) {
-    return handleError(err);
+    return handleError(err, req);
   }
 }

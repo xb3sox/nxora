@@ -26,5 +26,5 @@ export async function POST(req: NextRequest) {
       }
     })().catch(() => {})
     return NextResponse.json({ queued: items.length })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

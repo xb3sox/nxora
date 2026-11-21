@@ -19,6 +19,6 @@ export async function POST(req: NextRequest) {
     const result = await reconcile(product.id);
     return NextResponse.json({ ...result, reconciledBy: user.name });
   } catch (err) {
-    return handleError(err);
+    return handleError(err, req);
   }
 }

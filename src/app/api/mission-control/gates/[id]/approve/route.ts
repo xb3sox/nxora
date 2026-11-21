@@ -86,6 +86,6 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const status = deriveProductStatus(refreshed);
     return NextResponse.json({ gate: updated, productStatus: status });
   } catch (err) {
-    return handleError(err);
+    return handleError(err, req);
   }
 }

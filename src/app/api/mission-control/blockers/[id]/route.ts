@@ -100,6 +100,6 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
 
     return NextResponse.json(updated);
   } catch (err) {
-    return handleError(err);
+    return handleError(err, req);
   }
 }

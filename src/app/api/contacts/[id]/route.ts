@@ -49,7 +49,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       relationships: edges,
       opportunities,
     })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 /** PATCH /api/contacts/[id] — owner-only edit; visibility change is audited. */
@@ -75,7 +75,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     const updated = await db.contact.update({ where: { id }, data })
     await audit(user.id, 'contact.update', 'Contact', id, { changed: Object.keys(data), visibility: updated.visibility })
     return NextResponse.json({ contact: updated })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 /** DELETE /api/contacts/[id] — owner-only, audited. */
@@ -91,5 +91,5 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     await db.contact.delete({ where: { id } })
     await audit(user.id, 'contact.delete', 'Contact', id, { name: contact.name })
     return NextResponse.json({ ok: true })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

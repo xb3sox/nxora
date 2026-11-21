@@ -36,6 +36,7 @@ import { ActionCenterView } from "./views/action-center";
 import { AiView } from "./views/ai";
 import { SettingsView } from "./views/settings";
 import { MissionControl } from "@/components/mission-control";
+import { ErrorReporter } from "@/components/nexora/error-reporter";
 
 /* ================= Navigation model =================
    IA principles:
@@ -163,6 +164,8 @@ export function NexoraApp() {
         {/* Mission Control — delivery tooling on the product surface (D24).
             ON by default; opt back out with NEXT_PUBLIC_MISSION_CONTROL=0. */}
         {process.env.NEXT_PUBLIC_MISSION_CONTROL !== "0" && <MissionControl />}
+        {/* Client error reporter rides the same MC gate (D30). */}
+        {process.env.NEXT_PUBLIC_MISSION_CONTROL !== "0" && <ErrorReporter />}
         <StickyFooter />
       </div>
     </TooltipProvider>

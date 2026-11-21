@@ -707,10 +707,11 @@ async function main() {
     status: "IN_PROGRESS",
     weight: 3,
     ownerName: "build-agent",
-    remainingWork: "Error tracking service and uptime monitoring decision; dev.log rotation. /api/health is live.",
-    tasks: [["Health endpoint", "DONE"], ["Error tracking", "NOT_STARTED"], ["Alert routing", "NOT_STARTED"]],
+    remainingWork: "Alert routing to a human channel; uptime monitoring is a production decision (register #14 decision recorded: lightweight in-MC counter shipped D30, third-party service deferred). /api/health is live.",
+    tasks: [["Health endpoint", "DONE"], ["Error tracking", "DONE"], ["Alert routing", "NOT_STARTED"]],
     evidence: [
       { kind: "EXECUTION", title: "Health endpoint live", whatWasChecked: "GET /api/health returns status ok, db connected, latency, uptime, version; 503 when DB unreachable", result: "PASS", environment: "dev", reference: "src/app/api/health/route.ts", daysBack: 0 },
+      { kind: "EXECUTION", title: "Lightweight in-MC error tracking live", whatWasChecked: "McErrorEvent ring buffer (cap 200 / 7-day retention) fed by three paths — instrumentation onRequestError (unhandled), handleError(err, req) (handled 500s, 71 call sites), and the bounded browser reporter (window error + unhandled rejection); surfaced via GET /api/mission-control/errors and the panel Error feed; probe ops.error-tracking PASS", result: "PASS", environment: "dev", reference: "src/lib/error-track.ts", daysBack: 0 },
     ],
   });
 

@@ -118,3 +118,45 @@ export function useMissionControlDetail(open: boolean) {
 
   return { detail, loading, error, refresh };
 }
+
+export type McErrorEventRow = {
+  id: string;
+  kind: string;
+  method: string | null;
+  path: string;
+  status: number | null;
+  message: string;
+  userAgent: string | null;
+  createdAt: string;
+};
+
+export type McErrorsPayload = {
+  summary: { kept: number; last24h: number; api24h: number; client24h: number; cap: number };
+  events: McErrorEventRow[];
+};
+
+/** Error feed for the panel (D30) — lazy like the detail hook. */
+export function useMissionControlErrors(open: boolean) {
+  const [data, setData] = React.useState<McErrorsPayload | null>(null);
+  const run = useAbortableFetch();
+
+  const refresh = React.useCallback(() => {
+    run<McErrorsPayload>(
+      "/api/mission-control/errors",
+      (d) => setData(d),
+      () => {
+        /* the feed is auxiliary — failures just leave the last data */
+      }
+    );
+  }, [run]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    refresh();
+    const onRefresh = () => refresh();
+    window.addEventListener(MC_REFRESH_EVENT, onRefresh);
+    return () => window.removeEventListener(MC_REFRESH_EVENT, onRefresh);
+  }, [open, refresh]);
+
+  return data;
+}

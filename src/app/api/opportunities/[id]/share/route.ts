@@ -37,5 +37,5 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
 
     await audit(user.id, visibility === 'SHARED' ? 'opportunity.share' : 'opportunity.unshare', 'Opportunity', id, { visibility, role })
     return NextResponse.json({ opportunity: updated })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }

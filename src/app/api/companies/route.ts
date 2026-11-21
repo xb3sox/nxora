@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
         contacts: r.contacts.filter(c => canSee(c, user.id, partners)),
       }))
     return NextResponse.json({ companies: visible })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
 
 /** POST /api/companies */
@@ -43,5 +43,5 @@ export async function POST(req: NextRequest) {
     })
     await audit(user.id, 'company.create', 'Company', company.id, { name: company.name })
     return NextResponse.json({ company }, { status: 201 })
-  } catch (e) { return handleError(e) }
+  } catch (e) { return handleError(e, req) }
 }
