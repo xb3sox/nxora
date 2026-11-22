@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
+import { BorderBeam, DotPattern, GlowSpot } from "@/components/motion/decor";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
@@ -101,7 +102,12 @@ export function Hero() {
       className="relative scroll-mt-24 px-4 pb-16 pt-6 sm:px-6 md:pb-24"
     >
       <div className="mx-auto w-full max-w-[1280px]">
-        <div className="grid gap-10 rounded-2xl border border-border bg-card px-5 py-12 sm:px-10 sm:py-16 md:grid-cols-[1.02fr_0.98fr] md:items-center md:px-12 md:py-16 lg:gap-16 lg:px-16">
+        <div className="relative grid gap-10 overflow-hidden rounded-2xl border border-border bg-card px-5 py-12 sm:px-10 sm:py-16 md:grid-cols-[1.02fr_0.98fr] md:items-center md:px-12 md:py-16 lg:gap-16 lg:px-16">
+          {/* Texture — a whisper dot grid, radially masked so it dissolves
+              before the borders (design audit: zero texture → depth). */}
+          <div aria-hidden="true" className="absolute inset-0 rounded-[inherit]">
+            <DotPattern className="dots-fade" />
+          </div>
           {/* Copy — badge → headline → subcopy → CTAs → trust line */}
           <div className="flex flex-col items-start gap-6">
             {/* Pill never wraps — tightened gutters below sm keep the mono
@@ -208,8 +214,14 @@ export function Hero() {
             </ul>
           </div>
 
-          {/* Visual — one bordered panel: voice note → AI → opportunity */}
-          <div className="mkt-enter [animation-delay:420ms] mx-auto w-full max-w-[28rem] rounded-2xl border border-border bg-background p-5">
+          {/* Visual — one bordered panel: voice note → AI → opportunity.
+              Depth signature (audit #10): a whisper emerald glow behind the
+              panel and a slow BorderBeam traveling its border — light says
+              "this is the product", not another sticker. */}
+          <div className="mkt-enter relative mx-auto w-full max-w-[28rem] [animation-delay:420ms]">
+            <GlowSpot className="-inset-8 rounded-[2.5rem]" />
+            <div className="relative rounded-2xl border border-border bg-background p-5">
+              <BorderBeam className="[--beam-color:var(--beam-accent)] [--beam-duration:9000ms]" />
             {/* Step 1 — the WhatsApp voice note arrives */}
             <div className="mb-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -328,6 +340,7 @@ export function Hero() {
             <div className="mt-3 flex items-center justify-center gap-2 text-xs font-medium text-muted-foreground">
               <ShieldCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               <span className={cn(isAr && "font-arabic")}>{copy.visConfirmChip[lang]}</span>
+            </div>
             </div>
           </div>
         </div>

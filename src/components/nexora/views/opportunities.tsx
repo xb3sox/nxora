@@ -48,12 +48,15 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import {
   AlertTriangle,
+  Archive,
   ArrowUpRight,
   Banknote,
   CalendarClock,
+  Check,
   Flag,
   Handshake,
   History,
+  ListChecks,
   MapPin,
   Pencil,
   Plus,
@@ -115,6 +118,20 @@ function matchSummaryLabel(count: number, best: number, lang: Lang): string {
   return `Matches: ${count} · best ${best}/100`;
 }
 const MATCH_CHIP_TITLE: { en: string; ar: string } = { en: "Jump to matches", ar: "الانتقال إلى المطابقات" };
+
+/* ---------- Bulk selection (design audit #8 — Origin-UI row pattern) ---------- */
+/** "3 selected" / "تم تحديد ٣" — count line for the bulk bar + dialogs. */
+function selectedLine(n: number, lang: Lang): string {
+  return lang === "ar" ? `تم تحديد ${localDigits("ar", n)}` : `${n} selected`;
+}
+const BULK_ARCHIVE_DONE: { en: string; ar: string } = { en: "Archived", ar: "تمت الأرشفة" };
+const BULK_DELETE_DONE: { en: string; ar: string } = { en: "Deleted", ar: "تم الحذف" };
+/** Honest partial-result description — "2 of 5 archived" when shared records 403. */
+function bulkResultLine(verb: { en: string; ar: string }, ok: number, total: number, lang: Lang): string {
+  const n = (x: number) => localDigits(lang, x);
+  if (lang === "ar") return ok === total ? `${verb.ar} ${n(ok)}` : `${verb.ar} ${n(ok)} من ${n(total)}`;
+  return ok === total ? `${n(ok)} ${verb.en}` : `${n(ok)} of ${n(total)} ${verb.en}`;
+}
 
 /** Source rendering — capture sources are stored as lowercase English keys
  *  ("whatsapp", "referral", …). Raw keys read as leaks inside the Arabic UI;
@@ -183,6 +200,12 @@ export function OpportunitiesView() {
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Opportunity | null>(null);
   const [prefill, setPrefill] = React.useState<OpportunityDraft | null>(null);
+  /* Bulk selection (audit #8) — mode-gated: zero chrome until the partner
+   *  taps Select, then a quiet checkbox rail + floating bulk bar. */
+  const [selectMode, setSelectMode] = React.useState(false);
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
+  const [bulkBusy, setBulkBusy] = React.useState<"archive" | "delete" | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = React.useState(false);
   /** Monotonic token so a stale detail fetch can never paint the wrong sheet. */
   const detailReq = React.useRef(0);
   /** Scroll target for the match-summary chip — jumps the sheet to MATCHES. */
@@ -316,6 +339,54 @@ export function OpportunitiesView() {
     }
   };
 
+  /* ----- Bulk selection handlers (audit #8) ----- */
+  const exitSelect = React.useCallback(() => {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+  }, []);
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  /** Sequential per-item mutations over the EXISTING endpoints — no new API
+   *  surface. Per-item failures are tolerated and reported honestly (shared
+   *  records the partner cannot write simply count as "of N"). */
+  const runBulk = async (mode: "archive" | "delete") => {
+    if (bulkBusy) return;
+    const targets = (opps ?? []).filter((o) =>
+      selectedIds.has(o.id) && (mode === "delete" || o.status !== "ARCHIVED"));
+    if (targets.length === 0) {
+      exitSelect();
+      return;
+    }
+    setBulkBusy(mode);
+    let ok = 0;
+    for (const o of targets) {
+      try {
+        if (mode === "archive") {
+          await api(`/api/opportunities/${o.id}`, { method: "PATCH", json: { status: "ARCHIVED" } });
+        } else {
+          await api(`/api/opportunities/${o.id}`, { method: "DELETE" });
+        }
+        ok += 1;
+      } catch {
+        // tolerated — partial result reported below
+      }
+    }
+    const verb = mode === "archive" ? BULK_ARCHIVE_DONE : BULK_DELETE_DONE;
+    toast({ title: verb[lang], description: bulkResultLine(verb, ok, targets.length, lang) });
+    setBulkBusy(null);
+    setBulkDeleteOpen(false);
+    exitSelect();
+    load();
+  };
+
   /** The accepted-match bridge: hand a prefilled deal to the Deal Room.
    *  Title pairs both sides; value/currency come from THIS opportunity's budget. */
   const createDealFromMatch = (m: ScopedMatchRow) => {
@@ -361,6 +432,31 @@ export function OpportunitiesView() {
         : [...visible].sort(byUpdatedDesc);
 
   const selectedIsOwner = !!user && !!selected && (selected.ownerId === user.id || selected.owner?.id === user.id);
+
+  /* Bulk-selection derived state (audit #8). */
+  const visibleIds = sorted.map((o) => o.id);
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+  const selectedCount = selectedIds.size;
+
+  // SSE-heal prune: records that vanish (delete/refresh) leave the selection
+  // immediately — the count never references ghosts.
+  React.useEffect(() => {
+    if (!opps) return;
+    queueMicrotask(() => {
+      setSelectedIds((prev) => {
+        if (prev.size === 0) return prev;
+        const live = new Set(opps.map((o) => o.id));
+        let next: Set<string> | null = null;
+        for (const id of prev) {
+          if (!live.has(id)) {
+            if (!next) next = new Set(prev);
+            next.delete(id);
+          }
+        }
+        return next ?? prev;
+      });
+    });
+  }, [opps]);
 
   const openCreate = () => {
     setEditing(null);
@@ -425,17 +521,56 @@ export function OpportunitiesView() {
             </SelectContent>
           </Select>
         </div>
-        <Segmented
-          value={sort}
-          onChange={setSort}
-          ariaLabel={SORT_ARIA[lang]}
-          className="ms-auto shrink-0"
-          options={[
-            { value: "RECENT", label: SORT_RECENT[lang], icon: History },
-            { value: "BUDGET", label: SORT_BUDGET[lang], icon: Banknote },
-            { value: "PRIORITY", label: SORT_PRIORITY[lang], icon: Flag },
-          ]}
-        />
+        {selectMode ? (
+          /* Selection replaces the sort control (Origin-UI pattern): the mode
+             owns the toolbar's inline end while it is active. */
+          <div className="ms-auto flex shrink-0 items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              aria-pressed={allVisibleSelected}
+              className="press h-9 text-[13px] sm:h-8 sm:text-[12px]"
+              disabled={visible.length === 0 || !!bulkBusy}
+              onClick={() =>
+                setSelectedIds((prev) =>
+                  visibleIds.length > 0 && visibleIds.every((id) => prev.has(id))
+                    ? new Set()
+                    : new Set(visibleIds),
+                )
+              }
+            >
+              <ListChecks className="h-3.5 w-3.5" aria-hidden /> {t("selectAll")}
+            </Button>
+            <Button size="sm" className="press h-9 text-[13px] sm:h-8 sm:text-[12px]" disabled={!!bulkBusy} onClick={exitSelect}>
+              {t("selectDone")}
+            </Button>
+          </div>
+        ) : (
+          <div className="ms-auto flex shrink-0 items-center gap-2">
+            <Segmented
+              value={sort}
+              onChange={setSort}
+              ariaLabel={SORT_ARIA[lang]}
+              options={[
+                { value: "RECENT", label: SORT_RECENT[lang], icon: History },
+                { value: "BUDGET", label: SORT_BUDGET[lang], icon: Banknote },
+                { value: "PRIORITY", label: SORT_PRIORITY[lang], icon: Flag },
+              ]}
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              className="press h-9 gap-1.5 text-[13px] sm:h-8 sm:text-[12px]"
+              disabled={visible.length === 0}
+              onClick={() => {
+                setSelectedIds(new Set());
+                setSelectMode(true);
+              }}
+            >
+              <ListChecks className="h-3.5 w-3.5" aria-hidden /> {t("selectMode")}
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Results section — pulse line + grid, one rhythm (mt-5 after the
@@ -527,11 +662,32 @@ export function OpportunitiesView() {
             {sorted.map((o) => (
               <StaggerItem key={o.id}>
                 <button
-                  onClick={() => openDetail(o)}
+                  onClick={() => (selectMode ? toggleSelect(o.id) : openDetail(o))}
                   aria-label={biText(lang, o.title, o.titleAr) ?? o.title}
-                  className="group relative flex h-full w-full min-w-0 flex-col rounded-xl border border-border bg-card elev-1 p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  aria-pressed={selectMode ? selectedIds.has(o.id) : undefined}
+                  className={cn(
+                    "group relative flex h-full w-full min-w-0 flex-col rounded-xl border bg-card elev-1 p-3.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                    selectMode && selectedIds.has(o.id)
+                      ? "border-primary/55 bg-primary/[0.05]"
+                      : "border-border hover:bg-accent/50",
+                  )}
                 >
                   <div className="flex min-w-0 items-center gap-1.5">
+                    {selectMode && (
+                      /* Checkbox rail — presentational; the state lives on the
+                         card button itself (aria-pressed above). */
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "grid size-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors",
+                          selectedIds.has(o.id)
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-background text-transparent",
+                        )}
+                      >
+                        <Check className="size-3" />
+                      </span>
+                    )}
                     <CategoryChip label={t(o.category.toLowerCase() as never)} />
                     {/* ONE status indicator per card — StatusBadge at the
                         top-end. Priority is a separate dimension; visibility
@@ -880,6 +1036,76 @@ export function OpportunitiesView() {
               onClick={(e) => { e.preventDefault(); void deleteSelected(); }}
             >
               {deleting ? <InlineSpinner className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" aria-hidden />} {t("deleteTitle")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk bar (audit #8) — floats above the list while selecting;
+          coexists with the Mission Control FAB (bar centered, FAB at the
+          inline end). Count is live; actions stay disabled at zero. */}
+      {selectMode && (
+        <div
+          role="toolbar"
+          aria-label={t("selectMode")}
+          className="animate-fade-in-up fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-card p-1.5 elev-3 ps-3.5 max-w-[calc(100vw-1.5rem)]"
+        >
+          <span className={cn("tnum whitespace-nowrap text-[13px] font-medium", lang === "ar" && "font-arabic")}>
+            {selectedLine(selectedCount, lang)}
+          </span>
+          <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-border" />
+          <Button
+            size="sm"
+            variant="ghost"
+            className="press h-9 rounded-full px-3 text-[13px]"
+            disabled={selectedCount === 0 || !!bulkBusy}
+            onClick={() => void runBulk("archive")}
+          >
+            {bulkBusy === "archive" ? <InlineSpinner className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" aria-hidden />}
+            <span className={cn(lang === "ar" && "font-arabic")}>{t("archiveSelected")}</span>
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="press h-9 rounded-full px-3 text-[13px] text-destructive hover:bg-destructive/10 hover:text-destructive"
+            disabled={selectedCount === 0 || !!bulkBusy}
+            onClick={() => setBulkDeleteOpen(true)}
+          >
+            {bulkBusy === "delete" ? <InlineSpinner className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" aria-hidden />}
+            <span className={cn(lang === "ar" && "font-arabic")}>{t("deleteSelected")}</span>
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="press h-9 w-9 shrink-0 rounded-full p-0"
+            disabled={!!bulkBusy}
+            onClick={exitSelect}
+            aria-label={t("selectDone")}
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </Button>
+        </div>
+      )}
+
+      {/* Bulk delete confirm — same consequences language as the single delete. */}
+      <AlertDialog open={bulkDeleteOpen} onOpenChange={(v) => { if (!bulkBusy) setBulkDeleteOpen(v); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-[15px] tracking-tight">{t("bulkDeleteTitle")}</AlertDialogTitle>
+            <AlertDialogDescription className="text-[13px] leading-relaxed">
+              {t("bulkDeleteBody")}{" "}
+              <span className={cn("font-medium text-foreground", lang === "ar" && "font-arabic")}>{selectedLine(selectedCount, lang)}</span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="press h-8 text-[13px]" disabled={!!bulkBusy}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive-solid"
+              className="press h-8 text-[13px]"
+              disabled={!!bulkBusy}
+              onClick={(e) => { e.preventDefault(); void runBulk("delete"); }}
+            >
+              {bulkBusy === "delete" ? <InlineSpinner className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" aria-hidden />} {t("deleteSelected")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

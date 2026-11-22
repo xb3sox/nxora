@@ -348,6 +348,99 @@
       transition: none;
     }
   }
+
+  /* ---- Decor primitives (design audit P1/P2 — library-grade texture) ----
+     BorderBeam: a light segment that travels along a card's existing border.
+     Technique: conic-gradient ring (1px padding ring via mask-composite) whose
+     angle is a REGISTERED custom property, so the sweep is interpolated
+     smoothly and runs on the compositor path. Follows border-radius exactly
+     (radius: inherit), paints over the card's own 1px border, and removes
+     itself entirely under reduced motion. Color/duration come from CSS vars:
+       --beam-color (default: var(--primary)), --beam-duration (default: 8s). */
+  .beam-ring {
+    --beam-color: var(--primary);
+    /* Concrete declaration (not just var() reads): keeps the registered
+       @property alive through minification and pins the rest angle. */
+    --nx-beam-angle: 0deg;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .beam-ring::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: conic-gradient(
+      from var(--nx-beam-angle),
+      transparent 0deg,
+      transparent 300deg,
+      color-mix(in oklab, var(--beam-color) 45%, transparent) 328deg,
+      color-mix(in oklab, var(--beam-color) 85%, transparent) 348deg,
+      transparent 360deg
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    /* Longhands (no var() inside a shorthand): the minifier keeps the
+       keyframes reachable, and the duration stays overridable per card. */
+    animation-name: nx-beam-rotate;
+    animation-duration: var(--beam-duration, 8s);
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
+  /* DotPattern fade — radial mask so a dot grid dissolves before the card
+     edges (never a hard rectangle of texture). */
+  .dots-fade {
+    -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 42%, #000 32%, transparent 74%);
+    mask-image: radial-gradient(ellipse 78% 72% at 50% 42%, #000 32%, transparent 74%);
+  }
+
+  /* Glow halos — whisper-weight radial light, theme-tuned. */
+  .glow-halo {
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--primary) 9%, transparent), transparent 74%);
+  }
+  .dark .glow-halo {
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--primary) 15%, transparent), transparent 74%);
+  }
+  /* Product-accent glow (emerald) for hero/CTA panels. */
+  :root {
+    --beam-accent: #059669;
+  }
+  .dark {
+    --beam-accent: #34d399;
+  }
+  .hero-glow {
+    background: radial-gradient(58% 55% at 50% 46%, color-mix(in oklab, var(--beam-accent) 8%, transparent), transparent 72%);
+  }
+  .dark .hero-glow {
+    background: radial-gradient(58% 55% at 50% 46%, color-mix(in oklab, var(--beam-accent) 12%, transparent), transparent 72%);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .beam-ring {
+      display: none;
+    }
+  }
+}
+
+/* BorderBeam — registered angle for smooth conic rotation (compositor-
+   interpolated; without @property support the beam degrades to a static
+   faint arc, and reduced motion removes it entirely). */
+@property --nx-beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes nx-beam-rotate {
+  to {
+    --nx-beam-angle: 360deg;
+  }
 }
 
 /* ---- Keyframes (transform/opacity only) ---- */

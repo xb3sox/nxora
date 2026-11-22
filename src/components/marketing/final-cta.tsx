@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 
+import { BorderBeam, DotPattern } from "@/components/motion/decor";
 import { Button } from "@/components/ui/button";
 
 import { ACCESS_MAILTO, copy } from "./copy";
@@ -26,7 +27,12 @@ export function FinalCta() {
     >
       <div className="mx-auto w-full max-w-[1280px] px-4 py-16 sm:px-6 md:px-8 md:py-24">
         <Reveal>
-          <div className="flex flex-col items-center gap-6 rounded-2xl border border-border bg-card px-6 py-16 text-center sm:px-12 md:py-20">
+          <div className="relative flex flex-col items-center gap-6 overflow-hidden rounded-2xl border border-border bg-card px-6 py-16 text-center sm:px-12 md:py-20">
+            {/* Closing-moment texture — the hero's whisper, echoed (audit #12). */}
+            <div aria-hidden="true" className="absolute inset-0 rounded-[inherit]">
+              <DotPattern className="dots-fade" spacing={26} />
+            </div>
+            <BorderBeam className="[--beam-color:var(--beam-accent)] [--beam-duration:11000ms]" />
             <SectionHeading
               id="cta-title"
               eyebrow={copy.ctaNote[lang]}

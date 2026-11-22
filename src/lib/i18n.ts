@@ -571,6 +571,18 @@ const dict = {
   unitBytes: { en: "B", ar: "ب" },
   unitKb: { en: "KB", ar: "ك.ب" },
   unitMb: { en: "MB", ar: "م.ب" },
+
+  // Bulk selection (design audit #8 — Origin-UI row-selection pattern)
+  selectMode: { en: "Select", ar: "تحديد" },
+  selectDone: { en: "Done", ar: "تم" },
+  selectAll: { en: "Select all", ar: "تحديد الكل" },
+  archiveSelected: { en: "Archive", ar: "أرشفة" },
+  deleteSelected: { en: "Delete", ar: "حذف" },
+  bulkDeleteTitle: { en: "Delete the selected opportunities?", ar: "حذف الفرص المحددة؟" },
+  bulkDeleteBody: {
+    en: "They are removed permanently, together with their match suggestions. Linked deals keep their ledger — only the source links are cleared.",
+    ar: "تُحذف نهائيًا مع مقترحات المطابقة الخاصة بها. تحتفظ الصفقات المرتبطة بسجلها — يُزال الربط بالفرصة فقط.",
+  },
 } as const;
 
 export type DictKey = keyof typeof dict;

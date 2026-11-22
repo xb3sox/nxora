@@ -732,19 +732,28 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "animate-fade-in flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/60 px-6 text-center",
+        "animate-fade-in relative flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/60 px-6 text-center",
         compact ? "py-6" : "py-12"
       )}
     >
+      {/* Whisper halo behind the icon — empty states breathe, not apologize
+          (design audit #12: empty-state glow). Painted below the content. */}
+      <span
+        aria-hidden
+        className={cn(
+          "glow-halo pointer-events-none absolute rounded-full",
+          compact ? "top-3 size-16" : "top-6 size-24"
+        )}
+      />
       <div
-        className={cn("grid place-items-center rounded-full bg-muted text-muted-foreground", compact ? "mb-2 size-9" : "mb-3 size-12")}
+        className={cn("relative grid place-items-center rounded-full bg-muted text-muted-foreground", compact ? "mb-2 size-9" : "mb-3 size-12")}
         aria-hidden
       >
         <DisplayIcon className={compact ? "h-4 w-4" : "h-5 w-5"} />
       </div>
-      <p className={cn("font-medium", compact ? "text-[13px]" : "text-[14px]")}>{title}</p>
-      {sub && <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-muted-foreground">{sub}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      <p className={cn("relative font-medium", compact ? "text-[13px]" : "text-[14px]")}>{title}</p>
+      {sub && <p className="relative mt-1 max-w-sm text-[13px] leading-relaxed text-muted-foreground">{sub}</p>}
+      {action && <div className="relative mt-4">{action}</div>}
     </div>
   );
 }
