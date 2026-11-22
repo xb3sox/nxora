@@ -153,6 +153,9 @@
   }
   html {
     @apply font-sans;
+    /* framer-motion measures scroll offsets against document.scrollingElement
+       (<html> itself); a static position breaks that math in dev. */
+    position: relative;
     scrollbar-color: color-mix(in oklab, var(--foreground) 18%, transparent) transparent;
   }
   ::-webkit-scrollbar {
@@ -421,6 +424,50 @@
   .dark .hero-glow {
     background: radial-gradient(58% 55% at 50% 46%, color-mix(in oklab, var(--beam-accent) 12%, transparent), transparent 72%);
   }
+
+  /* ---- Channels marquee — infinite pill scroll (Magic UI Marquee lineage) ----
+     The track (.marquee-track, a flex w-max row) holds the pill set twice;
+     translating exactly half its own width loops seamlessly, zero JS per
+     frame. LTR slides left; in RTL a max-content track overflows toward the
+     inline-end (left), so the loop runs mirrored (nx-marquee-rtl) — same
+     pattern as nx-shimmer / nx-shimmer-rtl. Hover pauses via a group-hover
+     arbitrary property in the component. Under reduced motion the clip
+     becomes a hidden-scrollbar horizontal scroll instead. */
+  .marquee-viewport {
+    overflow: hidden;
+  }
+  .marquee-track {
+    /* Longhands (no var() inside a shorthand): keeps the keyframes reachable
+       through minification and the duration overridable per instance. */
+    animation-name: nx-marquee;
+    animation-duration: var(--marquee-duration, 36s);
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+  [dir="rtl"] .marquee-track {
+    animation-name: nx-marquee-rtl;
+  }
+  /* Symmetric edge fade — pills dissolve at both viewport edges
+     (direction-agnostic, so it survives the RTL mirror). */
+  .marquee-fade {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .marquee-viewport {
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .marquee-viewport::-webkit-scrollbar {
+      display: none;
+    }
+    /* (0,2,0) — must outrank [dir="rtl"] .marquee-track (0,1,1) so the
+       name itself is dropped, not just its duration. */
+    .marquee-viewport .marquee-track {
+      animation: none;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .beam-ring {
       display: none;
@@ -490,6 +537,25 @@
   }
   to {
     transform: translate3d(-100%, 0, 0);
+  }
+}
+
+/* Channels marquee — one half-track width per loop (see .marquee-track). */
+@keyframes nx-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes nx-marquee-rtl {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(50%, 0, 0);
   }
 }
 

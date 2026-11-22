@@ -2,6 +2,7 @@
 
 import { MotionConfig } from "framer-motion";
 
+import { ChannelsMarquee } from "./channels-marquee";
 import { Faq } from "./faq";
 import { FeaturesBento } from "./features-bento";
 import { FinalCta } from "./final-cta";
@@ -54,6 +55,9 @@ export function MarketingSite() {
               into the Showcase strip) → price → FAQ.
               Cut for focus (kept in repo): PrinciplesStrip, Operators, CapabilityStats. */}
           <Hero />
+          {/* Slim channels marquee — the inputs NEXORA listens on, drifting
+              between the hero and the features bento. */}
+          <ChannelsMarquee />
           <FeaturesBento />
           <HowItWorks />
           <Showcase />

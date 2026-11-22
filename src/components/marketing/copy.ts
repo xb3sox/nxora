@@ -74,6 +74,19 @@ export const copy = {
   visMatchWhy: { en: "Same field, similar budget, same city", ar: "نفس المجال، وميزانية متقاربة، ونفس المدينة" },
   visConfirmChip: { en: "You confirm first", ar: "تأكيدك أولًا" },
 
+  // ---------- Channels marquee (slim strip between hero and features) ----------
+  // The inputs NEXORA really listens on (grounded in tileCaptureCopy and the
+  // Showcase #channels strip) plus one honest "more soon" — nothing invented.
+  marqueeLabel: { en: "Works with", ar: "يعمل مع" },
+  mqWhatsapp: { en: "WhatsApp", ar: "واتساب" },
+  mqTelegram: { en: "Telegram", ar: "تيليجرام" },
+  mqVoice: { en: "Voice notes", ar: "الرسائل الصوتية" },
+  mqDocs: { en: "Documents", ar: "المستندات" },
+  mqEmail: { en: "Email", ar: "البريد الإلكتروني" },
+  mqShots: { en: "Screenshots", ar: "لقطات الشاشة" },
+  mqLinks: { en: "Links", ar: "الروابط" },
+  mqMore: { en: "More soon", ar: "المزيد قريبًا" },
+
   // ---------- Principles strip ----------
   principlePrivacyTitle: { en: "Private by design", ar: "خاص بطبيعته" },
   principlePrivacyLine: { en: "Your data stays yours. Nothing leaves your system.", ar: "بياناتك تبقى لك، ولا شيء يخرج من نظامك." },
@@ -330,6 +343,24 @@ export const CHANNEL_CHIPS: readonly ChannelChipItem[] = [
   { icon: "voice", label: copy.chipVoice },
   { icon: "docs", label: copy.chipDocs },
   { icon: "email", label: copy.chipEmail },
+];
+
+export interface MarqueeItem {
+  icon: "whatsapp" | "telegram" | "voice" | "docs" | "email" | "shots" | "links" | "more";
+  label: Bi;
+  /** The single emerald-tinted pill allowed on the strip ("more soon"). */
+  accent?: boolean;
+}
+
+export const MARQUEE_ITEMS: readonly MarqueeItem[] = [
+  { icon: "whatsapp", label: copy.mqWhatsapp },
+  { icon: "telegram", label: copy.mqTelegram },
+  { icon: "voice", label: copy.mqVoice },
+  { icon: "docs", label: copy.mqDocs },
+  { icon: "email", label: copy.mqEmail },
+  { icon: "shots", label: copy.mqShots },
+  { icon: "links", label: copy.mqLinks },
+  { icon: "more", label: copy.mqMore, accent: true },
 ];
 
 export interface LedgerRowItem {
