@@ -1,9 +1,15 @@
 /**
- * E2E API test helpers — shared by privacy.test.ts and deal-flow.test.ts.
+ * E2E API test helpers — shared by privacy.test.ts, deal-flow.test.ts and
+ * friends.
  *
  * Targets the LIVE dev server (E2E_BASE env, default http://localhost:3000).
  * Session transport: the token returned by POST /api/session, sent via the
  * `x-nexora-session` header (the API resolves cookie OR header).
+ *
+ * D45: mutating calls also echo the session-bound CSRF token (`x-csrf-token`,
+ * learned from GET /api/session) — the same contract as the browser client
+ * (src/lib/api-client.ts). The server exempts header-bearer transport, so
+ * this is contract exercise, not a hard requirement for these suites.
  *
  * Sign-in is rate limited (10 attempts / 5 min / IP), so each partner signs in
  * ONCE per run and the token is cached on disk (tests/e2e/.session-cache.json)
@@ -28,9 +34,14 @@ export const BASEM = "cmwicuxh00001smf9elrgbblr";
 /** Dev access code for POST /api/session. */
 const ACCESS_CODE = "nexora";
 const SESSION_HEADER = "x-nexora-session";
+const CSRF_HEADER = "x-csrf-token";
+/** Session cookie name (src/lib/session.ts SESSION_COOKIE) for cookie-transport tests. */
+export const SESSION_COOKIE_NAME = "nexora_uid";
 const CACHE_FILE = path.join(__dirname, ".session-cache.json");
 
 const tokens = new Map<string, string>();
+/** D45 CSRF token per session token (in-memory, fetched once per token). */
+const csrfs = new Map<string, string>();
 
 /** Fail fast with a clear message when the dev server is not reachable. */
 export async function requireServer(): Promise<void> {
@@ -64,16 +75,29 @@ function writeCache(map: Record<string, string>): void {
   }
 }
 
-/** A cached token is valid only if GET /api/session still resolves this user. */
-async function tokenWorks(token: string, userId: string): Promise<boolean> {
+/** GET /api/session as this token — resolves the user id and adopts the D45
+ * csrfToken the response body carries. Null when the call fails. */
+async function probeSession(
+  token: string
+): Promise<{ userId?: string; csrf?: string } | null> {
   try {
     const res = await fetch(`${BASE}/api/session`, { headers: { [SESSION_HEADER]: token } });
-    if (!res.ok) return false;
-    const data = (await res.json()) as { user?: { id?: string } | null };
-    return data.user?.id === userId;
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      user?: { id?: string } | null;
+      csrfToken?: string | null;
+    };
+    if (data.csrfToken) csrfs.set(token, data.csrfToken);
+    return { userId: data.user?.id, csrf: data.csrfToken ?? undefined };
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** A cached token is valid only if GET /api/session still resolves this user. */
+async function tokenWorks(token: string, userId: string): Promise<boolean> {
+  const probe = await probeSession(token);
+  return probe?.userId === userId;
 }
 
 /**
@@ -99,9 +123,10 @@ export async function signAs(userId: string): Promise<string> {
       `POST /api/session failed for ${userId}: HTTP ${res.status} ${await res.text()}`
     );
   }
-  const data = (await res.json()) as { token?: string };
+  const data = (await res.json()) as { token?: string; csrfToken?: string };
   if (!data.token) throw new Error("POST /api/session response is missing a token");
   tokens.set(userId, data.token);
+  if (data.csrfToken) csrfs.set(data.token, data.csrfToken);
   writeCache({ ...readCache(), [userId]: data.token });
   return data.token;
 }
@@ -125,6 +150,14 @@ export async function api(pathname: string, opts: ApiOptions = {}): Promise<Resp
   const headers: Record<string, string> = { accept: "application/json" };
   const token = opts.token ?? (opts.userId ? await signAs(opts.userId) : undefined);
   if (token) headers[SESSION_HEADER] = token;
+  // D45: mutations echo the session-bound CSRF token when one is known —
+  // mirrors the browser client. Raw-token transport tests (forged tokens)
+  // have none, which is fine: header-bearer calls are server-side exempt.
+  const method = (opts.method ?? "GET").toUpperCase();
+  if (token && ["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    const csrf = csrfs.get(token);
+    if (csrf) headers[CSRF_HEADER] = csrf;
+  }
   const hasBody = opts.body !== undefined;
   if (hasBody) headers["content-type"] = "application/json";
   return fetch(`${BASE}${pathname}`, {
@@ -132,6 +165,14 @@ export async function api(pathname: string, opts: ApiOptions = {}): Promise<Resp
     headers,
     body: hasBody ? JSON.stringify(opts.body) : undefined,
   });
+}
+
+/** The D45 CSRF token bound to a session token (memoized; one GET per token). */
+export async function csrfFor(token: string): Promise<string | undefined> {
+  const memo = csrfs.get(token);
+  if (memo) return memo;
+  const probe = await probeSession(token);
+  return probe?.csrf;
 }
 
 /** Parse a JSON response body. */

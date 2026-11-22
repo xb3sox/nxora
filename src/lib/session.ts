@@ -28,6 +28,9 @@ export const SESSION_COOKIE = 'nexora_uid'
  */
 export const SESSION_HEADER = 'x-nexora-session'
 
+/** D45 — header the client uses to submit the CSRF token on mutations. */
+export const CSRF_HEADER = 'x-csrf-token'
+
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000 // 30 days
 const SESSION_VERSION = 'v2'
 
@@ -111,6 +114,11 @@ export async function getSessionUser(req: NextRequest) {
   return user
 }
 
+function isMutatingMethod(method: string): boolean {
+  const m = method.toUpperCase()
+  return m === 'POST' || m === 'PUT' || m === 'PATCH' || m === 'DELETE'
+}
+
 /**
  * Same-origin guard for state-changing requests (CSRF hardening, D39).
  * The session cookie is SameSite=None (sandbox preview requirement), so
@@ -126,8 +134,7 @@ export async function getSessionUser(req: NextRequest) {
  * be pinned via NEXORA_ALLOWED_ORIGINS.
  */
 export function assertSameOrigin(req: NextRequest): void {
-  const method = req.method.toUpperCase()
-  if (method !== 'POST' && method !== 'PATCH' && method !== 'PUT' && method !== 'DELETE') return
+  if (!isMutatingMethod(req.method)) return
   const origin = req.headers.get('origin') || req.headers.get('referer') || ''
   const fetchSite = req.headers.get('sec-fetch-site')
   if (!origin && !fetchSite) return // non-browser caller (connector service, webhooks, curl)
@@ -176,12 +183,70 @@ export function assertSameOrigin(req: NextRequest): void {
   throw new HttpError(403, 'Cross-origin request rejected')
 }
 
+/** Domain-separation label for the CSRF subkey (never a signing payload). */
+const CSRF_DOMAIN = 'nexora-csrf-v1'
+
+/** CSRF subkey — derived from the session secret, never used for sessions. */
+function csrfKey(): Buffer {
+  return createHmac('sha256', sessionSecret()).update(CSRF_DOMAIN).digest()
+}
+
+/**
+ * D45 — session-bound double-submit CSRF token. Stateless HMAC derived per
+ * session token (no DB field, no server-side state): the client learns it
+ * from the GET /api/session response BODY (never a URL) and echoes it on
+ * every mutation via the x-csrf-token header. Rotating NEXORA_SESSION_SECRET
+ * or switching sessions invalidates it; the client self-heals by re-fetching
+ * the session once (api-client.ts).
+ */
+export function csrfTokenFor(sessionToken: string): string {
+  return createHmac('sha256', csrfKey()).update(sessionToken).digest('base64url')
+}
+
+/** The 403 message clients match on for the one-shot self-heal retry. */
+export const CSRF_ERROR = 'Invalid CSRF token'
+
+/**
+ * D45 CSRF double-submit guard — defense-in-depth behind the D39 origin check
+ * (some browsers/proxies strip Sec-Fetch-Site and Origin headers, which would
+ * let a cross-site form ride the SameSite=None session cookie). Enforced for
+ * mutations that authenticate via the session COOKIE; structurally exempt:
+ *  - header-bearer callers (x-nexora-session): a cross-site page cannot set
+ *    custom headers — forms are simple requests and fetch with custom headers
+ *    trips a CORS preflight this API never grants;
+ *  - webhook Bearer routes (they never reach requireUser);
+ *  - the connector ingestion agent: it rides a cookie session it minted via
+ *    x-internal-token sign-in, and now sends that token alongside the cookie
+ *    (hasInternalToken → constant-time compared, high entropy);
+ *  - sign-in POST /api/session (no session yet — the D39 origin check still
+ *    applies) and all GETs.
+ * A cookie whose signature does not verify is ignored here — authentication
+ * rejects it (401) one layer down, and there is no session left to protect.
+ */
+export function assertSameCsrfToken(req: NextRequest): void {
+  if (!isMutatingMethod(req.method)) return
+  const cookieToken = req.cookies.get(SESSION_COOKIE)?.value
+  if (!cookieToken) return // not cookie-authenticated — CSRF cannot ride it
+  if (hasInternalToken(req)) return // trusted service auth, not a browser
+  if (!verifySessionCookie(cookieToken)) return // dead cookie → 401 downstream
+  const expected = Buffer.from(csrfTokenFor(cookieToken))
+  const given = Buffer.from(req.headers.get(CSRF_HEADER) ?? '')
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+    throw new HttpError(403, CSRF_ERROR)
+  }
+}
+
 export async function requireUser(req: NextRequest) {
   // D39 CSRF guard first — a no-op for GET/HEAD/OPTIONS and for non-browser
   // callers that send no Origin/Referer (header-token same-origin calls pass).
   assertSameOrigin(req)
   const user = await getSessionUser(req)
   if (!user) throw new HttpError(401, 'Authentication required')
+  // D45 double-submit token — second layer, after auth so a dead session
+  // still answers 401 (clients distinguish "re-sign-in" from "retry"). A
+  // rejected request never reaches the rate limiter, so a hostile page
+  // cannot burn the victim's per-user API budget with forced 403s.
+  assertSameCsrfToken(req)
   // Endpoint-wide budget: every authenticated route funnels through here.
   const rl = await consumeRateLimit(`api:${user.id}`, RATE_LIMITS.api)
   if (!rl.ok) throw new HttpError(429, 'Too many requests — slow down.', rl.retryAfterSec)

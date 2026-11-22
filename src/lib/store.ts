@@ -78,6 +78,12 @@ interface NexoraState {
   user: SessionUser | null;
   partners: SessionUser[];
   sessionLoading: boolean;
+  /** D45 CSRF double-submit token — derived per session by the server
+   *  (HMAC of the session token), delivered by GET /api/session, echoed by
+   *  api() via x-csrf-token on every mutation. In-memory ONLY (never
+   *  persisted — it is re-fetched with the session on every load, and a
+   *  403 self-heal re-fetches it mid-flight). */
+  csrfToken: string | null;
   lang: Lang;
   view: ViewKey;
   /** Server-synced automation prefs (D19); null until /api/preferences loads. */
@@ -90,7 +96,12 @@ interface NexoraState {
   oppDraft: OpportunityDraft | null;
   /** Prefill for the New deal dialog (consumed on read). */
   dealDraft: DealDraft | null;
-  setSession: (user: SessionUser | null, partners: SessionUser[]) => void;
+  /** Adopt the session response (GET/POST /api/session). Passing no csrfToken
+   *  (sign-out / anonymous roster refetch) clears it. */
+  setSession: (user: SessionUser | null, partners: SessionUser[], csrfToken?: string | null) => void;
+  /** Update ONLY the CSRF token (api() self-heal — refreshes it without
+   *  touching user/partners/sessionLoading). */
+  setCsrfToken: (token: string | null) => void;
   setLang: (lang: Lang) => void;
   setPrefs: (prefs: UserPrefs) => void;
   setView: (view: ViewKey) => void;
@@ -209,6 +220,7 @@ export const useNexora = create<NexoraState>()(
       user: null,
       partners: [],
       sessionLoading: true,
+      csrfToken: null,
       lang: detectInitialLang(),
       view: "command",
       prefs: null,
@@ -217,7 +229,9 @@ export const useNexora = create<NexoraState>()(
       focus: null,
       oppDraft: null,
       dealDraft: null,
-      setSession: (user, partners) => set({ user, partners, sessionLoading: false }),
+      setSession: (user, partners, csrfToken) =>
+        set({ user, partners, csrfToken: csrfToken ?? null, sessionLoading: false }),
+      setCsrfToken: (csrfToken) => set({ csrfToken }),
       setLang: (lang) => set({ lang }),
       setPrefs: (prefs) => set({ prefs }),
       setView: (view) => set({ view }),

@@ -4,7 +4,7 @@ import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT, localDigits, biText, timelineLabel, placeListLabel, serverMessage, type Lang } from "@/lib/i18n";
 import { categoryLabel } from "@/lib/matching-i18n";
-import { api, getSessionToken, type InboxRow, type EvidenceRow } from "@/lib/api-client";
+import { api, fetchWithSession, getSessionToken, type InboxRow, type EvidenceRow } from "@/lib/api-client";
 import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { cn } from "@/lib/utils";
 import { Stagger, StaggerItem, Shimmer } from "../motion-primitives";
@@ -330,12 +330,11 @@ export function InboxView() {
     try {
       const form = new FormData();
       form.append("file", file);
-      const token = getSessionToken();
-      const res = await fetch("/api/inbox/document", {
+      // fetchWithSession = api()'s transport for multipart bodies: session
+      // header fallback + the D45 CSRF token on this cookie-authed POST.
+      const res = await fetchWithSession("/api/inbox/document", {
         method: "POST",
         body: form,
-        credentials: "include",
-        headers: token ? { "x-nexora-session": token } : undefined,
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {

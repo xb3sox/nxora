@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { fetchWithSession } from "@/lib/api-client";
 
 /**
  * Client error reporter (D30 — lightweight in-MC error tracking).
@@ -32,8 +33,11 @@ export function ErrorReporter() {
         message: message.slice(0, MESSAGE_CAP),
         path: `${window.location.pathname}${window.location.search}`.slice(0, 300),
       });
-      // keepalive so the report survives a navigating-away tab.
-      void fetch("/api/mission-control/errors", {
+      // keepalive so the report survives a navigating-away tab. Rides the
+      // shared session transport (fetchWithSession) so the D45 CSRF token
+      // covers this cookie-authed POST; its one-shot self-heal is the only
+      // retry this best-effort path ever performs.
+      void fetchWithSession("/api/mission-control/errors", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body,

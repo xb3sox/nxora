@@ -4,7 +4,8 @@ import { ensureSeeded } from '@/lib/bootstrap'
 import {
   SESSION_COOKIE, signSessionCookie, verifyAccessCode,
   hasInternalToken, getSessionUser, revokeSession, gcSessions, sessionTokenFromRequest,
-  verifySessionCookie, clientIp, accessCodeConfigured, jsonError, assertSameOrigin, HttpError,
+  verifySessionCookie, clientIp, accessCodeConfigured, jsonError, assertSameOrigin, assertSameCsrfToken,
+  csrfTokenFor, HttpError,
 } from '@/lib/session'
 import { consumeRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { audit } from '@/lib/audit'
@@ -16,6 +17,10 @@ import { audit } from '@/lib/audit'
  * authenticated session (the settings screen needs them). Resolution goes
  * through getSessionUser, so revoked/expired sessions get the anonymous
  * roster, never the emails.
+ * Authenticated callers also receive `csrfToken` (D45): the session-bound
+ * double-submit token they must echo via x-csrf-token on cookie-authenticated
+ * mutations. Delivered here — in a response BODY, never a URL — so only a
+ * caller that can already read authenticated responses can learn it.
  */
 export async function GET(req: NextRequest) {
   // Dev self-heal: a restored/clone environment can present an empty database
@@ -27,6 +32,9 @@ export async function GET(req: NextRequest) {
     user: me,
     partners: partners.map(p => (me ? p : { ...p, email: null })),
     accessCodeConfigured: accessCodeConfigured(),
+    // Bound to the token this request authenticated with (cookie → header,
+    // same resolution as requireUser) — null for anonymous callers.
+    csrfToken: me ? csrfTokenFor(sessionTokenFromRequest(req) ?? '') : null,
   }
   return NextResponse.json(body)
 }
@@ -68,7 +76,7 @@ export async function POST(req: NextRequest) {
   // The same signed token is returned in the body: clients in cookie-blocked
   // embedded contexts keep it in localStorage and send it via x-nexora-session.
   const token = await signSessionCookie(user.id, clientIp(req))
-  const res = NextResponse.json({ user, token })
+  const res = NextResponse.json({ user, token, csrfToken: csrfTokenFor(token) })
 
   // Cookie must survive every access context. When the app is served over HTTPS
   // (including embedded preview iframes, which are cross-site third-party
@@ -100,8 +108,18 @@ export async function POST(req: NextRequest) {
 /**
  * DELETE /api/session — sign out. Revokes the server-side session record
  * (D20): the old token is dead immediately, not just forgotten by the browser.
+ * D45: this cookie-authenticated mutation carries the same double-submit CSRF
+ * guard as requireUser (a hostile page must not be able to force a sign-out);
+ * a dead/expired cookie skips the guard — signing out with a dead session
+ * stays a clean no-op that clears the cookie.
  */
 export async function DELETE(req: NextRequest) {
+  try {
+    assertSameCsrfToken(req)
+  } catch (e) {
+    if (e instanceof HttpError) return jsonError(e.status, e.message, e.retryAfterSec)
+    throw e
+  }
   const claims = verifySessionCookie(sessionTokenFromRequest(req))
   if (claims) {
     await revokeSession(claims.jti)

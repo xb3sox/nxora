@@ -1,11 +1,17 @@
 "use client";
 
-import { serverMessage, type Lang } from "@/lib/i18n";
+import { serverMessage, CSRF_ERROR, type Lang } from "@/lib/i18n";
+import { useNexora } from "@/lib/store";
 
 /**
  * Typed fetch wrapper. Cookie-based session with a localStorage-token fallback
  * (sent via x-nexora-session) for embedded contexts that block cookies.
  * JSON in/out; consistent errors.
+ *
+ * D45 CSRF: every mutating request also echoes the session-bound double-submit
+ * token (x-csrf-token), learned from GET /api/session and held in the Zustand
+ * session store (in-memory). A 403 CSRF rejection self-heals ONCE: re-fetch
+ * the session for a fresh token and retry — only a second failure surfaces.
  */
 
 const TOKEN_KEY = "nexora_session_token";
@@ -45,21 +51,98 @@ export function clearSessionToken() {
   }
 }
 
+/** The four methods the server's CSRF guard covers (mirrors session.ts). */
+function isMutating(method?: string): boolean {
+  const m = (method ?? "GET").toUpperCase();
+  return m === "POST" || m === "PUT" || m === "PATCH" || m === "DELETE";
+}
+
+/**
+ * Session + CSRF transport headers. The session token rides every request
+ * (cookie-blocked embedded contexts); the CSRF token rides only mutations —
+ * GETs are exempt server-side and the sign-in POST has no session yet.
+ */
+function authHeaders(method?: string): Record<string, string> {
+  const headers: Record<string, string> = {};
+  const token = typeof window !== "undefined" ? getSessionToken() : null;
+  if (token) headers["x-nexora-session"] = token;
+  if (isMutating(method)) {
+    const csrf = useNexora.getState().csrfToken;
+    if (csrf) headers["x-csrf-token"] = csrf;
+  }
+  return headers;
+}
+
+/**
+ * D45 self-heal: re-fetch GET /api/session and adopt its fresh csrfToken.
+ * Returns the new token, or null when the session itself is gone (the caller
+ * then surfaces the original error; the 401 broadcast handles sign-out).
+ */
+async function refreshCsrfToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  try {
+    const res = await fetch("/api/session", {
+      credentials: "include",
+      headers: { accept: "application/json", ...authHeaders() },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json().catch(() => ({}))) as { csrfToken?: string | null };
+    if (!data.csrfToken) return null;
+    useNexora.getState().setCsrfToken(data.csrfToken);
+    return data.csrfToken;
+  } catch {
+    return null;
+  }
+}
+
+/** Normalize any HeadersInit flavor into a plain record (for merging). */
+function headersToRecord(h: RequestInit["headers"] | undefined): Record<string, string> {
+  if (!h) return {};
+  if (h instanceof Headers) return Object.fromEntries(h.entries());
+  if (Array.isArray(h)) return Object.fromEntries(h);
+  return { ...h };
+}
+
+/**
+ * Raw-fetch transport with the SAME session/CSRF contract as api() — for call
+ * sites that need the Response itself (the AI token stream) or send FormData
+ * bodies (multipart uploads): attaches x-nexora-session + x-csrf-token on
+ * mutations, sends credentials, and applies the one-shot 403-csrf self-heal
+ * retry. Returns the raw Response.
+ */
+export async function fetchWithSession(path: string, init: RequestInit = {}): Promise<Response> {
+  const baseHeaders = headersToRecord(init.headers);
+  const send = (): Promise<Response> =>
+    fetch(path, {
+      ...init,
+      credentials: "include",
+      headers: { ...baseHeaders, ...authHeaders(init.method) },
+    });
+  let res = await send();
+  if (res.status === 403 && isMutating(init.method)) {
+    const data = (await res.clone().json().catch(() => ({}))) as { error?: string };
+    if (data.error === CSRF_ERROR) {
+      // The stored token went stale (session switched in another tab, secret
+      // rotated, reload race) — refresh it and retry exactly once.
+      const fresh = await refreshCsrfToken();
+      if (fresh) res = await send();
+    }
+  }
+  return res;
+}
+
 export async function api<T = unknown>(
   path: string,
   init?: RequestInit & { json?: unknown }
 ): Promise<T> {
   const { json, ...rest } = init ?? {}
-  const token = typeof window !== "undefined" ? getSessionToken() : null;
-  const res = await fetch(path, {
+  const res = await fetchWithSession(path, {
     ...rest,
     headers: {
       ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
-      ...(token ? { "x-nexora-session": token } : {}),
       ...(rest.headers ?? {}),
     },
     body: json !== undefined ? JSON.stringify(json) : rest.body,
-    credentials: "include",
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {

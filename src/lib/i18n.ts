@@ -773,6 +773,14 @@ export function timelineLabel(value: string, lang: Lang): string {
 /* ---------------- server error messages (client-side i18n) ---------------- */
 
 /**
+ * The 403 message the CSRF double-submit guard throws (D45). Exported as the
+ * single client-side literal: SERVER_ERRORS localizes it and api-client
+ * matches it to trigger its one-shot re-fetch-and-retry self-heal. Must stay
+ * identical to CSRF_ERROR in src/lib/session.ts (pinned by unit test).
+ */
+export const CSRF_ERROR = "Invalid CSRF token";
+
+/**
  * KNOWN server/API error strings → bilingual. The server speaks English (API
  * contract); AR users see these localized at the client boundary (api-client,
  * the AI stream consumer and the sign-in gate route through this). Unknown
@@ -814,6 +822,13 @@ const SERVER_ERRORS: Record<string, { en: string; ar: string }> = {
   "Cross-origin request rejected": {
     en: "Cross-origin request rejected",
     ar: "طلب من مصدر غير موثوق — تم رفضه.",
+  },
+  // CSRF double-submit guard (D45) — must equal CSRF_ERROR in
+  // src/lib/session.ts (the thrown 403 message) and the match key in
+  // api-client's self-heal; pinned by tests/csrf-token.test.ts.
+  [CSRF_ERROR]: {
+    en: CSRF_ERROR,
+    ar: "رمز الحماية غير صالح — حدّث الصفحة وأعد المحاولة.",
   },
   // Document / voice ingestion
   "Transcription returned no text": {

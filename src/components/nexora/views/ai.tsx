@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT, serverMessage, biText } from "@/lib/i18n";
+import { fetchWithSession } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { PageContainer, UserAvatar, ViewHeader, Eyebrow } from "../shared";
 import { Shimmer, Stagger, StaggerItem } from "../motion-primitives";
@@ -297,7 +298,7 @@ export function AiView() {
         typeof AbortSignal.any === "function"
           ? AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)])
           : AbortSignal.timeout(120_000);
-      const res = await fetch("/api/ai", {
+      const res = await fetchWithSession("/api/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message, history: cleanHistory, stream: true, lang }),

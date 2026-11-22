@@ -100,8 +100,8 @@ export function NexoraApp() {
   useRefreshStream(!!user);
 
   React.useEffect(() => {
-    api<{ user: unknown; partners: unknown[] }>("/api/session")
-      .then((d) => setSession(d.user as never, d.partners as never))
+    api<{ user: unknown; partners: unknown[]; csrfToken?: string | null }>("/api/session")
+      .then((d) => setSession(d.user as never, d.partners as never, d.csrfToken))
       .catch(() => setSession(null, []));
   }, [setSession]);
 
@@ -677,11 +677,12 @@ function SignInGate() {
       // cookies still authenticate every subsequent API call.
       if (r.token) setSessionToken(r.token);
       // Refresh the roster as an authenticated session (reveals partner
-      // emails for the profile menu) and land on the home screen.
-      const d = await api<{ user: never; partners: never[] }>("/api/session");
+      // emails for the profile menu) and land on the home screen. The response
+      // also carries the D45 CSRF token the store adopts with the session.
+      const d = await api<{ user: never; partners: never[]; csrfToken?: string | null }>("/api/session");
       setSigningIn(null);
       setSucceeded(p.id);
-      const reveal = () => setSession(d.user, d.partners);
+      const reveal = () => setSession(d.user, d.partners, d.csrfToken);
       // Brief check morph on the chosen row before the app reveals.
       if (safe) {
         window.setTimeout(reveal, 480);

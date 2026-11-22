@@ -463,6 +463,11 @@ async function forwardText(
  * revocable server-side, so a cached cookie can die (revocation, restart,
  * token cutover). On 401 we re-sign-in once and retry — originalRef
  * idempotency upstream makes the retry safe even if the first landed.
+ *
+ * The internal token rides every call: NEXORA's D45 CSRF guard exempts
+ * service-authenticated mutations, while browser cookie rides require the
+ * double-submit token — this identifies us as the trusted ingestion agent,
+ * not a hostile page riding a cookie.
  */
 async function postWithSession(
   rt: Runtime,
@@ -474,7 +479,7 @@ async function postWithSession(
   let res = await fetch(`${NEXORA_URL}${path}`, {
     method: 'POST',
     body: JSON.stringify(body),
-    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    headers: { 'Content-Type': 'application/json', Cookie: cookie, 'x-internal-token': INTERNAL_TOKEN },
   })
   if (res.status === 401) {
     log(rt.connectionId, `session rejected on ${path} — re-signing in once`)
@@ -484,7 +489,7 @@ async function postWithSession(
     res = await fetch(`${NEXORA_URL}${path}`, {
       method: 'POST',
       body: JSON.stringify(body),
-      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      headers: { 'Content-Type': 'application/json', Cookie: cookie, 'x-internal-token': INTERNAL_TOKEN },
     })
   }
   return res
