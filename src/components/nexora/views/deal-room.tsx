@@ -141,6 +141,9 @@ const L = {
   totalValue: { en: "Total value", ar: "إجمالي القيمة" },
   dealOne: { en: "deal", ar: "صفقة" },
   dealsMany: { en: "deals", ar: "صفقات" },
+  /* pipeline drag-and-drop (B1) — pointer-path hint; the per-card stage menu
+     covers touch and keyboard, and landed moves announce via the toast */
+  dragHint: { en: "Drag deals between stages", ar: "اسحب الصفقات بين المراحل" },
 } as const;
 
 function lt(map: (typeof L)[keyof typeof L], lang: "en" | "ar"): string {
@@ -204,6 +207,14 @@ export function DealRoomView() {
   /** One-shot New-deal prefill (accepted-match bridge / opportunities view). */
   const [dealPrefill, setDealPrefill] = React.useState<DealDraft | null>(null);
 
+  /* Native HTML5 drag-and-drop (B1) — a desktop pointer enhancement layered
+     on the SAME moveStage path (optimistic list update + owner-only PATCH +
+     toast); no duplicated API logic. Touch and keyboard keep the per-card
+     stage menu and advance arrows. This state only styles the in-flight drag:
+     the ghost card and the hovered lane. */
+  const [drag, setDrag] = React.useState<{ id: string; from: DealRow["status"] } | null>(null);
+  const [dropStage, setDropStage] = React.useState<DealRow["status"] | null>(null);
+
   const load = React.useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -241,7 +252,8 @@ export function DealRoomView() {
     }
   };
 
-  /** Stage transition from the pipeline board — optimistic on the list and
+  /** Stage transition from the pipeline board — stage menu, advance arrow, or
+   *  drag-and-drop drop (B1); all three land here. Optimistic on the list and
    *  the open sheet, reverted on failure. Reuses the server's deal PATCH
    *  (owner-only; stamps closedAt on terminal stages) — the same
    *  endpoint/payload the API exposes for status changes, no new surface.
@@ -266,6 +278,22 @@ export function DealRoomView() {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     }
   };
+
+  /** Drag over, one way or another (drop or cancel). dragend may never arrive
+   *  on the source card — the optimistic move can unmount it first — so the
+   *  drop handler clears this state itself and dragend is just a backstop. */
+  const endDrag = React.useCallback(() => {
+    setDrag(null);
+    setDropStage(null);
+  }, []);
+
+  /** dragstart on a card — payload is the bare deal id in text/plain (the most
+   *  portable flavor); ghost styling keys off `drag.id`, never the payload. */
+  const onDealDragStart = React.useCallback((deal: DealRow, e: React.DragEvent<HTMLDivElement>) => {
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", deal.id);
+    setDrag({ id: deal.id, from: deal.status });
+  }, []);
 
   // Cross-view focus: Command Center (or search) can open THIS deal's sheet.
   // Unknown ids are consumed silently — a stale focus never lingers.
@@ -343,8 +371,9 @@ export function DealRoomView() {
       {/* Pipeline board (P1-b) — the Deal Room's primary surface. One column
           per lifecycle stage in workflow order (ACTIVE → WON → SETTLED, LOST
           as the terminal lane) with Attio-style per-column value totals
-          (currency-grouped, never mixed) and compact deal rows. No DnD in
-          phase 1 — stage moves go through the owner-only deal PATCH. */}
+          (currency-grouped, never mixed) and compact deal rows. Lanes double
+          as native HTML5 drop targets (B1) — every path (drag, advance arrow,
+          stage menu) routes through the same owner-only deal PATCH. */}
       <div className="mt-6">
         {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} title={t("errorTitle")} />}
         {loading && <LoadingRows rows={3} />}
@@ -363,6 +392,9 @@ export function DealRoomView() {
             tabIndex={0}
             className="nexora-scroll -mx-1 overflow-x-auto rounded-xl px-1 pb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
+            {/* Pointer users get drag-and-drop; the per-card stage menu covers
+                touch and keyboard, and landed moves announce via the toast. */}
+            <p className="sr-only">{lt(L.dragHint, lang)}</p>
             {/* logical flex order — the row reads right-to-left with the document dir (RTL) */}
             <div className="flex min-w-max items-start gap-4">
               {PIPELINE_STAGES.map((stage, colIdx) => {
@@ -374,11 +406,46 @@ export function DealRoomView() {
                   }, {})
                 );
                 const dot = statusDots[stage];
+                // Live drop target only while an internal drag is in flight and
+                // the stage would actually change — the source lane never
+                // lights up (a same-stage drop is a no-op, so it accepts none).
+                const isDropTarget = drag !== null && dropStage === stage && stage !== drag.from;
                 return (
                   <section
                     key={stage}
                     aria-label={`${statusLabels[stage]?.[lang] ?? stage} — ${dealsCountLabel(stageDeals.length, lang)}`}
-                    className="w-[272px] shrink-0 sm:w-[296px]"
+                    data-stage={stage}
+                    onDragOver={
+                      drag && stage !== drag.from
+                        ? (e) => {
+                            // preventDefault accepts the drop; dropEffect sets the cursor.
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = "move";
+                            setDropStage(stage);
+                          }
+                        : undefined
+                    }
+                    onDragLeave={(e) => {
+                      // Element-to-element hops inside the lane fire dragleave
+                      // too — only clear on a true lane exit.
+                      if (e.relatedTarget && e.currentTarget.contains(e.relatedTarget as Node)) return;
+                      setDropStage((s) => (s === stage ? null : s));
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const id = e.dataTransfer.getData("text/plain");
+                      endDrag();
+                      const deal = id ? dealList.find((d) => d.id === id) : null;
+                      // Foreign payload or same lane — a quiet no-op.
+                      if (!deal || deal.status === stage) return;
+                      void moveStage(deal, stage);
+                    }}
+                    className={cn(
+                      // Resting border/bg are transparent so the ring costs no
+                      // layout shift when it appears (150ms color transition).
+                      "w-[272px] shrink-0 rounded-xl border border-transparent transition-colors duration-150 sm:w-[296px]",
+                      isDropTarget && "border-emerald-600/40 bg-emerald-600/[0.04] dark:border-emerald-400/35 dark:bg-emerald-400/[0.06]",
+                    )}
                   >
                     <Reveal delay={staggerItems(colIdx, 0.05, 0.3)} y={10}>
                       {/* column header — localized stage, deal count, currency-grouped value total */}
@@ -399,6 +466,10 @@ export function DealRoomView() {
                         </div>
                       </header>
                       <Stagger as="ul" step={0.05} className="flex flex-col gap-2">
+                        {/* thin insert indicator — the lane visibly catches the card */}
+                        {isDropTarget && stageDeals.length > 0 && (
+                          <li aria-hidden className="h-1 rounded-full bg-emerald-600/70 dark:bg-emerald-400/70" />
+                        )}
                         {stageDeals.map((d) => (
                           <StaggerItem as="li" key={d.id}>
                             <DealBoardCard
@@ -407,12 +478,22 @@ export function DealRoomView() {
                               isOwner={d.ownerId === user?.id}
                               onOpen={() => void openDeal(d)}
                               onMove={moveStage}
+                              dragging={drag?.id === d.id}
+                              onDealDragStart={onDealDragStart}
+                              onDealDragEnd={endDrag}
                             />
                           </StaggerItem>
                         ))}
-                        {/* empty stage — quiet dashed lane until DnD lands (phase 2) */}
+                        {/* empty stage — quiet dashed lane; it tints emerald while
+                            it is the live drop target (the lane is the indicator) */}
                         {stageDeals.length === 0 && (
-                          <li aria-hidden className="min-h-[132px] rounded-lg border border-dashed border-border/70" />
+                          <li
+                            aria-hidden
+                            className={cn(
+                              "min-h-[132px] rounded-lg border border-dashed border-border/70",
+                              isDropTarget && "border-emerald-600/40 bg-emerald-600/[0.04] dark:border-emerald-400/35 dark:bg-emerald-400/[0.06]",
+                            )}
+                          />
                         )}
                       </Stagger>
                     </Reveal>
@@ -779,14 +860,19 @@ function LedgerFooter({ ledger, currency, lang }: { ledger: LedgerRow[]; currenc
 
 /** Compact pipeline card (P1-b) — a row, not a giant card: title, value, a
  *  quiet age chip and the counterpart's face. The advance arrow is one click
- *  to the next stage; the dropdown opens the full ladder (incl. LOST/reopen).
- *  Both route through `moveStage` — the owner-only deal PATCH. */
-function DealBoardCard({ deal, lang, isOwner, onOpen, onMove }: {
+ *  to the next stage; the dropdown opens the full ladder (incl. LOST/reopen);
+ *  owners can also drag the card to a lane (B1). Every path routes through
+ *  `moveStage` — the owner-only deal PATCH. */
+function DealBoardCard({ deal, lang, isOwner, onOpen, onMove, dragging, onDealDragStart, onDealDragEnd }: {
   deal: DealRow;
   lang: "en" | "ar";
   isOwner: boolean;
   onOpen: () => void;
   onMove: (deal: DealRow, status: DealRow["status"]) => void;
+  /** True while this card is the in-flight HTML5 drag source (ghost styling). */
+  dragging?: boolean;
+  onDealDragStart?: (deal: DealRow, e: React.DragEvent<HTMLDivElement>) => void;
+  onDealDragEnd?: () => void;
 }) {
   const t = makeT(lang);
   const title = biText(lang, deal.title, deal.titleAr) ?? "";
@@ -798,10 +884,17 @@ function DealBoardCard({ deal, lang, isOwner, onOpen, onMove }: {
   // Terminal cards age from closedAt; active ones from creation. (No DueChip:
   // deals carry no due date — createdAt/closedAt would read as false alarms.)
   const dateIso = deal.status !== "ACTIVE" && deal.closedAt ? deal.closedAt : deal.createdAt;
+  // Native drag is owner-only — the same gate as the stage controls (the deal
+  // PATCH is owner-only; a non-owner drop would only bounce back).
+  const draggable = isOwner && !!onDealDragStart;
   return (
     <div
       role="button"
       tabIndex={0}
+      data-deal-id={deal.id}
+      draggable={draggable}
+      onDragStart={draggable ? (e) => onDealDragStart(deal, e) : undefined}
+      onDragEnd={draggable ? onDealDragEnd : undefined}
       onClick={onOpen}
       onKeyDown={(e) => {
         // Inner controls keep their own keys — the card opens only when it
@@ -813,7 +906,15 @@ function DealBoardCard({ deal, lang, isOwner, onOpen, onMove }: {
         }
       }}
       aria-label={`${title || deal.title} — ${t("counterparty")}: ${biText(lang, deal.counterparty, deal.counterpartyAr) ?? deal.counterparty ?? "—"}`}
-      className="group flex w-full cursor-pointer flex-col gap-2.5 rounded-lg border border-border bg-card elev-1 elev-hover p-3 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className={cn(
+        "group flex w-full cursor-pointer flex-col gap-2.5 rounded-lg border border-border bg-card p-3 text-start transition hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        dragging
+          ? // In-flight source: the browser carries the snapshot; the seat the
+            // card leaves reads as a dashed, gently lifted ghost. No transform
+            // under reduced motion — opacity carries the state alone.
+            "elev-2 border-dashed opacity-60 motion-safe:scale-[1.02]"
+          : "elev-1 elev-hover",
+      )}
     >
       {/* row 1 — title + stage controls (owner-only, revealed on hover/focus) */}
       <div className="flex items-start gap-1.5">
