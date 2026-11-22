@@ -83,3 +83,31 @@ Facts: `dev.log` is written via `tee` (dev script), `server.log` via `tee` (star
   `copytruncate` is required because `tee` holds the file descriptor (a plain rotate would keep feeding the renamed file) and inherits the same NUL-prefix trade-off. Lossless rotation would come from switching the scripts from `| tee <file>` to `>> <file>` (O_APPEND) — a one-line `package.json` change deferred to the owner.
 
 — End of runbook. Update this file when any command, path, or schedule above changes.
+
+## 5. Preview stability watchdog — LIVE since D46
+
+**Root cause it guards**: the Next.js 16 dev server grows monotonically in dev
+mode (observed ~1GB in ~90min under normal use; OOM-killed at ~2GB RSS —
+`dmesg "Out of memory: Killed process … next-server"`). When the OOM killer
+won, the preview died until a human noticed.
+
+**The fix** — `scripts/watchdog.ts` (bun, no deps):
+
+| Mode | Command | What it does |
+|---|---|---|
+| one-shot act | `bun scripts/watchdog.ts` | one cycle: restart-if-down, RSS guard, connector guard |
+| check | `bun scripts/watchdog.ts --check` | report only, no actions |
+| daemon | `bun scripts/watchdog.ts --daemon` | one act cycle every 60s, forever (pidfile `logs/watchdog-daemon.pid`) |
+
+Per cycle:
+1. Port 3000 down → start dev server (heap-capped `NODE_OPTIONS=--max-old-space-size=1400`).
+2. `next-server` RSS > **1536MB** (env `NEXORA_WATCHDOG_RSS_MB`) → **planned** graceful restart BEFORE the OOM killer (TERM→wait→KILL; verified live: 972MB→fresh healthy in 6.4s warm / ~22s cold).
+3. `dev.log` > 25MB at restart → rotate (keeps `.1`/`.2`; append-mode fd stays clean).
+4. Connector (3031) down → restart `bun --hot index.ts`.
+5. Stale duplicate `bun --hot` connector procs (not holding 3031) → kill (one wasted 114MB for days before this).
+
+Ops:
+- Action log: `logs/watchdog.log` (hourly heartbeats + every action; self-trims at 2MB).
+- Single-instance: one-shot lock `logs/watchdog.lock` (4-min freshness); daemon pidfile + `kill -0`+args re-check; daemon yields to a concurrent one-shot lock.
+- Cron `nexora-watchdog-daemon-keeper` (every 8h — IM cron caps at 3 runs/day) only re-launches the daemon if it died. Daily 03:00 backup job unchanged.
+- Manual planned restart: `NEXORA_WATCHDOG_RSS_MB=1 bun scripts/watchdog.ts`.

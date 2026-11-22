@@ -97,6 +97,22 @@ describe("CSRF double-submit token (D45) — delivery", () => {
   });
 });
 
+describe("Session route hardening (D46) — malformed sign-in body", () => {
+  it("POST /api/session without userId answers a clean 400, never a 500", async () => {
+    // Before D46 a missing userId reached Prisma as `where.id: undefined`
+    // and produced a 500 stack — a probe's tell. Regression-pinned here.
+    await signAs(IBRAHEM); // cached — keeps the one fresh POST budget untouched
+    const res = await fetch(`${BASE}/api/session`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: ACCESS_CODE }),
+    });
+    expect(res.status).toBe(400);
+    const data = await body<{ error?: string }>(res);
+    expect(data.error).toBe("Missing user");
+  });
+});
+
 describe("CSRF double-submit token (D45) — cookie-transport enforcement", () => {
   it("cookie POST without the token is rejected 403 with the standard error shape", async () => {
     const token = await signAs(IBRAHEM);

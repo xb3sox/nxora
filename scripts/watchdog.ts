@@ -31,7 +31,9 @@ import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync, appendFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 
-const ROOT = join(import.meta.dir, "..");
+// Project root — scripts here always run from the repo root (cron prompts
+// cd first; same convention as scripts/backup.ts).
+const ROOT = process.cwd();
 const CHECK_ONLY = process.argv.includes("--check");
 const DAEMON = process.argv.includes("--daemon");
 const RSS_LIMIT_MB = Number(process.env.NEXORA_WATCHDOG_RSS_MB ?? 1536);
@@ -81,7 +83,7 @@ function daemonAlreadyRunning(): boolean {
   try {
     if (!existsSync(PIDFILE)) return false;
     const pid = readFileSync(PIDFILE, "utf8").trim();
-    if (!pid || !sh(`kill -0 ${pid} 2>/dev/null`)) { unlinkSync(PIDFILE); return false; }
+    if (!pid || sh(`kill -0 ${pid} 2>/dev/null && echo alive`) !== "alive") { unlinkSync(PIDFILE); return false; }
     // live — but confirm it is actually OUR daemon, not a recycled pid
     const cmd = sh(`ps -o args= -p ${pid} 2>/dev/null`);
     return cmd.includes("watchdog.ts");
@@ -232,6 +234,12 @@ if (DAEMON) {
   let beats = 0;
   for (;;) {
     try {
+      // yield to a concurrent one-shot act run (fresh lock file) to avoid
+      // double-restart races — e.g. an operator forcing a low-threshold run
+      if (existsSync(LOCK) && Date.now() - statSync(LOCK).mtimeMs < 4 * 60_000) {
+        sh(`sleep ${DAEMON_INTERVAL_S}`);
+        continue;
+      }
       const r = cycle();
       if (!r.healthy) wlog("daemon cycle unhealthy: " + r.summary);
       if (++beats % 60 === 0) wlog(`daemon heartbeat #${beats}: ${r.summary}`); // hourly

@@ -71,6 +71,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Incorrect access code' }, { status: 401 })
   }
 
+  // Malformed body guard (D46): without this, a missing userId reached
+  // Prisma as `where.id: undefined` and threw a 500. A request without a
+  // userId is a client bug or a probe — answer with a clean 400, not a stack.
+  if (typeof userId !== 'string' || !userId) {
+    return NextResponse.json({ error: 'Missing user' }, { status: 400 })
+  }
+
   const user = await db.user.findUnique({ where: { id: userId } })
   if (!user) return NextResponse.json({ error: 'Unknown user' }, { status: 404 })
   // The same signed token is returned in the body: clients in cookie-blocked
