@@ -61,6 +61,7 @@ Conventions:
 | PATCH `/api/opportunities/[id]` | owner-only; any editable field incl. status (OPEN/MATCHED/NEGOTIATION/WON/LOST/ARCHIVED); **recomputes matches**; audits `opportunity.update` |
 | DELETE `/api/opportunities/[id]` | owner-only; cascades OPPORTUNITY evidence, clears task relations, reverts the counterpart MATCHED→OPEN when its only accepted match disappears, removes collaborators + Match rows; audits `opportunity.delete` |
 | POST `/api/opportunities/[id]/share` | owner-only; `{ visibility: SHARED\|PRIVATE, role? }`; upserts/removes collaborator rows; audits `opportunity.share`/`unshare` |
+| GET `/api/opportunities/export?q=&status=&category=&lang=` | the visible list as CSV (B2) — SAME scoping + filters as the list route (one shared helper, `src/lib/list-queries.ts`); `lang=ar` localizes headers, status/visibility labels and biText name picks; UTF-8 with BOM (Excel-safe Arabic), RFC-4180 escaping, `attachment; filename="nexora-opportunities-YYYY-MM-DD.csv"`; columns: title EN/AR, status, value + currency, contact, company, owner, created/updated (ISO), visibility, source |
 
 ## Inbox (Capture)
 
@@ -105,6 +106,7 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 | DELETE `/api/deals/[id]` | owner-only; **409** when ledger has > 1 entry; audits `deal.delete` |
 | POST `/api/deals/[id]/ledger` | owner or participant; `{ type: EXPECTED\|EARNED\|PAYMENT\|PAYOUT\|ADJUSTMENT\|NOTE, amount?, currency?, note? }` — **append-only**; EARNED requires an existing agreement (409); PAYOUT records money disbursed to partners (distinct from PAYMENT collection); audits `ledger.append` |
 | PUT `/api/deals/[id]/ledger` | **owner-only**; `{ splits: [{ userId, percent, basis? }] }` (total ≤ 100); upserts CommissionAgreements; appends an AGREEMENT row; audits `agreement.set` |
+| GET `/api/deals/export?lang=` | the visible deals as CSV (B2) — SAME owner-or-participant scoping as the list route (shared helper); `lang=ar` localizes headers, status labels and biText name picks; UTF-8 with BOM, RFC-4180, `attachment; filename="nexora-deals-YYYY-MM-DD.csv"`; columns: title EN/AR, status, value + currency, counterparty, owner, collected/earned (ledger sums), created/closed (ISO) |
 
 ## Evidence
 

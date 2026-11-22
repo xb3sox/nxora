@@ -1,35 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
+import { requireUser, handleError, HttpError } from '@/lib/session'
+import { visibleOpportunities } from '@/lib/list-queries'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
 import { recomputeMatches } from '@/lib/match-service'
 
-/** GET /api/opportunities?q=&status=&category= — permission-aware list. */
+/** GET /api/opportunities?q=&status=&category= — permission-aware list.
+ * Scoping + filters live in the shared helper (also the CSV export's source
+ * of truth, B2) so the two surfaces can never diverge. */
 export async function GET(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    const partners = await orgPartnerIds()
     const sp = req.nextUrl.searchParams
-    const q = sp.get('q')?.trim().toLowerCase()
-    const status = sp.get('status')
-    const category = sp.get('category')
-
-    const rows = await db.opportunity.findMany({
-      where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
-      include: {
-        contact: { select: { id: true, name: true, nameAr: true } },
-        owner: { select: { id: true, name: true, nameAr: true, hue: true } },
-        collaborators: { select: { userId: true, role: true } },
-      },
-      orderBy: { updatedAt: 'desc' },
+    const visible = await visibleOpportunities(user.id, {
+      q: sp.get('q'),
+      status: sp.get('status'),
+      category: sp.get('category'),
     })
-
-    let visible = rows.filter(r => canSee(r, user.id, partners))
-    if (q) visible = visible.filter(r => [r.title, r.description, r.location].filter(Boolean).some(v => String(v).toLowerCase().includes(q)))
-    if (status && status !== 'ALL') visible = visible.filter(r => r.status === status)
-    if (category && category !== 'ALL') visible = visible.filter(r => r.category === category)
-
     return NextResponse.json({ opportunities: visible })
   } catch (e) { return handleError(e, req) }
 }

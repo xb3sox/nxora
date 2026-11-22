@@ -5,6 +5,7 @@ import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { useNexora, type DealDraft } from "@/lib/store";
 import { makeT, localDigits, biText } from "@/lib/i18n";
 import { api, type DealRow, type LedgerRow, type Opportunity } from "@/lib/api-client";
+import { downloadCsv } from "@/lib/download";
 import { currencyLabel, percentOf } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { SPRINGS, staggerItems, useMotionSafe } from "@/lib/motion";
@@ -20,7 +21,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Plus, Handshake, Link2, Users, TrendingUp, ArrowUpRight, CheckCircle2, FileText, HandCoins, ChevronRight, ChevronDown, Check } from "lucide-react";
+import { Plus, Handshake, Link2, Users, TrendingUp, ArrowUpRight, CheckCircle2, FileText, HandCoins, ChevronRight, ChevronDown, Check, Download } from "lucide-react";
 
 const ENTRY_TYPES = ["EXPECTED", "EARNED", "PAYMENT", "PAYOUT", "ADJUSTMENT", "NOTE"] as const;
 
@@ -144,6 +145,8 @@ const L = {
   /* pipeline drag-and-drop (B1) — pointer-path hint; the per-card stage menu
      covers touch and keyboard, and landed moves announce via the toast */
   dragHint: { en: "Drag deals between stages", ar: "اسحب الصفقات بين المراحل" },
+  /* CSV export (B2) — header action; downloads the visible board. */
+  exportCsv: { en: "Export CSV", ar: "تصدير CSV" },
 } as const;
 
 function lt(map: (typeof L)[keyof typeof L], lang: "en" | "ar"): string {
@@ -206,6 +209,8 @@ export function DealRoomView() {
   const [splitOpen, setSplitOpen] = React.useState(false);
   /** One-shot New-deal prefill (accepted-match bridge / opportunities view). */
   const [dealPrefill, setDealPrefill] = React.useState<DealDraft | null>(null);
+  /** In-flight CSV export (B2) — drives the button's spinner + disabled state. */
+  const [exporting, setExporting] = React.useState(false);
 
   /* Native HTML5 drag-and-drop (B1) — a desktop pointer enhancement layered
      on the SAME moveStage path (optimistic list update + owner-only PATCH +
@@ -351,6 +356,26 @@ export function DealRoomView() {
   // never money collected from the counterparty (PAYMENT entries).
   const settled = !!commission && commission.earnedPoolCents > 0 && commission.paidOutCents >= commission.earnedPoolCents;
 
+  /** CSV export (B2) — the deal list has no filters (the board shows every
+   *  visible deal), so only the UI language rides the request. Blob download
+   *  via the shared helper; errors surface through the view's standard toast. */
+  const exportCsv = async () => {
+    if (exporting || dealList.length === 0) return;
+    setExporting(true);
+    try {
+      const params = new URLSearchParams({ lang });
+      await downloadCsv(
+        `/api/deals/export?${params.toString()}`,
+        `nexora-deals-${new Date().toISOString().slice(0, 10)}.csv`,
+        lang,
+      );
+    } catch (e) {
+      toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <PageContainer>
       {/* Settlement band — the Deal Room header with flat KPI tiles */}
@@ -358,13 +383,26 @@ export function DealRoomView() {
         title={t("dealRoom")}
         sub={lt(L.bandHint, lang)}
         action={
-          <Button
-            size="sm"
-            className="press h-8 shrink-0 gap-1.5 text-[13px]"
-            onClick={() => setDialogOpen(true)}
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newDeal")}
-          </Button>
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label={lt(L.exportCsv, lang)}
+              disabled={exporting || dealList.length === 0}
+              className="press h-8 max-sm:h-11 shrink-0 gap-1.5 text-[13px]"
+              onClick={() => void exportCsv()}
+            >
+              {exporting ? <InlineSpinner className="h-4 w-4" /> : <Download className="size-4" aria-hidden />}{" "}
+              {lt(L.exportCsv, lang)}
+            </Button>
+            <Button
+              size="sm"
+              className="press h-8 max-sm:h-11 shrink-0 gap-1.5 text-[13px]"
+              onClick={() => setDialogOpen(true)}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newDeal")}
+            </Button>
+          </>
         }
       />
 

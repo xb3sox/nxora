@@ -3,8 +3,9 @@
 import * as React from "react";
 import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { useNexora, type OpportunityDraft, type DealDraft } from "@/lib/store";
-import { makeT, localDigits, biText, timelineLabel, placeListLabel, TIMELINE_OPTIONS, type Lang } from "@/lib/i18n";
+import { makeT, localDigits, biText, timelineLabel, placeListLabel, sourceLabel, TIMELINE_OPTIONS, type Lang } from "@/lib/i18n";
 import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person, type ScopedMatchRow } from "@/lib/api-client";
+import { downloadCsv } from "@/lib/download";
 import { currencyLabel } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { Reveal, Stagger, StaggerItem } from "../motion-primitives";
@@ -53,6 +54,7 @@ import {
   Banknote,
   CalendarClock,
   Check,
+  Download,
   Flag,
   Handshake,
   History,
@@ -118,6 +120,8 @@ function matchSummaryLabel(count: number, best: number, lang: Lang): string {
   return `Matches: ${count} · best ${best}/100`;
 }
 const MATCH_CHIP_TITLE: { en: string; ar: string } = { en: "Jump to matches", ar: "الانتقال إلى المطابقات" };
+/* CSV export (B2) — header action; downloads the CURRENT filtered list. */
+const EXPORT_CSV: { en: string; ar: string } = { en: "Export CSV", ar: "تصدير CSV" };
 
 /* ---------- Bulk selection (design audit #8 — Origin-UI row pattern) ---------- */
 /** "3 selected" / "تم تحديد ٣" — count line for the bulk bar + dialogs. */
@@ -133,24 +137,6 @@ function bulkResultLine(verb: { en: string; ar: string }, ok: number, total: num
   return ok === total ? `${n(ok)} ${verb.en}` : `${n(ok)} of ${n(total)} ${verb.en}`;
 }
 
-/** Source rendering — capture sources are stored as lowercase English keys
- *  ("whatsapp", "referral", …). Raw keys read as leaks inside the Arabic UI;
- *  known sources get their bilingual label, anything else stays verbatim
- *  (free-text sources are user data, never mangled). */
-const SOURCE_LABELS: Record<string, { en: string; ar: string }> = {
-  whatsapp: { en: "WhatsApp", ar: "واتساب" },
-  telegram: { en: "Telegram", ar: "تيليجرام" },
-  email: { en: "Email", ar: "بريد إلكتروني" },
-  voice: { en: "Voice note", ar: "رسالة صوتية" },
-  document: { en: "Document", ar: "مستند" },
-  manual: { en: "Manual", ar: "إدخال يدوي" },
-  referral: { en: "Referral", ar: "إحالة" },
-};
-function sourceLabel(source: string | null | undefined, lang: Lang): string {
-  if (!source) return "—";
-  const known = SOURCE_LABELS[source.trim().toLowerCase()];
-  return known ? known[lang] : source;
-}
 /** Duplicate-title soft warning — bilingual, date pre-localized by the caller. */
 function dupTitleWarning(dateLabel: string, lang: Lang): string {
   return lang === "ar"
@@ -197,6 +183,8 @@ export function OpportunitiesView() {
   const [detailError, setDetailError] = React.useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+  /** In-flight CSV export (B2) — drives the button's spinner + disabled state. */
+  const [exporting, setExporting] = React.useState(false);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Opportunity | null>(null);
   const [prefill, setPrefill] = React.useState<OpportunityDraft | null>(null);
@@ -463,6 +451,31 @@ export function OpportunitiesView() {
     setPrefill(null);
     setDialogOpen(true);
   };
+
+  /** CSV export (B2) — the CURRENT filters ride the request (q/status/category
+   *  mirror the list route's server params, plus the UI language), so the file
+   *  matches what is on screen. Blob download via the shared helper; errors
+   *  surface through the view's standard toast. */
+  const exportCsv = async () => {
+    if (exporting || visible.length === 0) return;
+    setExporting(true);
+    try {
+      const params = new URLSearchParams();
+      if (q.trim()) params.set("q", q.trim());
+      if (statusF !== "ALL") params.set("status", statusF);
+      if (catF !== "ALL") params.set("category", catF);
+      params.set("lang", lang);
+      await downloadCsv(
+        `/api/opportunities/export?${params.toString()}`,
+        `nexora-opportunities-${new Date().toISOString().slice(0, 10)}.csv`,
+        lang,
+      );
+    } catch (e) {
+      toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setExporting(false);
+    }
+  };
   const handleDialog = (v: boolean) => {
     setDialogOpen(v);
     if (!v) {
@@ -476,9 +489,22 @@ export function OpportunitiesView() {
       <ViewHeader
         title={t("opportunities")}
         action={
-          <Button size="sm" className="press h-8 gap-1.5 text-[13px]" onClick={openCreate}>
-            <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOpportunity")}
-          </Button>
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label={EXPORT_CSV[lang]}
+              disabled={exporting || visible.length === 0}
+              className="press h-8 max-sm:h-11 gap-1.5 text-[13px]"
+              onClick={() => void exportCsv()}
+            >
+              {exporting ? <InlineSpinner className="h-4 w-4" /> : <Download className="size-4" aria-hidden />}{" "}
+              {EXPORT_CSV[lang]}
+            </Button>
+            <Button size="sm" className="press h-8 max-sm:h-11 gap-1.5 text-[13px]" onClick={openCreate}>
+              <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOpportunity")}
+            </Button>
+          </>
         }
       />
 

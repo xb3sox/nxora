@@ -23,7 +23,7 @@ Living queue for the hourly build loop. Each run: pick the top `pending` item �
 
 ### Business / logic
 - [x] `done` **B1 · Deal board drag-and-drop** — HTML5 native DnD (zero deps) to move deals between pipeline stages on the Deals board; click-advance stays as fallback; optimistic UI + PATCH /api/deals/:id on drop; keyboard-accessible alternative (stage menu in card). Done when: drag a deal across stages in browser EN+AR, persists after reload, tsc/lint/tests green.
-- [ ] `pending` **B2 · CSV export** — Opportunities + Deals lists export to CSV (server route, UTF-8 BOM for Excel Arabic, filename dated; button in view header, 44px target). Done when: browser download contains current filtered rows, Arabic renders in Excel.
+- [x] `done` **B2 · CSV export** — Opportunities + Deals lists export to CSV (server route, UTF-8 BOM for Excel Arabic, filename dated; button in view header, 44px target). Done when: browser download contains current filtered rows, Arabic renders in Excel.
 - [ ] `pending` **B3 · Contact merge/dedupe** — People view: merge two contacts (reassigns opportunities, tasks, captures; keeps both names as aliases; audit-logged). Done when: E2E manual merge in browser, counts add up, no orphans.
 - [ ] `pending` **B4 · Conversion funnel viz** — Command Center: captures→opportunities→deals→settled funnel as a lightweight SVG bar strip (no recharts), bilingual labels, honest gaps. Done when: renders with real counts EN+AR light+dark.
 
@@ -44,5 +44,6 @@ Living queue for the hourly build loop. Each run: pick the top `pending` item �
 ## Done log (append, newest first)
 
 | Date | Item | Evidence |
-|---|---|
+|---|---|---|
+| 2026-11-22 | B2 · CSV export | lib/csv.ts + lib/list-queries.ts (list routes refactored onto the SAME scoping helper — no fork) + /export routes + lib/download.ts + 2 header buttons; browser-verified: BOM bytes EF BB BF, RFC-4180 escaping, filters ride the URL (status/q), rows match visible list EN+AR (11/8/1 opps, 2 deals), 401 unauth, partner-B export excludes partner-A private; tsc 0 · lint 0 · tests 253/253 · zero console errors. |
 | 2026-11-22 | B1 · Deal board drag-and-drop | deal-room.tsx only: owner-gated draggable cards + lane drop targets routing through existing moveStage; synthetic DragEvent drag ACTIVE→WON verified EN+AR light+dark, persists after reload, same-lane drop no-op, cancel via dragend; tsc 0 · lint 0 · tests 253/253 · zero console errors. |

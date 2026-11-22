@@ -739,6 +739,28 @@ export function tagLabel(value: string, lang: Lang): string {
   return vocabLabel(value, lang, TAG_VOCAB);
 }
 
+/** Capture/opportunity sources. Stored values are lowercase English keys
+ *  ("whatsapp", "referral"…); raw keys read as leaks inside the Arabic UI, so
+ *  known sources get their bilingual label and anything else stays verbatim
+ *  (free-text sources are user data, never mangled). Shared by the
+ *  opportunities view and the CSV export (B2) — one vocabulary, two surfaces. */
+const SOURCE_VOCAB: Record<string, { en: string; ar: string }> = {
+  whatsapp: { en: "WhatsApp", ar: "واتساب" },
+  telegram: { en: "Telegram", ar: "تيليجرام" },
+  email: { en: "Email", ar: "بريد إلكتروني" },
+  voice: { en: "Voice note", ar: "رسالة صوتية" },
+  document: { en: "Document", ar: "مستند" },
+  manual: { en: "Manual", ar: "إدخال يدوي" },
+  referral: { en: "Referral", ar: "إحالة" },
+};
+
+/** Source cell — "—" for absent, bilingual label for known keys, verbatim otherwise. */
+export function sourceLabel(value: string | null | undefined, lang: Lang): string {
+  if (!value) return "—";
+  const known = SOURCE_VOCAB[value.trim().toLowerCase()];
+  return known ? known[lang] : value;
+}
+
 /* ---------------- opportunity timeline (canonical keys, D25) ---------------- */
 
 /**

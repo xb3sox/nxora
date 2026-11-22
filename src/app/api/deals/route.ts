@@ -1,32 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
+import { visibleDeals } from '@/lib/list-queries'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
 
-/** GET /api/deals — deal room list with computed commission state. */
+/** GET /api/deals — deal room list with computed commission state.
+ * Visibility (owner or participant) lives in the shared helper, which is also
+ * the CSV export's source of truth (B2). */
 export async function GET(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    const partners = await orgPartnerIds()
-    // A deal is visible to any partner that participates in it or owns it.
-    const deals = await db.deal.findMany({
-      where: {
-        OR: [
-          { ownerId: user.id },
-          { participants: { some: { userId: user.id } } },
-        ],
-      },
-      include: {
-        participants: { include: { user: { select: { id: true, name: true, nameAr: true, hue: true } } } },
-        agreements: { include: { user: { select: { id: true, name: true, nameAr: true, hue: true } } } },
-        opportunity: { select: { id: true, title: true, titleAr: true } },
-        owner: { select: { id: true, name: true, nameAr: true, hue: true } },
-        ledger: { orderBy: { createdAt: 'asc' } },
-      },
-      orderBy: { createdAt: 'desc' },
-    })
-    void partners
+    const deals = await visibleDeals(user.id)
     return NextResponse.json({ deals })
   } catch (e) { return handleError(e, req) }
 }
