@@ -195,51 +195,55 @@ export function UserAvatar({ name, hue = 220, size = 28 }: { name: string; hue?:
   );
 }
 
-/* ---------- Status / priority / category badges ---------- */
+/* ---------- Status / priority / category badges ----------
+   Premium-audit grammar (P0-3): statuses render as DOT + COLORED TEXT on a
+   transparent pill — no tinted backgrounds, no borders. Color is carried by
+   the dot and the text; the pill shape stays only for spacing. Filled chips
+   are reserved for genuine exceptions (see DueChip overdue). One accent per
+   semantic class, never a competing wall of pills. */
 const statusStyles: Record<string, string> = {
-  OPEN: "bg-primary/10 text-primary border-primary/20",
-  MATCHED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
-  NEGOTIATION: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
-  WON: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/30",
-  LOST: "bg-destructive/10 text-destructive border-destructive/20",
-  SETTLED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/30",
-  ARCHIVED: "bg-muted text-muted-foreground border-border",
-  ACTIVE: "bg-primary/10 text-primary border-primary/20",
-  NEW: "bg-primary/10 text-primary border-primary/20",
-  PROCESSING: "bg-primary/10 text-primary border-primary/20",
-  PROCESSED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
-  DONE: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
-  SUGGESTED: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
-  UNVERIFIED: "bg-muted text-muted-foreground border-border",
-  VERIFIED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
-  DISPUTED: "bg-destructive/10 text-destructive border-destructive/20",
-  OUTDATED: "bg-muted text-muted-foreground border-border",
-  ACCEPTED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
-  DISMISSED: "bg-muted text-muted-foreground border-border",
+  OPEN: "text-foreground",
+  MATCHED: "text-emerald-700 dark:text-emerald-400",
+  NEGOTIATION: "text-amber-700 dark:text-amber-400",
+  WON: "text-emerald-700 dark:text-emerald-400",
+  LOST: "text-destructive",
+  SETTLED: "text-emerald-700 dark:text-emerald-400",
+  ARCHIVED: "text-muted-foreground",
+  ACTIVE: "text-foreground",
+  NEW: "text-foreground",
+  PROCESSING: "text-foreground",
+  PROCESSED: "text-emerald-700 dark:text-emerald-400",
+  DONE: "text-emerald-700 dark:text-emerald-400",
+  SUGGESTED: "text-amber-700 dark:text-amber-400",
+  UNVERIFIED: "text-muted-foreground",
+  VERIFIED: "text-emerald-700 dark:text-emerald-400",
+  DISPUTED: "text-destructive",
+  OUTDATED: "text-muted-foreground",
+  ACCEPTED: "text-emerald-700 dark:text-emerald-400",
+  DISMISSED: "text-muted-foreground",
   /* Connector lifecycle (connections view) — same visual grammar. */
-  CONNECTED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
-  LINKING: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
-  DISCONNECTED: "bg-muted text-muted-foreground border-border",
-  ERROR: "bg-destructive/10 text-destructive border-destructive/25",
+  CONNECTED: "text-emerald-700 dark:text-emerald-400",
+  LINKING: "text-amber-700 dark:text-amber-400",
+  DISCONNECTED: "text-muted-foreground",
+  ERROR: "text-destructive",
   /* Introduction lifecycle (network view) — same visual grammar. */
-  REQUESTED: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
-  MADE: "bg-primary/10 text-primary border-primary/20",
-  DECLINED: "bg-destructive/10 text-destructive border-destructive/20",
-  /* Ledger entry types (deal room) — statement semantics: expected = caution,
-     earned/agreement = positive, payment = contrast, note/adjustment = muted. */
-  EXPECTED: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
-  EARNED: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
-  PAYMENT: "bg-secondary text-secondary-foreground border-foreground/15",
-  ADJUSTMENT: "bg-muted text-muted-foreground border-border",
-  NOTE: "bg-muted text-muted-foreground border-border",
-  AGREEMENT: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25",
+  REQUESTED: "text-amber-700 dark:text-amber-400",
+  MADE: "text-foreground",
+  DECLINED: "text-destructive",
+  /* Ledger entry types (deal room) — dot-free quiet text chips. */
+  EXPECTED: "text-amber-700 dark:text-amber-400",
+  EARNED: "text-emerald-700 dark:text-emerald-400",
+  PAYMENT: "text-foreground font-semibold",
+  ADJUSTMENT: "text-muted-foreground",
+  NOTE: "text-muted-foreground",
+  AGREEMENT: "text-emerald-700 dark:text-emerald-400",
 };
 
 const priorityStyles: Record<string, string> = {
-  URGENT: "bg-destructive/10 text-destructive border-destructive/25",
-  HIGH: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25",
-  MEDIUM: "bg-primary/10 text-primary border-primary/20",
-  LOW: "bg-muted text-muted-foreground border-border",
+  URGENT: "text-destructive",
+  HIGH: "text-amber-700 dark:text-amber-400",
+  MEDIUM: "text-foreground",
+  LOW: "text-muted-foreground",
 };
 
 /** Status dot + tinted halo — consistent across light/dark. */
@@ -358,7 +362,11 @@ export function StatusBadge({
   return (
     <Badge
       variant="outline"
-      className={cn("text-[11px] font-medium gap-1.5", statusStyles[status] ?? "", className)}
+      className={cn(
+        "gap-1.5 border-transparent bg-transparent px-1.5 text-[11px] font-medium",
+        statusStyles[status] ?? "",
+        className
+      )}
     >
       {Icon && <Icon className="h-3 w-3 shrink-0" aria-hidden />}
       {dot && (
@@ -384,7 +392,11 @@ export function PriorityBadge({ priority, className }: { priority: string; class
   return (
     <Badge
       variant="outline"
-      className={cn("text-[11px] font-medium gap-1.5", priorityStyles[priority] ?? "", className)}
+      className={cn(
+        "gap-1.5 border-transparent bg-transparent px-1.5 text-[11px] font-medium",
+        priorityStyles[priority] ?? "",
+        className
+      )}
     >
       {dot && <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full ring-2", dot.dot, dot.halo)} />}
       {label}
@@ -409,6 +421,9 @@ export function DueChip({
   const dueTime = new Date(iso).getTime();
   const overdue = dueTime < Date.now();
   const soon = !overdue && dueTime - Date.now() < 3 * 24 * 3600_000;
+  /* Urgency is earned by exception: ONLY overdue gets a filled destructive
+     chip. Due-soon reads as quiet amber text + clock; later is muted text.
+     (Killed the wall of repeating amber pills the premium audit flagged.) */
   return (
     <span
       title={new Date(iso).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", {
@@ -417,12 +432,12 @@ export function DueChip({
         day: "numeric",
       })}
       className={cn(
-        "tnum inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+        "tnum inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-medium",
         overdue
-          ? "border-destructive/25 bg-destructive/10 text-destructive"
+          ? "border border-destructive/25 bg-destructive/10 text-destructive"
           : soon
-            ? "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-            : "border-border bg-muted text-muted-foreground"
+            ? "text-amber-700 dark:text-amber-400"
+            : "text-muted-foreground"
       )}
     >
       {overdue ? <CalendarX className="h-3 w-3" aria-hidden /> : <Clock className="h-3 w-3" aria-hidden />}
@@ -606,7 +621,7 @@ export function SectionTitle({
       <div className="min-w-0">
         {eyebrow && <Eyebrow className="mb-1">{eyebrow}</Eyebrow>}
         <h2 className="text-[14.5px] font-semibold tracking-tight">{title}</h2>
-        {sub && <p className="mt-0.5 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">{sub}</p>}
+        {sub && <p className="mt-0.5 max-w-xl text-[13px] leading-relaxed text-muted-foreground">{sub}</p>}
       </div>
       {action != null && <div className="shrink-0">{action}</div>}
     </div>
@@ -728,7 +743,7 @@ export function EmptyState({
         <DisplayIcon className={compact ? "h-4 w-4" : "h-5 w-5"} />
       </div>
       <p className={cn("font-medium", compact ? "text-[13px]" : "text-[14px]")}>{title}</p>
-      {sub && <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-muted-foreground">{sub}</p>}
+      {sub && <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-muted-foreground">{sub}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -756,7 +771,7 @@ export function ErrorState({
         <AlertTriangle className="h-5 w-5 text-destructive" aria-hidden />
       </div>
       <p className="text-[14px] font-semibold text-foreground">{title ?? t("errorTitle")}</p>
-      <p className="mt-1 max-w-sm text-[12.5px] leading-relaxed text-muted-foreground">{message}</p>
+      <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-muted-foreground">{message}</p>
       {onRetry && (
         <Button variant="outline" size="sm" className="press mt-4 gap-1.5" onClick={onRetry}>
           <RotateCcw className="h-3.5 w-3.5" />
@@ -824,12 +839,12 @@ export function StatTile({
   );
   // A static tile renders as a div — never a focusable no-op button.
   if (!onClick) {
-    return <div className="rounded-xl border border-border bg-card p-4">{content}</div>;
+    return <div className="rounded-xl border border-border bg-card elev-1 p-4">{content}</div>;
   }
   return (
     <button
       onClick={onClick}
-      className="group text-start h-full w-full rounded-xl border border-border bg-card p-4 transition-colors duration-150 hover:border-primary/40 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="group text-start h-full w-full rounded-xl border border-border bg-card elev-1 p-4 transition-colors duration-150 hover:border-primary/40 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       {content}
     </button>
@@ -898,7 +913,7 @@ export function Segmented<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "relative flex h-10 items-center gap-1.5 rounded-md px-3.5 text-[13px] font-medium transition-colors sm:h-7 sm:px-3 sm:text-[12.5px]",
+              "relative flex h-10 items-center gap-1.5 rounded-md px-3.5 text-[13px] font-medium transition-colors sm:h-7 sm:px-3 sm:text-[13px]",
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
             )}
           >

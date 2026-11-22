@@ -565,7 +565,7 @@ function WaLinkDialog({
             </span>
             <DialogHeader className="mt-4 items-center space-y-1.5">
               <DialogTitle className="text-[15px]">{t("waLinkedTitle")}</DialogTitle>
-              <DialogDescription className="text-[12.5px] leading-relaxed max-w-xs">
+              <DialogDescription className="text-[13px] leading-relaxed max-w-xs">
                 {t("waLinkedBody")}
               </DialogDescription>
             </DialogHeader>
@@ -653,7 +653,7 @@ function WaLinkDialog({
             ) : (
               <div className="flex flex-col gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="wa-phone" className="text-[12.5px]">{t("waPhoneLabel")}</Label>
+                  <Label htmlFor="wa-phone" className="text-[13px]">{t("waPhoneLabel")}</Label>
                   <div className="flex gap-2">
                     <Input
                       id="wa-phone"
@@ -709,10 +709,10 @@ function WaLinkDialog({
                   {steps.map((s, i) => (
                     <li key={i} className="relative flex items-start gap-3 pb-3 last:pb-0">
                       {i < steps.length - 1 && <span aria-hidden className="absolute bottom-0 top-5 start-[9px] w-px bg-border" />}
-                      <span className="tnum relative z-10 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border border-border bg-card text-[10px] font-semibold text-muted-foreground">
+                      <span className="tnum relative z-10 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border border-border bg-card elev-1 text-[10px] font-semibold text-muted-foreground">
                         {i + 1}
                       </span>
-                      <span className="pt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">{s}</span>
+                      <span className="pt-0.5 text-[13px] leading-relaxed text-muted-foreground">{s}</span>
                     </li>
                   ))}
                 </ol>
@@ -848,7 +848,7 @@ function TgLinkDialog({
             </span>
             <DialogHeader className="mt-4 items-center space-y-1.5">
               <DialogTitle className="text-[15px]">{t("tgLinkedTitle")}</DialogTitle>
-              <DialogDescription className="text-[12.5px] leading-relaxed max-w-xs">
+              <DialogDescription className="text-[13px] leading-relaxed max-w-xs">
                 {accountName ? `${accountName} — ` : ""}
                 {t("tgLinkedBody")}
               </DialogDescription>
@@ -874,16 +874,16 @@ function TgLinkDialog({
               {steps.map((s, i) => (
                 <li key={i} className="relative flex items-start gap-3 pb-3 last:pb-0">
                   {i < steps.length - 1 && <span aria-hidden className="absolute bottom-0 top-5 start-[9px] w-px bg-border" />}
-                  <span className="tnum relative z-10 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border border-border bg-card text-[10px] font-semibold text-muted-foreground">
+                  <span className="tnum relative z-10 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border border-border bg-card elev-1 text-[10px] font-semibold text-muted-foreground">
                     {i + 1}
                   </span>
-                  <span className="pt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">{s}</span>
+                  <span className="pt-0.5 text-[13px] leading-relaxed text-muted-foreground">{s}</span>
                 </li>
               ))}
             </ol>
 
             <div className="space-y-1.5">
-              <Label htmlFor="tg-token" className="text-[12.5px]">{t("tgTokenLabel")}</Label>
+              <Label htmlFor="tg-token" className="text-[13px]">{t("tgTokenLabel")}</Label>
               <div className="flex gap-2">
                 <div className="relative flex-1">
                   <Input
@@ -1093,7 +1093,7 @@ function SourcesCard({
   );
 
   return (
-    <section className="rounded-xl border border-border bg-card" aria-label={t("watchedTitle")}>
+    <section className="rounded-xl border border-border bg-card elev-1" aria-label={t("watchedTitle")}>
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 text-[14px] font-semibold">
@@ -1144,7 +1144,7 @@ function SourcesCard({
             title={t("emptyTitle")}
             sub={connection.provider === "WHATSAPP" ? t("watchedEmptyWa") : t("watchedEmptyTg")}
             action={
-              <Button variant="outline" size="sm" className="press h-9 gap-1.5 text-[12.5px] sm:h-7 sm:text-[12px]" disabled={syncing} onClick={() => void load(true)}>
+              <Button variant="outline" size="sm" className="press h-9 gap-1.5 text-[13px] sm:h-7 sm:text-[12px]" disabled={syncing} onClick={() => void load(true)}>
                 {syncing ? <InlineSpinner className="h-3.5 w-3.5" /> : <RefreshCcw className="h-3.5 w-3.5" aria-hidden />} {syncing ? t("syncing") : t("syncChats")}
               </Button>
             }
@@ -1158,7 +1158,7 @@ function SourcesCard({
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder={t("filterChats")}
                 aria-label={t("filterChats")}
-                className="h-9 ps-8 text-[12.5px]"
+                className="h-9 ps-8 text-[13px]"
               />
             </div>
             {filtered.length === 0 ? (
@@ -1206,9 +1206,9 @@ function SourcesCard({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="ALL" className="text-[12.5px]">{t("modeAll")}</SelectItem>
-                          <SelectItem value="MENTIONS" className="text-[12.5px]">{t("modeMentions")}</SelectItem>
-                          <SelectItem value="SUMMARY" className="text-[12.5px]">{t("modeSummary")}</SelectItem>
+                          <SelectItem value="ALL" className="text-[13px]">{t("modeAll")}</SelectItem>
+                          <SelectItem value="MENTIONS" className="text-[13px]">{t("modeMentions")}</SelectItem>
+                          <SelectItem value="SUMMARY" className="text-[13px]">{t("modeSummary")}</SelectItem>
                         </SelectContent>
                       </Select>
                       <Switch
@@ -1497,7 +1497,7 @@ export function ConnectionsView() {
       </div>
       <div className="grid gap-3 lg:grid-cols-2">
         {/* WhatsApp — one channel identity system (ChannelTile); status lives in the StatusBadge */}
-        <section className="rounded-xl border border-border bg-card" aria-label={t("whatsapp")}>
+        <section className="rounded-xl border border-border bg-card elev-1" aria-label={t("whatsapp")}>
           <div className="p-4">
             <div className="flex items-start gap-3">
               <ChannelTile channel="WHATSAPP" size={40} />
@@ -1506,7 +1506,7 @@ export function ConnectionsView() {
                   <h4 className="text-[14px] font-semibold">{t("whatsapp")}</h4>
                   {wa && <StatusBadge status={wa.status} />}
                 </div>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">{t("chWhatsappDesc")}</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{t("chWhatsappDesc")}</p>
               </div>
             </div>
 
@@ -1614,7 +1614,7 @@ export function ConnectionsView() {
         </section>
 
         {/* Telegram — one channel identity system (ChannelTile); status lives in the StatusBadge */}
-        <section className="rounded-xl border border-border bg-card" aria-label={t("telegram")}>
+        <section className="rounded-xl border border-border bg-card elev-1" aria-label={t("telegram")}>
           <div className="p-4">
             <div className="flex items-start gap-3">
               <ChannelTile channel="TELEGRAM" size={40} />
@@ -1623,7 +1623,7 @@ export function ConnectionsView() {
                   <h4 className="text-[14px] font-semibold">{t("telegram")}</h4>
                   {tg && <StatusBadge status={tg.status} />}
                 </div>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">{t("chTelegramDesc")}</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{t("chTelegramDesc")}</p>
               </div>
             </div>
 
@@ -1740,7 +1740,7 @@ export function ConnectionsView() {
         </summary>
         <ol className="mt-3 grid gap-3 md:grid-cols-3">
           {PIPELINE_STEPS.map((step, i) => (
-            <li key={step.num} className="relative rounded-xl border border-border bg-card p-4">
+            <li key={step.num} className="relative rounded-xl border border-border bg-card elev-1 p-4">
               <div className="flex items-center justify-between">
                 <span aria-hidden className="tnum font-mono text-[11px] font-semibold text-muted-foreground">
                   {step.num}

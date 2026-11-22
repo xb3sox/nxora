@@ -76,7 +76,7 @@ export function MissionControlWidget({
           : `Open Mission Control — ${statusWord}. Verified ${verification}%, ${critical} critical blockers.`
       }
       data-testid="mc-widget"
-      className="fixed bottom-[calc(3rem+env(safe-area-inset-bottom))] end-4 z-40 flex size-12 items-center justify-center rounded-full border border-border bg-card transition-transform hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 md:end-5"
+      className="fixed bottom-[calc(3rem+env(safe-area-inset-bottom))] end-4 z-40 flex size-12 items-center justify-center rounded-full border border-border bg-card elev-2 transition-transform hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 md:end-5"
     >
       <svg viewBox="0 0 36 36" className="absolute inset-0 size-12 -rotate-90" aria-hidden="true">
         <circle cx="18" cy="18" r={R} fill="none" strokeWidth="2.5" className="stroke-muted" />

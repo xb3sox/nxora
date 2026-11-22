@@ -128,8 +128,8 @@ export function Hero() {
               className={cn(
                 "mkt-enter [animation-delay:80ms] max-w-2xl text-balance text-foreground",
                 isAr
-                  ? "font-arabic text-[clamp(2.25rem,4.5vw,3.5rem)] font-bold leading-[1.2]"
-                  : "text-[clamp(2.5rem,5.5vw,4.25rem)] font-semibold leading-[1.06] tracking-tight"
+                  ? "font-arabic text-[clamp(2.5rem,5vw,4rem)] font-bold leading-[1.2]"
+                  : "text-[clamp(2.75rem,6.5vw,5rem)] font-semibold leading-[1.04] tracking-[-0.02em]"
               )}
             >
               {(() => {

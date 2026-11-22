@@ -83,12 +83,12 @@ export function SectionHeading({
             ? cn(
                 "font-arabic md:leading-[1.3]",
                 display
-                  ? "text-3xl sm:text-4xl md:text-[2.9rem]"
-                  : "text-3xl sm:text-4xl md:text-[2.75rem]"
+                  ? "text-3xl sm:text-4xl md:text-[3.1rem]"
+                  : "text-3xl sm:text-4xl md:text-[2.9rem]"
               )
             : display
-              ? " text-4xl leading-[1.12] tracking-tight sm:text-5xl md:text-[3.4rem] md:leading-[1.08]"
-              : "text-3xl leading-[1.2] tracking-tight sm:text-4xl md:text-[2.75rem] md:leading-[1.15]"
+              ? " text-4xl leading-[1.12] tracking-tight sm:text-5xl md:text-[3.75rem] md:leading-[1.06]"
+              : "text-3xl leading-[1.2] tracking-tight sm:text-4xl md:text-[3rem] md:leading-[1.15]"
         )}
       >
         {title}

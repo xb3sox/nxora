@@ -8,6 +8,8 @@ import { api, type Opportunity, type TaskRow, type InboxRow, type DealRow, type 
 import { matchCriterionLabel, matchDetailText, matchActionText } from "@/lib/matching-i18n";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { DURATIONS_S, EASINGS, staggerItems, useMotionSafe } from "@/lib/motion";
+import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import {
   StatusBadge, PriorityBadge, LoadingRows, ErrorState, SectionTitle, ScoreRing, Money, EmptyState, UserAvatar,
@@ -139,7 +141,7 @@ function SetupCard({ hasCaptures }: { hasCaptures: boolean }) {
           <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{t("setupCardSub")}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Button size="sm" className="press h-8 gap-1.5 text-[12.5px]" onClick={() => setView("channels")}>
+          <Button size="sm" className="press h-8 gap-1.5 text-[13px]" onClick={() => setView("channels")}>
             <MessagesSquare className="h-3.5 w-3.5" aria-hidden />
             {t("setupCta")}
           </Button>
@@ -150,7 +152,7 @@ function SetupCard({ hasCaptures }: { hasCaptures: boolean }) {
       </div>
       <ol className="mt-3 grid gap-2 sm:grid-cols-3">
         {steps.map((s, i) => (
-          <li key={s.label} className="flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5">
+          <li key={s.label} className="flex items-center gap-2.5 rounded-lg border border-border bg-card elev-1 px-3 py-2.5">
             <span
               aria-hidden
               className={cn(
@@ -167,6 +169,93 @@ function SetupCard({ hasCaptures }: { hasCaptures: boolean }) {
         ))}
       </ol>
     </section>
+  );
+}
+
+/* =====================================================================
+   KPI activity strips — Origin-UI-style mini bar charts (P1-a).
+   Each stat tile carries its last 14 days as ~14 thin bars (pure divs +
+   flex, zero chart libraries), bucketed client-side from rows the view
+   ALREADY loaded — no extra fetches. Decorative by design: aria-hidden,
+   the tile's number/label stay the accessible truth, and the tile keeps
+   its button semantics untouched.
+   ===================================================================== */
+
+const SPARK_DAYS = 14;
+/** Strip canvas = h-7 (28px); the StatTile slot adds mt-2, so a tile never
+ *  grows by more than ~36px. Filled bars scale 6→28px; zero days keep a
+ *  3px baseline stub so the rhythm reads as one continuous strip. */
+const SPARK_BAR_MAX = 28;
+const SPARK_BAR_MIN = 6;
+const SPARK_STUB = 3;
+
+/** Local-midnight key for an ISO timestamp — buckets by the user's own
+ *  calendar day (not UTC); Date-constructor day arithmetic absorbs DST. */
+function localDayKey(iso: string): number {
+  const d = new Date(iso);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+/** Trailing `days` local day-keys ending today, oldest first. */
+function trailingDayKeys(days: number): number[] {
+  const now = new Date();
+  return Array.from({ length: days }, (_, i) =>
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1 - i)).getTime(),
+  );
+}
+
+/** Count timestamps per day across the window (misses stay 0 → stubs). */
+function bucketDaily(stamps: Array<string | null | undefined>, window: number[]): number[] {
+  const slot = new Map(window.map((key, i) => [key, i]));
+  const counts: number[] = new Array(window.length).fill(0);
+  for (const stamp of stamps) {
+    if (!stamp) continue;
+    const i = slot.get(localDayKey(stamp));
+    if (i !== undefined) counts[i] += 1;
+  }
+  return counts;
+}
+
+/** Follow-up day source: the day a task BITES (dueAt already past or today)
+ *  reads as overdue pressure on that day; future dues are not activity yet,
+ *  so those tasks fall back to the day they entered the queue (createdAt). */
+function followUpStamp(task: TaskRow, todayKey: number): string {
+  return task.dueAt && localDayKey(task.dueAt) <= todayKey ? task.dueAt : task.createdAt;
+}
+
+/** The strip itself. dir="ltr" pins chronology left→right — a fixed-direction
+ *  chart island — while positioning stays plain block flow inside the tile,
+ * so RTL alignment is inherited logically (no physical offsets anywhere).
+  Bars rise with a subtle stagger on first paint; motion-safe guard matches
+  the pattern used across the other views. */
+function ActivityStrip({ counts }: { counts: number[] }) {
+  const safe = useMotionSafe();
+  const max = Math.max(1, ...counts);
+  return (
+    <div dir="ltr" aria-hidden className="flex h-7 items-end gap-[2px]">
+      {counts.map((n, i) => {
+        const filled = n > 0;
+        // Subtle "now" cue: today's bar is a step brighter.
+        const isToday = i === counts.length - 1;
+        const height = filled ? Math.max(SPARK_BAR_MIN, Math.round((n / max) * SPARK_BAR_MAX)) : SPARK_STUB;
+        const className = cn(
+          "min-w-[2px] flex-1 rounded-t-[2px]",
+          filled ? (isToday ? "bg-emerald-500" : "bg-emerald-600/80") : "bg-muted",
+        );
+        return safe ? (
+          <motion.div
+            key={i}
+            className={className}
+            style={{ height, transformOrigin: "bottom" }}
+            initial={{ scaleY: 0 }}
+            animate={{ scaleY: 1 }}
+            transition={{ duration: DURATIONS_S.fast, delay: staggerItems(i, 0.02), ease: EASINGS.entrance }}
+          />
+        ) : (
+          <div key={i} className={className} style={{ height }} />
+        );
+      })}
+    </div>
   );
 }
 
@@ -236,12 +325,34 @@ export function CommandCenterView() {
     );
   }
 
+  /* KPI activity strips — the last 14 days of each metric, bucketed from
+     rows already in `data` (zero extra fetches):
+     · opportunities → priorityOpportunities[].createdAt
+     · follow-ups    → tasks[].dueAt once bitten, else createdAt
+     · captures      → recentCaptures[].receivedAt
+     · deals         → activeDeals[].createdAt
+     A tile with no rows yet simply omits its strip. */
+  const sparkWindow = trailingDayKeys(SPARK_DAYS);
+  const todayKey = sparkWindow[sparkWindow.length - 1];
+  const sparks = data
+    ? {
+        opportunities: data.priorityOpportunities.map((o) => o.createdAt),
+        followUps: [...data.tasks.overdue, ...data.tasks.dueSoon, ...data.tasks.upcoming].map((tk) =>
+          followUpStamp(tk, todayKey),
+        ),
+        captures: data.recentCaptures.map((c) => c.receivedAt),
+        deals: data.activeDeals.map((d) => d.createdAt),
+      }
+    : null;
+  const stripFor = (stamps: string[] | undefined) =>
+    stamps && stamps.length > 0 ? <ActivityStrip counts={bucketDaily(stamps, sparkWindow)} /> : undefined;
+
   /* KPI band — the day's pulse, one number per business question. */
   const kpis = [
-    { label: t("openOpportunities"), value: data?.counts.openOpportunities ?? 0, icon: Target, tone: "neutral" as const, onClick: () => setView("opportunities") },
-    { label: t("pendingFollowUps"), value: data?.counts.pendingFollowUps ?? 0, icon: CalendarClock, tone: "attention" as const, onClick: () => setView("actions") },
-    { label: t("newInbox"), value: data?.counts.newInbox ?? 0, icon: Inbox, tone: "positive" as const, onClick: () => setView("inbox") },
-    { label: t("activeDeals"), value: data?.counts.activeDeals ?? 0, icon: Handshake, tone: "neutral" as const, onClick: () => setView("deals") },
+    { label: t("openOpportunities"), value: data?.counts.openOpportunities ?? 0, icon: Target, tone: "neutral" as const, onClick: () => setView("opportunities"), spark: stripFor(sparks?.opportunities) },
+    { label: t("pendingFollowUps"), value: data?.counts.pendingFollowUps ?? 0, icon: CalendarClock, tone: "attention" as const, onClick: () => setView("actions"), spark: stripFor(sparks?.followUps) },
+    { label: t("newInbox"), value: data?.counts.newInbox ?? 0, icon: Inbox, tone: "positive" as const, onClick: () => setView("inbox"), spark: stripFor(sparks?.captures) },
+    { label: t("activeDeals"), value: data?.counts.activeDeals ?? 0, icon: Handshake, tone: "neutral" as const, onClick: () => setView("deals"), spark: stripFor(sparks?.deals) },
   ];
 
   // Follow-ups flattened: overdue first, then due soon, then upcoming. Max 6.
@@ -279,6 +390,7 @@ export function CommandCenterView() {
             tone={k.tone}
             onClick={k.onClick}
             loading={loading}
+            sparkline={loading ? undefined : k.spark}
           />
         ))}
       </div>
@@ -291,7 +403,7 @@ export function CommandCenterView() {
         <button
           type="button"
           onClick={() => setView("channels")}
-          className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-start transition-colors hover:border-border/80 hover:bg-muted/40"
+          className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card elev-1 p-3 text-start transition-colors hover:border-border/80 hover:bg-muted/40"
         >
           <span
             aria-hidden
@@ -323,7 +435,7 @@ export function CommandCenterView() {
       )}
 
       {/* Today's focus — the match queue. The core intelligent action. */}
-      <section aria-label={t("suggestedMatches")} className="min-w-0 rounded-xl border border-border bg-card p-4">
+      <section aria-label={t("suggestedMatches")} className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4">
         <SectionTitle
           title={t("ccFocus")}
           sub={matchCount > 0 ? t("ccMatchesSub") : undefined}
@@ -351,7 +463,7 @@ export function CommandCenterView() {
             <Button
               variant="ghost"
               size="sm"
-              className="press h-9 w-full text-[12.5px] text-muted-foreground sm:h-8"
+              className="press h-9 w-full text-[13px] text-muted-foreground sm:h-8"
               onClick={() => setShowAllMatches((v) => !v)}
             >
               {showAllMatches
@@ -364,11 +476,11 @@ export function CommandCenterView() {
 
       <div className="grid gap-3 lg:grid-cols-3">
         {/* Priority pipeline */}
-        <section className="min-w-0 rounded-xl border border-border bg-card p-4 lg:col-span-2" aria-label={t("priorityOpportunities")}>
+        <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4 lg:col-span-2" aria-label={t("priorityOpportunities")}>
           <SectionTitle
             title={t("priorityOpportunities")}
             action={
-              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[12.5px] sm:h-7 sm:text-[12px]" onClick={() => setView("opportunities")}>
+              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[13px] sm:h-7 sm:text-[12px]" onClick={() => setView("opportunities")}>
                 {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
               </Button>
             }
@@ -391,11 +503,11 @@ export function CommandCenterView() {
         </section>
 
         {/* Follow-ups — completable in place */}
-        <section className="min-w-0 rounded-xl border border-border bg-card p-4" aria-label={t("followUps")}>
+        <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4" aria-label={t("followUps")}>
           <SectionTitle
             title={t("followUps")}
             action={
-              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[12.5px] sm:h-7 sm:text-[12px]" onClick={() => setView("actions")}>
+              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[13px] sm:h-7 sm:text-[12px]" onClick={() => setView("actions")}>
                 {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
               </Button>
             }
@@ -412,11 +524,11 @@ export function CommandCenterView() {
 
       <div className="grid gap-3 lg:grid-cols-3">
         {/* Recent captures — each row opens the actual capture */}
-        <section className="min-w-0 rounded-xl border border-border bg-card p-4 lg:col-span-2" aria-label={t("recentCaptures")}>
+        <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4 lg:col-span-2" aria-label={t("recentCaptures")}>
           <SectionTitle
             title={t("recentCaptures")}
             action={
-              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[12.5px] sm:h-7 sm:text-[12px]" onClick={() => setView("inbox")}>
+              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[13px] sm:h-7 sm:text-[12px]" onClick={() => setView("inbox")}>
                 {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
               </Button>
             }
@@ -437,7 +549,7 @@ export function CommandCenterView() {
         </section>
 
         {/* Commissions — currency-safe totals */}
-        <section className="min-w-0 rounded-xl border border-border bg-card p-4" aria-label={t("commissionSummary")}>
+        <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4" aria-label={t("commissionSummary")}>
           <SectionTitle title={t("commissionSummary")} />
           <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3.5">
             <p className="text-[11.5px] font-medium text-muted-foreground">{t("ccCommissionsByCurrency")}</p>
@@ -466,7 +578,7 @@ export function CommandCenterView() {
                 <button
                   key={c.dealId}
                   onClick={() => openRecord("deal", c.dealId)}
-                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px] transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   <StatusBadge status={c.status} />
                   <span dir="auto" className="min-w-0 flex-1 truncate text-start">{biText(lang, c.title, c.titleAr) ?? ""}</span>
@@ -480,11 +592,11 @@ export function CommandCenterView() {
 
       {/* Active deals strip — each card opens the deal */}
       {data && data.activeDeals.length > 0 && (
-        <section className="rounded-xl border border-border bg-card p-4" aria-label={t("activeDeals")}>
+        <section className="rounded-xl border border-border bg-card elev-1 p-4" aria-label={t("activeDeals")}>
           <SectionTitle
             title={t("activeDeals")}
             action={
-              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[12.5px] sm:h-7 sm:text-[12px]" onClick={() => setView("deals")}>
+              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[13px] sm:h-7 sm:text-[12px]" onClick={() => setView("deals")}>
                 {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
               </Button>
             }
@@ -556,7 +668,7 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
   const missingReasons = match.reasons.filter((r) => !r.matched);
 
   return (
-    <article className="animate-fade-in rounded-xl border border-border bg-card p-3">
+    <article className="animate-fade-in rounded-xl border border-border bg-card elev-1 p-3">
       <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
         {/* Scale context is screen-reader-only: ScoreRing's ProgressRing
             already carries role="img" with a localized aria-label
@@ -749,7 +861,7 @@ function PriorityRow({
   return (
     <button
       onClick={onOpen}
-      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-card elev-1 p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
@@ -783,7 +895,7 @@ function CaptureRow({ capture, lang, onOpen }: { capture: InboxRow; lang: Lang; 
   return (
     <button
       onClick={onOpen}
-      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-card elev-1 p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <ChannelTile channel={capture.channel} size={34} />
       <div className="min-w-0 flex-1">
@@ -792,7 +904,7 @@ function CaptureRow({ capture, lang, onOpen }: { capture: InboxRow; lang: Lang; 
           <span className={cn("shrink-0 text-[11px] font-medium", spec.text)}>{spec.label[lang]}</span>
           <span className="tnum ms-auto shrink-0 text-[11px] text-muted-foreground">{relativeTime(capture.receivedAt, lang)}</span>
         </div>
-        <p dir="auto" className="mt-0.5 truncate text-[12.5px] leading-relaxed text-muted-foreground">{biText(lang, capture.subject, capture.subjectAr) ?? biText(lang, capture.content, capture.contentAr)}</p>
+        <p dir="auto" className="mt-0.5 truncate text-[13px] leading-relaxed text-muted-foreground">{biText(lang, capture.subject, capture.subjectAr) ?? biText(lang, capture.content, capture.contentAr)}</p>
       </div>
       <StatusBadge status={capture.status} />
     </button>
@@ -806,7 +918,7 @@ function DealCard({ deal, lang, onOpen }: { deal: DealRow; lang: Lang; onOpen: (
   return (
     <button
       onClick={onOpen}
-      className="press group flex w-full flex-col gap-2 rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="press group flex w-full flex-col gap-2 rounded-xl border border-border bg-card elev-1 p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       <div className="flex items-center justify-between gap-2">
         <span dir="auto" className="min-w-0 truncate text-[13.5px] font-medium text-foreground">{biText(lang, deal.title, deal.titleAr) ?? ""}</span>

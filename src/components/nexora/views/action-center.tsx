@@ -298,7 +298,7 @@ export function ActionCenterView() {
       <ViewHeader
         title={t("actionCenter")}
         action={
-          <Button size="sm" className="press h-8 shrink-0 gap-1.5 text-[12.5px]" onClick={() => setDialogOpen(true)}>
+          <Button size="sm" className="press h-8 shrink-0 gap-1.5 text-[13px]" onClick={() => setDialogOpen(true)}>
             <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newTask")}
           </Button>
         }
@@ -306,7 +306,7 @@ export function ActionCenterView() {
 
       {/* Completion ratio + due-time rhythm — computed from the loaded task list only */}
       {!loading && !error && all.length > 0 && (
-        <div className="mt-6 rounded-xl border border-border bg-card p-4">
+        <div className="mt-6 rounded-xl border border-border bg-card elev-1 p-4">
           <div className="flex items-center gap-4">
             <ProgressRing
               value={ratio}
@@ -435,20 +435,20 @@ export function ActionCenterView() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="tracking-tight text-[15px]">{editing ? lt(L.editTask, lang) : t("newTask")}</DialogTitle>
-            <DialogDescription className="text-[12.5px]">{editing ? lt(L.editTaskDesc, lang) : t("newTaskDesc")}</DialogDescription>
+            <DialogDescription className="text-[13px]">{editing ? lt(L.editTaskDesc, lang) : t("newTaskDesc")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3.5">
             <div className="space-y-1.5">
-              <Label className="text-[12.5px]">{t("name")}</Label>
+              <Label className="text-[13px]">{t("name")}</Label>
               <Input value={title} onChange={(e) => setTitle(e.target.value)} className="h-9 text-[13px]" placeholder={t("taskTitlePlaceholder")} aria-label={t("name")} dir="auto" />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-[12.5px]">{t("due")}</Label>
+                <Label className="text-[13px]">{t("due")}</Label>
                 <Input type="date" value={dueAt} onChange={(e) => setDueAt(e.target.value)} className="tnum h-9 text-[13px]" aria-label={t("due")} />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[12.5px]">{t("priority")}</Label>
+                <Label className="text-[13px]">{t("priority")}</Label>
                 <Select value={priority} onValueChange={setPriority}>
                   <SelectTrigger className="h-9 text-[13px]" aria-label={t("priority")}><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -461,7 +461,7 @@ export function ActionCenterView() {
             </div>
             {/* Optional entity link — one selector, the most valuable entity (opportunity). */}
             <div className="space-y-1.5">
-              <Label className="text-[12.5px]">{t("relatedOpportunity")}</Label>
+              <Label className="text-[13px]">{t("relatedOpportunity")}</Label>
               <Select value={relatedId || "none"} onValueChange={(v) => setRelatedId(v === "none" ? "" : v)}>
                 <SelectTrigger className="h-9 text-[13px]" aria-label={t("relatedOpportunity")}><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -522,7 +522,7 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
         <div className="hairline flex-1" aria-hidden />
       </div>
       {/* Rows hang off the list container (divide-y) so separators do not depend on item-level classes */}
-      <Stagger as="ul" className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border">
+      <Stagger as="ul" className="overflow-hidden rounded-xl border border-border bg-card elev-1 divide-y divide-border">
         {tasks.map((tk) => {
           const isDone = tk.status === "DONE";
           const related = tk.relatedType ? RELATED_LABELS[tk.relatedType]?.[lang] ?? tk.relatedType : null;

@@ -380,7 +380,7 @@ export function OpportunitiesView() {
       <ViewHeader
         title={t("opportunities")}
         action={
-          <Button size="sm" className="press h-8 gap-1.5 text-[12.5px]" onClick={openCreate}>
+          <Button size="sm" className="press h-8 gap-1.5 text-[13px]" onClick={openCreate}>
             <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOpportunity")}
           </Button>
         }
@@ -411,14 +411,14 @@ export function OpportunitiesView() {
             )}
           </div>
           <Select value={statusF} onValueChange={setStatusF}>
-            <SelectTrigger className="h-9 w-[130px] shrink-0 text-[12.5px]" aria-label={t("status")}><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-[130px] shrink-0 text-[13px]" aria-label={t("status")}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">{t("allStatuses")}</SelectItem>
               {STATUSES.map((s) => <SelectItem key={s} value={s}>{statusLabels[s]?.[lang] ?? s}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={catF} onValueChange={setCatF}>
-            <SelectTrigger className="h-9 w-[140px] shrink-0 text-[12.5px]" aria-label={t("category")}><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-[140px] shrink-0 text-[13px]" aria-label={t("category")}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">{t("allCategories")}</SelectItem>
               {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{t(c.toLowerCase() as never)}</SelectItem>)}
@@ -529,7 +529,7 @@ export function OpportunitiesView() {
                 <button
                   onClick={() => openDetail(o)}
                   aria-label={biText(lang, o.title, o.titleAr) ?? o.title}
-                  className="group relative flex h-full w-full min-w-0 flex-col rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  className="group relative flex h-full w-full min-w-0 flex-col rounded-xl border border-border bg-card elev-1 p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   <div className="flex min-w-0 items-center gap-1.5">
                     <CategoryChip label={t(o.category.toLowerCase() as never)} />
@@ -543,7 +543,7 @@ export function OpportunitiesView() {
                   </div>
                   <h3 dir="auto" className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug tracking-tight">{biText(lang, o.title, o.titleAr) ?? ""}</h3>
                   {o.description && (
-                    <p dir="auto" className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-muted-foreground">{biText(lang, o.description, o.descriptionAr) ?? ""}</p>
+                    <p dir="auto" className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-muted-foreground">{biText(lang, o.description, o.descriptionAr) ?? ""}</p>
                   )}
                   {/* Money-forward anchor — the budget is the card's hero.
                       Baseline-aligned with the timeline label; both sides can
@@ -725,7 +725,7 @@ export function OpportunitiesView() {
                     <p className="text-[11.5px] text-muted-foreground">{PIPELINE_FLOW[lang]}</p>
                   </div>
                   <Select value={selected.status} onValueChange={(v) => setStatus(selected, v)}>
-                    <SelectTrigger className="h-8 w-[150px] shrink-0 text-[12.5px]" aria-label={t("status")}>
+                    <SelectTrigger className="h-8 w-[150px] shrink-0 text-[13px]" aria-label={t("status")}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -752,7 +752,7 @@ export function OpportunitiesView() {
               )}
 
               {!detail && !detailError && (
-                <p className="mt-5 flex items-center gap-2 text-[12.5px] text-muted-foreground" role="status">
+                <p className="mt-5 flex items-center gap-2 text-[13px] text-muted-foreground" role="status">
                   <InlineSpinner className="h-3.5 w-3.5" /> {t("loading")}
                 </p>
               )}
@@ -779,7 +779,7 @@ export function OpportunitiesView() {
                           <StatusBadge status={ev.status} />
                           {ev.confidence != null && <span className="tnum text-[11px] text-muted-foreground">{t("confidenceShort")} {pct(lang, ev.confidence)}</span>}
                         </div>
-                        <p dir="auto" className="text-[12.5px] leading-relaxed text-foreground/90 line-clamp-3">{(biText(lang, ev.content, ev.contentAr) ?? "").slice(0, 200)}</p>
+                        <p dir="auto" className="text-[13px] leading-relaxed text-foreground/90 line-clamp-3">{(biText(lang, ev.content, ev.contentAr) ?? "").slice(0, 200)}</p>
                       </div>
                     ))}
                   </div>
@@ -791,7 +791,7 @@ export function OpportunitiesView() {
                   <Eyebrow className="mb-2">{t("followUps")}</Eyebrow>
                   <div className="space-y-1.5">
                     {detail.tasks.map((tk) => (
-                      <div key={tk.id} className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-[12.5px]">
+                      <div key={tk.id} className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-[13px]">
                         <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
                         <span dir="auto" className="min-w-0 flex-1 truncate">{biText(lang, tk.title, tk.titleAr) ?? ""}</span>
                         <StatusBadge status={tk.status} />
@@ -869,13 +869,13 @@ export function OpportunitiesView() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="text-[15px] tracking-tight">{t("deleteOpportunityTitle")}</AlertDialogTitle>
-            <AlertDialogDescription className="text-[12.5px] leading-relaxed">{t("deleteOpportunityBody")}</AlertDialogDescription>
+            <AlertDialogDescription className="text-[13px] leading-relaxed">{t("deleteOpportunityBody")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="press h-8 text-[12.5px]" disabled={deleting}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogCancel className="press h-8 text-[13px]" disabled={deleting}>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive-solid"
-              className="press h-8 text-[12.5px]"
+              className="press h-8 text-[13px]"
               disabled={deleting}
               onClick={(e) => { e.preventDefault(); void deleteSelected(); }}
             >
@@ -1051,12 +1051,12 @@ function OpportunityFormDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto nexora-scroll sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-[15px] tracking-tight">{editing ? EDIT_TITLE[lang] : t("newOpportunity")}</DialogTitle>
-          <DialogDescription className="text-[12.5px]">{editing ? EDIT_SUB[lang] : t("captureNote")}</DialogDescription>
+          <DialogDescription className="text-[13px]">{editing ? EDIT_SUB[lang] : t("captureNote")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-5">
           <FormSection eyebrow={FORM_BASICS[lang]}>
             <div className="space-y-1.5">
-              <Label className="text-[12.5px]">{t("name")} *</Label>
+              <Label className="text-[13px]">{t("name")} *</Label>
               <Input
                 value={form.title}
                 onChange={(e) => { setTitleError(false); setDupAck(false); set("title")(e.target.value); }}
@@ -1086,14 +1086,14 @@ function OpportunityFormDialog({
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-[12.5px]">{t("category")}</Label>
+                <Label className="text-[13px]">{t("category")}</Label>
                 <Select value={form.category} onValueChange={set("category")}>
                   <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                   <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c} value={c}>{t(c.toLowerCase() as never)}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[12.5px]">{t("priority")}</Label>
+                <Label className="text-[13px]">{t("priority")}</Label>
                 <Select value={form.priority} onValueChange={set("priority")}>
                   <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                   <SelectContent>{PRIORITIES.map((p) => <SelectItem key={p} value={p}>{priorityLabels[p]?.[lang] ?? p}</SelectItem>)}</SelectContent>
@@ -1101,7 +1101,7 @@ function OpportunityFormDialog({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12.5px]">{t("description")}</Label>
+              <Label className="text-[13px]">{t("description")}</Label>
               <Textarea value={form.description} onChange={(e) => set("description")(e.target.value)} rows={2} className={`text-[13px] ${fieldGlow}`} />
             </div>
           </FormSection>
@@ -1109,11 +1109,11 @@ function OpportunityFormDialog({
           <FormSection eyebrow={FORM_STRUCTURE[lang]}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-[12.5px]">{t("requirements")}</Label>
+                <Label className="text-[13px]">{t("requirements")}</Label>
                 <Textarea value={form.requirements} onChange={(e) => set("requirements")(e.target.value)} rows={2} className={`text-[13px] ${fieldGlow}`} placeholder={t("requirementsPlaceholder")} />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[12.5px]">{t("offer")}</Label>
+                <Label className="text-[13px]">{t("offer")}</Label>
                 <Textarea value={form.offer} onChange={(e) => set("offer")(e.target.value)} rows={2} className={`text-[13px] ${fieldGlow}`} placeholder={t("offerPlaceholder")} />
               </div>
             </div>
@@ -1122,24 +1122,24 @@ function OpportunityFormDialog({
           <FormSection eyebrow={FORM_VALUE[lang]}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="space-y-1.5">
-                <Label className="text-[12.5px]">{t("budget")}</Label>
+                <Label className="text-[13px]">{t("budget")}</Label>
                 <Input type="number" min="0" value={form.budget} onChange={(e) => set("budget")(e.target.value)} className={`h-9 tnum text-[13px] ${fieldGlow}`} aria-label={t("budget")} placeholder={lang === "ar" ? "٠" : "0"} />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[12.5px]">{t("currency")}</Label>
+                <Label className="text-[13px]">{t("currency")}</Label>
                 <Select value={form.currency} onValueChange={set("currency")}>
                   <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                   <SelectContent>{currencyOptions.map((c) => <SelectItem key={c} value={c}>{currencyLabel(c, lang === "ar" ? "ar" : "en")}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[12.5px]">{t("location")}</Label>
+                <Label className="text-[13px]">{t("location")}</Label>
                 <Input value={form.location} onChange={(e) => set("location")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} aria-label={t("location")} placeholder={lang === "ar" ? "الرياض" : "Riyadh"} />
               </div>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-[12.5px]">{t("timeline")}</Label>
+                <Label className="text-[13px]">{t("timeline")}</Label>
                 {/* Canonical keys authored here (D25); a stored value outside the
                     canonical set (AI-extracted free text, legacy spellings) keeps
                     rendering as an extra item — data is never silently changed. */}
@@ -1157,7 +1157,7 @@ function OpportunityFormDialog({
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[12.5px]">{t("visibility")}</Label>
+                <Label className="text-[13px]">{t("visibility")}</Label>
                 <Select value={form.visibility} onValueChange={set("visibility")}>
                   <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -1171,7 +1171,7 @@ function OpportunityFormDialog({
 
           <FormSection eyebrow={FORM_LINKING[lang]}>
             <div className="space-y-1.5">
-              <Label className="text-[12.5px]">{t("relatedPerson")}</Label>
+              <Label className="text-[13px]">{t("relatedPerson")}</Label>
               <Select value={form.contactId || "none"} onValueChange={(v) => { set("contactId")(v === "none" ? "" : v); setPersonHint(null); }}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                 <SelectContent>

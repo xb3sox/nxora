@@ -139,7 +139,7 @@ function CopyMorphButton({ value, label, className }: { value: string; label: st
       aria-label={copied ? lt(L.copiedCheck, lang) : label}
       title={copied ? lt(L.copiedCheck, lang) : label}
       className={cn(
-        "press grid size-9 shrink-0 place-items-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:size-7",
+        "press grid size-9 shrink-0 place-items-center rounded-md border border-border bg-card elev-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:size-7",
         className
       )}
     >
@@ -264,7 +264,7 @@ function PreferencesSection({ className }: { className?: string }) {
   };
 
   return (
-    <section aria-label={t("prefsSection")} className={className ?? "rounded-xl border border-border bg-card p-4"}>
+    <section aria-label={t("prefsSection")} className={className ?? "rounded-xl border border-border bg-card elev-1 p-4"}>
       <SectionTitle title={t("prefsSection")} sub={t("prefsSub")} action={<SaveIndicator status={status} t={t} />} />
       {prefs === null ? (
         <div className="mt-4">
@@ -464,7 +464,7 @@ function SecuritySection({ className }: { className?: string }) {
   const ipLabel = (ip: string | null) => (!ip || ip === "local" ? lt(L.localIp, lang) : ip);
 
   return (
-    <section aria-label={t("security")} className={className ?? "rounded-xl border border-border bg-card p-4"}>
+    <section aria-label={t("security")} className={className ?? "rounded-xl border border-border bg-card elev-1 p-4"}>
       <SectionTitle
         title={t("security")}
         sub={lt(L.securitySub, lang)}
@@ -480,11 +480,11 @@ function SecuritySection({ className }: { className?: string }) {
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle className="tracking-tight text-[15px]">{lt(L.revokeAllTitle, lang)}</AlertDialogTitle>
-                  <AlertDialogDescription className="text-[12.5px]">{lt(L.revokeAllBody, lang)}</AlertDialogDescription>
+                  <AlertDialogDescription className="text-[13px]">{lt(L.revokeAllBody, lang)}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel className="text-[12.5px]">{t("cancel")}</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => void revokeOthers()} className="text-[12.5px]">{lt(L.revokeAll, lang)}</AlertDialogAction>
+                  <AlertDialogCancel className="text-[13px]">{t("cancel")}</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => void revokeOthers()} className="text-[13px]">{lt(L.revokeAll, lang)}</AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
@@ -510,7 +510,7 @@ function SecuritySection({ className }: { className?: string }) {
                 <div className="min-w-0 flex-1">
                   <p className="flex min-w-0 items-center gap-2">
                     {s.current && <Check className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />}
-                    <span dir="auto" className="truncate text-[12.5px] font-medium">
+                    <span dir="auto" className="truncate text-[13px] font-medium">
                       {s.current ? lt(L.thisDevice, lang) : ipLabel(s.ip)}
                     </span>
                   </p>
@@ -613,7 +613,7 @@ function IntegrationsSection({ className }: { className?: string }) {
   ];
 
   return (
-    <section aria-label={t("integrations")} className={className ?? "rounded-xl border border-border bg-card p-4"}>
+    <section aria-label={t("integrations")} className={className ?? "rounded-xl border border-border bg-card elev-1 p-4"}>
       <SectionTitle title={t("integrations")} sub={t("integrationsSub")} />
 
       {/* Honest channel status grid — every badge reflects real state */}
@@ -621,7 +621,7 @@ function IntegrationsSection({ className }: { className?: string }) {
         {tiles.map((ch) => {
           const Icon = ch.icon;
           return (
-            <div key={ch.name} className="min-w-0 flex items-start gap-2.5 rounded-xl border border-border bg-card p-4">
+            <div key={ch.name} className="min-w-0 flex items-start gap-2.5 rounded-xl border border-border bg-card elev-1 p-4">
               <div className="rounded-md bg-muted p-1.5 shrink-0">
                 <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
               </div>
@@ -702,11 +702,11 @@ function IntegrationsSection({ className }: { className?: string }) {
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle className="tracking-tight text-[15px]">{t("rotateConfirmTitle")}</AlertDialogTitle>
-                    <AlertDialogDescription className="text-[12.5px]">{t("rotateConfirmBody")}</AlertDialogDescription>
+                    <AlertDialogDescription className="text-[13px]">{t("rotateConfirmBody")}</AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel className="text-[12.5px]">{t("cancel")}</AlertDialogCancel>
-                    <AlertDialogAction onClick={rotate} className="text-[12.5px]">{t("rotate")}</AlertDialogAction>
+                    <AlertDialogCancel className="text-[13px]">{t("cancel")}</AlertDialogCancel>
+                    <AlertDialogAction onClick={rotate} className="text-[13px]">{t("rotate")}</AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
@@ -725,7 +725,7 @@ function IntegrationsSection({ className }: { className?: string }) {
             </details>
           </>
         ) : (
-          <p className="mt-3 text-[12.5px] text-muted-foreground">{tokenError ? t("tokenFetchFailed") : t("setupRequired")}</p>
+          <p className="mt-3 text-[13px] text-muted-foreground">{tokenError ? t("tokenFetchFailed") : t("setupRequired")}</p>
         )}
       </div>
     </section>
@@ -822,7 +822,7 @@ export function SettingsView() {
       <div key={tab} className="mt-5 animate-fade-in space-y-4">
 
       {/* Profile — the identity row */}
-      <section aria-label={t("profile")} className="rounded-xl border border-border bg-card p-4">
+      <section aria-label={t("profile")} className="rounded-xl border border-border bg-card elev-1 p-4">
         <SectionTitle title={t("profile")} />
         <div className="mt-4 flex items-center gap-3">
           {user && (
@@ -855,7 +855,7 @@ export function SettingsView() {
       <div key={tab} className="mt-5 animate-fade-in grid gap-4 lg:grid-cols-2">
 
       {/* Theme & language — one control card each, the shared PrefRow recipe */}
-      <section aria-label={t("theme")} className="rounded-xl border border-border bg-card p-4">
+      <section aria-label={t("theme")} className="rounded-xl border border-border bg-card elev-1 p-4">
         <PrefRow
           icon={Moon}
           title={t("theme")}
@@ -874,7 +874,7 @@ export function SettingsView() {
           }
         />
       </section>
-      <section aria-label={t("language")} className="rounded-xl border border-border bg-card p-4">
+      <section aria-label={t("language")} className="rounded-xl border border-border bg-card elev-1 p-4">
         <PrefRow
           icon={Languages}
           title={t("language")}
@@ -919,7 +919,7 @@ export function SettingsView() {
 
       {/* Data policies — the four policy rows carry everything; the old
           retention banner restated them and is retired (say it once). */}
-      <section aria-label={t("dataPolicies")} className="rounded-xl border border-border bg-card p-4">
+      <section aria-label={t("dataPolicies")} className="rounded-xl border border-border bg-card elev-1 p-4">
         <SectionTitle title={t("dataPolicies")} />
         {/* Policy ledger — icon rows on hairlines instead of a disc list */}
         <ul className="mt-4 divide-y divide-border">
@@ -928,7 +928,7 @@ export function SettingsView() {
             return (
               <li key={i} className="flex items-start gap-2.5 py-2.5 first:pt-1 last:pb-0">
                 <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                <span className="text-[12.5px] leading-relaxed text-muted-foreground">{policy}</span>
+                <span className="text-[13px] leading-relaxed text-muted-foreground">{policy}</span>
               </li>
             );
           })}
@@ -936,7 +936,7 @@ export function SettingsView() {
       </section>
 
       {/* Audit trail */}
-      <section aria-label={t("auditTrail")} className="rounded-xl border border-border bg-card p-4">
+      <section aria-label={t("auditTrail")} className="rounded-xl border border-border bg-card elev-1 p-4">
         <SectionTitle title={t("auditTrail")} sub={t("auditSub")} />
         <div className="nexora-scroll mt-4 max-h-72 overflow-y-auto rounded-xl border border-border bg-muted/40">
           {loading && <div className="p-3"><LoadingRows rows={4} /></div>}
@@ -951,7 +951,7 @@ export function SettingsView() {
               <li key={e.id} className="flex items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-accent/50">
                 <ScrollText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
                 <UserAvatar name={biText(lang, e.user.name, e.user.nameAr) ?? e.user.name} hue={e.user.hue} size={18} />
-                <span dir="auto" className="text-[12.5px] font-medium">{(biText(lang, e.user.name, e.user.nameAr) ?? e.user.name).split(" ")[0]}</span>
+                <span dir="auto" className="text-[13px] font-medium">{(biText(lang, e.user.name, e.user.nameAr) ?? e.user.name).split(" ")[0]}</span>
                 <Badge variant="outline" className={cn("shrink-0 text-[11px] font-medium", actionTone(e.action))}>
                   {AUDIT_ACTION_LABELS[e.action]?.[lang] ?? e.action}
                 </Badge>
@@ -985,6 +985,13 @@ export function SettingsView() {
 
       </div>
       )}
+
+      {/* Version — moved here from the app footer (premium-audit chrome diet):
+          product chrome stays out of the working surface; a quiet LTR line in
+          Settings is where a version belongs. */}
+      <p dir="ltr" className="mt-6 text-center text-[11px] text-muted-foreground/70">
+        NEXORA <span className="tnum">v1.0</span>
+      </p>
     </PageContainer>
   );
 }

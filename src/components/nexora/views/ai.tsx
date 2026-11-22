@@ -1,15 +1,16 @@
 "use client";
 
 import * as React from "react";
+import { motion } from "framer-motion";
 import { useNexora } from "@/lib/store";
 import { makeT, serverMessage, biText } from "@/lib/i18n";
-import { fetchWithSession } from "@/lib/api-client";
+import { fetchWithSession, api, type Opportunity } from "@/lib/api-client";
+import { useMotionSafe } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { PageContainer, UserAvatar, ViewHeader, Eyebrow } from "../shared";
-import { Shimmer, Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ShieldCheck, Sparkles, Network, PenLine, Handshake, ArrowUp, AlertTriangle, Check, Copy, RotateCcw, Target } from "lucide-react";
+import { ShieldCheck, Sparkles, ArrowUp, AlertTriangle, Check, Copy, RotateCcw } from "lucide-react";
 
 interface Turn {
   role: "user" | "assistant";
@@ -23,43 +24,33 @@ interface Turn {
 const L = {
   standingBy: { en: "Ready", ar: "جاهز" },
   thinking: { en: "Thinking…", ar: "يفكّر…" },
-  capNetworkTitle: { en: "Map and match", ar: "الخرائط والمطابقة" },
-  capNetworkDesc: {
-    en: "Summarize your network, spot gaps, and match opportunities to each other.",
-    ar: "لخّص شبكتك، واكشف الفجوات، وطابق الفرص مع بعضها.",
-  },
-  capDraftTitle: { en: "Draft and follow up", ar: "الصياغة والمتابعة" },
-  capDraftDesc: {
-    en: "Write follow-ups, introductions and replies in your own voice.",
-    ar: "اكتب المتابعات والتعريفات والردود بأسلوبك الخاص.",
-  },
-  capDealsTitle: { en: "Deals and commissions", ar: "الصفقات والعمولات" },
-  capDealsDesc: {
-    en: "Explain deal math, commission splits and ledger entries in plain language.",
-    ar: "اشرح حساب الصفقات وتوزيع العمولات وقيود السجل بلغة مبسطة.",
-  },
-  capFocusTitle: { en: "Prioritize", ar: "الترتيب حسب الأولوية" },
-  capFocusDesc: {
-    en: "Summarize your open opportunities and follow-ups by what needs you first.",
-    ar: "لخِّص فرصك ومتابعاتك المفتوحة حسب ما يحتاجك أولًا.",
-  },
   capabilities: { en: "What NEXORA AI can do", ar: "ماذا يفعل نيكسورا الذكي" },
   askLine: {
-    en: "Ask about your network, deals and follow-ups — or start with a card below.",
-    ar: "اسأل عن شبكتك وصفقاتك ومتابعاتك — أو ابدأ بإحدى البطاقات أدناه.",
+    en: "Ask about your network, deals and follow-ups — or start with a suggestion below.",
+    ar: "اسأل عن شبكتك وصفقاتك ومتابعاتك — أو ابدأ بأحد الاقتراحات أدناه.",
   },
+  /* Contextual chip templates — {title} is swapped for a real record title
+     (bilingual via biText) from the user's most recent opportunities. */
+  chipSummarize: { en: "Summarize {title}", ar: "لخِّص {title}" },
+  chipMatch: { en: "Find matches for {title}", ar: "ابحث عن مطابقات لـ {title}" },
+  chipClose: { en: "What's missing to close {title}?", ar: "ما المطلوب لإغلاق {title}؟" },
   copyAnswer: { en: "Copy answer", ar: "نسخ الإجابة" },
   copied: { en: "Copied", ar: "تم النسخ" },
   enterToSend: { en: "to send", ar: "للإرسال" },
   newLine: { en: "for a new line", ar: "لسطر جديد" },
 } as const;
 
-const CAPABILITIES = [
-  { icon: Network, title: L.capNetworkTitle, desc: L.capNetworkDesc, example: "suggestIntro" as const },
-  { icon: PenLine, title: L.capDraftTitle, desc: L.capDraftDesc, example: "suggestFollowUps" as const },
-  { icon: Handshake, title: L.capDealsTitle, desc: L.capDealsDesc, example: "suggestCommissions" as const },
-  { icon: Target, title: L.capFocusTitle, desc: L.capFocusDesc, example: "suggestPriority" as const },
-] as const;
+/** Evergreen prompts (shared dictionary): 1–2 ride along when contextual
+ *  chips exist, and the full set takes over when the quiet context load
+ *  fails or the workspace has no opportunities yet. */
+const EVERGREEN = ["suggestPriority", "suggestFollowUps", "suggestCommissions", "suggestIntro"] as const;
+
+/** Chip labels stay scannable — long record titles clip with an ellipsis
+ *  while the untruncated title goes into the prompt itself. */
+function clipTitle(s: string, max = 26): string {
+  const clean = s.replace(/\s+/g, " ").trim();
+  return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
+}
 
 function lt(map: (typeof L)[keyof typeof L], lang: "en" | "ar"): string {
   return map[lang];
@@ -113,7 +104,7 @@ function renderInline(text: string, keyBase: string): React.ReactNode[] {
   return out;
 }
 
-function ContentBlocks({ content }: { content: string }) {
+function ContentBlocks({ content, caret }: { content: string; caret?: boolean }) {
   const blocks = React.useMemo(() => {
     const parts: Array<{ type: "text" | "code"; body: string }> = [];
     const fence = /```[^\n]*\n?([\s\S]*?)(?:```|$)/g;
@@ -128,9 +119,17 @@ function ContentBlocks({ content }: { content: string }) {
     return parts;
   }, [content]);
 
+  // The streaming caret rides the tail of the last block that renders
+  // anything — a trailing blank slice must not orphan it.
+  const lastVisible = blocks.reduce(
+    (acc, b, bi) => (b.type === "code" || b.body.trim().length > 0 ? bi : acc),
+    -1,
+  );
+
   return (
     <div className="space-y-2">
       {blocks.map((b, bi) => {
+        const hostsCaret = caret === true && bi === lastVisible;
         if (b.type === "code") {
           return (
             <pre
@@ -139,11 +138,13 @@ function ContentBlocks({ content }: { content: string }) {
               className="nexora-scroll overflow-x-auto rounded-lg border border-border bg-background/70 p-3 text-start font-mono text-[12px] leading-relaxed"
             >
               <code>{b.body.replace(/\n$/, "")}</code>
+              {hostsCaret && <StreamCaret />}
             </pre>
           );
         }
         const paragraphs = b.body.replace(/^\n+|\n+$/g, "").split(/\n{2,}/).filter((p) => p.trim().length > 0);
         return paragraphs.map((para, pi) => {
+          const paraHostsCaret = hostsCaret && pi === paragraphs.length - 1;
           const lines = para.split("\n").filter((ln) => ln.trim().length > 0);
           const isBullet = lines.length > 0 && lines.every((ln) => /^\s*[-•*]\s+/.test(ln));
           const isNumbered =
@@ -154,7 +155,10 @@ function ContentBlocks({ content }: { content: string }) {
                 {lines.map((ln, li) => (
                   <li key={li} className="flex gap-2">
                     <span aria-hidden className="mt-[0.55em] size-1 shrink-0 rounded-full bg-muted-foreground/50" />
-                    <span className="min-w-0">{renderInline(ln.replace(/^\s*[-•*]\s+/, ""), `li-${bi}-${pi}-${li}`)}</span>
+                    <span className="min-w-0">
+                      {renderInline(ln.replace(/^\s*[-•*]\s+/, ""), `li-${bi}-${pi}-${li}`)}
+                      {paraHostsCaret && li === lines.length - 1 && <StreamCaret />}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -166,6 +170,7 @@ function ContentBlocks({ content }: { content: string }) {
                 {lines.map((ln, li) => (
                   <li key={li} className="min-w-0 ps-1">
                     {renderInline(ln.replace(/^\s*\d+[.)]\s+/, ""), `nli-${bi}-${pi}-${li}`)}
+                    {paraHostsCaret && li === lines.length - 1 && <StreamCaret />}
                   </li>
                 ))}
               </ol>
@@ -179,6 +184,7 @@ function ContentBlocks({ content }: { content: string }) {
                   {renderInline(ln, `p-${bi}-${pi}-${li}`)}
                 </React.Fragment>
               ))}
+              {paraHostsCaret && <StreamCaret />}
             </p>
           );
         });
@@ -199,6 +205,45 @@ function AiTile({ pulsing }: { pulsing?: boolean }) {
       aria-hidden
     >
       <Sparkles className="h-3.5 w-3.5" />
+    </span>
+  );
+}
+
+/* ---------------- streaming caret (tokens are landing) ---------------- */
+
+/** Inline caret at the tail of the live answer — a quiet emerald tick pulsing
+ *  with the file-wide motion-safe pattern. Logical margin keeps it spaced
+ *  from the text in both scripts. */
+function StreamCaret() {
+  return (
+    <span
+      aria-hidden
+      className="ms-1 inline-block h-[1.05em] w-[2px] translate-y-[0.16em] rounded-full bg-emerald-600/90 motion-safe:animate-pulse dark:bg-emerald-400/90"
+    />
+  );
+}
+
+/* ---------------- three-dot typing indicator (pre-first-token wait) ---------------- */
+
+/** Staggered opacity/scale pulse via framer-motion. The useMotionSafe guard
+ *  mirrors the motion-primitives contract — reduced-motion users get static
+ *  dots, never a frozen blank. */
+function TypingDots() {
+  const safe = useMotionSafe();
+  return (
+    <span className="flex items-center gap-1.5 py-1.5" aria-hidden>
+      {[0, 1, 2].map((i) =>
+        safe ? (
+          <motion.span
+            key={i}
+            className="size-1.5 rounded-full bg-muted-foreground/60"
+            animate={{ opacity: [0.3, 1, 0.3], scale: [0.8, 1.1, 0.8] }}
+            transition={{ duration: 1.05, repeat: Infinity, ease: "easeInOut", delay: i * 0.16 }}
+          />
+        ) : (
+          <span key={i} className="size-1.5 rounded-full bg-muted-foreground/60" />
+        ),
+      )}
     </span>
   );
 }
@@ -243,30 +288,31 @@ function CopyTurnButton({ value, lang }: { value: string; lang: "en" | "ar" }) {
   );
 }
 
-/* ---------------- three-dot typing indicator (CSS pulse — reduced-motion safe globally) ---------------- */
-
-function TypingDots() {
-  return (
-    <span className="flex items-center gap-1 py-1" aria-hidden>
-      {[0, 1, 2].map((i) => (
-        <span
-          key={i}
-          className="size-1.5 rounded-full bg-muted-foreground/50 motion-safe:animate-pulse"
-          style={{ animationDelay: `${i * 180}ms` }}
-        />
-      ))}
-    </span>
-  );
-}
-
 export function AiView() {
   const { lang, user } = useNexora();
   const t = makeT(lang);
   const [history, setHistory] = React.useState<Turn[]>([]);
   const [input, setInput] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  /** Recent opportunities powering the contextual chips — quiet, best-effort. */
+  const [recentOpps, setRecentOpps] = React.useState<Opportunity[]>([]);
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const abortRef = React.useRef<AbortController | null>(null);
+
+  // Chip context: the user's most recent opportunities, fetched once on mount.
+  // Never blocks or errors the conversation surface — a failed load simply
+  // leaves the evergreen prompts to carry the empty state.
+  React.useEffect(() => {
+    let alive = true;
+    api<{ opportunities: Opportunity[] }>("/api/opportunities")
+      .then((d) => {
+        if (alive) setRecentOpps(Array.isArray(d?.opportunities) ? d.opportunities : []);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Pin the transcript to the newest turn — but only once there is one: an
   // empty session must keep its centered onboarding at the top, not render
@@ -356,6 +402,38 @@ export function AiView() {
     void submit(userTurn.content, history.slice(0, errorIndex - 1));
   };
 
+  /* Live-response state: the dots carry the wait until the first token
+     lands; from then on the blinking caret at the tail of the streaming
+     turn is the indicator. Never a blank freeze. */
+  const lastTurn = history[history.length - 1];
+  const streaming = busy && lastTurn?.role === "assistant" && lastTurn.content.trim() !== "";
+  const awaitingFirstToken = busy && !streaming;
+
+  /** Contextual chips: up to three prompts derived from the user's most
+   *  recent opportunities (rotating summarize/match/close templates with
+   *  bilingual titles), filled out with evergreen prompts — 1–2 alongside
+   *  the contextual ones, the full set when no context loaded. */
+  const chips = React.useMemo(() => {
+    const out: Array<{ label: string; prompt: string }> = [];
+    const templates = [L.chipSummarize, L.chipMatch, L.chipClose];
+    [...recentOpps]
+      .sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0))
+      .slice(0, 3)
+      .forEach((o, i) => {
+        const title = (biText(lang, o.title, o.titleAr) ?? o.title).trim();
+        if (!title) return;
+        const template = lt(templates[i % templates.length], lang);
+        out.push({
+          label: template.replace("{title}", clipTitle(title)),
+          prompt: template.replace("{title}", title),
+        });
+      });
+    for (const key of EVERGREEN.slice(0, Math.max(2, 5 - out.length))) {
+      out.push({ label: t(key), prompt: t(key) });
+    }
+    return out;
+  }, [recentOpps, lang, t]);
+
   return (
     <PageContainer className="flex h-full min-h-0 flex-col">
       <ViewHeader
@@ -389,51 +467,52 @@ export function AiView() {
         ref={scrollRef}
         style={{ scrollbarColor: "var(--nx-tsb, transparent) transparent" }}
         className={cn(
-          "nexora-scroll mt-3 min-h-0 flex-1 overflow-y-auto rounded-xl border border-border bg-card p-4 md:p-5",
+          "nexora-scroll mt-3 min-h-0 flex-1 overflow-y-auto rounded-xl border border-border bg-card elev-1 p-4 md:p-5",
           "flex flex-col [--nx-tsb:transparent] hover:[--nx-tsb:var(--border)] focus-within:[--nx-tsb:var(--border)]",
           "[&::-webkit-scrollbar-thumb]:bg-transparent! hover:[&::-webkit-scrollbar-thumb]:bg-border! focus-within:[&::-webkit-scrollbar-thumb]:bg-border!",
         )}
       >
         {history.length === 0 && (
-          /* Quiet onboarding card — fills the panel and centers so whitespace
-             distributes evenly; when the panel is shorter than the content the
-             wrapper simply grows and scrolls (h-full centering would clip the
-             unreachable top edge instead). */
-          <div className="flex flex-1 flex-col items-center justify-center">
-            <div className="mx-auto w-full max-w-3xl">
+          /* Raycast-style focus moment: the quiet greeting centers over a
+             soft emerald radial glow, with contextual suggestion chips
+             beneath. The wrapper fills the panel and centers so whitespace
+             distributes evenly; when the panel is shorter than the content
+             the wrapper simply grows and scrolls (h-full centering would
+             clip the unreachable top edge instead). */
+          <div className="relative flex flex-1 flex-col items-center justify-center">
+            {/* Pure-CSS halo — emerald-500/8 fading to transparent
+                (emerald-400 in dark; oklch literals are Tailwind's exact
+                palette values). Clipped to the panel via max-h/max-w so it
+                can never grow the scroll area. */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute left-1/2 top-1/2 h-[26rem] w-[42rem] max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(closest-side,oklch(0.696_0.17_162.48_/_0.08),transparent)] dark:bg-[radial-gradient(closest-side,oklch(0.765_0.177_163.223_/_0.08),transparent)]"
+            />
+            <div className="relative mx-auto w-full max-w-3xl motion-safe:animate-fade-in-up">
               <Eyebrow>{lt(L.capabilities, lang)}</Eyebrow>
-              <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">{lt(L.askLine, lang)}</p>
-              <Stagger as="ul" className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {CAPABILITIES.map((cap) => {
-                  const Icon = cap.icon;
-                  return (
-                    <StaggerItem key={cap.title.en} as="li" className="h-full">
-                      {/* Whole card inserts its example question — same behavior as the suggestion chips below */}
-                      <button
-                        type="button"
-                        onClick={() => setInput(t(cap.example))}
-                        title={t(cap.example)}
-                        className="h-full w-full rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                      >
-                        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
-                          <Icon className="h-3.5 w-3.5" />
-                        </span>
-                        <p className="mt-2.5 text-[12.5px] font-medium">{lt(cap.title, lang)}</p>
-                        <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{lt(cap.desc, lang)}</p>
-                      </button>
-                    </StaggerItem>
-                  );
-                })}
-              </Stagger>
-              {/* Suggestion chips removed — they duplicated the capability
-                  cards' exact action (insert example prompt) with less
-                  context. One affordance, four cards, no echo. */}
+              <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{lt(L.askLine, lang)}</p>
+              {/* Suggestion chips — contextual (recent opportunities) +
+                  evergreen, one horizontally scrollable row. Picking one
+                  seeds the composer, exactly like the cards it replaces. */}
+              <div className="nexora-scroll -mx-1.5 mt-5 flex gap-2 overflow-x-auto px-1.5 pb-1.5">
+                {chips.map((chip) => (
+                  <button
+                    key={chip.prompt}
+                    type="button"
+                    onClick={() => setInput(chip.prompt)}
+                    dir="auto"
+                    className="press shrink-0 whitespace-nowrap rounded-full border border-border bg-card px-3 py-1.5 text-[12.5px] text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         )}
 
         {history.length > 0 && (
-          <div className="mx-auto w-full max-w-3xl space-y-4">
+          <div className="mx-auto w-full max-w-3xl space-y-5">
             {history.map((turn, i) => {
               /* Failed requests render as a destructive error box — never as an assistant reply */
               if (turn.isError) {
@@ -443,7 +522,7 @@ export function AiView() {
                       className="max-w-[78%] rounded-2xl rounded-es-sm border border-destructive/25 bg-destructive/[0.05] px-3.5 py-2.5"
                       dir="auto"
                     >
-                      <p className="flex items-start gap-2 text-[12.5px] font-medium leading-relaxed text-destructive">
+                      <p className="flex items-start gap-2 text-[13px] font-medium leading-relaxed text-destructive">
                         <AlertTriangle className="mt-[0.2em] h-3.5 w-3.5 shrink-0" aria-hidden />
                         <span className="min-w-0 break-words">{turn.content}</span>
                       </p>
@@ -463,50 +542,51 @@ export function AiView() {
                 );
               }
               /* While the very first tokens are still in flight the typing indicator
-                 carries the wait — an empty bubble would just be noise. */
-              if (turn.role === "assistant" && turn.content === "" && busy && i === history.length - 1) {
+                 carries the wait — an empty block would just be noise. */
+              if (turn.role === "assistant" && turn.content.trim() === "" && busy && i === history.length - 1) {
                 return null;
               }
-              return (
-                <div
-                  key={i}
-                  className={cn(
-                    "flex gap-2.5 motion-safe:animate-fade-in-up",
-                    turn.role === "user" ? "justify-end" : "justify-start",
-                  )}
-                >
-                  {turn.role === "assistant" && <AiTile />}
-                  <div
-                    className={cn(
-                      "max-w-[78%] rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed break-words",
-                      turn.role === "user"
-                        ? "rounded-ee-sm bg-primary text-primary-foreground"
-                        : "rounded-es-sm border border-border bg-card text-foreground",
-                    )}
-                    dir="auto"
-                  >
-                    {turn.role === "assistant" ? <ContentBlocks content={turn.content} /> : turn.content}
+              if (turn.role === "user") {
+                /* User turns: a subtle filled bubble hugging the inline-end
+                   edge — justify-end is direction-aware (right in LTR, left
+                   in RTL) and the squared ee corner is logical, so the
+                   "tail" follows the alignment edge in both scripts. */
+                return (
+                  <div key={i} className="motion-safe:animate-fade-in-up flex items-start justify-end gap-2.5">
+                    <div
+                      className="max-w-[85%] rounded-2xl rounded-ee-md bg-secondary px-3.5 py-2.5 text-[13px] leading-relaxed break-words whitespace-pre-wrap text-secondary-foreground"
+                      dir="auto"
+                    >
+                      {turn.content}
+                    </div>
+                    {user && <UserAvatar name={biText(lang, user.name, user.nameAr) ?? user.name} hue={user.hue} size={28} />}
                   </div>
-                  {turn.role === "assistant" && <CopyTurnButton value={turn.content} lang={lang} />}
-                  {turn.role === "user" && user && <UserAvatar name={biText(lang, user.name, user.nameAr) ?? user.name} hue={user.hue} size={28} />}
+                );
+              }
+              /* Assistant turns: borderless full-width typography — no
+                 bubble, no border. The sparkles tile anchors the start
+                 edge and a quiet copy affordance rides the trailing edge. */
+              const isLiveStream = streaming && i === history.length - 1;
+              return (
+                <div key={i} className="motion-safe:animate-fade-in-up flex items-start gap-2.5">
+                  <AiTile />
+                  <div className="min-w-0 flex-1 text-[13.5px] leading-relaxed text-foreground" dir="auto">
+                    <ContentBlocks content={turn.content} caret={isLiveStream} />
+                  </div>
+                  <CopyTurnButton value={turn.content} lang={lang} />
                 </div>
               );
             })}
           </div>
         )}
 
-        {busy && (
-          <div className="mx-auto mt-4 w-full max-w-3xl" role="status" aria-live="polite">
-            <div className="flex gap-2.5">
+        {/* Awaiting the first token: the dots carry the wait. Once any text
+            has landed, the caret on the live turn above takes over. */}
+        {awaitingFirstToken && (
+          <div className="mx-auto mt-5 w-full max-w-3xl" role="status" aria-live="polite">
+            <div className="motion-safe:animate-fade-in-up flex items-center gap-2.5">
               <AiTile pulsing />
-              <div className="rounded-2xl rounded-es-sm border border-border bg-card px-3.5 py-3">
-                <TypingDots />
-                {/* streaming preview — shimmer lines before the answer lands */}
-                <div className="mt-1.5 space-y-2" aria-hidden>
-                  <Shimmer className="h-2.5 w-44 rounded-full" />
-                  <Shimmer className="h-2.5 w-28 rounded-full" />
-                </div>
-              </div>
+              <TypingDots />
             </div>
           </div>
         )}
@@ -515,7 +595,7 @@ export function AiView() {
       {/* Composer — quiet prompt surface, Enter-to-send preserved */}
       <div
         className={cn(
-          "mt-3 shrink-0 rounded-xl border border-border bg-card p-2.5 transition-colors duration-200",
+          "mt-3 shrink-0 rounded-xl border border-border bg-card elev-1 p-2.5 transition-colors duration-200",
           "focus-within:border-muted-foreground/40",
         )}
       >

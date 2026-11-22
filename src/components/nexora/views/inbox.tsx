@@ -423,7 +423,7 @@ export function InboxView() {
           <Button
             variant="outline"
             size="sm"
-            className="press h-9 gap-1.5 text-[12.5px] sm:h-8 sm:text-[12px]"
+            className="press h-9 gap-1.5 text-[13px] sm:h-8 sm:text-[12px]"
             disabled={!!uploading}
             onClick={() => docInputRef.current?.click()}
           >
@@ -433,7 +433,7 @@ export function InboxView() {
           <Button
             variant="outline"
             size="sm"
-            className="press h-9 gap-1.5 text-[12.5px] sm:h-8 sm:text-[12px]"
+            className="press h-9 gap-1.5 text-[13px] sm:h-8 sm:text-[12px]"
             disabled={!!uploading}
             onClick={() => voiceInputRef.current?.click()}
           >
@@ -491,7 +491,7 @@ export function InboxView() {
                     onClick={() => void openItem(item)}
                     aria-label={`${lang === "ar" ? "فتح الالتقاط من" : "Open capture from"} ${biText(lang, item.senderName, item.senderNameAr) ?? item.senderName} ${lang === "ar" ? "عبر" : "via"} ${spec.label[lang]}`}
                     className={cn(
-                      "press group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                      "press group flex w-full items-center gap-3 rounded-xl border border-border bg-card elev-1 p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                       open && "bg-accent/50 ring-1 ring-inset ring-border"
                     )}
                   >
@@ -516,7 +516,7 @@ export function InboxView() {
                         </span>
                       </div>
                       <p dir="auto" className={cn(
-                        "mt-1 line-clamp-2 text-start text-[12.5px] leading-relaxed",
+                        "mt-1 line-clamp-2 text-start text-[13px] leading-relaxed",
                         item.status === "NEW" ? "text-foreground/80" : "text-muted-foreground"
                       )}>
                         {item.subject && <span dir="auto" className="font-medium">{biText(lang, item.subject, item.subjectAr) ?? ""}</span>}
@@ -604,7 +604,7 @@ export function InboxView() {
                       <Download className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
                     )}
                     <span className="sr-only">{t("downloadOriginalFile")}: </span>
-                    <span dir="auto" className="min-w-0 truncate text-[12.5px] font-medium">{selected.fileName}</span>
+                    <span dir="auto" className="min-w-0 truncate text-[13px] font-medium">{selected.fileName}</span>
                     {selected.fileSizeBytes != null && humanFileSize(lang, selected.fileSizeBytes) && (
                       <span className="tnum ms-auto shrink-0 text-[11px] text-muted-foreground">
                         {humanFileSize(lang, selected.fileSizeBytes)}
@@ -708,7 +708,7 @@ function DraftPanel({
   if (extracting) {
     return (
       <div className="mt-3 rounded-xl border border-border bg-muted/40 p-4" role="status" aria-busy="true">
-        <div className="flex items-center gap-2 text-[12.5px] font-medium">
+        <div className="flex items-center gap-2 text-[13px] font-medium">
           <InlineSpinner className="h-4 w-4" /> {t("processing")}
         </div>
         <Shimmer className="mt-3 h-4 w-2/3 rounded-full" />
@@ -726,7 +726,7 @@ function DraftPanel({
           </p>
           <p className="mt-0.5 text-[12px] text-muted-foreground">{t("inboxDraftNoSignals")}</p>
         </div>
-        <Button size="sm" variant="outline" className="press h-9 shrink-0 text-[12.5px] sm:h-8 sm:text-[12px]" onClick={onRerun}>
+        <Button size="sm" variant="outline" className="press h-9 shrink-0 text-[13px] sm:h-8 sm:text-[12px]" onClick={onRerun}>
           <Sparkles className="h-3.5 w-3.5" aria-hidden /> {t("rerunExtraction")}
         </Button>
       </div>
@@ -739,7 +739,7 @@ function DraftPanel({
   // capture the user just read above ("Original content" card).
   const showSummary = !!draft.summary && !summaryDuplicatesContent(draft.summary, originalContent);
   return (
-    <div className="mt-3 rounded-xl border border-border bg-card p-4">
+    <div className="mt-3 rounded-xl border border-border bg-card elev-1 p-4">
       {/* Draft header — Sparkles + title already say "AI"; the verdict +
           confidence are the two numbers that matter. Re-run lives here (an
           icon affordance on what it re-runs) instead of competing with the
@@ -790,7 +790,7 @@ function DraftPanel({
       {hasSignals && o && (
         <div className="mt-3">
           <Eyebrow className="mb-2">{t("inboxDraftOpportunity")}</Eyebrow>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12.5px]">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px]">
             {o.title && <p dir="auto" className="col-span-2 font-medium">{o.title}</p>}
             {o.category && <p><span className="text-muted-foreground">{t("category")}: </span>{categoryLabel(o.category, lang)}</p>}
             {o.budget != null && (
@@ -810,7 +810,7 @@ function DraftPanel({
           <Eyebrow className="mb-1.5">{t("inboxDraftTasks")}</Eyebrow>
           <ul className="space-y-1">
             {draft.tasks.map((tk, i) => (
-              <li key={i} dir="auto" className="flex items-center gap-2 text-[12.5px]">
+              <li key={i} dir="auto" className="flex items-center gap-2 text-[13px]">
                 <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-primary/60" />
                 {tk.title}
               </li>
@@ -824,16 +824,16 @@ function DraftPanel({
       {/* Decision row — three actions, one hierarchy: create (primary),
           verify, dispute. Re-run moved to the card header. */}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button size="sm" className="press h-9 gap-1.5 text-[12.5px] sm:h-8 sm:text-[12px]" onClick={createFromDraft} disabled={!hasSignals}>
+        <Button size="sm" className="press h-9 gap-1.5 text-[13px] sm:h-8 sm:text-[12px]" onClick={createFromDraft} disabled={!hasSignals}>
           <FileText className="h-3.5 w-3.5" aria-hidden /> {t("inboxCreateFromDraft")}
         </Button>
         {evidence.status !== "VERIFIED" && (
-          <Button size="sm" variant="outline" className="press h-9 gap-1.5 text-[12.5px] sm:h-8 sm:text-[12px]" onClick={() => verify("VERIFIED")}>
+          <Button size="sm" variant="outline" className="press h-9 gap-1.5 text-[13px] sm:h-8 sm:text-[12px]" onClick={() => verify("VERIFIED")}>
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> {t("markVerified")}
           </Button>
         )}
         {evidence.status !== "DISPUTED" && (
-          <Button size="sm" variant="ghost" className="press h-9 gap-1.5 text-[12.5px] sm:h-8 sm:text-[12px]" onClick={() => verify("DISPUTED")}>
+          <Button size="sm" variant="ghost" className="press h-9 gap-1.5 text-[13px] sm:h-8 sm:text-[12px]" onClick={() => verify("DISPUTED")}>
             <ShieldX className="h-3.5 w-3.5" aria-hidden /> {t("markDisputed")}
           </Button>
         )}

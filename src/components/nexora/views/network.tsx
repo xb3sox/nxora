@@ -153,7 +153,7 @@ function CompanyMonogram({ name }: { name: string }) {
   return (
     <span
       aria-hidden
-      className={`grid size-10 shrink-0 place-items-center rounded-xl text-[12.5px] font-semibold ring-1 ring-inset ${tone}`}
+      className={`grid size-10 shrink-0 place-items-center rounded-xl text-[13px] font-semibold ring-1 ring-inset ${tone}`}
     >
       {initials}
     </span>
@@ -325,7 +325,7 @@ export function NetworkView() {
         title={t("network")}
         sub={t("networkSub")}
         action={
-          <Button size="sm" className="press h-8 gap-1.5 text-[12.5px]" onClick={() => setDialogOpen(true)}>
+          <Button size="sm" className="press h-8 gap-1.5 text-[13px]" onClick={() => setDialogOpen(true)}>
             <Plus className="h-3.5 w-3.5" aria-hidden /> {t("addContact")}
           </Button>
         }
@@ -406,7 +406,7 @@ export function NetworkView() {
                     <button
                       onClick={() => openDetail(c)}
                       aria-label={`${biText(lang, c.name, c.nameAr) ?? c.name}${c.title ? ` — ${biText(lang, c.title, c.titleAr) ?? c.title}` : ""}`}
-                      className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                      className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card elev-1 p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                     >
                       <UserAvatar name={biText(lang, c.name, c.nameAr) ?? c.name} hue={c.owner?.hue ?? hueFromString(c.name)} size={40} />
                       <div className="min-w-0 flex-1">
@@ -464,11 +464,11 @@ export function NetworkView() {
               <Stagger as="ul" className="space-y-2">
                 {intros.map((it) => (
                   <StaggerItem as="li" key={it.id}>
-                    <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:bg-accent/50">
+                    <div className="flex items-center gap-3 rounded-xl border border-border bg-card elev-1 p-3 transition-colors hover:bg-accent/50">
                       <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/10 text-primary" aria-hidden>
                         <ArrowRight className="size-3 rtl:-scale-x-100" />
                       </span>
-                      <p className="min-w-0 flex-1 truncate text-[12.5px]">
+                      <p className="min-w-0 flex-1 truncate text-[13px]">
                         <span dir="auto" className="font-medium">{biText(lang, it.target?.name, it.target?.nameAr) ?? ""}</span> <span className="text-muted-foreground">{t("viaLabel")}</span>{" "}
                         <span dir="auto" className="font-medium">{biText(lang, it.via?.name, it.via?.nameAr) ?? ""}</span>
                       </p>
@@ -489,7 +489,7 @@ export function NetworkView() {
         <Stagger as="div" className="mt-6 grid gap-3 sm:grid-cols-2">
           {(companies ?? []).map((co) => (
             <StaggerItem key={co.id} className="h-full">
-              <div className="relative flex h-full flex-col rounded-xl border border-border bg-card p-4">
+              <div className="relative flex h-full flex-col rounded-xl border border-border bg-card elev-1 p-4">
                 <div className="flex items-center gap-3">
                   <CompanyMonogram name={biText(lang, co.name, co.nameAr) ?? co.name} />
                   <div className="min-w-0">
@@ -546,7 +546,7 @@ export function NetworkView() {
                   <UserAvatar name={biText(lang, selected.name, selected.nameAr) ?? selected.name} hue={selected.owner?.hue ?? hueFromString(selected.name)} size={42} />
                   <div className="min-w-0 flex-1">
                     <SheetTitle dir="auto" className="text-[17px] leading-snug tracking-tight">{biText(lang, selected.name, selected.nameAr) ?? ""}</SheetTitle>
-                    <p dir="auto" className="mt-0.5 text-[12.5px] text-muted-foreground">{biText(lang, selected.title, selected.titleAr) ?? "—"}{selected.company ? ` · ${biText(lang, selected.company.name, selected.company.nameAr) ?? ""}` : ""}</p>
+                    <p dir="auto" className="mt-0.5 text-[13px] text-muted-foreground">{biText(lang, selected.title, selected.titleAr) ?? "—"}{selected.company ? ` · ${biText(lang, selected.company.name, selected.company.nameAr) ?? ""}` : ""}</p>
                   </div>
                   {selected.ownerId === user?.id && (
                     <span className="flex shrink-0 items-center gap-1.5">
@@ -619,10 +619,10 @@ export function NetworkView() {
                       const other = r.from?.id === selected.id ? r.to : r.from;
                       if (!other) return null;
                       return (
-                        <div key={r.id} className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5">
+                        <div key={r.id} className="flex items-center gap-2.5 rounded-xl border border-border bg-card elev-1 px-3 py-2.5">
                           <UserAvatar name={biText(lang, other.name, other.nameAr) ?? other.name} size={22} />
                           <div className="min-w-0 flex-1">
-                            <p dir="auto" className="truncate text-[12.5px] font-medium">{biText(lang, other.name, other.nameAr) ?? ""}</p>
+                            <p dir="auto" className="truncate text-[13px] font-medium">{biText(lang, other.name, other.nameAr) ?? ""}</p>
                             <p className="text-[11px] text-muted-foreground">{RELATIONSHIP_KINDS[r.kind]?.[lang] ?? r.kind}</p>
                           </div>
                           <div className="flex gap-0.5" aria-label={`${t("strengthLabel")} ${localDigits(lang, r.strength)}/${localDigits(lang, 5)}`}>
@@ -680,10 +680,10 @@ export function NetworkView() {
                   <Eyebrow className="mb-2">{t("whoCanIntroduce")}</Eyebrow>
                   <div className="space-y-1.5">
                     {detail.paths.map((p, idx) => (
-                      <div key={idx} className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5">
+                      <div key={idx} className="flex items-center gap-2.5 rounded-xl border border-border bg-card elev-1 px-3 py-2.5">
                         <NetworkIcon className="size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden />
                         <div className="min-w-0 flex-1">
-                          <p className="flex items-center gap-1 truncate text-[12.5px] font-medium">
+                          <p className="flex items-center gap-1 truncate text-[13px] font-medium">
                             <span dir="auto" className="truncate">{biText(lang, p.via.name, p.via.nameAr) ?? ""}</span>
                             {p.via2 && (
                               <>
@@ -728,13 +728,13 @@ export function NetworkView() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="text-[15px] tracking-tight">{t("deleteContactTitle")}</AlertDialogTitle>
-            <AlertDialogDescription className="text-[12.5px] leading-relaxed">{t("deleteContactBody")}</AlertDialogDescription>
+            <AlertDialogDescription className="text-[13px] leading-relaxed">{t("deleteContactBody")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="press h-8 text-[12.5px]" disabled={deleting}>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogCancel className="press h-8 text-[13px]" disabled={deleting}>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive-solid"
-              className="press h-8 text-[12.5px]"
+              className="press h-8 text-[13px]"
               disabled={deleting}
               onClick={(e) => { e.preventDefault(); void deleteSelected(); }}
             >
@@ -840,12 +840,12 @@ function ContactFormDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto nexora-scroll sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-[15px] tracking-tight">{editing ? EDIT_CONTACT_TITLE[lang] : t("addContact")}</DialogTitle>
-          <DialogDescription className="text-[12.5px]">{t("nameOnlyHint")}</DialogDescription>
+          <DialogDescription className="text-[13px]">{t("nameOnlyHint")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-5">
           <FormSection eyebrow={FORM_IDENTITY[lang]}>
             <div className="space-y-1.5">
-              <Label className="text-[12.5px]">{t("name")} *</Label>
+              <Label className="text-[13px]">{t("name")} *</Label>
               <Input
                 value={form.name}
                 onChange={(e) => { setNameError(false); set("name")(e.target.value); }}
@@ -857,11 +857,11 @@ function ContactFormDialog({
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-[12.5px]">{t("jobTitle")}</Label>
+                <Label className="text-[13px]">{t("jobTitle")}</Label>
                 <Input value={form.title} onChange={(e) => set("title")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} dir="auto" />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[12.5px]">{t("company")}</Label>
+                <Label className="text-[13px]">{t("company")}</Label>
                 <Select value={form.companyId || "none"} onValueChange={(v) => set("companyId")(v === "none" ? "" : v)}>
                   <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -876,23 +876,23 @@ function ContactFormDialog({
           <FormSection eyebrow={FORM_REACH[lang]}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-[12.5px]">{t("email")}</Label>
+                <Label className="text-[13px]">{t("email")}</Label>
                 <Input type="email" value={form.email} onChange={(e) => set("email")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[12.5px]">{t("phone")}</Label>
+                <Label className="text-[13px]">{t("phone")}</Label>
                 <Input value={form.phone} onChange={(e) => set("phone")(e.target.value)} className={`h-9 tnum text-[13px] ${fieldGlow}`} />
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12.5px]">{t("city")}</Label>
+              <Label className="text-[13px]">{t("city")}</Label>
               <Input value={form.city} onChange={(e) => set("city")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} />
             </div>
           </FormSection>
 
           <FormSection eyebrow={FORM_DETAILS[lang]}>
             <div className="space-y-1.5">
-              <Label className="text-[12.5px]">{t("visibility")}</Label>
+              <Label className="text-[13px]">{t("visibility")}</Label>
               <Select value={form.visibility} onValueChange={set("visibility")}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -902,7 +902,7 @@ function ContactFormDialog({
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12.5px]">{t("tags")}</Label>
+              <Label className="text-[13px]">{t("tags")}</Label>
               <Input value={form.tags} onChange={(e) => set("tags")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} placeholder={TAGS_PLACEHOLDER[lang]} />
               <p className="text-[11px] text-muted-foreground">{TAGS_HINT[lang]}</p>
               {tagPreview.length > 0 && (
@@ -916,7 +916,7 @@ function ContactFormDialog({
               )}
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12.5px]">{t("notes")}</Label>
+              <Label className="text-[13px]">{t("notes")}</Label>
               <Textarea value={form.notes} onChange={(e) => set("notes")(e.target.value)} rows={2} className={`text-[13px] ${fieldGlow}`} />
             </div>
           </FormSection>

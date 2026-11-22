@@ -341,7 +341,7 @@ function MobileNav() {
               onClick={() => setView(item.key)}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[12.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                "relative flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                 active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -486,7 +486,7 @@ function TopBar() {
 
       <button
         onClick={() => setCmdk(true)}
-        className="group hidden h-9 min-w-0 items-center gap-2 rounded-md border border-border bg-background/60 px-3 text-[12.5px] text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:flex sm:max-w-[260px] sm:flex-1"
+        className="group hidden h-9 min-w-0 items-center gap-2 rounded-md border border-border bg-background/60 px-3 text-[13px] text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:flex sm:max-w-[260px] sm:flex-1"
         aria-label={t("search")}
       >
         <Search className="h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -507,7 +507,7 @@ function TopBar() {
       <Button
         size="sm"
         onClick={() => setCapture(true)}
-        className="press h-9 gap-1.5 bg-primary text-[12.5px] text-primary-foreground hover:bg-primary/90"
+        className="press h-9 gap-1.5 bg-primary text-[13px] text-primary-foreground hover:bg-primary/90"
         aria-label={t("quickCapture")}
       >
         <Zap className="h-3.5 w-3.5" aria-hidden />
@@ -532,7 +532,7 @@ function TopBar() {
           <DropdownMenuLabel className="text-[12px]">{t("notifications")}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {notifications.length === 0 && (
-            <p className="px-3 py-6 text-center text-[12.5px] text-muted-foreground">{t("allClear")}</p>
+            <p className="px-3 py-6 text-center text-[13px] text-muted-foreground">{t("allClear")}</p>
           )}
           {notifications.slice(0, 8).map((n, i) => (
             <DropdownMenuItem
@@ -557,7 +557,7 @@ function TopBar() {
                 }, 120);
               }}
             >
-              <span className="w-full truncate text-[12.5px] font-medium">{n.label}</span>
+              <span className="w-full truncate text-[13px] font-medium">{n.label}</span>
               {n.sub && <span className="w-full truncate text-[11.5px] text-muted-foreground">{n.sub}</span>}
             </DropdownMenuItem>
           ))}
@@ -723,7 +723,7 @@ function SignInGate() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center gap-3">
-          <div className="rounded-xl border border-border bg-card p-3">
+          <div className="rounded-xl border border-border bg-card elev-1 p-3">
             <NexoraMark className="h-11 w-11" />
           </div>
           <motion.div {...enter(0.1)} className="text-center">
@@ -732,7 +732,7 @@ function SignInGate() {
                 leaked Arabic under English (and vice-versa). The Latin line is
                 an LTR island so RTL bidi never re-anchors its periods. */}
             {ar ? (
-              <p className="mt-1.5 font-arabic text-[12.5px] text-muted-foreground" dir="rtl">
+              <p className="mt-1.5 font-arabic text-[13px] text-muted-foreground" dir="rtl">
                 الاتصال الذي يصنع الفرص
               </p>
             ) : (
@@ -744,13 +744,13 @@ function SignInGate() {
         </div>
         <motion.div
           {...enter(0.22)}
-          className="rounded-xl border border-border bg-card p-5"
+          className="rounded-xl border border-border bg-card elev-1 p-5"
         >
           {/* Card header — partner-picker label + the pre-login language
               toggle (same affordance as the topbar, available BEFORE sign-in
               so an Arabic partner lands on an Arabic RTL gate). */}
           <div className="mb-3 flex items-center justify-between gap-2">
-            <p className="text-[12.5px] font-medium text-muted-foreground">
+            <p className="text-[13px] font-medium text-muted-foreground">
               {ar ? "تسجيل الدخول كشريك" : "Sign in as a partner"}
             </p>
             <button
@@ -822,7 +822,7 @@ function SignInGate() {
               );
             })}
             {partners.length === 0 && (
-              <motion.p {...enter(0.3)} className="py-3 text-center text-[12.5px] leading-relaxed text-muted-foreground">
+              <motion.p {...enter(0.3)} className="py-3 text-center text-[13px] leading-relaxed text-muted-foreground">
                 {ar
                   ? "الشبكة غير مهيأة بعد — لا توجد ملفات شركاء للدخول. أعد المحاولة لاحقًا."
                   : "The network isn't set up yet — no partner profiles to sign in with. Please try again later."}
@@ -984,7 +984,7 @@ function GlobalSearch() {
         <CommandRoot shouldFilter={false} className="[&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-item]]:px-2">
           <CommandInput placeholder={t("searchPlaceholder")} value={q} onValueChange={setQ} />
           <CommandList className="nexora-scroll max-h-[380px]">
-            {searching && <p className="px-4 py-3 text-[12.5px] text-muted-foreground">{t("loading")}</p>}
+            {searching && <p className="px-4 py-3 text-[13px] text-muted-foreground">{t("loading")}</p>}
             <CommandEmpty>{q.trim() && !searching ? t("noResults") : ""}</CommandEmpty>
             {!q.trim() && (
               <CommandGroup heading={t("quickActions")}>
@@ -1128,12 +1128,12 @@ function QuickCaptureDialog() {
       <DialogContent className="sm:max-w-md" dir={langMeta[lang].dir}>
         <DialogHeader>
           <DialogTitle className="text-[15px]">{t("quickCapture")}</DialogTitle>
-          <DialogDescription className="text-[12.5px]">{t("captureDialogSub")}</DialogDescription>
+          <DialogDescription className="text-[13px]">{t("captureDialogSub")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label className="text-[12.5px]">{t("channel")}</Label>
+              <Label className="text-[13px]">{t("channel")}</Label>
               <Select value={channel} onValueChange={setChannel}>
                 <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -1147,12 +1147,12 @@ function QuickCaptureDialog() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12.5px]">{t("sender")}</Label>
+              <Label className="text-[13px]">{t("sender")}</Label>
               <Input value={senderName} onChange={(e) => setSenderName(e.target.value)} placeholder={user?.name} className="h-9 text-[13px]" />
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="capture-content" className="text-[12.5px]">{t("captureContent")} *</Label>
+            <Label htmlFor="capture-content" className="text-[13px]">{t("captureContent")} *</Label>
             <Textarea
               id="capture-content"
               value={content}
@@ -1168,7 +1168,7 @@ function QuickCaptureDialog() {
             )}
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[12.5px]">{t("referenceOptional")}</Label>
+            <Label className="text-[13px]">{t("referenceOptional")}</Label>
             <Input value={originalRef} onChange={(e) => setOriginalRef(e.target.value)} placeholder={t("referencePlaceholder")} className="h-9 text-[13px]" />
           </div>
           <div className="flex justify-end gap-2 pt-1">
@@ -1183,24 +1183,22 @@ function QuickCaptureDialog() {
   );
 }
 
-/* ================= Sticky footer — brand lockup + tagline ================= */
+/* ================= Sticky footer — brand lockup only =================
+   Premium-audit chrome diet (P0-4): the marketing tagline and version pill
+   left the working surface — a product screen is not a brochure. The footer
+   keeps only the wordmark so the sticky-bottom layout contract holds;
+   the version lives in Settings. */
 
 function StickyFooter() {
-  const { lang } = useNexora();
-  const tagline: { en: string; ar: string } = { en: "Connections. Intelligence. Opportunity.", ar: "الاتصال الذي يصنع الفرص" };
   return (
-    <footer className="mt-auto shrink-0 border-t border-border/80 bg-card/60">
-      <div className="flex h-10 items-center justify-between gap-4 px-4 pb-[env(safe-area-inset-bottom)] md:px-6">
-        {/* Latin brand lockup — one LTR island so NEXORA + v1.0 always read
-            left-to-right as a unit, never reordered by RTL bidi. */}
+    <footer className="mt-auto shrink-0 border-t border-border/60 bg-background/60">
+      <div className="flex h-9 items-center px-4 pb-[env(safe-area-inset-bottom)] md:px-6">
+        {/* Latin brand lockup — one LTR island so the wordmark never gets
+            reordered by RTL bidi. */}
         <span dir="ltr" className="flex shrink-0 items-center gap-2">
-          <NexoraMark className="h-4 w-4 shrink-0" />
-          <span className="text-[11px] font-semibold tracking-[0.18em] text-muted-foreground">NEXORA</span>
-          <span className="rounded-full border border-border bg-muted px-1.5 py-px text-[11px] font-medium text-muted-foreground tnum">
-            v1.0
-          </span>
+          <NexoraMark className="h-3.5 w-3.5 shrink-0 opacity-70" />
+          <span className="text-[10.5px] font-semibold tracking-[0.22em] text-muted-foreground/80">NEXORA</span>
         </span>
-        <p className="min-w-0 truncate text-[11px] text-muted-foreground">{tagline[lang]}</p>
       </div>
     </footer>
   );
