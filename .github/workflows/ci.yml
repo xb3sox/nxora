@@ -14,7 +14,7 @@ jobs:
           (!github.event.pull_request.draft &&
            (github.event.action != 'edited' || github.event.changes.base.ref.from != '')) }}
     concurrency:
-      group: ${{ github.workflow }}-${{ github.ref }}
+      group: nxora-verify-${{ github.ref }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -70,6 +70,14 @@ jobs:
   # check. Requires the dev server (started here on its own runner) and a
   # chromium install — the sandbox cache is not available on GitHub runners.
   browser-e2e:
+    # Skip drafts and title/body edits without using a runner.
+    if: >-
+      ${{ github.event_name != 'pull_request' ||
+          (!github.event.pull_request.draft &&
+           (github.event.action != 'edited' || github.event.changes.base.ref.from != '')) }}
+    concurrency:
+      group: nxora-browser-e2e-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -122,6 +130,14 @@ jobs:
   # this repo without a package.json change. The prod step was promoted to a
   # hard gate in D43 (criticals = 0); the full audit stays advisory.
   deps-audit:
+    # Skip drafts and title/body edits without using a runner.
+    if: >-
+      ${{ github.event_name != 'pull_request' ||
+          (!github.event.pull_request.draft &&
+           (github.event.action != 'edited' || github.event.changes.base.ref.from != '')) }}
+    concurrency:
+      group: nxora-deps-audit-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
