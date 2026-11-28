@@ -75,3 +75,11 @@ after-*.png
 qa-*.png
 qa-screenshots/
 /download/
+
+# runtime process ids
+*.pid
+.zscripts/
+
+# runtime databases & test caches
+db/*.db*
+tests/e2e/.session-cache.json
