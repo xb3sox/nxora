@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireUser, canSee, orgPartnerIds, handleError } from '@/lib/session'
+import { requireUser, canSee, orgPartnerIds, handleError, maskForViewer } from '@/lib/session'
 
 /**
  * GET /api/search?q= — global permission-aware search.
@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
     ])
 
     return NextResponse.json({
-      contacts: contacts.filter(c => canSee(c, user.id, partners) && [c.name, c.title, c.email, c.phone, c.company?.name].some(like)).slice(0, 8),
+      contacts: contacts.filter(c => canSee(c, user.id, partners) && [c.name, c.title, c.email, c.phone, c.company?.name].some(like)).slice(0, 8).map(c => maskForViewer(c, user.id)),
       companies: companies.filter(c => [c.name, c.industry, c.location].some(like)).slice(0, 5),
       opportunities: opportunities.filter(o => canSee(o, user.id, partners) && [o.title, o.description, o.location].some(like)).slice(0, 8),
       deals: deals.filter(d => [d.title, d.counterparty].some(like)).slice(0, 5),

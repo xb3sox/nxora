@@ -364,12 +364,12 @@ export function canSee(
 }
 
 /** Mask a record the viewer cannot fully see: private notes are owner-only. */
-export function maskForViewer<T extends { notes?: string | null; ownerId?: string }>(
+export function maskForViewer<T extends { notes?: string | null; notesAr?: string | null; ownerId?: string }>(
   record: T,
   viewerId: string
 ): T {
-  if (record.ownerId !== viewerId && 'notes' in record) {
-    return { ...record, notes: undefined }
+  if (record.ownerId !== viewerId && ('notes' in record || 'notesAr' in record)) {
+    return { ...record, notes: undefined, notesAr: undefined }
   }
   return record
 }
