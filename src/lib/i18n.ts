@@ -220,6 +220,8 @@ const dict = {
   total: { en: "Total", ar: "الإجمالي" },
   splitSaved: { en: "Split saved", ar: "تم حفظ تقسيم العمولة" },
   entryRecordedToast: { en: "Entry recorded", ar: "تم تسجيل القيد" },
+  // shortcut: restored for views not yet re-synced from local bb82f65; drop once they use the U2 keys.
+  entryRecorded: { en: "recorded — immutable", ar: "تم تسجيله — غير قابل للتغيير" },
   send: { en: "Send", ar: "إرسال" },
   aiFootnote: { en: "Permission-aware · grounded in your workspace data · requires human approval for consequential actions", ar: "يراعي الصلاحيات · مستند إلى بيانات مساحتك · يتطلب موافقة بشرية للإجراءات الجوهرية" },
   suggestIntro: { en: "Who in my network can introduce me to Tamkeen Metals?", ar: "من في شبكتي يمكنه تعريفي بشركة تمكين للمعادن؟" },
@@ -474,6 +476,17 @@ const dict = {
   },
 
   // D19 — automation-first preferences (auto-save)
+  // D37 setup card keys — still used by command-center.tsx until it is re-synced to U2 onboarding.
+  setupCardTitle: { en: "Let NEXORA work for you", ar: "دع نيكسورا تعمل لأجلك" },
+  setupCardSub: {
+    en: "Connect WhatsApp or Telegram — watching, capture and extraction run on their own.",
+    ar: "اربط واتساب أو تيليجرام — فالمتابعة والالتقاط والاستخراج تعمل من تلقاء نفسها.",
+  },
+  setupStep1: { en: "Link a channel", ar: "اربط قناة" },
+  setupStep2: { en: "Chats are watched automatically", ar: "تُراقب المحادثات تلقائيًا" },
+  setupStep3: { en: "Captures structure themselves", ar: "تُهيكل الالتقاطات نفسها" },
+  setupCta: { en: "Connect a channel", ar: "اربط قناة" },
+  setupDismiss: { en: "Dismiss", ar: "إخفاء" },
   prefsSection: { en: "Preferences", ar: "التفضيلات" },
   prefsSub: {
     en: "Saved automatically — every change applies instantly.",
