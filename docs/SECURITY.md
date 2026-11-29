@@ -24,7 +24,7 @@ Security posture for a private two-partner deployment, proportionate to deployme
 - **Existence hiding**: invisible or nonexistent records → 404 (not 403).
 - **Indirect-leak defenses**: contact detail filters relationship edges; relationship-path BFS traverses only edges whose BOTH endpoints are visible; introductions require both contacts visible + a real edge (422).
 - **Least privilege**: owner-only edit/delete/share (contacts, companies, opportunities, deals); assignee-only task completion; evidence delete author-only; evidence PATCH subject-visibility checked (IDOR closed); match decisions require pair ownership.
-- **Private notes masking** (`maskForViewer`) — defense in depth beyond row-level scoping.
+- **Private notes masking** (`maskForViewer`) — defense in depth beyond row-level scoping. Strips both `notes` and `notesAr` for non-owners; applied in contacts list/detail, `/api/search`, and the `/api/ai` context (2026-11-29 fix, PR #10).
 - **Deal deletion guard**: 409 when the ledger holds history.
 
 ## 3. Input validation (implemented)
