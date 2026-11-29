@@ -3,9 +3,14 @@ import type { Metadata } from "next";
 import { AppClient } from "./app-client";
 
 // The private NEXORA application lives at /app. It is a private, two-principal
-// deployment behind a passwordless partner gate — excluded from crawlers.
+// deployment behind a passwordless partner gate — excluded from crawlers
+// (noindex here, Disallow in robots.ts, absent from sitemap.ts).
 export const metadata: Metadata = {
-  title: "NEXORA — Workspace",
+  /* Full branded string via title.absolute — opts out of the root layout's
+   * "%s · NEXORA" template (which would otherwise double the brand suffix). */
+  title: {
+    absolute: "NEXORA — Workspace",
+  },
   description:
     "The private NEXORA workspace. Access is limited to this deployment's principals.",
   robots: {

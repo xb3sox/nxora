@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "next-themes";
 import { cn } from "@/lib/utils";
 import { LANG_BOOT_SCRIPT } from "@/lib/lang-boot";
+import { siteUrl } from "@/lib/site-url";
 
 /*
  * Self-hosted fonts (next/font/local) — the previous next/font/google setup
@@ -50,15 +51,56 @@ export const metadata: Metadata = {
   /*
    * metadataBase — resolves relative metadata URLs (og:image, twitter:image,
    * icons) to absolute URLs. Falls back to the dev origin until the founder
-   * supplies the production domain; swap via NEXT_PUBLIC_SITE_URL.
+   * supplies the production domain; swap via NEXT_PUBLIC_SITE_URL. The same
+   * helper feeds sitemap.ts and robots.ts, so every generated absolute URL
+   * shares one origin (src/lib/site-url.ts).
    */
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
-  ),
-  title: "NEXORA — Intelligent Business Network",
+  metadataBase: new URL(siteUrl()),
+  /*
+   * Title default + template — child segments that opt out with
+   * title.absolute (both real routes do) keep their full branded strings;
+   * anything untilted or short-titled gets the suffix automatically.
+   */
+  title: {
+    default: "NEXORA — Intelligent Business Network",
+    template: "%s · NEXORA",
+  },
   description:
     "Connections. Intelligence. Opportunity. NEXORA turns relationships, conversations and business information into actionable commercial opportunities.",
   applicationName: "NEXORA",
+  /*
+   * Root openGraph / twitter fallbacks (the marketing page defines its own
+   * complete set; /app is noindex). No creator/site handles — none exist to
+   * publish. Hreflang alternates are deliberately NOT emitted: language is
+   * client-side state (Zustand + localStorage "nexora-lang", pre-paint boot
+   * script; the server always renders EN), so no per-language URLs exist for
+   * <link rel="alternate" hreflang> to point at.
+   */
+  openGraph: {
+    type: "website",
+    siteName: "NEXORA",
+    locale: "en_US",
+    alternateLocale: ["ar_SA"],
+    images: [
+      {
+        url: "/og.png",
+        width: 1200,
+        height: 630,
+        alt: "NEXORA — Connections. Intelligence. Opportunity.",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: [
+      {
+        url: "/og.png",
+        width: 1200,
+        height: 630,
+        alt: "NEXORA — Connections. Intelligence. Opportunity.",
+      },
+    ],
+  },
   icons: {
     icon: "/nexora-icon.svg",
   },

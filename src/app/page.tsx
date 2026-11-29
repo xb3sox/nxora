@@ -10,9 +10,18 @@ import { FAQ_ITEMS } from "@/components/marketing/faq-data";
  * client-side navigation to this route.
  */
 export const metadata: Metadata = {
-  title: "NEXORA — Turn conversations into opportunities",
+  /* Full branded string via title.absolute — opts out of the root layout's
+   * "%s · NEXORA" template (which would otherwise double the brand suffix). */
+  title: {
+    absolute: "NEXORA — Turn conversations into opportunities",
+  },
   description:
     "NEXORA listens to the WhatsApp groups, voice notes and documents you choose, and turns them into clear opportunities you can act on. Private, Arabic-first, built in Riyadh.",
+  /* Canonical — the single real marketing URL (resolved against
+   * metadataBase from src/lib/site-url.ts). */
+  alternates: {
+    canonical: "/",
+  },
   keywords: [
     "NEXORA",
     "business network",
@@ -28,6 +37,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "NEXORA",
+    url: "/",
     locale: "en_US",
     alternateLocale: ["ar_SA"],
     title: "NEXORA — Turn conversations into opportunities",

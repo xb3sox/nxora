@@ -594,3 +594,19 @@
     inset: -12px;
   }
 }
+
+/* ---------- App-wide keyboard shortcuts (U1) ----------
+   j/k roving (use-shortcuts.ts) focuses the active view's primary items
+   ([data-shortcut-item]) and marks the selected one with
+   data-shortcut-selected. The mark paints with the emerald accent token
+   (--beam-accent: emerald-600 light / emerald-400 dark — never indigo or
+   blue) reusing the focus-ring geometry: a 2px INSET ring, so it is never
+   clipped by grouped-list containers (overflow-hidden). Gated on :focus so
+   the mark tracks real keyboard focus and never lingers stale — Enter
+   activation is the platform's own because the selected item IS the
+   focused element. Unlayered on purpose: it must outrank the per-element
+   Tailwind ring utilities living in @layer utilities. */
+[data-shortcut-item][data-shortcut-selected="true"]:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--beam-accent);
+}

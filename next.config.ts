@@ -83,6 +83,17 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: securityHeaders,
       },
+      {
+        // O1 defense-in-depth (GH epic #6): the gated workspace already
+        // carries <meta name="robots" content="noindex, nofollow"> (metadata
+        // in src/app/app/page.tsx); this header says the same thing at the
+        // HTTP layer — belt AND suspenders — because some crawlers ignore
+        // meta robots and honor only response headers, and because the
+        // header also covers non-HTML responses under /app (streaming
+        // payloads, error pages) that never parse the meta tag.
+        source: "/app/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
     ];
   },
 };

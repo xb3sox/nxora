@@ -21,75 +21,130 @@ import { CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, Com
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, Keyboard } from "lucide-react";
 import {
-  LayoutDashboard, Inbox, Target, Users, MessagesSquare, Handshake, CheckSquare, Sparkles, Settings,
+  Inbox, Target, Users, Handshake, CheckSquare, Sparkles, Settings,
   Search, Plus, Bell, Languages, Moon, Sun, LogOut, Zap,
 } from "lucide-react";
 import { CommandCenterView } from "./views/command-center";
 import { InboxView } from "./views/inbox";
 import { OpportunitiesView } from "./views/opportunities";
 import { NetworkView } from "./views/network";
-import { ConnectionsView } from "./views/connections";
-import { DealRoomView } from "./views/deal-room";
 import { ActionCenterView } from "./views/action-center";
-import { AiView } from "./views/ai";
 import { SettingsView } from "./views/settings";
+import { DealRoomSkeleton, AiSkeleton, ConnectionsSkeleton } from "./view-skeletons";
 import { MissionControl } from "@/components/mission-control";
 import { ErrorReporter } from "@/components/nexora/error-reporter";
 import { useRefreshStream, useResourceRefresh } from "@/lib/use-refresh-stream";
+import { NAV_FLAT, NAV_GROUPS, type NavItem } from "./nav";
+import { AppShortcuts } from "./shortcuts-sheet";
+import { useShortcutsStore } from "./use-shortcuts";
 
-/* ================= Navigation model =================
-   IA principles:
-   - The four verbs of the core promise get top billing:
-     capture (Inbox), discover (Opportunities), close (Deals), remember (Follow-ups).
-   - "Network" is the trusted-relationship group: People you know +
-     Channels their conversations arrive on.
-   - Nothing internal (verification chain, delivery tooling) surfaces here. */
+/* ================= O2 — lazy heavy views =================
+   The three heaviest view modules by source weight are Channels
+   (connections.tsx — the largest view chunk in the module graph and the
+   only view pulling in the socket.io-client dependency closure), Deal Room
+   (deal-room.tsx, ~70KB source) and Nexora AI (ai.tsx). They are statically
+   imported by nothing else, so splitting them off the shell's module graph
+   shrinks what /app must fetch and evaluate before first paint. The default
+   landing view (Command Center) stays static on purpose: it is the first
+   thing painted after sign-in and must never wait on a chunk fetch.
 
-interface NavItem {
-  key: ViewKey;
-  icon: React.ComponentType<{ className?: string }>;
-  label: { en: string; ar: string };
+   Rendering contract (G5-3, measured): these views mount through a plain
+   useState swap, NOT next/dynamic. next/dynamic mounts its loader via
+   React.lazy + Suspense, and React deliberately throttles the first
+   fallback → content reveal of a boundary (a ~300ms
+   "just-noticeable-difference" floor): measured here at +277…+322ms on the
+   FIRST nav to every lazy view even with the module prefetched and the
+   import promise resolving in ~3ms. A state swap has no Suspense boundary,
+   so a warmed view mounts exactly as fast as a statically imported one
+   while still shipping as a separate chunk. The skeletons from
+   view-skeletons.tsx render only while a module is genuinely in flight,
+   never as a throttled reveal. */
+
+type LazyViewComponent = React.ComponentType;
+type LazyKey = "dealRoom" | "connections" | "ai";
+interface LazyViews {
+  dealRoom: LazyViewComponent | null;
+  connections: LazyViewComponent | null;
+  ai: LazyViewComponent | null;
 }
 
-const NAV_GROUPS: Array<{ id: string; label: { en: string; ar: string }; items: NavItem[] }> = [
-  {
-    id: "workspace",
-    label: { en: "Workspace", ar: "مساحة العمل" },
-    items: [
-      { key: "command", icon: LayoutDashboard, label: { en: "Command Center", ar: "مركز القيادة" } },
-      { key: "inbox", icon: Inbox, label: { en: "Inbox", ar: "صندوق الوارد" } },
-      { key: "opportunities", icon: Target, label: { en: "Opportunities", ar: "الفرص" } },
-      { key: "deals", icon: Handshake, label: { en: "Deals", ar: "الصفقات" } },
-      { key: "actions", icon: CheckSquare, label: { en: "Follow-ups", ar: "المتابعات" } },
-    ],
-  },
-  {
-    id: "network",
-    label: { en: "Network", ar: "الشبكة" },
-    items: [
-      { key: "network", icon: Users, label: { en: "People", ar: "الأشخاص" } },
-      { key: "channels", icon: MessagesSquare, label: { en: "Channels", ar: "القنوات" } },
-    ],
-  },
-  {
-    id: "assist",
-    label: { en: "Assistant", ar: "المساعد" },
-    items: [
-      { key: "ai", icon: Sparkles, label: { en: "Nexora AI", ar: "نيكسورا الذكي" } },
-    ],
-  },
-  {
-    id: "system",
-    label: { en: "System", ar: "النظام" },
-    items: [
-      { key: "settings", icon: Settings, label: { en: "Settings", ar: "الإعدادات" } },
-    ],
-  },
-];
+const NO_LAZY_VIEWS: LazyViews = { dealRoom: null, connections: null, ai: null };
 
-const NAV_FLAT: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
+const loadDealRoomView = (): Promise<LazyViewComponent> =>
+  import("./views/deal-room").then((m) => m.DealRoomView);
+const loadConnectionsView = (): Promise<LazyViewComponent> =>
+  import("./views/connections").then((m) => m.ConnectionsView);
+const loadAiView = (): Promise<LazyViewComponent> =>
+  import("./views/ai").then((m) => m.AiView);
+
+const LAZY_LOADERS: Record<LazyKey, () => Promise<LazyViewComponent>> = {
+  dealRoom: loadDealRoomView,
+  connections: loadConnectionsView,
+  ai: loadAiView,
+};
+
+/** Shared per-page-load promise cache: re-running an effect (every view
+ *  switch) reuses the in-flight/settled promise instead of racing it, and
+ *  the resolved component is stored in state exactly once. */
+const lazyViewPromises: Partial<Record<LazyKey, Promise<LazyViewComponent>>> = {};
+
+/** Once-per-page-load flag behind the nexora:idle-prefetch performance
+ *  mark — lets timing tooling split the initial script set from the warmed
+ *  chunks (performance.getEntriesByType("resource")). */
+let warmMarked = false;
+
+/** The three lazy view slots. Each module resolves once the session is up
+ *  and the browser goes idle (requestIdleCallback, 2s cap; setTimeout
+ *  fallback for engines without it) — or immediately when the user enters
+ *  that view before the warm tick. Until a module lands its slot renders
+ *  the matching ViewSkeleton; afterwards switching to the view is a
+ *  synchronous render, the same speed as the statically imported views.
+ *  `enabled` is the signed-in flag: the sign-in gate never warms chunks. */
+function useLazyViews(view: ViewKey, enabled: boolean): LazyViews {
+  const [views, setViews] = React.useState<LazyViews>(NO_LAZY_VIEWS);
+
+  const start = React.useCallback((key: LazyKey) => {
+    lazyViewPromises[key] ??= LAZY_LOADERS[key]();
+    if (!warmMarked) {
+      warmMarked = true;
+      performance.mark("nexora:idle-prefetch");
+    }
+    void lazyViewPromises[key]!.then((comp) => {
+      setViews((s) => (s[key] === comp ? s : { ...s, [key]: comp }));
+    });
+  }, []);
+
+  React.useEffect(() => {
+    if (!enabled) return;
+    // The view the user just entered is needed NOW, not at idle — start
+    // its fetch straight away so nobody waits on the idle scheduler.
+    if (view === "deals") start("dealRoom");
+    if (view === "channels") start("connections");
+    if (view === "ai") start("ai");
+    const warm = () => {
+      start("dealRoom");
+      start("connections");
+      start("ai");
+    };
+    let handle: number;
+    if (typeof window.requestIdleCallback === "function") {
+      handle = window.requestIdleCallback(warm, { timeout: 2000 });
+    } else {
+      handle = window.setTimeout(warm, 1200);
+    }
+    return () => {
+      if (typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(handle);
+      } else {
+        window.clearTimeout(handle);
+      }
+    };
+  }, [enabled, view, start]);
+
+  return views;
+}
 
 export function NexoraApp() {
   const { user, sessionLoading, lang, view, setSession, partners, setPrefs } = useNexora();
@@ -135,6 +190,9 @@ export function NexoraApp() {
     document.documentElement.lang = lang;
   }, [lang]);
 
+  // O2 — the three lazy view slots (deal-room / connections / ai).
+  const lazyViews = useLazyViews(view, !!user);
+
   if (sessionLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -158,15 +216,19 @@ export function NexoraApp() {
             {view === "inbox" && <InboxView />}
             {view === "opportunities" && <OpportunitiesView />}
             {view === "network" && <NetworkView />}
-            {view === "channels" && <ConnectionsView />}
-            {view === "deals" && <DealRoomView />}
+            {view === "channels" && (lazyViews.connections ? <lazyViews.connections /> : <ConnectionsSkeleton />)}
+            {view === "deals" && (lazyViews.dealRoom ? <lazyViews.dealRoom /> : <DealRoomSkeleton />)}
             {view === "actions" && <ActionCenterView />}
-            {view === "ai" && <AiView />}
+            {view === "ai" && (lazyViews.ai ? <lazyViews.ai /> : <AiSkeleton />)}
             {view === "settings" && <SettingsView />}
           </MainColumn>
         </div>
         <GlobalSearch />
         <QuickCaptureDialog />
+        {/* App-wide keyboard shortcuts (U1): j/k roving, / search, g+digit
+            views, ? reference sheet. Mounted only in the signed-in shell —
+            the sign-in gate and the marketing site never run shortcuts. */}
+        <AppShortcuts />
         {/* Mission Control — delivery tooling on the product surface (D24).
             ON by default; opt back out with NEXT_PUBLIC_MISSION_CONTROL=0. */}
         {process.env.NEXT_PUBLIC_MISSION_CONTROL !== "0" && <MissionControl />}
@@ -292,13 +354,26 @@ function MainColumn({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <TopBar />
       <MobileNav />
-      {/* pb-20 (md+): reserves clearance for the Mission Control FAB (48px)
-          floating at the scroll area's bottom-inline-end — content never ends
-          underneath an interactive element. Mobile keeps pb-6 (FAB sits above
-          the footer with the nav as an in-flow top pill bar). */}
-      <main className="app-scroll min-h-0 min-w-0 flex-1 overflow-y-auto pb-6 md:pb-20" aria-label={current?.label[lang] ?? t("commandCenter")}>
-        {/* The chat view fills the viewport height; other views scroll naturally. */}
-        <PageFade viewKey={view} className={view === "ai" ? "h-full min-h-0" : undefined}>
+      {/* pb-20 (all breakpoints): reserves clearance for the Mission Control
+          FAB (48px) fixed at bottom-[calc(3rem+env(safe-area-inset-bottom))]
+          over the canvas' bottom-inline-end. Required clearance = FAB height
+          (48) + its offset above the footer (48) − footer height (36) = 60px;
+          pb-20 (80px) clears it with a 20px gap on mobile and desktop alike
+          (D7 — mobile pb-6 left the last row 36px under the FAB). The
+          env(safe-area-inset-bottom) term cancels out: footer and FAB both
+          anchor to it, so the in-canvas distance is constant. */}
+      <main className="app-scroll min-h-0 min-w-0 flex-1 overflow-y-auto pb-20" aria-label={current?.label[lang] ?? t("commandCenter")}>
+        {/* The chat view and the Channels hub fill the viewport height — the
+            chat needs its full-height panel; Channels and Settings center their
+            composition in the canvas (D5/D6 dead-space kill). Other views
+            scroll naturally. D7: full-height views scroll INSIDE their PageFade
+            box — a height:100% child whose content overflows spills past its
+            border box, and Chrome does not extend the scroll area of `main`
+            past spilled descendants, so main's padding-bottom would not protect
+            that overflow. Scrolling inside the box pins every scrolled-out row
+            to the box's bottom edge, which sits one pb-20 above the footer and
+            clears the FAB. Inert when the content fits (desktop). */}
+        <PageFade viewKey={view} className={view === "ai" || view === "channels" || view === "settings" ? "h-full min-h-0 overflow-y-auto" : undefined}>
           {children}
         </PageFade>
       </main>
@@ -472,15 +547,19 @@ function TopBar() {
           were retired (D24). Hidden below md: there the MobileNav active pill
           already names the view and the topbar is icon-dense; from md up the
           sidebar rail may be icon-only (md–lg), so this becomes the primary
-          label. Visual only — <main> keeps the aria-label (no duplication). */}
-      <p
-        className={cn(
-          "hidden min-w-0 truncate text-[13px] font-medium text-foreground md:block",
-          lang === "ar" && "font-arabic"
-        )}
-      >
-        {current?.label[lang]}
-      </p>
+          label. Visual only — <main> keeps the aria-label (no duplication).
+          D6: self-titled views (Settings) omit it — their in-body h1 already
+          carries the same word, so the topbar never stacks the title twice. */}
+      {current && !current.selfTitled && (
+        <p
+          className={cn(
+            "hidden min-w-0 truncate text-[13px] font-medium text-foreground md:block",
+            lang === "ar" && "font-arabic"
+          )}
+        >
+          {current.label[lang]}
+        </p>
+      )}
 
       <div className="flex-1" />
 
@@ -625,6 +704,17 @@ function TopBar() {
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setView("settings")}>
               <Settings className="h-3.5 w-3.5" /> {t("settings")}
+            </DropdownMenuItem>
+            {/* Discoverability for the shortcut layer (U1) — the ? key opens
+                the same sheet, the menu row reaches mouse-first users. */}
+            <DropdownMenuItem onClick={() => useShortcutsStore.getState().setHelpOpen(true)}>
+              <Keyboard className="h-3.5 w-3.5" /> {t("shortcutsTitle")}
+              <kbd
+                dir="ltr"
+                className="ms-auto rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+              >
+                ?
+              </kbd>
             </DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onClick={signOut}>
               <LogOut className="h-3.5 w-3.5" /> {t("signOut")}
@@ -859,7 +949,10 @@ function SignInGate() {
                   placeholder={ar ? "••••••••" : "Enter your access code"}
                   aria-invalid={codeError}
                   className={cn(
-                    "w-full rounded-lg border bg-background px-3 py-2.5 text-[13px] text-foreground outline-none transition-colors duration-150 placeholder:text-muted-foreground",
+                    // focus-visible ring on top of the border shift (U1
+                    // focus-ring sweep) — the caret alone is not enough on
+                    // the one input every sign-in passes through.
+                    "w-full rounded-lg border bg-background px-3 py-2.5 text-[13px] text-foreground outline-none transition-colors duration-150 placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
                     codeError
                       ? "border-destructive/60 focus:border-destructive"
                       : "border-border focus:border-muted-foreground/40"
@@ -1108,7 +1201,15 @@ function QuickCaptureDialog() {
           originalRef: originalRef.trim() || undefined,
         },
       });
-      toast({ title: t("quickCapture"), description: t("captureSaved") });
+      // Recipe (U3): outcome first ("Captured — AI processing started", same as
+      // Inbox uploads), then the capture itself — first line as the context,
+      // dir="auto" because user text can arrive in either script.
+      const first = content.trim().split("\n")[0] ?? "";
+      const preview = first.length > 60 ? `${first.slice(0, 60).trimEnd()}…` : first;
+      toast({
+        title: t("captureIngested"),
+        description: preview ? <span dir="auto">{preview}</span> : undefined,
+      });
       setCapture(false);
       setChannel(defaultChannel);
       setSenderName("");
