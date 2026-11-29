@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
+import { requireUser, canSee, orgPartnerIds, handleError, HttpError, maskForViewer } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
 
@@ -46,7 +46,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     })
 
     return NextResponse.json({
-      contact: { ...contact, notes: contact.ownerId === user.id ? contact.notes : undefined },
+      contact: maskForViewer(contact, user.id),
       relationships: edges,
       opportunities,
     })

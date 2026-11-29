@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
+import { requireUser, canSee, orgPartnerIds, handleError, HttpError, maskForViewer } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
 
@@ -89,8 +89,7 @@ export async function GET(req: NextRequest) {
       const lastActivityKind: 'capture' | 'opportunity' | 'edit' =
         newest === capAt?.getTime() ? 'capture' : newest === oppAt?.getTime() ? 'opportunity' : 'edit'
       return {
-        ...r,
-        notes: r.ownerId === user.id ? r.notes : undefined,
+        ...maskForViewer(r, user.id),
         lastActivityAt: new Date(newest).toISOString(),
         lastActivityKind,
         captureCount: captureCountBy.get(r.id) ?? null,

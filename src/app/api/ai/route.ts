@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireUser, canSee, orgPartnerIds, handleError } from '@/lib/session'
+import { requireUser, canSee, orgPartnerIds, handleError, maskForViewer } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import ZAI from 'z-ai-web-dev-sdk'
 
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
       db.task.findMany({ where: { assigneeId: user.id, status: 'OPEN' }, take: 20 }),
     ])
 
-    const visibleContacts = contacts.filter(c => canSee(c, user.id, partners))
+    const visibleContacts = contacts.filter(c => canSee(c, user.id, partners)).map(c => maskForViewer(c, user.id))
       .map(c => ({ name: c.name, role: c.title ?? null, company: c.company?.name ?? null, city: c.city, owner: c.ownerId === user.id ? 'you' : 'shared' }))
     const visibleOpps = opportunities.filter(o => canSee(o, user.id, partners))
       .map(o => ({ title: o.title, category: o.category, status: o.status, priority: o.priority, budget: o.budgetCents ? o.budgetCents / 100 : null, currency: o.currency, location: o.location, owner: o.ownerId === user.id ? 'you' : 'shared' }))
