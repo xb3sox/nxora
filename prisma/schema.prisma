@@ -288,7 +288,7 @@ model Task {
   createdById  String
   relatedType  String? // OPPORTUNITY | CONTACT | DEAL | INBOX
   relatedId    String?
-  createdAt    DateTime @default(now())
+  createdAt    DateTime  @default(now())
   completedAt  DateTime?
   assignee     User      @relation("TaskAssignee", fields: [assigneeId], references: [id])
 

@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
         ])
       : ([noCaptures, noOpps, noTasks] as const)
     const lastCapture = new Map(captures.map(c => [c.contactId as string, c._max.receivedAt as Date]))
-    const lastOpp = new Map(opps.map(o => [c.contactId as string, c._max.updatedAt as Date]))
+    const lastOpp = new Map(opps.map(o => [o.contactId as string, o._max.updatedAt as Date]))
     const captureCountBy = new Map(captures.map(c => [c.contactId as string, c._count._all]))
     const opportunityCountBy = new Map(opps.map(o => [o.contactId as string, o._count._all]))
     const taskCountBy = new Map(taskCounts.map(t => [t.relatedId as string, t._count._all]))
