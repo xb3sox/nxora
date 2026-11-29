@@ -10,41 +10,45 @@ export async function GET(req: NextRequest) {
   try {
     const user = await requireUser(req)
     const partners = await orgPartnerIds()
-    const q = req.nextUrl.searchParams.get('q')?.trim().toLowerCase() ?? ''
+    const q = req.nextUrl.searchParams.get('q')?.trim() ?? ''
     if (!q) return NextResponse.json({ contacts: [], companies: [], opportunities: [], deals: [], tasks: [], inbox: [] })
 
-    const like = (v: string | null | undefined) => v?.toLowerCase().includes(q)
+    // Match in the DB (SQLite LIKE: ASCII case-insensitive; Arabic has no case) so
+    // results are never limited to the first N rows; scope is applied in the same query.
+    const any = (...fields: string[]) => fields.map(f => ({ [f]: { contains: q } }))
+    const visible = { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] }
 
     const [contacts, companies, opportunities, deals, tasks, inbox] = await Promise.all([
       db.contact.findMany({
-        where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
+        where: { AND: [visible, { OR: [...any('name', 'nameAr', 'title', 'titleAr', 'email', 'phone'), { company: { OR: any('name', 'nameAr') } }] }] },
         include: { company: { select: { name: true, nameAr: true } } },
-        take: 50,
+        take: 8,
       }),
-      db.company.findMany({ where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] }, take: 20 }),
+      db.company.findMany({ where: { AND: [visible, { OR: any('name', 'nameAr', 'industry', 'location') }] }, take: 5 }),
       db.opportunity.findMany({
-        where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
+        where: { AND: [visible, { OR: any('title', 'titleAr', 'description', 'descriptionAr', 'location') }] },
         include: { owner: { select: { name: true, nameAr: true } } },
-        take: 30,
+        take: 8,
       }),
       db.deal.findMany({
-        where: { OR: [{ ownerId: user.id }, { participants: { some: { userId: user.id } } }] },
-        take: 20,
+        where: { AND: [{ OR: [{ ownerId: user.id }, { participants: { some: { userId: user.id } } }] }, { OR: any('title', 'titleAr', 'counterparty', 'counterpartyAr') }] },
+        take: 5,
       }),
       db.task.findMany({
-        where: { OR: [{ assigneeId: user.id }, { createdById: user.id }] },
-        take: 20,
+        where: { AND: [{ OR: [{ assigneeId: user.id }, { createdById: user.id }] }, { OR: any('title', 'titleAr') }] },
+        take: 5,
       }),
-      db.inboxItem.findMany({ where: { ownerId: user.id }, take: 20 }),
+      db.inboxItem.findMany({ where: { ownerId: user.id, OR: any('senderName', 'senderNameAr', 'content', 'contentAr', 'subject', 'subjectAr') }, take: 5 }),
     ])
 
+    // canSee re-check is defense in depth (R1) on top of the query scope.
     return NextResponse.json({
-      contacts: contacts.filter(c => canSee(c, user.id, partners) && [c.name, c.title, c.email, c.phone, c.company?.name].some(like)).slice(0, 8).map(c => maskForViewer(c, user.id)),
-      companies: companies.filter(c => [c.name, c.industry, c.location].some(like)).slice(0, 5),
-      opportunities: opportunities.filter(o => canSee(o, user.id, partners) && [o.title, o.description, o.location].some(like)).slice(0, 8),
-      deals: deals.filter(d => [d.title, d.counterparty].some(like)).slice(0, 5),
-      tasks: tasks.filter(t => like(t.title)).slice(0, 5),
-      inbox: inbox.filter(i => [i.senderName, i.content, i.subject].some(like)).slice(0, 5),
+      contacts: contacts.filter(c => canSee(c, user.id, partners)).map(c => maskForViewer(c, user.id)),
+      companies,
+      opportunities: opportunities.filter(o => canSee(o, user.id, partners)),
+      deals,
+      tasks,
+      inbox,
     })
   } catch (e) { return handleError(e, req) }
 }

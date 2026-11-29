@@ -11,7 +11,8 @@ export async function GET(req: NextRequest) {
     const partners = await orgPartnerIds()
     const now = new Date()
 
-    const [opportunities, tasks, inbox, deals, matches, connections, serviceOnline] = await Promise.all([
+    const soon = new Date(now.getTime() + 3 * 24 * 3600 * 1000)
+    const [opportunities, tasks, inbox, deals, matches, connections, serviceOnline, pendingFollowUps, newInbox] = await Promise.all([
       db.opportunity.findMany({
         where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
         include: { owner: { select: { id: true, name: true, nameAr: true, hue: true } }, contact: { select: { id: true, name: true, nameAr: true } } },
@@ -41,6 +42,9 @@ export async function GET(req: NextRequest) {
       // probe; the deep runtime check stays on the Channels view.
       db.integrationConnection.findMany({ include: { sources: { select: { enabled: true } } } }),
       connectorHealthy(),
+      // Totals come from count(), not the bounded preview lists above.
+      db.task.count({ where: { assigneeId: user.id, status: 'OPEN', dueAt: { lt: soon } } }),
+      db.inboxItem.count({ where: { ownerId: user.id, status: { in: ['NEW', 'PROCESSING'] } } }),
     ])
 
     // Hydrate raw match rows into the explainable shape the UI expects
@@ -100,12 +104,13 @@ export async function GET(req: NextRequest) {
 
     const counts = {
       openOpportunities: visibleOpps.filter(o => o.status === 'OPEN').length,
-      pendingFollowUps: overdue.length + dueSoon.length,
+      pendingFollowUps,
       // "New captures" counts unprocessed items (NEW + PROCESSING), matching
       // the Inbox view's semantics exactly — one number, one meaning.
-      newInbox: inbox.filter(i => i.status === 'NEW' || i.status === 'PROCESSING').length,
+      newInbox,
       activeDeals: activeDeals.length,
-      suggestedMatches: matches.length,
+      // Visible pairs only: raw matches.length also counted pairs hidden from this viewer.
+      suggestedMatches: suggestedMatches.length,
     }
 
     return NextResponse.json({
