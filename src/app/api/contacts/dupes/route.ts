@@ -75,7 +75,7 @@ function normalizeText(raw: string | null | undefined): string {
   let s = raw.toLowerCase()
   s = s.replace(/[\u0640\u064B-\u0652\u0670\u06D6-\u06ED]/g, '') // tashkeel + tatweel
   s = s.replace(/[٠-٩]/g, (d) => ARABIC_DIGITS[d] ?? d)
-  s = s.replace(/[.,;:!?'"\-_/()\[\]{}،؛؟«»~@#$%^&*+=<>|\\]/g, ' ')
+  s = s.replace(/[.,;:!?'\"\-_/()[\]{}،؛؟«»~@#$%^&*+=<>|\\]/g, ' ')
   return s.replace(/\s+/g, ' ').trim()
 }
 
