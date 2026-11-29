@@ -48,6 +48,7 @@ export async function updatePrefs(
     defaultCaptureChannel?: string
     notifyOverdueTasks?: boolean
     notifyNewCaptures?: boolean
+    onboardingDismissed?: boolean
   }
 ) {
   await getOrCreatePrefs(userId)
@@ -60,6 +61,7 @@ export async function updatePrefs(
       ...(patch.defaultCaptureChannel !== undefined ? { defaultCaptureChannel: safeCaptureChannel(patch.defaultCaptureChannel) } : {}),
       ...(typeof patch.notifyOverdueTasks === 'boolean' ? { notifyOverdueTasks: patch.notifyOverdueTasks } : {}),
       ...(typeof patch.notifyNewCaptures === 'boolean' ? { notifyNewCaptures: patch.notifyNewCaptures } : {}),
+      ...(typeof patch.onboardingDismissed === 'boolean' ? { onboardingDismissed: patch.onboardingDismissed } : {}),
     },
   })
 }

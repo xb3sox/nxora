@@ -66,6 +66,10 @@ model Contact {
   phone     String?
   city      String?
   tags      String   @default("[]") // JSON array
+  // Merge provenance — former names of contacts folded into this record.
+  // JSON string array, deduped case-insensitively; keeps merged people
+  // findable by any name they were known under.
+  aliases   String   @default("[]")
   notes     String? // private notes (owner only)
   notesAr   String? // AR mirror (D23) — render-layer pick, never machine-translated
   companyId String?
@@ -104,6 +108,13 @@ model UserPrefs {
   defaultCaptureChannel String  @default("MANUAL") // MANUAL | WHATSAPP | TELEGRAM | VOICE | EMAIL | DOCUMENT
   notifyOverdueTasks    Boolean @default(true)
   notifyNewCaptures     Boolean @default(true)
+  // U2 — first-run onboarding checklist dismissal. Sticky per partner: set by
+  // the card's X (server-persisted), cleared only by the Settings restore row.
+  onboardingDismissed   Boolean @default(false)
+  // D8 — dismissed duplicate-candidate pairs. JSON string array of pair keys
+  // '"idA|idB"' (ids sorted). Set by the possible-duplicates card's dismiss;
+  // pairs whose contact no longer exists are inert no-ops, never re-shown.
+  dupeDismissed         String  @default("[]")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user User @relation("UserPrefs", fields: [userId], references: [id])
@@ -277,7 +288,7 @@ model Task {
   createdById  String
   relatedType  String? // OPPORTUNITY | CONTACT | DEAL | INBOX
   relatedId    String?
-  createdAt    DateTime  @default(now())
+  createdAt    DateTime @default(now())
   completedAt  DateTime?
   assignee     User      @relation("TaskAssignee", fields: [assigneeId], references: [id])
 

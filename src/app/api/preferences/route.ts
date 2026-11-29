@@ -32,7 +32,7 @@ export async function PATCH(req: NextRequest) {
     if (body.defaultCaptureChannel !== undefined && !(CAPTURE_CHANNELS as readonly string[]).includes(body.defaultCaptureChannel)) {
       return NextResponse.json({ ok: false, error: `defaultCaptureChannel must be one of ${CAPTURE_CHANNELS.join(', ')}` }, { status: 400 })
     }
-    for (const key of ['autoSyncSources', 'autoCreateContacts', 'notifyOverdueTasks', 'notifyNewCaptures']) {
+    for (const key of ['autoSyncSources', 'autoCreateContacts', 'notifyOverdueTasks', 'notifyNewCaptures', 'onboardingDismissed']) {
       if (body[key] !== undefined && typeof body[key] !== 'boolean') {
         return NextResponse.json({ ok: false, error: `${key} must be a boolean` }, { status: 400 })
       }

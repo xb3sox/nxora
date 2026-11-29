@@ -30,7 +30,11 @@ function resolveDatasourceUrl(): string | undefined {
  * The cached instance is only reused when it matches the CURRENT generated
  * client. During development `prisma db push` can regenerate the client while
  * the dev server keeps running; a stale cached instance would be missing the
- * new models (db.integrationConnection === undefined). Detect that and rebuild.
+ * new models (db.integrationConnection === undefined) or the new columns
+ * (db.contact.fields.aliases === undefined, later
+ * db.userPrefs.fields.onboardingDismissed === undefined, later still
+ * db.userPrefs.fields.dupeDismissed === undefined). Detect any such
+ * drift and rebuild.
  */
 function createClient(): PrismaClient {
   const datasourceUrl = resolveDatasourceUrl()
@@ -42,7 +46,13 @@ function createClient(): PrismaClient {
 
 function resolveClient(): PrismaClient {
   const cached = globalForPrisma.prisma
-  if (cached && typeof cached.integrationConnection !== 'undefined') return cached
+  if (
+    cached &&
+    typeof cached.integrationConnection !== 'undefined' &&
+    cached.contact?.fields?.aliases !== undefined &&
+    cached.userPrefs?.fields?.onboardingDismissed !== undefined &&
+    cached.userPrefs?.fields?.dupeDismissed !== undefined
+  ) return cached
   if (cached) {
     void cached.$disconnect().catch(() => undefined)
   }

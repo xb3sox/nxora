@@ -170,6 +170,8 @@ export interface Person {
   phone?: string | null
   city?: string | null
   tags: string
+  /** Merge provenance — former names of contacts folded into this record (JSON string array). */
+  aliases?: string | null
   notes?: string | null
   notesAr?: string | null
   companyId?: string | null
@@ -184,6 +186,10 @@ export interface Person {
    *  captures from this person, their visible opportunities, and the record edit. */
   lastActivityAt?: string | null
   lastActivityKind?: 'capture' | 'opportunity' | 'edit' | null
+  /** Linked-record counts (requesting user's own captures / visible opportunities / own tasks). */
+  captureCount?: number | null
+  opportunityCount?: number | null
+  taskCount?: number | null
 }
 
 export interface CompanyRow {

@@ -4,6 +4,16 @@ import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/li
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
 
+/** Aliases are stored as a JSON string array — parse defensively for search. */
+function parseAliases(raw: string | null | undefined): string[] {
+  try {
+    const parsed: unknown = JSON.parse(raw || '[]')
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : []
+  } catch {
+    return []
+  }
+}
+
 /**
  * GET /api/contacts?q=&tag=
  * Permission-aware list: PRIVATE records visible to owner only,
@@ -27,7 +37,7 @@ export async function GET(req: NextRequest) {
     let visible = rows.filter(r => canSee(r, user.id, partners))
     if (q) {
       visible = visible.filter(r =>
-        [r.name, r.title, r.email, r.phone, r.city, r.company?.name]
+        [r.name, r.title, r.email, r.phone, r.city, r.company?.name, ...parseAliases(r.aliases)]
           .filter(Boolean)
           .some(v => String(v).toLowerCase().includes(q))
       )
@@ -41,24 +51,35 @@ export async function GET(req: NextRequest) {
     // sees their own truth on a shared contact card (privacy boundaries both
     // directions).
     const ids = visible.map(r => r.id)
-    const noCaptures = [] as Array<{ contactId: string | null; _max: { receivedAt: Date | null } }>
-    const noOpps = [] as Array<{ contactId: string | null; _max: { updatedAt: Date | null } }>
-    const [captures, opps] = ids.length
+    const noCaptures = [] as Array<{ contactId: string | null; _max: { receivedAt: Date | null }; _count: { _all: number } }>
+    const noOpps = [] as Array<{ contactId: string | null; _max: { updatedAt: Date | null }; _count: { _all: number } }>
+    const noTasks = [] as Array<{ relatedId: string | null; _count: { _all: number } }>
+    const [captures, opps, taskCounts] = ids.length
       ? await Promise.all([
           db.inboxItem.groupBy({
             by: ['contactId'],
             _max: { receivedAt: true },
+            _count: { _all: true },
             where: { contactId: { in: ids }, ownerId: user.id },
           }),
           db.opportunity.groupBy({
             by: ['contactId'],
             _max: { updatedAt: true },
+            _count: { _all: true },
             where: { contactId: { in: ids }, OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
           }),
+          db.task.groupBy({
+            by: ['relatedId'],
+            _count: { _all: true },
+            where: { relatedType: 'CONTACT', relatedId: { in: ids }, OR: [{ assigneeId: user.id }, { createdById: user.id }] },
+          }),
         ])
-      : ([noCaptures, noOpps] as const)
+      : ([noCaptures, noOpps, noTasks] as const)
     const lastCapture = new Map(captures.map(c => [c.contactId as string, c._max.receivedAt as Date]))
-    const lastOpp = new Map(opps.map(o => [o.contactId as string, o._max.updatedAt as Date]))
+    const lastOpp = new Map(opps.map(o => [c.contactId as string, c._max.updatedAt as Date]))
+    const captureCountBy = new Map(captures.map(c => [c.contactId as string, c._count._all]))
+    const opportunityCountBy = new Map(opps.map(o => [o.contactId as string, o._count._all]))
+    const taskCountBy = new Map(taskCounts.map(t => [t.relatedId as string, t._count._all]))
 
     // Mask private notes for non-owners (defense in depth beyond SELECT scoping).
     const safe = visible.map(r => {
@@ -72,6 +93,9 @@ export async function GET(req: NextRequest) {
         notes: r.ownerId === user.id ? r.notes : undefined,
         lastActivityAt: new Date(newest).toISOString(),
         lastActivityKind,
+        captureCount: captureCountBy.get(r.id) ?? null,
+        opportunityCount: opportunityCountBy.get(r.id) ?? null,
+        taskCount: taskCountBy.get(r.id) ?? null,
       }
     })
     return NextResponse.json({ contacts: safe })

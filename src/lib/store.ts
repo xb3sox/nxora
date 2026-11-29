@@ -72,6 +72,8 @@ export interface UserPrefs {
   defaultCaptureChannel: string;
   notifyOverdueTasks: boolean;
   notifyNewCaptures: boolean;
+  /** U2 — first-run onboarding checklist dismissal (server-persisted). */
+  onboardingDismissed: boolean;
 }
 
 interface NexoraState {
