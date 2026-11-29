@@ -110,6 +110,7 @@ const dict = {
   relationships: { en: "Relationships", ar: "العلاقات" },
   whoCanIntroduce: { en: "Who can introduce you", ar: "من يمكنه تعريفك" },
   requestIntro: { en: "Request introduction", ar: "طلب تعريف" },
+  introRequested: { en: "Introduction requested", ar: "طُلب التعريف" },
   onlyYouSee: { en: "Only you can see this record", ar: "أنت فقط من يرى هذا السجل" },
   partnerSeesToo: { en: "Visible to both partners", ar: "مرئي للشريكين" },
   evidenceNotes: { en: "Evidence", ar: "الأدلة" },
@@ -145,6 +146,8 @@ const dict = {
   extractWithAI: { en: "Extract with AI", ar: "استخراج بالذكاء الاصطناعي" },
   markProcessed: { en: "Mark processed", ar: "وضع علامة معالج" },
   archive: { en: "Archive", ar: "أرشفة" },
+  captureProcessedToast: { en: "Capture processed", ar: "تمت معالجة الالتقاط" },
+  captureArchivedToast: { en: "Capture archived", ar: "تمت أرشفة الالتقاط" },
   whatsapp: { en: "WhatsApp", ar: "واتساب" },
   voice: { en: "Voice", ar: "صوت" },
   document: { en: "Document", ar: "مستند" },
@@ -216,10 +219,9 @@ const dict = {
   splitNote: { en: "Percentages of collected commissions. Total must not exceed 100%.", ar: "نِسب من العمولات المُحصَّلة. يجب ألا يتجاوز الإجمالي ١٠٠٪." },
   total: { en: "Total", ar: "الإجمالي" },
   splitSaved: { en: "Split saved", ar: "تم حفظ تقسيم العمولة" },
-  entryRecorded: { en: "recorded — immutable", ar: "تم تسجيله — غير قابل للتغيير" },
+  entryRecordedToast: { en: "Entry recorded", ar: "تم تسجيل القيد" },
   send: { en: "Send", ar: "إرسال" },
   aiFootnote: { en: "Permission-aware · grounded in your workspace data · requires human approval for consequential actions", ar: "يراعي الصلاحيات · مستند إلى بيانات مساحتك · يتطلب موافقة بشرية للإجراءات الجوهرية" },
-  captureSaved: { en: "Capture saved and processed.", ar: "تم حفظ الالتقاط ومعالجته." },
   suggestIntro: { en: "Who in my network can introduce me to Tamkeen Metals?", ar: "من في شبكتي يمكنه تعريفي بشركة تمكين للمعادن؟" },
   suggestPriority: { en: "Summarize my open opportunities by priority", ar: "لخِّص فرصي المفتوحة حسب الأولوية" },
   suggestCommissions: { en: "What deals have outstanding commissions?", ar: "ما الصفقات التي لديها عمولات متبقية؟" },
@@ -253,6 +255,8 @@ const dict = {
   rotate: { en: "Rotate", ar: "تجديد الرمز" },
   rotateConfirmTitle: { en: "Rotate token?", ar: "تجديد الرمز؟" },
   rotateConfirmBody: { en: "The current token stops working immediately and every automation using it must be updated.", ar: "يتوقف الرمز الحالي فورًا، ويجب تحديث كل الأتمتة التي تستخدمه." },
+  rotateDone: { en: "Token rotated", ar: "تم تجديد الرمز" },
+  rotateDoneDesc: { en: "The previous token no longer works.", ar: "لم يعد الرمز السابق يعمل." },
   reveal: { en: "Reveal", ar: "إظهار" },
   hide: { en: "Hide", ar: "إخفاء" },
   uploading: { en: "Uploading", ar: "جارٍ الرفع" },
@@ -469,7 +473,7 @@ const dict = {
     ar: "استخدم ترويسة Bearer (الرموز في الروابط تتسرب إلى السجلات). أرسل POST بمحتوى JSON: ‏{ content, channel, senderName, originalRef }.",
   },
 
-  // D19 — automation-first preferences (auto-save) + one-time setup card
+  // D19 — automation-first preferences (auto-save)
   prefsSection: { en: "Preferences", ar: "التفضيلات" },
   prefsSub: {
     en: "Saved automatically — every change applies instantly.",
@@ -512,16 +516,26 @@ const dict = {
     en: "Couldn't save — the previous value was restored.",
     ar: "تعذّر الحفظ — أُعيدت القيمة السابقة.",
   },
-  setupCardTitle: { en: "Let NEXORA work for you", ar: "دع نيكسورا تعمل لأجلك" },
-  setupCardSub: {
-    en: "Connect WhatsApp or Telegram — watching, capture and extraction run on their own.",
-    ar: "اربط واتساب أو تيليجرام — فالمتابعة والالتقاط والاستخراج تعمل من تلقاء نفسها.",
+  // U2 — first-run onboarding checklist (supersedes the D37 setup card)
+  onboardingTitle: { en: "Get started with NEXORA", ar: "ابدأ مع نيكسورا" },
+  onboardingSub: {
+    en: "Three quick steps — the checklist keeps itself up to date.",
+    ar: "ثلاث خطوات سريعة — وتُحدَّث القائمة نفسها تلقائيًا.",
   },
-  setupStep1: { en: "Link a channel", ar: "اربط قناة" },
-  setupStep2: { en: "Chats are watched automatically", ar: "تُراقب المحادثات تلقائيًا" },
-  setupStep3: { en: "Captures structure themselves", ar: "تُهيكل الالتقاطات نفسها" },
-  setupCta: { en: "Connect a channel", ar: "اربط قناة" },
-  setupDismiss: { en: "Dismiss", ar: "إخفاء" },
+  onboardingStep1: { en: "Connect a channel", ar: "اربط قناة" },
+  onboardingStep2: { en: "Confirm your first capture", ar: "أكِّد أول التقاط" },
+  onboardingStep3: { en: "Create your first opportunity", ar: "أنشئ فرصتك الأولى" },
+  onboardingUpNext: { en: "Up next", ar: "الخطوة التالية" },
+  onboardingProgressAria: {
+    en: "{n} of 3 steps complete",
+    ar: "أُنجزت {n} من ٣ خطوات",
+  },
+  onboardingDismiss: { en: "Dismiss the setup checklist", ar: "إخفاء قائمة الإعداد" },
+  onboardingDismissedToast: { en: "Setup checklist hidden", ar: "أُخفيت قائمة الإعداد" },
+  onboardingDismissedHint: {
+    en: "Restart it anytime from Settings — Account tab.",
+    ar: "أعِدها في أي وقت من الإعدادات — تبويب الحساب.",
+  },
 
   // Journey/core-loop remediation (T3-A)
   matchesSection: { en: "Matches", ar: "المطابقات" },
@@ -583,6 +597,23 @@ const dict = {
     en: "They are removed permanently, together with their match suggestions. Linked deals keep their ledger — only the source links are cleared.",
     ar: "تُحذف نهائيًا مع مقترحات المطابقة الخاصة بها. تحتفظ الصفقات المرتبطة بسجلها — يُزال الربط بالفرصة فقط.",
   },
+
+  // Keyboard shortcuts (U1) — app-wide j/k roving, / search, g+digit views, ? sheet
+  shortcutsTitle: { en: "Keyboard shortcuts", ar: "اختصارات لوحة المفاتيح" },
+  shortcutsDesc: {
+    en: "Move through NEXORA with the keyboard — shortcuts pause while you type.",
+    ar: "تنقّل في نيكسورا بلوحة المفاتيح — وتتوقف الاختصارات أثناء الكتابة.",
+  },
+  shortcutsNavSection: { en: "Navigation", ar: "التنقل" },
+  shortcutsSearchSection: { en: "Search", ar: "البحث" },
+  shortcutsViewsSection: { en: "Views", ar: "الواجهات" },
+  scNextItem: { en: "Next item", ar: "العنصر التالي" },
+  scPrevItem: { en: "Previous item", ar: "العنصر السابق" },
+  scOpenItem: { en: "Open the selected item", ar: "فتح العنصر المحدد" },
+  scDialogs: { en: "Close dialogs and menus", ar: "إغلاق الحوارات والقوائم" },
+  scSearch: { en: "Open search", ar: "فتح البحث" },
+  scViewSwitch: { en: "Go to a view", ar: "الانتقال إلى واجهة" },
+  scThen: { en: "then", ar: "ثم" },
 } as const;
 
 export type DictKey = keyof typeof dict;
@@ -926,6 +957,15 @@ const SERVER_ERRORS: Record<string, { en: string; ar: string }> = {
   "Only the owner can edit this contact": {
     en: "Only the owner can edit this contact",
     ar: "مالك جهة الاتصال فقط يمكنه تعديلها",
+  },
+  // Contact merge (B3) — validation guards from /api/contacts/merge
+  "A contact cannot be merged with itself": {
+    en: "A contact cannot be merged with itself",
+    ar: "لا يمكن دمج جهة الاتصال مع نفسها",
+  },
+  "Both contacts must be yours to merge them": {
+    en: "Both contacts must be yours to merge them",
+    ar: "يجب أن تكون جهتا الاتصال ملكك لدمجهما",
   },
   "Only the author can remove an evidence note": {
     en: "Only the author can remove an evidence note",

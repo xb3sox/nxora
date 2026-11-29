@@ -629,8 +629,26 @@ export function SectionTitle({
 }
 
 /* ---------- States ---------- */
-export function LoadingRows({ rows = 4 }: { rows?: number }) {
+export function LoadingRows({ rows = 4, grouped = false }: { rows?: number; grouped?: boolean }) {
   const { lang } = useNexora();
+  /* `grouped` mirrors the one-card list recipe (divide-y rows inside an
+     elevated container — Follow-ups/Inbox): the skeleton previews the exact
+     container the loaded rows will paint, so the load→data swap is not a
+     layout shape change. */
+  if (grouped) {
+    return (
+      <div
+        className="overflow-hidden rounded-xl border border-border bg-card elev-1 divide-y divide-border"
+        role="status"
+        aria-label={lang === "ar" ? "جارٍ التحميل" : "Loading"}
+        aria-busy="true"
+      >
+        {Array.from({ length: rows }).map((_, i) => (
+          <Shimmer key={i} className="h-[86px] w-full rounded-none" style={{ opacity: 1 - i * 0.12 }} />
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="space-y-2.5" role="status" aria-label={lang === "ar" ? "جارٍ التحميل" : "Loading"} aria-busy="true">
       {Array.from({ length: rows }).map((_, i) => (
@@ -640,19 +658,23 @@ export function LoadingRows({ rows = 4 }: { rows?: number }) {
   );
 }
 
-/** Card-grid loading state — pass the view's own grid classes via className. */
+/** Card-grid loading state — pass the view's own grid classes via className.
+ *  `cardClassName` sizes the skeleton tile so it previews the loaded card's
+ *  exact height (e.g. "h-36") — no layout shift on the load→data swap. */
 export function LoadingCards({
   count = 4,
   className = "grid gap-3 sm:grid-cols-2",
+  cardClassName = "h-28 w-full rounded-xl",
 }: {
   count?: number;
   className?: string;
+  cardClassName?: string;
 }) {
   const { lang } = useNexora();
   return (
     <div className={className} role="status" aria-label={lang === "ar" ? "جارٍ التحميل" : "Loading"} aria-busy="true">
       {Array.from({ length: count }).map((_, i) => (
-        <Shimmer key={i} className="h-28 w-full rounded-xl" style={{ opacity: 1 - i * 0.09 }} />
+        <Shimmer key={i} className={cardClassName} style={{ opacity: 1 - i * 0.09 }} />
       ))}
     </div>
   );
@@ -907,7 +929,7 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
-      className={cn("inline-flex items-center gap-0.5 rounded-lg border border-border bg-muted/60 p-0.5 max-w-full overflow-x-auto nexora-scroll", className)}
+      className={cn("inline-flex min-w-0 items-center gap-1 rounded-lg border border-border bg-muted/60 p-1 max-w-full overflow-x-auto nexora-scroll", className)}
     >
       {options.map((opt, i) => {
         const Icon = opt.icon;
@@ -922,7 +944,7 @@ export function Segmented<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "relative flex h-10 items-center gap-1.5 rounded-md px-3.5 text-[13px] font-medium transition-colors sm:h-7 sm:px-3 sm:text-[13px]",
+              "relative flex h-10 items-center gap-1.5 rounded-md px-3.5 text-[13px] font-medium transition-colors hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:h-7 sm:px-3 sm:text-[13px]",
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -930,11 +952,11 @@ export function Segmented<T extends string>({
               (safe ? (
                 <motion.span
                   layoutId={layoutId}
-                  className="absolute inset-0 rounded-md bg-card ring-1 ring-border"
+                  className="absolute inset-0 rounded-md bg-card ring-1 ring-border elev-1"
                   transition={{ type: "spring", stiffness: SPRINGS.snappy.stiffness, damping: SPRINGS.snappy.damping }}
                 />
               ) : (
-                <span className="absolute inset-0 rounded-md bg-card ring-1 ring-border" />
+                <span className="absolute inset-0 rounded-md bg-card ring-1 ring-border elev-1" />
               ))}
             <span className="relative z-10 flex items-center gap-1.5">
               {Icon && <Icon className={cn("h-3.5 w-3.5", active ? "text-primary" : "opacity-70")} aria-hidden />}
@@ -942,17 +964,19 @@ export function Segmented<T extends string>({
               {/* Counts render whenever the caller provides one. Callers that
                   want zero-suppression pass `undefined` (the established
                   pattern); an explicit 0 renders stepped-down — absence of a
-                  count reads as "unknown", a visible 0 reads as "none". */}
+                  count reads as "unknown", a visible 0 reads as "none".
+                  Chip anatomy: fixed 20px height + min-width so 1→2 digit
+                  (and EN→AR-Indic) changes never shift the tab's layout. */}
               {opt.count != null && (
                 <span
                   className={cn(
-                    "tnum rounded-full px-1.5 text-[11px]",
+                    "tnum grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] leading-none",
                     opt.count === 0
                       ? "font-medium text-muted-foreground"
                       : "font-semibold",
                     opt.count > 0 && (active
                       ? "bg-primary/10 text-primary"
-                      : "bg-muted-foreground/10 text-muted-foreground")
+                      : "bg-foreground/[0.06] text-foreground/75")
                   )}
                 >
                   {localDigits(lang, opt.count)}
