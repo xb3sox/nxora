@@ -65,12 +65,25 @@ export function connectorNotify(path: string, init?: RequestInit): void {
     .catch((e) => console.error('[nexora:connector]', path, e instanceof Error ? e.message : e))
 }
 
-/** Quick liveness probe used by UI-facing endpoints. */
+const HEALTH_TTL_MS = 10_000
+let lastHealth: { ok: boolean; at: number } | null = null
+let healthInflight: Promise<boolean> | null = null
+
+function probeHealth(timeoutMs: number): Promise<boolean> {
+  healthInflight ??= request('/health', undefined, timeoutMs)
+    .then((res) => res.ok, () => false)
+    .then((ok) => { lastHealth = { ok, at: Date.now() }; healthInflight = null; return ok })
+  return healthInflight
+}
+
+/**
+ * Liveness probe for UI-facing endpoints, stale-while-revalidate: once a result
+ * exists it is returned at once and refreshed in the background, so a stalled
+ * connector never delays the dashboard or the bell (#16).
+ * shortcut: the first call per server process still waits up to timeoutMs; upgrade to a boot-time probe if cold starts matter.
+ */
 export async function connectorHealthy(timeoutMs = 1500): Promise<boolean> {
-  try {
-    const res = await request('/health', undefined, timeoutMs)
-    return res.ok
-  } catch {
-    return false
-  }
+  if (!lastHealth) return probeHealth(timeoutMs)
+  if (Date.now() - lastHealth.at > HEALTH_TTL_MS) void probeHealth(timeoutMs)
+  return lastHealth.ok
 }

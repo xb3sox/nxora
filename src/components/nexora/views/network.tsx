@@ -845,25 +845,28 @@ function ContactFormDialog({
         <div className="space-y-5">
           <FormSection eyebrow={FORM_IDENTITY[lang]}>
             <div className="space-y-1.5">
-              <Label className="text-[13px]">{t("name")} *</Label>
+              <Label htmlFor="cf-name" className="text-[13px]">{t("name")} *</Label>
               <Input
+                id="cf-name"
+                aria-required="true"
                 value={form.name}
                 onChange={(e) => { setNameError(false); set("name")(e.target.value); }}
                 className={`h-9 text-[13px] ${fieldGlow}`}
                 aria-invalid={nameError || undefined}
+                aria-describedby={nameError ? "cf-name-error" : undefined}
                 dir="auto"
               />
-              {nameError && <p className="text-[11.5px] text-destructive">{t("nameRequired")}</p>}
+              {nameError && <p id="cf-name-error" className="text-[11.5px] text-destructive">{t("nameRequired")}</p>}
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-[13px]">{t("jobTitle")}</Label>
-                <Input value={form.title} onChange={(e) => set("title")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} dir="auto" />
+                <Label htmlFor="cf-title" className="text-[13px]">{t("jobTitle")}</Label>
+                <Input id="cf-title" value={form.title} onChange={(e) => set("title")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} dir="auto" />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[13px]">{t("company")}</Label>
+                <Label htmlFor="cf-company" className="text-[13px]">{t("company")}</Label>
                 <Select value={form.companyId || "none"} onValueChange={(v) => set("companyId")(v === "none" ? "" : v)}>
-                  <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="cf-company" className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">—</SelectItem>
                     {companies.map((c) => <SelectItem key={c.id} value={c.id}>{biText(lang, c.name, c.nameAr) ?? c.name}</SelectItem>)}
@@ -876,25 +879,25 @@ function ContactFormDialog({
           <FormSection eyebrow={FORM_REACH[lang]}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-[13px]">{t("email")}</Label>
-                <Input type="email" value={form.email} onChange={(e) => set("email")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} />
+                <Label htmlFor="cf-email" className="text-[13px]">{t("email")}</Label>
+                <Input id="cf-email" type="email" value={form.email} onChange={(e) => set("email")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-[13px]">{t("phone")}</Label>
-                <Input value={form.phone} onChange={(e) => set("phone")(e.target.value)} className={`h-9 tnum text-[13px] ${fieldGlow}`} />
+                <Label htmlFor="cf-phone" className="text-[13px]">{t("phone")}</Label>
+                <Input id="cf-phone" value={form.phone} onChange={(e) => set("phone")(e.target.value)} className={`h-9 tnum text-[13px] ${fieldGlow}`} />
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[13px]">{t("city")}</Label>
-              <Input value={form.city} onChange={(e) => set("city")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} />
+              <Label htmlFor="cf-city" className="text-[13px]">{t("city")}</Label>
+              <Input id="cf-city" value={form.city} onChange={(e) => set("city")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} />
             </div>
           </FormSection>
 
           <FormSection eyebrow={FORM_DETAILS[lang]}>
             <div className="space-y-1.5">
-              <Label className="text-[13px]">{t("visibility")}</Label>
+              <Label htmlFor="cf-visibility" className="text-[13px]">{t("visibility")}</Label>
               <Select value={form.visibility} onValueChange={set("visibility")}>
-                <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="cf-visibility" className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="PRIVATE">{t("private")}</SelectItem>
                   <SelectItem value="SHARED">{t("shared")}</SelectItem>
@@ -902,9 +905,9 @@ function ContactFormDialog({
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[13px]">{t("tags")}</Label>
-              <Input value={form.tags} onChange={(e) => set("tags")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} placeholder={TAGS_PLACEHOLDER[lang]} />
-              <p className="text-[11px] text-muted-foreground">{TAGS_HINT[lang]}</p>
+              <Label htmlFor="cf-tags" className="text-[13px]">{t("tags")}</Label>
+              <Input id="cf-tags" value={form.tags} onChange={(e) => set("tags")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} placeholder={TAGS_PLACEHOLDER[lang]} aria-describedby="cf-tags-hint" />
+              <p id="cf-tags-hint" className="text-[11px] text-muted-foreground">{TAGS_HINT[lang]}</p>
               {tagPreview.length > 0 && (
                 <div className="flex flex-wrap gap-1">
                   {tagPreview.map((tg, i) => (
@@ -916,8 +919,8 @@ function ContactFormDialog({
               )}
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[13px]">{t("notes")}</Label>
-              <Textarea value={form.notes} onChange={(e) => set("notes")(e.target.value)} rows={2} className={`text-[13px] ${fieldGlow}`} />
+              <Label htmlFor="cf-notes" className="text-[13px]">{t("notes")}</Label>
+              <Textarea id="cf-notes" value={form.notes} onChange={(e) => set("notes")(e.target.value)} rows={2} className={`text-[13px] ${fieldGlow}`} />
             </div>
           </FormSection>
 
