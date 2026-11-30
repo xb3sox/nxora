@@ -24,7 +24,7 @@ Living queue for the hourly build loop. Each run: pick the top `pending` item �
 ### Business / logic
 - [x] `done` **B1 · Deal board drag-and-drop** — HTML5 native DnD (zero deps) to move deals between pipeline stages on the Deals board; click-advance stays as fallback; optimistic UI + PATCH /api/deals/:id on drop; keyboard-accessible alternative (stage menu in card). Done when: drag a deal across stages in browser EN+AR, persists after reload, tsc/lint/tests green.
 - [x] `done` **B2 · CSV export** — Opportunities + Deals lists export to CSV (server route, UTF-8 BOM for Excel Arabic, filename dated; button in view header, 44px target). Done when: browser download contains current filtered rows, Arabic renders in Excel.
-- [ ] `pending` **B3 · Contact merge/dedupe** — People view: merge two contacts (reassigns opportunities, tasks, captures; keeps both names as aliases; audit-logged). Done when: E2E manual merge in browser, counts add up, no orphans.
+- [x] `done` **B3 · Contact merge/dedupe** — People view: merge two contacts (reassigns opportunities, tasks, captures; keeps both names as aliases; audit-logged). Done when: E2E manual merge in browser, counts add up, no orphans.
 - [ ] `pending` **B4 · Conversion funnel viz** — Command Center: captures→opportunities→deals→settled funnel as a lightweight SVG bar strip (no recharts), bilingual labels, honest gaps. Done when: renders with real counts EN+AR light+dark.
 
 ### UX
