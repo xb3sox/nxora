@@ -9,8 +9,8 @@ import { queueTriage } from '@/lib/ai/triage'
 import { reconcileChannelContact } from '@/lib/contact-sync'
 
 /**
- * POST /api/integrations/webhook  (Authorization: Bearer nxt_… preferred;
- * ?token=nxt_… query param still accepted for backward compatibility)
+ * POST /api/integrations/webhook  (Authorization: Bearer nxt_… — header only;
+ * the ?token= query param is rejected since #11: URLs leak into access logs)
  *
  * The universal ingestion endpoint — the one door every external source knocks
  * on: n8n / Make / Zapier flows, WhatsApp bridge apps (e.g. WhatsApp Business
@@ -36,12 +36,13 @@ import { reconcileChannelContact } from '@/lib/contact-sync'
 const CHANNELS = ['MANUAL', 'WHATSAPP', 'TELEGRAM', 'VOICE', 'EMAIL', 'DOCUMENT'] as const
 
 async function userFromToken(req: NextRequest) {
-  // Bearer header is the preferred transport — tokens in the URL query leak
-  // into access logs and proxies. The query param stays for legacy callers.
-  const bearer = req.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]
-  const urlToken = req.nextUrl.searchParams.get('token')
-  const token = bearer ?? urlToken
-  if (!token) throw new HttpError(401, 'Missing webhook token')
+  // Header only (#11): a ?token= query credential leaks into access logs and proxies.
+  const token = req.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]
+  if (!token) {
+    throw new HttpError(401, req.nextUrl.searchParams.has('token')
+      ? 'Query-string tokens are no longer accepted — send Authorization: Bearer <token>'
+      : 'Missing webhook token')
+  }
   const user = await db.user.findUnique({ where: { webhookToken: token } })
   if (!user) throw new HttpError(401, 'Invalid webhook token')
   return user
