@@ -432,9 +432,8 @@ async function forwardText(
 ): Promise<void> {
   if (!rt.webhookToken) return
   try {
-    // Bearer header keeps the token out of the URL (query strings leak into
-    // access logs and proxies); the webhook still accepts ?token= for legacy
-    // callers.
+    // Bearer header only — the webhook rejects ?token= (query strings leak
+    // into access logs and proxies).
     const res = await fetch(`${NEXORA_URL}/api/integrations/webhook`, {
       method: 'POST',
       body: JSON.stringify({
