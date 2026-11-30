@@ -6,6 +6,7 @@ import { useNexora } from "@/lib/store";
 import { makeT, localDigits, biText, placeLabel, placeListLabel, tagLabel, industryLabel, type Lang } from "@/lib/i18n";
 import { api, type Person, type CompanyRow, type IntroRow } from "@/lib/api-client";
 import { Stagger, StaggerItem } from "../motion-primitives";
+import { DupesCard } from "./dupes-card";
 import {
   VisibilityBadge, ErrorState, EmptyState, UserAvatar, KV, InlineSpinner, LoadingRows, LoadingCards,
   ViewHeader, Segmented, FormSection, PageContainer, StatusBadge, Eyebrow, hueFromString, relativeTime,
@@ -378,6 +379,7 @@ export function NetworkView() {
 
       {tab === "people" && !loading && !error && (
         <>
+          <DupesCard lang={lang} contacts={contacts ?? []} onChanged={() => void load()} />
           {visibleContacts.length === 0 ? (
             <div className="mt-6">
               {(contacts?.length ?? 0) > 0 ? (

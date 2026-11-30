@@ -43,6 +43,9 @@ Conventions:
 | GET `/api/contacts/[id]` | `canSee` else 404; returns contact + relationship edges (hidden endpoints filtered) + linked visible opportunities |
 | PATCH `/api/contacts/[id]` | visible; **owner-only** (403); audits `contact.update` |
 | DELETE `/api/contacts/[id]` | owner-only; cascades relationship edges + introductions referencing the contact; audits `contact.delete` |
+| GET `/api/contacts/dupes` | owner's own contacts only; deterministic pairs `{ pairs: [{ key, aId, bId, reasons[] }] }` (nameIdentical / nameSimilar / samePhone / sameEmail, + sameCompany); dismissed pairs never return. Surfaced as the People "Possible duplicates" card |
+| POST `/api/contacts/dupes` | `{ aId, bId }` — dismiss a pair (both must be yours, else 404) |
+| POST `/api/contacts/merge` | `{ primaryId, secondaryId }` — owner-only (403), transactional: linked records move to the primary, fields gap-filled, tags/aliases unioned, notes folded, secondary deleted |
 
 ## Companies
 
