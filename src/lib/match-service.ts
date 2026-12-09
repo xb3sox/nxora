@@ -87,11 +87,13 @@ export async function recomputeMatches(userId: string, newPairs?: Set<string>): 
  * private records included), and nobody recomputes on read any more — so the
  * write path refreshes each partner's view: one bounded transaction each.
  */
-export async function recomputeMatchesForPartners(): Promise<void> {
+export async function recomputeMatchesForPartners(opts: { notify?: boolean } = {}): Promise<void> {
   const partners = await orgPartnerIds()
   const newPairs = new Set<string>()
   for (const partnerId of partners) await recomputeMatches(partnerId, newPairs)
-  await notifyNewMatches(newPairs, partners)
+  // The seed passes notify: false — a fresh database must not open with one
+  // bell item per seeded pair (D58). Every product write path notifies.
+  if (opts.notify !== false) await notifyNewMatches(newPairs, partners)
 }
 
 /** AuditLog action that records "this partner was told about this match" (D58). */
@@ -99,8 +101,9 @@ export const MATCH_NOTIFY_ACTION = 'match.notify'
 
 /**
  * Match notifications (issue #36, D58). Every pair that just became a match
- * is announced to each partner who can see BOTH of its opportunities (R1) —
- * once per partner and pair, ever: the AuditLog row (append-only, R3) is both
+ * is announced to each partner who owns at least one side (only an owner may
+ * decide a match, D49/D60) and can see BOTH of its opportunities (R1) — once
+ * per partner and pair, ever: the AuditLog row (append-only, R3) is both
  * the notification and the de-duplication key (entityId = sorted pair key).
  * Nothing is scored here (R7): the pairs come straight from the recompute.
  */
@@ -119,6 +122,7 @@ export async function notifyNewMatches(newPairs: Set<string>, partners: string[]
     for (const key of keys) {
       const [a, b] = key.split('|').map(id => byId.get(id))
       if (!a || !b || !canSee(a, userId, partners) || !canSee(b, userId, partners)) continue
+      if (a.ownerId !== userId && b.ownerId !== userId) continue // nothing they can act on
       if (sent.has(`${userId}#${key}`)) continue
       rows.push({ userId, action: MATCH_NOTIFY_ACTION, entity: 'Match', entityId: key, meta: '{}' })
     }

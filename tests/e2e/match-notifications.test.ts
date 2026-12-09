@@ -1,8 +1,8 @@
 /**
  * Match notifications (issue #36, D58): a new match at or above the threshold
- * is announced in the bell to each partner who can see BOTH opportunities —
- * once, with both titles and the top reasons — and never to a partner who
- * cannot see one of them (R1). Every R1 case runs in both directions.
+ * is announced in the bell to each partner who owns one side and can see BOTH
+ * opportunities — once, with both titles and the top reasons — never to a
+ * partner who cannot see one of them (R1) or who owns neither (D49/D60). Every R1 case runs in both directions.
  *
  * The de-duplication check reads the AuditLog rows directly, so this suite
  * expects to run on the same checkout as the server (as linked-visibility).
@@ -93,6 +93,17 @@ describe("match notifications", () => {
 
   for (const [owner, other] of [[IBRAHEM, BASEM], [BASEM, IBRAHEM]] as const) {
     const who = owner === IBRAHEM ? "Ibrahem" : "Basem";
+    it(`D49/D60: a match between two of ${who}'s shared opportunities is announced to ${who} only`, async () => {
+      const buyer = await opp(owner, "BUYER", "SHARED");
+      const seller = await opp(owner, "SELLER", "SHARED");
+      expect(about(await notices(owner), buyer.id, seller.id)).toHaveLength(1);
+      // The other partner sees both records but owns neither: nothing to act on, no notice.
+      expect(about(await notices(other), buyer.id, seller.id)).toEqual([]);
+      const key = [buyer.id, seller.id].sort().join("|");
+      const rows = await db.auditLog.findMany({ where: { action: "match.notify", entityId: key } });
+      expect(rows.map((r) => r.userId)).toEqual([owner]);
+    });
+
     it(`R1: ${who}'s private side is never announced to the other partner`, async () => {
       const hidden = await opp(owner, "BUYER", "PRIVATE");
       const shared = await opp(other, "SELLER", "SHARED");

@@ -162,9 +162,14 @@ describe("recomputeMatches", () => {
 describe("match notifications (issue #36, D58)", () => {
   const notices = () => state.created.filter((r) => r.action === "match.notify");
 
-  it("each new match is announced once to every partner who can see both sides", async () => {
+  // u1 owns the buyers, u2 the sellers: every pair has one side of each partner.
+  beforeEach(() => {
+    state.opps = state.opps.map((o) => (String(o.id).startsWith("seller") ? { ...o, ownerId: "u2" } : o));
+  });
+
+  it("each new match is announced once to every partner who owns a side and can see both", async () => {
     await recomputeMatchesForPartners();
-    // 9 new pairs, all SHARED: both partners are told about each one.
+    // 9 new pairs, all SHARED, one side each: both partners are told about each one.
     expect(notices()).toHaveLength(9 * 2);
     expect(notices().filter((r) => r.userId === "u2")).toHaveLength(9);
     expect(notices().every((r) => r.entity === "Match" && String(r.entityId).includes("|"))).toBe(true);
@@ -197,6 +202,20 @@ describe("match notifications (issue #36, D58)", () => {
     const u2 = notices().filter((r) => r.userId === "u2").map((r) => String(r.entityId));
     expect(u2.some((k) => k.includes("buyer-00"))).toBe(false);
     expect(notices().filter((r) => r.userId === "u1" && String(r.entityId).includes("buyer-00"))).toHaveLength(3);
+  });
+
+  it("D49/D60: a partner who owns neither side is not told, even when both sides are SHARED", async () => {
+    state.opps = pipeline(3); // every opportunity is u1's
+    await recomputeMatchesForPartners();
+    expect(notices().filter((r) => r.userId === "u2")).toEqual([]);
+    expect(notices().filter((r) => r.userId === "u1")).toHaveLength(9);
+  });
+
+  it("notify: false (the seed) stores the suggestions and announces nothing", async () => {
+    await recomputeMatchesForPartners({ notify: false });
+    expect(state.created.filter((r) => r.opportunityAId)).not.toHaveLength(0);
+    expect(notices()).toEqual([]);
+    expect(state.calls.filter((c) => c.startsWith("auditLog."))).toEqual([]);
   });
 
   it("no new pair: no query and no write", async () => {

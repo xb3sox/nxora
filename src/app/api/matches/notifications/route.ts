@@ -8,7 +8,8 @@ import type { Criterion } from '@/lib/matching'
  * GET /api/matches/notifications — the caller's new-match notifications for
  * the bell (issue #36, D58). Read-only. A notification is listed while its
  * match is still an undecided suggestion; accepting or dismissing it (or the
- * pair no longer qualifying) clears it, like a handled capture.
+ * pair no longer qualifying) clears it, like a handled capture. Only pairs
+ * the caller owns a side of are listed (D49/D60).
  *
  * R1: visibility is re-checked NOW, not only when the notification was
  * written — if either opportunity is no longer visible to the caller (made
@@ -45,6 +46,10 @@ export async function GET(req: NextRequest) {
       const a = byId.get(m.opportunityAId)
       const b = byId.get(m.opportunityBId)
       if (!a || !b) continue // R1: both sides must be visible to the caller
+      // D49/D60: only an owner of one side can decide the match — a pair of
+      // the other partner's two SHARED records is not the caller's to act on
+      // (also drops such notices written before this rule, or after a transfer).
+      if (a.ownerId !== user.id && b.ownerId !== user.id) continue
       let reasons: Criterion[] = []
       try { reasons = JSON.parse(m.reasons) as Criterion[] } catch { /* empty explanation */ }
       const top = reasons.filter(r => r.matched).sort((x, y) => y.weight - x.weight).slice(0, 2).map(r => r.key)

@@ -846,7 +846,7 @@ async function main() {
   // Imported here, not at the top: src/lib/db.ts must open the database only
   // after the guard above has passed.
   const { recomputeMatchesForPartners } = await import('../src/lib/match-service')
-  await recomputeMatchesForPartners()
+  await recomputeMatchesForPartners({ notify: false }) // seeded pairs are not news (D58)
   const [suggested, accepted] = await Promise.all([
     db.match.count({ where: { status: 'SUGGESTED' } }),
     db.match.count({ where: { status: 'ACCEPTED' } }),
