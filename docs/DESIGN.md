@@ -85,7 +85,7 @@ Semantic CSS custom properties in `globals.css` for `:root`/`.dark`, wired to Ta
 `RefreshCcw` = data refresh (sync, token re-provision); `RotateCcw` = action retry (ErrorState, regenerate). Link affordances use `Link2` (never `Link`) — matching `Unlink` for disconnects. Lucide only.
 
 ### States
-Every list implements the trio from `shared.tsx`: `LoadingRows` (skeletons), `EmptyState` (dashed-border card, icon, title/sub/action), `ErrorState` (destructive card + Retry wired to the fetch). Success feedback via toasts.
+Every list implements the trio from `shared.tsx`: `LoadingRows` (skeletons), `EmptyState` (dashed-border card, icon, title/sub/action; a view's empty state is ONE line of copy as `title` plus ONE `primary` action rendered by the component, #25), `ErrorState` (destructive card + Retry wired to the fetch). Success feedback via toasts.
 
 ### Layout
 Desktop: fixed sidebar `w-[232px]`, brand header + scrollable nav; content column with sticky topbar `h-14`. Mobile (<md): a four-cell nav under the topbar — Command Center, Inbox, Opportunities + one "More" menu holding the other six views (every view ≤ 2 taps, no horizontal strip). Sticky footer `h-10` with brand caption + Arabic tagline (`dir="rtl"`) + safe-area padding — the v1.0 chip and tagline are deliberate (deployment identity). Sign-in: full-screen scene, mark, tagline pair, partner chooser + access code.

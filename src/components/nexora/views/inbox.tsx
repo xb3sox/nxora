@@ -443,14 +443,8 @@ export function InboxView() {
         {!loading && !error && visible.length === 0 && totalInbox === 0 && (
           <EmptyState
             icon={InboxIcon}
-            title={t("emptyTitle")}
-            sub={t("inboxZeroHint")}
-            action={
-              <div className="flex gap-2">
-                <Button size="sm" variant="outline" className="press" onClick={() => useNexora.getState().setCapture(true)}>{t("quickCapture")}</Button>
-                <Button size="sm" variant="ghost" className="press" onClick={() => useNexora.getState().setView("channels")}>{t("integrations")}</Button>
-              </div>
-            }
+            title={t("emptyInbox")}
+            primary={{ label: t("quickCapture"), onClick: () => useNexora.getState().setCapture(true) }}
           />
         )}
         {!loading && !error && visible.length === 0 && totalInbox > 0 && (

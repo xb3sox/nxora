@@ -425,8 +425,8 @@ export function NetworkView() {
                   }
                 />
               ) : (
-                <EmptyState icon={UsersIcon} title={t("emptyTitle")} sub={t("networkEmptySub")}
-                  action={<Button size="sm" variant="outline" className="press" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" aria-hidden /> {t("addContact")}</Button>} />
+                <EmptyState icon={UsersIcon} title={t("emptyPeople")}
+                  primary={{ label: t("addContact"), icon: Plus, onClick: () => setDialogOpen(true) }} />
               )}
             </div>
           ) : (
@@ -572,7 +572,8 @@ export function NetworkView() {
           ))}
           {(companies ?? []).length === 0 && (
             <div className="sm:col-span-2">
-              <EmptyState icon={Building2} title={t("emptyTitle")} sub={t("companiesEmptySub")} />
+              <EmptyState icon={Building2} title={t("emptyCompanies")}
+                primary={{ label: t("addContact"), icon: Plus, onClick: () => setDialogOpen(true) }} />
             </div>
           )}
         </Stagger>

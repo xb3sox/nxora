@@ -418,9 +418,8 @@ export function DealRoomView() {
         {!loading && !error && dealList.length === 0 && (
           <EmptyState
             icon={Handshake}
-            title={t("emptyTitle")}
-            sub={t("dealsEmpty")}
-            action={<Button size="sm" variant="outline" className="press" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" aria-hidden /> {t("newDeal")}</Button>}
+            title={t("emptyDeals")}
+            primary={{ label: t("newDeal"), icon: Plus, onClick: () => setDialogOpen(true) }}
           />
         )}
         {!loading && !error && dealList.length > 0 && (

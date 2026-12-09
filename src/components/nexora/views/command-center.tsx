@@ -18,7 +18,7 @@ import {
 import { Stagger, StaggerItem, CountUp, Shimmer } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import {
-  ArrowRight, ArrowLeftRight, CalendarClock, Check, Handshake, Inbox, MessagesSquare, Sparkles, Target, X, Zap,
+  ArrowRight, ArrowLeftRight, CalendarClock, Check, Handshake, Inbox, MessagesSquare, Plus, Sparkles, Target, X, Zap,
 } from "lucide-react";
 
 /* =====================================================================
@@ -269,7 +269,7 @@ function ActivityStrip({ counts }: { counts: number[] }) {
 }
 
 export function CommandCenterView() {
-  const { lang, user, setView, openRecord } = useNexora();
+  const { lang, user, setView, openRecord, startOpportunityDraft } = useNexora();
   const t = makeT(lang);
   const [data, setData] = React.useState<Dash | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -403,9 +403,9 @@ export function CommandCenterView() {
           {loading && <LoadingRows rows={2} />}
           {!loading && matchCount === 0 && (
             <EmptyState
-              title={t("ccMatchesEmpty")}
+              title={t("emptyCommand")}
               icon={Sparkles}
-              action={<Button size="sm" variant="outline" className="press" onClick={() => setView("inbox")}>{t("inbox")}</Button>}
+              primary={{ label: t("newOpportunity"), icon: Plus, onClick: () => startOpportunityDraft({}) }}
             />
           )}
           {!loading && focusMatches.map((m) => (

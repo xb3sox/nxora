@@ -7,7 +7,7 @@ import { makeT, serverMessage, biText } from "@/lib/i18n";
 import { fetchWithSession, api, type Opportunity } from "@/lib/api-client";
 import { useMotionSafe } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { PageContainer, UserAvatar, ViewHeader, Eyebrow } from "../shared";
+import { PageContainer, UserAvatar, ViewHeader, EmptyState } from "../shared";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ShieldCheck, Sparkles, ArrowUp, AlertTriangle, Check, Copy, RotateCcw } from "lucide-react";
@@ -24,11 +24,6 @@ interface Turn {
 const L = {
   standingBy: { en: "Ready", ar: "جاهز" },
   thinking: { en: "Thinking…", ar: "يفكّر…" },
-  capabilities: { en: "What NEXORA AI can do", ar: "ماذا يفعل نيكسورا الذكي" },
-  askLine: {
-    en: "Ask about your network, deals and follow-ups — or start with a suggestion below.",
-    ar: "اسأل عن شبكتك وصفقاتك ومتابعاتك — أو ابدأ بأحد الاقتراحات أدناه.",
-  },
   /* Contextual chip templates — {title} is swapped for a real record title
      (bilingual via biText) from the user's most recent opportunities. */
   chipSummarize: { en: "Summarize {title}", ar: "لخِّص {title}" },
@@ -297,6 +292,7 @@ export function AiView() {
   /** Recent opportunities powering the contextual chips — quiet, best-effort. */
   const [recentOpps, setRecentOpps] = React.useState<Opportunity[]>([]);
   const scrollRef = React.useRef<HTMLDivElement>(null);
+  const composerRef = React.useRef<HTMLTextAreaElement>(null);
   const abortRef = React.useRef<AbortController | null>(null);
 
   // Chip context: the user's most recent opportunities, fetched once on mount.
@@ -428,7 +424,8 @@ export function AiView() {
           prompt: template.replace("{title}", title),
         });
       });
-    for (const key of EVERGREEN.slice(0, Math.max(2, 5 - out.length))) {
+    // suggestPriority is the empty state's primary action — not repeated as a chip.
+    for (const key of EVERGREEN.filter((k) => k !== "suggestPriority").slice(0, Math.max(2, 4 - out.length))) {
       out.push({ label: t(key), prompt: t(key) });
     }
     return out;
@@ -473,42 +470,39 @@ export function AiView() {
         )}
       >
         {history.length === 0 && (
-          /* Raycast-style focus moment: the quiet greeting centers over a
-             soft emerald radial glow, with contextual suggestion chips
-             beneath. The wrapper fills the panel and centers so whitespace
-             distributes evenly; when the panel is shorter than the content
-             the wrapper simply grows and scrolls (h-full centering would
-             clip the unreachable top edge instead). */
-          <div className="relative flex flex-1 flex-col items-center justify-center">
-            {/* Pure-CSS halo — emerald-500/8 fading to transparent
-                (emerald-400 in dark; oklch literals are Tailwind's exact
-                palette values). Clipped to the panel via max-h/max-w so it
-                can never grow the scroll area. */}
-            <div
-              aria-hidden
-              className="pointer-events-none absolute left-1/2 top-1/2 h-[26rem] w-[42rem] max-h-full max-w-full -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(closest-side,oklch(0.696_0.17_162.48_/_0.08),transparent)] dark:bg-[radial-gradient(closest-side,oklch(0.765_0.177_163.223_/_0.08),transparent)]"
+          /* The wrapper fills the panel and centers; when the panel is
+             shorter than the content it grows and scrolls instead. */
+          <div className="flex flex-1 flex-col justify-center motion-safe:animate-fade-in-up">
+            {/* #25: the shared empty state — one line, one primary action
+                (seeds the composer). Suggestion chips — contextual (recent
+                opportunities) + evergreen — stay below as optional starts,
+                wrapping so every chip is fully visible (#58). */}
+            <EmptyState
+              icon={Sparkles}
+              title={t("emptyAi")}
+              primary={{
+                label: t("emptyAiCta"),
+                onClick: () => {
+                  setInput(t("suggestPriority"));
+                  composerRef.current?.focus();
+                },
+              }}
+              action={
+                <div className="flex max-w-xl flex-wrap justify-center gap-2">
+                  {chips.map((chip) => (
+                    <button
+                      key={chip.prompt}
+                      type="button"
+                      onClick={() => setInput(chip.prompt)}
+                      dir="auto"
+                      className="press max-w-full rounded-full border border-border bg-card px-3 py-1.5 text-start text-[12.5px] text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+              }
             />
-            <div className="relative mx-auto w-full max-w-3xl motion-safe:animate-fade-in-up">
-              <Eyebrow>{lt(L.capabilities, lang)}</Eyebrow>
-              <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{lt(L.askLine, lang)}</p>
-              {/* Suggestion chips — contextual (recent opportunities) +
-                  evergreen, wrapping onto as many rows as needed so every chip is
-                  fully visible (#58). Picking one
-                  seeds the composer, exactly like the cards it replaces. */}
-              <div className="mt-5 flex flex-wrap gap-2">
-                {chips.map((chip) => (
-                  <button
-                    key={chip.prompt}
-                    type="button"
-                    onClick={() => setInput(chip.prompt)}
-                    dir="auto"
-                    className="press max-w-full rounded-full border border-border bg-card px-3 py-1.5 text-start text-[12.5px] text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                  >
-                    {chip.label}
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
         )}
 
@@ -602,6 +596,7 @@ export function AiView() {
       >
         <div className="flex items-end gap-2">
           <Textarea
+            ref={composerRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {

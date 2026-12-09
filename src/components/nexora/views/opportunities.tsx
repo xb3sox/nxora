@@ -694,9 +694,8 @@ export function OpportunitiesView() {
           ) : (
             <EmptyState
               icon={Target}
-              title={t("emptyTitle")}
-              sub={t("emptyOpportunities")}
-              action={<Button size="sm" variant="outline" className="press" onClick={openCreate}><Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOpportunity")}</Button>}
+              title={t("emptyOpps")}
+              primary={{ label: t("newOpportunity"), icon: Plus, onClick: openCreate }}
             />
           )
         )}
