@@ -236,3 +236,9 @@ Numbered, ADR-style. Statuses: ACCEPTED (in force), SUPERSEDED (replaced by a la
 - **Context**: `/api/integrations/webhook` still accepted the per-partner `nxt_…` token as `?token=`. URLs land in proxy and access logs, so the credential leaked wherever the URL did. The connector and the Settings panel already used `Authorization: Bearer`.
 - **Decision**: the query-string credential is rejected with 401 (message names the fix); only the Bearer header authenticates. Rotation (`POST /api/integrations/token`) stays the way to revoke a leaked token.
 - **Consequences**: breaking for any external caller still on `?token=` (owner-approved 2026-11-30). Covered by `tests/e2e/webhook-auth.test.ts`.
+
+## D47 — Unattended agent build workflow (issue → PR)
+
+- **Context**: work was driven session by session; open items lived in ROADMAP and two epics with no per-task acceptance list an agent could pick up alone.
+- **Decision**: issues carry Outcome + **Done when** (`.github/ISSUE_TEMPLATE/task.yml`); the owner labels one `agent` and `.github/workflows/agent.yml` builds it and opens a PR (AGENTS.md Section 4, "Agent workflow"). Guardrails: owner-written issues only, command allowlist, no `.github/**` edits, no merge, pinned action SHAs, one run at a time. `CODEOWNERS` names the owner. Needs the `CLAUDE_CODE_OAUTH_TOKEN` secret and the Claude GitHub App.
+- **Consequences**: the owner still merges every PR; Section 6 triggers are labelled `human`. Runs have no live AI credentials, so AI-dependent tests stay advisory. Not yet run on GitHub — first run is the proof.

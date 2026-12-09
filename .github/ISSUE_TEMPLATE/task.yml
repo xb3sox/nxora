@@ -1,0 +1,26 @@
+name: "Task"
+description: One outcome the agent or a human can finish and prove
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: What is true for the user when this is done. One or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: Measurable checklist. The agent will not start without it.
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Files, screenshots, blocked-by issues.
+    validations:
+      required: false

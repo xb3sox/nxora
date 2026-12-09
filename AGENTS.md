@@ -62,6 +62,18 @@ DISCOVER → BASELINE → UNDERSTAND → PLAN → IMPLEMENT → TEST → REVIEW 
 
 Routine, reversible, low-risk changes (copy fixes, minor styling) may compress steps but never skip VERIFY and DOCUMENT.
 
+### Agent workflow (unattended)
+
+GitHub is the source of truth: an issue holds the Outcome and a measurable **Done when** list. The owner labels it `agent` when ready; `.github/workflows/agent.yml` runs the lifecycle above on it (D47).
+
+1. **Pick** — the given issue, else the oldest open `agent` issue by the owner with no assignee, no `blocked`/`human` label and no open PR. No **Done when** → comment, label `blocked`, stop.
+2. **Claim** — assign the issue; branch `<type>/<n>-<slug>` from `origin/main`.
+3. **Build** — failing test first where it applies, then the smallest change that meets every Done-when item.
+4. **Verify** — `bun run lint`, `bunx tsc --noEmit`, `bun run test`; API/UI changes also `bun run test:e2e` and `bun run test:browser`; UI changes add EN/AR × light/dark × 390/1440 screenshots and a clean console.
+5. **Review** — independent reviewer on the diff, real bugs only.
+6. **PR** — `Closes #<n>`, gate output, Done-when checklist. The agent never merges; the owner merges. Section 6 triggers get label `human`.
+7. **Stuck** — same failure 3 times: comment what is needed, label `blocked`, unassign, stop.
+
 ## 5. Instruction Hierarchy
 
 When instructions conflict, follow this order and never silently weaken security or existing functionality:
