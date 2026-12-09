@@ -14,8 +14,13 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   try {
     const user = await requireUser(req);
     const { id } = await ctx.params;
-    const body = (await req.json()) as { status?: string; note?: string };
+    const parsed = (await req.json()) as { status?: unknown; note?: unknown } | null;
     const allowed = ["OPEN", "IN_PROGRESS", "RESOLVED", "WAIVED"];
+    // A body that is not an object, or a status that is not text, is a 400 (D59).
+    const body = {
+      status: typeof parsed?.status === "string" ? parsed.status : "",
+      note: typeof parsed?.note === "string" ? parsed.note : undefined,
+    };
     if (!body.status || !allowed.includes(body.status)) {
       throw new HttpError(400, `status must be one of ${allowed.join(", ")}`);
     }

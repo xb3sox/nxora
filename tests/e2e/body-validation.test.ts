@@ -243,12 +243,29 @@ describe("preferences", () => {
   });
 });
 
+describe("two more bodies that used to answer 500", () => {
+  it("mission-control blockers: a body that is not an object is refused", async () => {
+    const need = "status must be one of OPEN, IN_PROGRESS, RESOLVED, WAIVED";
+    for (const text of ["null", "[]", '"RESOLVED"', "{}"]) await refused(await raw(`/api/mission-control/blockers/${GHOST}`, text, "PATCH"), need, text);
+    await refused(await send(`/api/mission-control/blockers/${GHOST}`, "PATCH", { status: 5 }), need);
+  });
+
+  it("connections: a Telegram token that is not text is refused before anything is created", async () => {
+    const need = "token is required for Telegram (paste the BotFather token)";
+    const before = await db.integrationConnection.count({ where: { ownerId: V } });
+    for (const token of [5, { a: 1 }, ["x"], true, "   "]) {
+      await refused(await send("/api/connections", "POST", { provider: "TELEGRAM_BOT", token }), need, JSON.stringify(token));
+    }
+    expect(await db.integrationConnection.count({ where: { ownerId: V } })).toBe(before);
+  });
+});
+
 describe("the error buffer", () => {
   it("none of those refusals was recorded as a server error", async () => {
     const res = await api("/api/mission-control/errors", { userId: V });
     expect(res.status).toBe(200);
     const { events } = await body<{ events: Array<{ path: string; createdAt: string }> }>(res);
-    const watched = /^\/api\/(introductions|evidence|inbox|preferences)(\/|$)/;
+    const watched = /^\/api\/(introductions|evidence|inbox|preferences|connections|mission-control\/blockers)(\/|$)/;
     expect(events.filter((e) => new Date(e.createdAt).getTime() >= startedAt && watched.test(e.path))).toEqual([]);
   });
 });

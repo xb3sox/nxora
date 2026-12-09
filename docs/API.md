@@ -181,7 +181,7 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 | Method & Path | Auth | Behavior |
 |---|---|---|
 | GET `/api/connections` | session | owner's connections + sources, `serviceOnline` (honest liveness), `stats: { connections, watchedSources, ingested24h, pipeline: { pending, working } }` |
-| POST `/api/connections` | session | `{ provider: WHATSAPP \| TELEGRAM_BOT, token? }` → LINKING + asks the connector service to start (QR / bot validation) |
+| POST `/api/connections` | session | `{ provider: WHATSAPP \| TELEGRAM_BOT, token? }` → LINKING + asks the connector service to start (QR / bot validation); an unknown `provider`, or a Telegram `token` that is missing or not text, → 400 before any row is created |
 | PATCH `/api/connections/[id]` | session (owner) | `{ phone }` → WhatsApp pairing-code flow |
 | DELETE `/api/connections/[id]?wipe=true` | session (owner) | disconnect; `wipe=true` also deletes on-disk WhatsApp session files |
 | GET `/api/connections/[id]/qr` | session (owner) | live link state (QR data URL, expiry, pairing code); mirrors service status into the row |
@@ -216,7 +216,7 @@ Server-side automation preferences (D19) — channels are the source of truth. T
 | GET `/api/mission-control/detail` | full roadmap (areas → milestones → tasks/evidence/history), gates, blockers |
 | POST `/api/mission-control/verify` | run probes `{ probeKeys? }` (validated; unknown/empty → 400); applies regressions/promotions |
 | POST `/api/mission-control/reconcile` | fingerprint + audit-drift reconciliation (idempotent) |
-| PATCH `/api/mission-control/blockers/[id]` | `{ status: OPEN\|IN_PROGRESS\|RESOLVED\|WAIVED, note? }`; history + activity recorded |
+| PATCH `/api/mission-control/blockers/[id]` | `{ status: OPEN\|IN_PROGRESS\|RESOLVED\|WAIVED, note? }`; a body that is not an object or an unknown status → 400, unknown blocker → 404; history + activity recorded |
 | POST `/api/mission-control/gates/[id]/approve` | human release approval only; 409 while mandatory gates unmet or already approved |
 | GET `/api/mission-control/errors` | error ring buffer: `{ summary: { kept, last24h, api24h, client24h, cap }, events[] }` (newest 50) |
 | POST `/api/mission-control/errors` | browser error report `{ message, path? }` → 204; records CLIENT rows only (API rows are server-captured); caps message 600 / path 300 |
