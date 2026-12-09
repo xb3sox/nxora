@@ -1,8 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import { Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { parseBody, requiredText, optionalText } from '@/lib/body'
+import { EVIDENCE_SUBJECT_TYPES } from '@/lib/enums'
+
+const CreateEvidence = z.object({
+  content: requiredText('Content is required'),
+  subjectType: z.enum(EVIDENCE_SUBJECT_TYPES, { error: 'Invalid subject type' }),
+  // Anything that is not the id of a subject the author can see is a 404 below.
+  subjectId: z.unknown().optional(),
+  kind: optionalText,
+  sourceRef: optionalText,
+})
 
 /**
  * GET /api/evidence?subjectType=&subjectId=
@@ -84,15 +96,13 @@ export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
     const partners = await orgPartnerIds()
-    const body = await req.json()
-    if (!body?.content?.trim()) throw new HttpError(400, 'Content is required')
-    if (!['CONTACT', 'COMPANY', 'OPPORTUNITY', 'DEAL', 'INBOX'].includes(body.subjectType)) {
-      throw new HttpError(400, 'Invalid subject type')
-    }
+    const body = await parseBody(req, CreateEvidence)
+    const subjectId = body.subjectId
+    if (typeof subjectId !== 'string' || !subjectId) throw new HttpError(404, 'Subject not found')
 
     // The author must be able to see the subject they attach evidence to.
     const probe = await filterBySubjectAccess(
-      [{ id: 'probe', subjectType: body.subjectType, subjectId: body.subjectId }],
+      [{ id: 'probe', subjectType: body.subjectType, subjectId }],
       user.id,
       partners
     )
@@ -101,16 +111,16 @@ export async function POST(req: NextRequest) {
     const evidence = await db.evidence.create({
       data: {
         subjectType: body.subjectType,
-        subjectId: body.subjectId,
+        subjectId,
         kind: body.kind ?? 'note',
-        content: body.content.trim(),
+        content: body.content,
         sourceRef: body.sourceRef?.trim() || null,
         origin: 'USER_PROVIDED',
         status: 'UNVERIFIED',
         createdBy: user.id,
       },
     })
-    await audit(user.id, 'evidence.create', 'Evidence', evidence.id, { subjectType: body.subjectType, subjectId: body.subjectId })
+    await audit(user.id, 'evidence.create', 'Evidence', evidence.id, { subjectType: body.subjectType, subjectId })
     return NextResponse.json({ evidence }, { status: 201 })
   } catch (e) { return handleError(e, req) }
 }

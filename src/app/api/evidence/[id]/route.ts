@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import { db } from '@/lib/db'
 import { requireUser, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { evidenceSubjectVisible } from '@/lib/evidence-access'
 import { audit } from '@/lib/audit'
+import { parseBody } from '@/lib/body'
+import { EVIDENCE_STATUSES } from '@/lib/enums'
+
+const ReviewEvidence = z.object({ status: z.enum(EVIDENCE_STATUSES, { error: 'Invalid status' }) })
 
 /**
  * PATCH /api/evidence/[id] — verification workflow.
@@ -23,10 +28,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     const evidence = await db.evidence.findUnique({ where: { id } })
     if (!evidence) throw new HttpError(404, 'Not found')
     if (!(await subjectVisible(evidence, user.id))) throw new HttpError(404, 'Not found')
-    const body = await req.json()
-    if (!['UNVERIFIED', 'VERIFIED', 'DISPUTED', 'OUTDATED'].includes(body.status)) {
-      throw new HttpError(400, 'Invalid status')
-    }
+    const body = await parseBody(req, ReviewEvidence)
     const updated = await db.evidence.update({
       where: { id },
       data: {

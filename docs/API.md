@@ -1,6 +1,6 @@
 # NEXORA — API Reference
 
-REST route handlers under `/api/*` (Next.js App Router). All routes require the signed session cookie `nexora_uid` (or `x-nexora-session` header) unless noted. Errors are JSON `{ "error": string }`: 400 validation (malformed JSON, wrong type, unknown enum value, missing required field, unknown related id — never recorded in the Mission Control error buffer; mutating routes for contacts, companies, opportunities, tasks, deals and matches validate through one shared parser, `src/lib/body.ts`, D51), 401 unauthenticated, 403 forbidden, 404 not found (also used for invisible records — no existence disclosure), 409 conflict, 410 gone, 413 payload too large, 422 semantic violation, 429 rate limited (carries a `Retry-After` header, D20), 500 internal.
+REST route handlers under `/api/*` (Next.js App Router). All routes require the signed session cookie `nexora_uid` (or `x-nexora-session` header) unless noted. Errors are JSON `{ "error": string }`: 400 validation (malformed JSON, wrong type, unknown enum value, missing required field, unknown related id — never recorded in the Mission Control error buffer; mutating routes for contacts, companies, opportunities, tasks, deals, matches, introductions, evidence and inbox capture validate through one shared parser, `src/lib/body.ts`, D51/D59), 401 unauthenticated, 403 forbidden, 404 not found (also used for invisible records — no existence disclosure), 409 conflict, 410 gone, 413 payload too large, 422 semantic violation, 429 rate limited (carries a `Retry-After` header, D20), 500 internal.
 
 Conventions:
 
@@ -68,21 +68,21 @@ Conventions:
 | PATCH `/api/opportunities/[id]` | owner-only; any editable field incl. status (OPEN/MATCHED/NEGOTIATION/WON/LOST/ARCHIVED); **recomputes matches**; audits `opportunity.update` A new `contactId` the caller cannot see → **400**; re-sending the current value is always accepted (D50). |
 | DELETE `/api/opportunities/[id]` | owner-only; cascades OPPORTUNITY evidence, clears task relations, reverts the counterpart MATCHED→OPEN when its only accepted match disappears, removes collaborators + Match rows; audits `opportunity.delete` |
 | POST `/api/opportunities/[id]/share` | owner-only; `{ visibility: SHARED\|PRIVATE, role? }`; upserts/removes collaborator rows; audits `opportunity.share`/`unshare` |
-| GET `/api/opportunities/export?q=&status=&category=&lang=` | the visible list as CSV (B2) — SAME scoping + filters as the list route (one shared helper, `src/lib/list-queries.ts`); `lang=ar` localizes headers, status/visibility labels and biText name picks; UTF-8 with BOM (Excel-safe Arabic), RFC-4180 escaping, `attachment; filename="nexora-opportunities-YYYY-MM-DD.csv"`; columns: title EN/AR, status, value + currency, contact, company, owner, created/updated (ISO), visibility, source Contact and company columns are blank when the linked record is not visible to the caller (D50). |
+| GET `/api/opportunities/export?q=&status=&category=&lang=` | the visible list as CSV (B2) — SAME scoping + filters as the list route (one shared helper, `src/lib/list-queries.ts`); `lang=ar` localizes headers, status/visibility labels and biText name picks; UTF-8 with BOM (Excel-safe Arabic), RFC-4180 escaping, text cells starting with `= + - @` (or tab / CR) prefixed with `'` so a spreadsheet never runs them as formulas (D59), `attachment; filename="nexora-opportunities-YYYY-MM-DD.csv"`; columns: title EN/AR, status, value + currency, contact, company, owner, created/updated (ISO), visibility, source Contact and company columns are blank when the linked record is not visible to the caller (D50). |
 | GET `/api/opportunities?q=&status=&category=` | owner's + SHARED, incl. contact/owner/collaborators |
 | POST `/api/opportunities` | `{ title (required), category?, description?, requirements?, offer?, budget?, currency?, location?, timeline?, priority?, source?, contactId?, visibility? }`; `category` BUYER\|SELLER\|INVESTOR\|PARTNERSHIP\|INTERMEDIARY\|OTHER, `priority` LOW\|MEDIUM\|HIGH\|URGENT, `currency` a 3-letter code, `budget` a number or numeric string in major units up to 21,474,836.47 (above → 400, D51); invalid input 400; status starts OPEN → 201; **recomputes matches** for both partners; audits `opportunity.create` |
 | GET `/api/opportunities/[id]` | `canSee` else 404; returns opportunity + evidence (subject OPPORTUNITY) + related tasks |
 | PATCH `/api/opportunities/[id]` | owner-only; any editable field incl. status (OPEN/MATCHED/NEGOTIATION/WON/LOST/ARCHIVED); same validation as POST — an unknown or null enum value, an empty title or an over-limit budget is 400 and nothing is stored; **recomputes matches** for both partners; audits `opportunity.update` |
 | DELETE `/api/opportunities/[id]` | owner-only; cascades OPPORTUNITY evidence, clears task relations, reverts the counterpart MATCHED→OPEN when its only accepted match disappears, removes collaborators + Match rows; audits `opportunity.delete` |
 | POST `/api/opportunities/[id]/share` | owner-only; `{ visibility: SHARED\|PRIVATE, role? }`; upserts/removes collaborator rows; **recomputes matches** for both partners; audits `opportunity.share`/`unshare` |
-| GET `/api/opportunities/export?q=&status=&category=&lang=` | the visible list as CSV (B2) — SAME scoping + filters as the list route (one shared helper, `src/lib/list-queries.ts`); `lang=ar` localizes headers, status/visibility labels and biText name picks; UTF-8 with BOM (Excel-safe Arabic), RFC-4180 escaping, `attachment; filename="nexora-opportunities-YYYY-MM-DD.csv"`; columns: title EN/AR, status, value + currency, contact, company, owner, created/updated (ISO), visibility, source |
+| GET `/api/opportunities/export?q=&status=&category=&lang=` | the visible list as CSV (B2) — SAME scoping + filters as the list route (one shared helper, `src/lib/list-queries.ts`); `lang=ar` localizes headers, status/visibility labels and biText name picks; UTF-8 with BOM (Excel-safe Arabic), RFC-4180 escaping, text cells starting with `= + - @` (or tab / CR) prefixed with `'` so a spreadsheet never runs them as formulas (D59), `attachment; filename="nexora-opportunities-YYYY-MM-DD.csv"`; columns: title EN/AR, status, value + currency, contact, company, owner, created/updated (ISO), visibility, source |
 
 ## Inbox (Capture)
 
 | Method & Path | Behavior |
 |---|---|
 | GET `/api/inbox?status=&limit=&cursor=` | **owner-scoped only**; status NEW (covers NEW+PROCESSING) \| PROCESSED \| ARCHIVED \| ALL — a server-side query, so the page window always matches the filter. **Cursor pagination (D37)**: `limit` default 50 (clamp 10–100), `cursor` from the previous response; keyset on `receivedAt desc, id desc`. Response `{ items, pending, counts, nextCursor }` — `counts` (ALL/NEW/PROCESSED/ARCHIVED) is the WHOLE inbox via groupBy, exact regardless of the loaded window; `nextCursor: null` = end. A stale/forged cursor degrades to the first page, never a 500 `contact` is `null` when the linked contact is no longer visible to the caller (D50). |
-| POST `/api/inbox` | `{ content (required), channel? (MANUAL\|WHATSAPP\|TELEGRAM\|VOICE\|EMAIL\|DOCUMENT), senderName?, senderInfo?, senderRef? (stable WA JID / TG user id), subject?, originalRef?, contactId?, receivedAt? }`; **idempotent** per `(ownerId, originalRef)` → `deduplicated: true`; audits `inbox.capture`. WHATSAPP/TELEGRAM captures auto-reconcile the sender into People (D19: match by externalRef → phone → create PRIVATE when allowed) and link `contactId` A `contactId` the caller cannot see (or that does not exist) → **400** `Invalid related record` (D50). |
+| POST `/api/inbox` | `{ content (required), channel? (MANUAL\|WHATSAPP\|TELEGRAM\|VOICE\|EMAIL\|DOCUMENT; absent or null → MANUAL), senderName?, senderInfo?, senderRef? (stable WA JID / TG user id), subject?, originalRef?, contactId?, receivedAt? (ISO string or epoch ms) }`; validated (D59): non-text `content` → 400 `Content is required`, an unknown `channel` → 400 `Invalid channel` (no longer stored as MANUAL), an unparseable `receivedAt` → 400 `Invalid date`, any other wrong type → 400; **idempotent** per `(ownerId, originalRef)` → `deduplicated: true`; audits `inbox.capture`. WHATSAPP/TELEGRAM captures auto-reconcile the sender into People (D19: match by externalRef → phone → create PRIVATE when allowed) and link `contactId` A `contactId` the caller cannot see (or that does not exist) → **400** `Invalid related record` (D50). |
 | PATCH `/api/inbox/[id]` | owner-only; `{ status }`; audits `inbox.status` |
 | DELETE `/api/inbox/[id]` | owner-only; audits `inbox.delete` |
 | POST `/api/inbox/[id]/extract` | owner-only; AI strict-JSON extraction → Evidence (AI_EXTRACTED, **UNVERIFIED**, confidence informational); item → PROCESSED (retry-safe). Response `{ evidence, parsed }`; audits `inbox.extract` |
@@ -127,15 +127,15 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 | DELETE `/api/deals/[id]` | owner-only; **409** unless the ledger is empty or holds only the EXPECTED entry deal creation wrote itself, **and** the deal has no commission agreement (R3, D51); audits `deal.delete` |
 | POST `/api/deals/[id]/ledger` | owner or participant; `{ type: EXPECTED\|EARNED\|PAYMENT\|PAYOUT\|ADJUSTMENT\|NOTE, amount?, currency?, note? }` — **append-only**; `amount` up to 21,474,836.47 in either direction (above → 400); `currency`, when sent, must equal the deal's (400); EARNED requires an existing agreement (409); PAYOUT records money disbursed to partners (distinct from PAYMENT collection); audits `ledger.append` |
 | PUT `/api/deals/[id]/ledger` | **owner-only**; `{ splits: [{ userId, percent, basis? }] }` — the submitted list **is** the agreement: `percent` a whole number 0–100, total ≤ 100, each `userId` an existing partner named once, `basis` collected\|earned; anything else is 400 and nothing changes. Validated first, then the deal's whole agreement set is replaced, new split partners become participants and an AGREEMENT row is appended in one transaction (D51); audits `agreement.set` |
-| GET `/api/deals/export?lang=` | the visible deals as CSV (B2) — SAME owner-or-participant scoping as the list route (shared helper); `lang=ar` localizes headers, status labels and biText name picks; UTF-8 with BOM, RFC-4180, `attachment; filename="nexora-deals-YYYY-MM-DD.csv"`; columns: title EN/AR, status, value + currency, counterparty, owner, collected/earned (ledger sums), created/closed (ISO) |
+| GET `/api/deals/export?lang=` | the visible deals as CSV (B2) — SAME owner-or-participant scoping as the list route (shared helper); `lang=ar` localizes headers, status labels and biText name picks; UTF-8 with BOM, RFC-4180, formula cells neutralised with a leading `'` (D59; plain negative numbers are left as numbers), `attachment; filename="nexora-deals-YYYY-MM-DD.csv"`; columns: title EN/AR, status, value + currency, counterparty, owner, collected/earned (ledger sums), created/closed (ISO) |
 
 ## Evidence
 
 | Method & Path | Behavior |
 |---|---|
 | GET `/api/evidence?subjectType=&subjectId=` | rows filtered by the visibility of their subject (PRIVATE subjects never discoverable by the other partner); up to 200 |
-| POST `/api/evidence` | author must see the subject; `{ content, subjectType: CONTACT\|COMPANY\|OPPORTUNITY\|DEAL\|INBOX, subjectId, kind?, sourceRef? }` → origin USER_PROVIDED, UNVERIFIED; audits `evidence.create` |
-| PATCH `/api/evidence/[id]` | subject-visibility checked (IDOR closed); `{ status: UNVERIFIED\|VERIFIED\|DISPUTED\|OUTDATED }` records reviewer + verifiedAt; audits `evidence.verify` |
+| POST `/api/evidence` | author must see the subject (else 404, also for a `subjectId` that is not a string); `{ content, subjectType: CONTACT\|COMPANY\|OPPORTUNITY\|DEAL\|INBOX, subjectId, kind?, sourceRef? }` → origin USER_PROVIDED, UNVERIFIED; non-text `content`/`kind`/`sourceRef` or an unknown `subjectType` → 400 (D59); audits `evidence.create` |
+| PATCH `/api/evidence/[id]` | subject-visibility checked (IDOR closed); `{ status: UNVERIFIED\|VERIFIED\|DISPUTED\|OUTDATED }` records reviewer + verifiedAt; a body that is not an object or an unknown status → 400 (D59); audits `evidence.verify` |
 | DELETE `/api/evidence/[id]` | **author-only** (403); audits `evidence.delete` |
 
 ## Introductions
@@ -143,8 +143,8 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 | Method & Path | Behavior |
 |---|---|
 | GET `/api/introductions` | requester-scoped; rows whose target or connecting contact is no longer visible to the requester are hidden, and a contact's `company` is `null` when not visible (D50) |
-| POST `/api/introductions` | both contacts visible + real relationship edge required (422); `{ targetContactId, viaContactId, opportunityId? }` → REQUESTED; audits `introduction.request` |
-| PATCH `/api/introductions` | requester-only; `{ id, status: REQUESTED\|MADE\|ACCEPTED\|DECLINED }`; audits `introduction.update` |
+| POST `/api/introductions` | both contacts visible + real relationship edge required (422); `{ targetContactId, viaContactId, opportunityId?, message? }` → REQUESTED; ids must be strings and `message` text (else 400); an `opportunityId` the caller cannot see (or that does not exist, or is not a string) → **400** `Invalid related record`, the same answer for all three (D59); audits `introduction.request` |
+| PATCH `/api/introductions` | requester-only (404 otherwise); `{ id, status: REQUESTED\|MADE\|ACCEPTED\|DECLINED }` (a non-string `id` or unknown status → 400) — changes the status only, the linked opportunity cannot be re-pointed; audits `introduction.update` |
 
 ## Relationship Paths
 
@@ -182,7 +182,7 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 | Method & Path | Auth | Behavior |
 |---|---|---|
 | GET `/api/connections` | session | owner's connections + sources, `serviceOnline` (honest liveness), `stats: { connections, watchedSources, ingested24h, pipeline: { pending, working } }` |
-| POST `/api/connections` | session | `{ provider: WHATSAPP \| TELEGRAM_BOT, token? }` → LINKING + asks the connector service to start (QR / bot validation) |
+| POST `/api/connections` | session | `{ provider: WHATSAPP \| TELEGRAM_BOT, token? }` → LINKING + asks the connector service to start (QR / bot validation); an unknown `provider`, or a Telegram `token` that is missing or not text, → 400 before any row is created |
 | PATCH `/api/connections/[id]` | session (owner) | `{ phone }` → WhatsApp pairing-code flow |
 | DELETE `/api/connections/[id]?wipe=true` | session (owner) | disconnect; `wipe=true` also deletes on-disk WhatsApp session files |
 | GET `/api/connections/[id]/qr` | session (owner) | live link state (QR data URL, expiry, pairing code); mirrors service status into the row |
@@ -207,7 +207,7 @@ Server-side automation preferences (D19) — channels are the source of truth. T
 | Method & Path | Auth | Behavior |
 |---|---|---|
 | GET `/api/preferences` | session | `{ prefs }` — provisions with defaults on first read: `autoSyncSources` true, `defaultWatchMode` ALL, `autoCreateContacts` true, `defaultCaptureChannel` MANUAL, `notifyOverdueTasks`/`notifyNewCaptures` true |
-| PATCH `/api/preferences` | session | partial update `{ autoSyncSources?, defaultWatchMode? (ALL\|MENTIONS\|SUMMARY), autoCreateContacts?, defaultCaptureChannel? (MANUAL\|WHATSAPP\|TELEGRAM\|VOICE\|EMAIL\|DOCUMENT), notifyOverdueTasks?, notifyNewCaptures? }` — enums validated server-side (400); returns the updated `{ prefs }` |
+| PATCH `/api/preferences` | session | partial update `{ autoSyncSources?, defaultWatchMode? (ALL\|MENTIONS\|SUMMARY), autoCreateContacts?, defaultCaptureChannel? (MANUAL\|WHATSAPP\|TELEGRAM\|VOICE\|EMAIL\|DOCUMENT), notifyOverdueTasks?, notifyNewCaptures? }` — enums and booleans validated server-side (400; a body that is not an object, an array included, is 400); unknown keys are ignored; returns the updated `{ prefs }` |
 
 ## Mission Control (opt-in dev tooling)
 
@@ -217,7 +217,7 @@ Server-side automation preferences (D19) — channels are the source of truth. T
 | GET `/api/mission-control/detail` | full roadmap (areas → milestones → tasks/evidence/history), gates, blockers |
 | POST `/api/mission-control/verify` | run probes `{ probeKeys? }` (validated; unknown/empty → 400); applies regressions/promotions |
 | POST `/api/mission-control/reconcile` | fingerprint + audit-drift reconciliation (idempotent) |
-| PATCH `/api/mission-control/blockers/[id]` | `{ status: OPEN\|IN_PROGRESS\|RESOLVED\|WAIVED, note? }`; history + activity recorded |
+| PATCH `/api/mission-control/blockers/[id]` | `{ status: OPEN\|IN_PROGRESS\|RESOLVED\|WAIVED, note? }`; a body that is not an object or an unknown status → 400, unknown blocker → 404; history + activity recorded |
 | POST `/api/mission-control/gates/[id]/approve` | human release approval only; 409 while mandatory gates unmet or already approved |
 | GET `/api/mission-control/errors` | error ring buffer: `{ summary: { kept, last24h, api24h, client24h, cap }, events[] }` (newest 50) |
 | POST `/api/mission-control/errors` | browser error report `{ message, path? }` → 204; records CLIENT rows only (API rows are server-captured); caps message 600 / path 300 |

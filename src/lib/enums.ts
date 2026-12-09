@@ -11,3 +11,6 @@ export const OPPORTUNITY_STATUSES = ['OPEN', 'MATCHED', 'NEGOTIATION', 'WON', 'L
 export const TASK_STATUSES = ['OPEN', 'DONE'] as const
 export const TASK_RELATED_TYPES = ['OPPORTUNITY', 'CONTACT', 'DEAL', 'INBOX'] as const
 export const LANGUAGES = ['EN', 'AR'] as const
+export const INTRODUCTION_STATUSES = ['REQUESTED', 'MADE', 'ACCEPTED', 'DECLINED'] as const
+export const EVIDENCE_STATUSES = ['UNVERIFIED', 'VERIFIED', 'DISPUTED', 'OUTDATED'] as const
+export const EVIDENCE_SUBJECT_TYPES = ['CONTACT', 'COMPANY', 'OPPORTUNITY', 'DEAL', 'INBOX'] as const
