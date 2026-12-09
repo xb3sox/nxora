@@ -104,8 +104,10 @@ Require explicit human approval before:
 bun run dev            # dev server on port 3000 (logs to dev.log)
 bun run lint           # eslint over the repo
 bunx tsc --noEmit      # type safety gate (next.config.ts ignores build-time errors, so this is the real check)
-bunx prisma db push    # apply prisma/schema.prisma to SQLite (add --accept-data-loss only when intended)
-bun run db:seed        # reset + seed the two-partner demo dataset + Mission Control baseline
+bun run db:push        # apply prisma/schema.prisma to SQLite (refuses data-losing changes)
+bun run db:push:force  # same with --accept-data-loss — only when intended
+bun run db:seed        # seed the demo dataset + Mission Control baseline; exits 1 on a non-empty DB or NODE_ENV=production
+bun run db:seed:force  # wipe + reseed anyway (NEXORA_SEED_FORCE=1) — destroys ledger/audit rows
 ```
 
 **NEVER run `bun run build` in this environment.** The sandbox serves the dev server behind a gateway (`Caddyfile`: port 81 → localhost:3000, with `XTransformPort` query routing to other local services). Production build/deploy is a pending Phase 6 item (docs/ROADMAP.md).

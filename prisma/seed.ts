@@ -7,10 +7,11 @@
  *   - the two partners are UPSERTED by email (stable ids → session cookies survive)
  *   - every other product table is wiped and rebuilt on each run
  *
- * Run: bun prisma/seed.ts
+ * Run: bun prisma/seed.ts   (refuses a non-empty DB or production unless NEXORA_SEED_FORCE=1)
  * Then: bun prisma/seed-mission-control.ts
  */
 import { PrismaClient } from '@prisma/client'
+import { seedForced, seedRefusal } from './seed-guard'
 
 const db = new PrismaClient()
 
@@ -19,6 +20,21 @@ const daysAhead = (n: number) => new Date(Date.now() + n * 24 * 60 * 60 * 1000)
 const J = (v: unknown) => JSON.stringify(v)
 
 async function main() {
+  // ---------- guard: this seed is destructive (see prisma/seed-guard.ts) ----------
+  const counts = await Promise.all([
+    db.contact.count(), db.company.count(), db.opportunity.count(), db.deal.count(),
+    db.ledgerEntry.count(), db.auditLog.count(), db.inboxItem.count(), db.evidence.count(),
+  ])
+  const refusal = seedRefusal({
+    nodeEnv: process.env.NODE_ENV,
+    force: seedForced(process.argv.slice(2), process.env),
+    productRows: counts.reduce((a, b) => a + b, 0),
+  })
+  if (refusal) {
+    console.error(`[seed] ${refusal}`)
+    process.exit(1)
+  }
+
   // ---------- wipe product tables (users are upserted, never deleted) ----------
   await db.auditLog.deleteMany()
   await db.ledgerEntry.deleteMany()
