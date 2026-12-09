@@ -6,6 +6,7 @@ import { processInBackground } from '@/lib/extract'
 import { publishRefresh } from '@/lib/events-bus'
 import { deleteCaptureFile, displayFileName, saveCaptureFile, stripStoragePath } from '@/lib/capture-files'
 import { assertLinkable } from '@/lib/related'
+import { INVALID_BODY } from '@/lib/body'
 
 /**
  * POST /api/inbox/document — document ingestion (multipart form-data, field "file").
@@ -81,7 +82,9 @@ async function extractText(name: string, buf: Buffer): Promise<string> {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    const form = await req.formData()
+    // A JSON (or otherwise non-multipart) body makes formData() throw: that is
+    // the caller's mistake, not a server failure.
+    const form = await req.formData().catch(() => { throw new HttpError(400, INVALID_BODY) })
     const file = form.get('file')
     if (!(file instanceof File)) throw new HttpError(400, 'file field is required')
     if (file.size > MAX_FILE_BYTES) throw new HttpError(413, 'File too large (max 15 MB)')

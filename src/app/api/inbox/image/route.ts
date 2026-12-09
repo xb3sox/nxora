@@ -8,6 +8,8 @@ import { queueTriage } from '@/lib/ai/triage'
 import ZAI from 'z-ai-web-dev-sdk'
 import type { CreateChatCompletionVisionBody, VisionMessage } from 'z-ai-web-dev-sdk'
 import { assertLinkable } from '@/lib/related'
+import { z } from 'zod'
+import { parseBody, optionalText } from '@/lib/body'
 
 /**
  * POST /api/inbox/image — image ingestion with AI vision description.
@@ -22,6 +24,20 @@ import { assertLinkable } from '@/lib/related'
  * the item is still captured with an honest "[image received — description
  * pending]" placeholder and the failure is logged. Idempotent on originalRef.
  */
+const ImageCapture = z.object({
+  imageBase64: z.string({ error: 'imageBase64 is required' }).min(1, { error: 'imageBase64 is required' }),
+  mimeType: optionalText,
+  caption: optionalText,
+  fileName: optionalText,
+  senderName: optionalText,
+  senderInfo: optionalText,
+  originalRef: optionalText,
+  contactId: z.unknown().optional(),
+  receivedAt: z.union([z.string(), z.number()], { error: 'Invalid date' })
+    .refine(v => v === '' || !Number.isNaN(new Date(v).getTime()), { error: 'Invalid date' })
+    .nullish(),
+})
+
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024 // 10 MB
 const MIME_ALLOW = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const
 
@@ -40,9 +56,8 @@ const VISION_PROMPT =
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    const body = await req.json()
-    const imageBase64: string | undefined = body?.imageBase64
-    if (!imageBase64) throw new HttpError(400, 'imageBase64 is required')
+    const body = await parseBody(req, ImageCapture)
+    const imageBase64 = body.imageBase64
 
     const { base64, mime } = stripDataUrl(imageBase64)
     const approxBytes = Math.floor(base64.length * 0.75)
@@ -83,7 +98,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Capture into the unified pipeline (caption + description preserved).
-    const caption: string = body.caption?.trim() ?? ''
+    const caption = body.caption?.trim() ?? ''
     const content = caption ? `${caption}\n\n[image description] ${description}` : `[image description] ${description}`
 
     await assertLinkable('CONTACT', body.contactId, user.id)
@@ -96,7 +111,7 @@ export async function POST(req: NextRequest) {
         subject: null,
         content,
         originalRef: body.originalRef?.trim() || `image:${Date.now()}`,
-        contactId: body.contactId || null,
+        contactId: typeof body.contactId === 'string' && body.contactId ? body.contactId : null,
         ownerId: user.id,
         receivedAt: body.receivedAt ? new Date(body.receivedAt) : new Date(),
       },

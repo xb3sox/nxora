@@ -260,6 +260,35 @@ describe("two more bodies that used to answer 500", () => {
   });
 });
 
+describe("the upload routes", () => {
+  it("image and voice refuse an upload that is not text, and nothing is stored", async () => {
+    const before = await captureCount();
+    for (const [path, field] of [["/api/inbox/image", "imageBase64"], ["/api/inbox/voice", "audioBase64"]] as const) {
+      for (const value of [5, { a: 1 }, ["x"], true]) {
+        const res = await send(path, "POST", { [field]: value });
+        expect(res.status, `${path} ${JSON.stringify(value)}`).toBe(400);
+      }
+      await refused(await send(path, "POST", { [field]: "AAAA", senderName: 5 }), INVALID, `${path} senderName`);
+      await refused(await send(path, "POST", { [field]: "AAAA", originalRef: 5 }), INVALID, `${path} originalRef`);
+      for (const text of ["null", "[]", '"x"', "not json"]) {
+        expect((await raw(path, text)).status, `${path} ${text}`).toBe(400);
+      }
+    }
+    expect(await captureCount()).toBe(before);
+  });
+
+  it("document refuses a body that is not a multipart upload", async () => {
+    for (const text of ['{"file":"x"}', "null", "[]", "not json"]) {
+      const res = await raw("/api/inbox/document", text);
+      expect(res.status, text).toBe(400);
+    }
+    const form = new FormData();
+    form.append("file", "not a file");
+    const res = await fetch(`${BASE}/api/inbox/document`, { method: "POST", headers: { "x-nexora-session": await signAs(V) }, body: form });
+    expect(res.status).toBe(400);
+  });
+});
+
 describe("the error buffer", () => {
   it("none of those refusals was recorded as a server error", async () => {
     const res = await api("/api/mission-control/errors", { userId: V });
