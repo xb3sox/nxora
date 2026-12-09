@@ -54,8 +54,6 @@ test
 prompt
 
 server.log
-# Skills directory
-/skills/
 # nexora runtime artifacts
 .env*
 db/*.db
@@ -81,7 +79,6 @@ qa-screenshots/
 
 # runtime process ids
 *.pid
-.zscripts/
 
 # runtime databases & test caches
 db/*.db*

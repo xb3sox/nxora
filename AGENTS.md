@@ -112,7 +112,7 @@ bun run db:seed:force  # wipe + reseed anyway (NEXORA_SEED_FORCE=1) — destroys
 
 **NEVER run `bun run build` in this environment.** The sandbox serves the dev server behind a gateway (`Caddyfile`: port 81 → localhost:3000, with `XTransformPort` query routing to other local services). Production build/deploy is a pending Phase 6 item (docs/ROADMAP.md).
 
-Note: `examples/` and `skills/` are scaffold folders; `mini-services/` holds independent projects with their own package.json (the connector service is product infrastructure — see its README) — all are excluded from the root type gate because they self-manage; `bunx tsc --noEmit` is clean repo-wide. Treat any new error as a hard failure.
+Note: `mini-services/` holds independent projects with their own package.json (the connector service is product infrastructure — see its README) — it is excluded from the root type gate because it self-manages; `bunx tsc --noEmit` is clean repo-wide. Treat any new error as a hard failure.
 
 ## 8. Engineering Philosophies
 
@@ -139,12 +139,7 @@ Ten files, one authority per topic — no append-only session logs (history live
 
 Classify important information as VERIFIED, DOCUMENTED, ASSUMED, CONFLICTING, or UNKNOWN. Never invent missing requirements, metrics, capabilities, approvals, or test results.
 
-<!-- BEGIN:nextjs-agent-rules -->
-
 ## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
