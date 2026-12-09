@@ -126,7 +126,7 @@ Zustand `useNexora` (session, lang, view, server-synced prefs, cmdkOpen, capture
 
 ## 13. Mission Control (opt-in dev tooling)
 
-Opt-in developer tooling, not product surface: the floating widget + side panel mount unless `NEXT_PUBLIC_MISSION_CONTROL=0` (ON by default since D24); never depends on conversation memory — the `Mc*` tables are the source of truth and survive restarts.
+Developer tooling, not product surface (D52, reversing D24's default): partners see no floating element. `NEXT_PUBLIC_MISSION_CONTROL` unset (default) → the side panel opens from one explicit entry, profile menu › Mission Control (and from the bell's ops alert, D32); `=1` → the floating launcher is mounted too; `=0` → MC off (no entry, no client error reporter, no ops alert). Never depends on conversation memory — the `Mc*` tables are the source of truth and survive restarts.
 
 - **Four responsibilities**: (1) agents execute work in the NEXORA app; (2) independent verification via executable probes (`PROBES` in `src/lib/mission-control.ts`) re-checking the real product (DB integrity, ledger invariants, permission helpers, idempotent capture, matching, integer money, route surface, i18n/RTL, secrets hygiene, backups…); (3) persistent state in the `Mc*` models ([DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)); (4) the MC UI (`/api/mission-control/*` — [API.md](API.md)).
 - **Progress model** — four independent dimensions (delivery, verification, production readiness, evidence confidence with 90-day decay); never one misleading percentage. Status vocabulary never conflates `COMPLETE_VERIFIED` with `IMPLEMENTED_UNVERIFIED`; unknown never passes.
