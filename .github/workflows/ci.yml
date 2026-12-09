@@ -5,19 +5,34 @@ on:
     branches: [main, master]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
-    runs-on: ubuntu-24.04  # GitHub-hosted (free on public repos); ubuntu-latest=26.04 unsupported by Playwright 1.57
+    runs-on: ubuntu-24.04  # GitHub-hosted (free on public repos); the floating ubuntu alias (26.04) is unsupported by Playwright 1.57
     timeout-minutes: 20
     env:
       NEXORA_SESSION_SECRET: ci-session-secret-for-tests-only
       NEXT_INTERNAL_SERVICE_TOKEN: ci-internal-token-for-tests-only
+      Z_AI_CONFIG: ${{ secrets.Z_AI_CONFIG }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: latest
+          bun-version: 1.4.4
+
+      - name: Cache bun downloads
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -47,14 +62,17 @@ jobs:
       - name: E2E API tests (privacy boundaries + deal flows)
         run: bun run test:e2e --exclude tests/e2e/ai-privacy.test.ts
 
-      # Needs live z-ai credentials, which CI does not have. Advisory until #7 decides it; failures stay visible.
-      - name: AI privacy E2E (live z-ai, advisory)
-        run: bun run test:e2e tests/e2e/ai-privacy.test.ts
-        continue-on-error: true
+      # Needs live z-ai credentials. Skipped (not failed) unless the repo secret
+      # Z_AI_CONFIG (contents of .z-ai-config) is set; when set it is a hard gate.
+      - name: AI privacy E2E (live z-ai)
+        if: ${{ env.Z_AI_CONFIG != '' }}
+        run: |
+          printf '%s' "$Z_AI_CONFIG" > .z-ai-config
+          bun run test:e2e tests/e2e/ai-privacy.test.ts
 
       - name: Upload server log on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dev-e2e-log
           path: dev-e2e.log
@@ -66,23 +84,36 @@ jobs:
   # check. Requires the dev server (started here on its own runner) and a
   # chromium install — the sandbox cache is not available on GitHub runners.
   browser-e2e:
-    runs-on: ubuntu-24.04  # GitHub-hosted (free on public repos); ubuntu-latest=26.04 unsupported by Playwright 1.57
+    runs-on: ubuntu-24.04  # GitHub-hosted (free on public repos); the floating ubuntu alias (26.04) is unsupported by Playwright 1.57
     timeout-minutes: 20
     env:
       NEXORA_SESSION_SECRET: ci-session-secret-for-tests-only
       NEXT_INTERNAL_SERVICE_TOKEN: ci-internal-token-for-tests-only
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: latest
+          bun-version: 1.4.4
+
+      - name: Cache bun downloads
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
       - name: Generate Prisma client
         run: bun run db:generate
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
       - name: Install Playwright chromium
         run: bunx playwright install --with-deps chromium
@@ -102,7 +133,7 @@ jobs:
 
       - name: Upload artifacts on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: browser-e2e-artifacts
           path: |
@@ -118,14 +149,21 @@ jobs:
   # this repo without a package.json change. The prod step was promoted to a
   # hard gate in D43 (criticals = 0); the full audit stays advisory.
   deps-audit:
-    runs-on: ubuntu-24.04  # GitHub-hosted (free on public repos); ubuntu-latest=26.04 unsupported by Playwright 1.57
+    runs-on: ubuntu-24.04  # GitHub-hosted (free on public repos); the floating ubuntu alias (26.04) is unsupported by Playwright 1.57
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: latest
+          bun-version: 1.4.4
+
+      - name: Cache bun downloads
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -141,3 +179,38 @@ jobs:
       - name: Full dependency audit (informational, includes dev tooling)
         run: bun audit
         continue-on-error: true
+
+  # Connector service (mini-services/connector-service) has its own package.json
+  # and lockfile and is excluded from the root type gate, so it is checked here.
+  # bun-types/typescript are not declared by the service; they are added to the
+  # CI checkout only (--no-save), never to package.json or the lockfile.
+  connector:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: mini-services/connector-service
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Cache bun downloads
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.bun/install/cache
+          key: bun-connector-${{ runner.os }}-${{ hashFiles('mini-services/connector-service/bun.lock') }}
+          restore-keys: bun-connector-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: |
+          bun add --no-save --dev typescript bun-types
+          bunx tsc --noEmit -p .
+
+      - name: Production dependency audit (criticals = 0)
+        run: bun audit --prod --audit-level=critical
