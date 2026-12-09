@@ -67,3 +67,11 @@ export const NAV_GROUPS: Array<{ id: string; label: { en: string; ar: string }; 
 ];
 
 export const NAV_FLAT: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
+
+/* Phone nav (#23): the home screen + the first two verbs of the promise
+   (capture, discover) stay one tap away; every other view sits behind ONE
+   "More" menu — four cells that fit 390px with full labels, so all
+   9 views are reachable in at most 2 taps and nothing scrolls sideways. */
+const MOBILE_PRIMARY_KEYS: ViewKey[] = ["command", "inbox", "opportunities"];
+export const MOBILE_PRIMARY: NavItem[] = NAV_FLAT.filter((n) => MOBILE_PRIMARY_KEYS.includes(n.key));
+export const MOBILE_MORE: NavItem[] = NAV_FLAT.filter((n) => !MOBILE_PRIMARY_KEYS.includes(n.key));
