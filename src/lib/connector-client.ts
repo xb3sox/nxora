@@ -9,18 +9,18 @@ import { HttpError, internalServiceToken } from '@/lib/session'
  */
 
 export const CONNECTOR_URL = process.env.CONNECTOR_SERVICE_URL ?? 'http://localhost:3031'
-// Shared fail-closed source (session.ts): env var, else the per-install dev token file (D50); production refuses to run without NEXT_INTERNAL_SERVICE_TOKEN.
-export const INTERNAL_TOKEN = internalServiceToken()
+// Token: shared fail-closed source (session.ts) — env var, else the per-install dev token file (D50); production refuses to run without NEXT_INTERNAL_SERVICE_TOKEN.
+// Read at each use, never at module load: `next build` imports this module to collect route config and must not need the secret (D62).
 
 function headers(extra?: Record<string, string>): Record<string, string> {
-  return { 'x-internal-token': INTERNAL_TOKEN, ...(extra ?? {}) }
+  return { 'x-internal-token': internalServiceToken(), ...(extra ?? {}) }
 }
 
 /** Internal-token check for routes that receive calls FROM the service (constant-time). */
 export function assertInternalToken(req: Request): void {
   const token = req.headers.get('x-internal-token') ?? ''
   const a = Buffer.from(token)
-  const b = Buffer.from(INTERNAL_TOKEN)
+  const b = Buffer.from(internalServiceToken())
   if (!token || a.length !== b.length || !timingSafeEqual(a, b)) {
     throw new HttpError(401, 'Invalid internal service token')
   }
@@ -45,6 +45,8 @@ async function request(path: string, init?: RequestInit, timeoutMs = 8000): Prom
 
 /** JSON call. Throws HttpError(503) when the service is unreachable. */
 export async function connectorJson<T>(path: string, init?: RequestInit, timeoutMs?: number): Promise<T> {
+  // Fail closed as itself: a missing production token must surface as that error, not be relabelled "offline" by the catch below.
+  internalServiceToken()
   let res: Response
   try {
     res = await request(path, init, timeoutMs)

@@ -7,7 +7,7 @@ Phased delivery with honest statuses, the current verified state, and ONE priori
 | Area | Verified state |
 |---|---|
 | Static gates | `bunx tsc --noEmit` 0 errors repo-wide; `bun run lint` clean |
-| Tests (2026-12-09, this branch) | `bun run test`: 21 files, **368** unit tests pass. API E2E (`tests/e2e/`, 18 files): 189 pass (17 files) when `ai-privacy.test.ts` is excluded (it makes live AI calls). Playwright: 10 spec files in `tests/browser/` (test count UNKNOWN, not run for this update). CI: `.github/workflows/ci.yml`. Older rows below quote the counts of their own date (e.g. 236 unit at D40–D43) |
+| Tests (2026-12-09, this branch) | `bun run test`: 22 files, **372** unit tests pass. API E2E (`tests/e2e/`, 18 files): 189 pass (17 files) when `ai-privacy.test.ts` is excluded (it makes live AI calls). Playwright: 10 spec files in `tests/browser/` (test count UNKNOWN, not run for this update). CI: `.github/workflows/ci.yml`. Older rows below quote the counts of their own date (e.g. 236 unit at D40–D43) |
 | Runtime | `/api/health` 200 (DB connected); dev script auto-provisions + seeds; dev-only self-heal restores an empty DB |
 | Sign-in | Partner roster + access code (`nexora` in dev); wrong code → inline error; 429 after 10 attempts/5 min; header-token transport works cookie-less |
 | Core loop | Verified end-to-end: Quick Capture → Inbox → auto-process → AI structured draft → Verify/Dispute → Create opportunity → engine matches (recompute on POST/PATCH) → accept/dismiss persisted → deal settlement math exact (integer halalas) |
