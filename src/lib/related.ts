@@ -100,6 +100,7 @@ type Linked = { id?: string } | null | undefined
  */
 export function scrubLinked<T>(record: T, refs: VisibleRefs): T {
   if (!record || typeof record !== 'object') return record
+  if (Array.isArray(record)) return record.map((r) => scrubLinked(r, refs)) as T
   const out = { ...record } as Record<string, unknown>
   const contact = out.contact as Linked
   if (contact) {
