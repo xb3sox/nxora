@@ -4,6 +4,24 @@ import { requireUser, canSee, orgPartnerIds, handleError, HttpError, maskForView
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
 import { assertLinkable, scrubLinked, visibleRefs } from '@/lib/related'
+import { z } from 'zod'
+import { parseBody, requiredText, optionalText, optionalId, optionalEnum, strictEnum, INVALID_BODY } from '@/lib/body'
+import { LANGUAGES, VISIBILITIES } from '@/lib/enums'
+
+const TEXT_FIELDS = ['title', 'email', 'phone', 'city', 'notes'] as const
+
+const UpdateContact = z.object({
+  name: requiredText('Name is required').optional(),
+  title: optionalText,
+  email: optionalText,
+  phone: optionalText,
+  city: optionalText,
+  notes: optionalText,
+  companyId: optionalId(),
+  tags: z.array(z.string({ error: INVALID_BODY }), { error: INVALID_BODY }).nullish(),
+  language: optionalEnum(LANGUAGES, 'Invalid language'),
+  visibility: strictEnum(VISIBILITIES, 'Invalid visibility'),
+})
 
 async function loadVisibleContact(id: string, userId: string) {
   const partners = await orgPartnerIds()
@@ -62,22 +80,20 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     const { id } = await ctx.params
     const { contact } = await loadVisibleContact(id, user.id)
     if (contact.ownerId !== user.id) throw new HttpError(403, 'Only the owner can edit this contact')
-    const body = await req.json()
+    const body = await parseBody(req, UpdateContact)
 
     const data: Record<string, unknown> = {}
-    for (const k of ['name', 'title', 'email', 'phone', 'city', 'notes']) {
-      if (k in body) data[k] = body[k]?.trim?.() ?? body[k] ?? null
+    if (body.name !== undefined) data.name = body.name
+    for (const k of TEXT_FIELDS) {
+      if (k in body) data[k] = body[k]?.trim() ?? null
     }
     if ('companyId' in body) {
       await assertLinkable('COMPANY', body.companyId, user.id, contact.companyId)
       data.companyId = body.companyId || null
     }
-    if ('tags' in body) data.tags = JSON.stringify(Array.isArray(body.tags) ? body.tags : [])
+    if ('tags' in body) data.tags = JSON.stringify(body.tags ?? [])
     if ('language' in body) data.language = body.language === 'AR' ? 'AR' : 'EN'
-    if ('visibility' in body) {
-      if (!['PRIVATE', 'SHARED'].includes(body.visibility)) throw new HttpError(400, 'Invalid visibility')
-      data.visibility = body.visibility
-    }
+    if (body.visibility !== undefined) data.visibility = body.visibility
     const updated = await db.contact.update({ where: { id }, data })
     await audit(user.id, 'contact.update', 'Contact', id, { changed: Object.keys(data), visibility: updated.visibility })
     publishRefresh('*', ['contacts'])

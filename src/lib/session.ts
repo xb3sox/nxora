@@ -382,6 +382,10 @@ export function jsonError(status: number, message: string, retryAfterSec?: numbe
 
 export function handleError(e: unknown, req?: NextRequest) {
   if (e instanceof HttpError) return jsonError(e.status, e.message, e.retryAfterSec)
+  // A body that is not JSON is the caller's mistake (400), not a server
+  // failure: routes that still call req.json() directly get the same answer
+  // as the shared parser (src/lib/body.ts) and stay out of the error buffer.
+  if (e instanceof SyntaxError && req?.bodyUsed && req.method !== 'GET') return jsonError(400, 'Invalid JSON body')
   console.error('[nexora:api]', e)
   // Handled 500s feed the Mission Control error ring buffer (D30).
   // Unhandled ones are captured by src/instrumentation.ts onRequestError.
