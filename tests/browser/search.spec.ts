@@ -36,6 +36,10 @@ test("company-only match renders a Companies group and opens People", async ({ p
   await page.keyboard.press("Enter");
   await expect(dialog(page)).toHaveCount(0);
   await expect(page.locator("main")).toHaveAttribute("aria-label", "People");
+  // …on the Companies tab, with THAT company's card highlighted in view.
+  const focused = page.locator('[id^="company-"][data-focused="true"]');
+  await expect(focused).toContainText("Nova Foods Industries");
+  await expect(focused).toBeInViewport();
 
   const errors = consoleCapture.errors();
   expect(errors, `console errors:\n${errors.join("\n")}`).toEqual([]);
