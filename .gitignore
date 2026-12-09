@@ -76,6 +76,9 @@ qa-*.png
 qa-screenshots/
 /download/
 
+# per-install dev service token (D50) — never commit
+.dev-internal-token*
+
 # runtime process ids
 *.pid
 .zscripts/

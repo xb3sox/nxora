@@ -9,7 +9,7 @@ import { HttpError, internalServiceToken } from '@/lib/session'
  */
 
 export const CONNECTOR_URL = process.env.CONNECTOR_SERVICE_URL ?? 'http://localhost:3031'
-// Shared fail-closed source (session.ts): dev fallback, production refuses to boot without NEXT_INTERNAL_SERVICE_TOKEN.
+// Shared fail-closed source (session.ts): env var, else the per-install dev token file (D50); production refuses to run without NEXT_INTERNAL_SERVICE_TOKEN.
 export const INTERNAL_TOKEN = internalServiceToken()
 
 function headers(extra?: Record<string, string>): Record<string, string> {

@@ -3,6 +3,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'crypto'
 import { db } from '@/lib/db'
 import { consumeRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { recordMcError } from '@/lib/error-track'
+import { devServiceToken } from '@/lib/dev-token'
 
 /**
  * NEXORA session model.
@@ -303,13 +304,13 @@ export function verifyAccessCode(code: unknown): boolean {
 export function internalServiceToken(): string {
   const token = process.env.NEXT_INTERNAL_SERVICE_TOKEN
   if (token) return token
-  // Fail closed in production: the dev fallback token is public knowledge in
-  // the repo and would let anyone sign in as any userId via service-auth.
-  // Development keeps the out-of-the-box experience.
+  // Fail closed in production: refuse to run without a configured token.
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('NEXT_INTERNAL_SERVICE_TOKEN must be set in production — refusing to run with a fallback token.')
+    throw new Error('NEXT_INTERNAL_SERVICE_TOKEN must be set in production — refusing to run without a service token.')
   }
-  return 'nexora-dev-internal-token'
+  // Development: a random per-install token in a git-ignored file that the
+  // connector service reads too (D50). No token value lives in the repository.
+  return devServiceToken()
 }
 
 /** Trusted internal services (connector ingestion agent) bypass the code. */

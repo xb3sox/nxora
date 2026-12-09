@@ -21,7 +21,7 @@
  * afterEach — tests never leak env mutations into other suites.
  */
 import { createHmac } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   accessCodeConfigured,
   SESSION_COOKIE,
@@ -217,11 +217,23 @@ describe("session — internalServiceToken (env-gated fallback)", () => {
     expect(internalServiceToken()).toBe("svc-token-xyz");
   });
 
-  it("falls back to the dev token when unset (non-production runtime)", () => {
+  it("uses the per-install dev token file when unset (non-production runtime, D50)", () => {
     // Vitest sets NODE_ENV='test', so the production fail-closed branch is
-    // inactive and the documented dev fallback is returned.
+    // inactive. The value is random per checkout, never a repository literal.
     expect(process.env.NODE_ENV).not.toBe("production");
     delete process.env.NEXT_INTERNAL_SERVICE_TOKEN;
-    expect(internalServiceToken()).toBe("nexora-dev-internal-token");
+    const token = internalServiceToken();
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+    expect(internalServiceToken()).toBe(token);
+  });
+
+  it("fails closed in production when the env var is missing", () => {
+    delete process.env.NEXT_INTERNAL_SERVICE_TOKEN;
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      expect(() => internalServiceToken()).toThrow(/NEXT_INTERNAL_SERVICE_TOKEN must be set/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
