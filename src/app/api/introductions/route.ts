@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
-import { scrubLinked, visibleRefs } from '@/lib/related'
+import { scrubLinked, visibleRefs, visibleRelatedId } from '@/lib/related'
 
 /**
  * POST /api/introductions — request an introduction to a target person via a
  * mutual contact. The engine verifies the requester can actually see the
- * connecting relationship — no indirect discovery of private contacts.
+ * connecting relationship — no indirect discovery of private contacts — and,
+ * when an opportunity is named, that the requester can see it too (D59).
  */
 export async function GET(req: NextRequest) {
   try {
@@ -51,12 +52,19 @@ export async function POST(req: NextRequest) {
     })
     if (!edge) throw new HttpError(422, 'No relationship found between these contacts')
 
+    // The linked opportunity must be one the requester can see (D59). A
+    // hidden id and a missing one get the same answer, so neither is confirmed.
+    const opportunityId = body.opportunityId || null
+    if (opportunityId && (typeof opportunityId !== 'string' || !(await visibleRelatedId('OPPORTUNITY', opportunityId, user.id)))) {
+      throw new HttpError(400, 'Invalid related record')
+    }
+
     const intro = await db.introduction.create({
       data: {
         fromUserId: user.id,
         targetContactId: target.id,
         viaContactId: via.id,
-        opportunityId: body.opportunityId || null,
+        opportunityId,
         message: body.message?.trim() || null,
         status: 'REQUESTED',
       },

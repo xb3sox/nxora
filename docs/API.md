@@ -142,8 +142,8 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 | Method & Path | Behavior |
 |---|---|
 | GET `/api/introductions` | requester-scoped; rows whose target or connecting contact is no longer visible to the requester are hidden, and a contact's `company` is `null` when not visible (D50) |
-| POST `/api/introductions` | both contacts visible + real relationship edge required (422); `{ targetContactId, viaContactId, opportunityId? }` → REQUESTED; audits `introduction.request` |
-| PATCH `/api/introductions` | requester-only; `{ id, status: REQUESTED\|MADE\|ACCEPTED\|DECLINED }`; audits `introduction.update` |
+| POST `/api/introductions` | both contacts visible + real relationship edge required (422); `{ targetContactId, viaContactId, opportunityId?, message? }` → REQUESTED; an `opportunityId` the caller cannot see (or that does not exist, or is not a string) → **400** `Invalid related record`, the same answer for all three (D59); audits `introduction.request` |
+| PATCH `/api/introductions` | requester-only (404 otherwise); `{ id, status: REQUESTED\|MADE\|ACCEPTED\|DECLINED }` — changes the status only, the linked opportunity cannot be re-pointed; audits `introduction.update` |
 
 ## Relationship Paths
 
