@@ -102,7 +102,12 @@ export const metadata: Metadata = {
     ],
   },
   icons: {
-    icon: "/nexora-icon.svg",
+    // #24: SVG favicon (compact mark) with an .ico fallback; apple-touch app icon.
+    icon: [
+      { url: "/nexora-icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+    ],
+    apple: "/apple-touch-icon.png",
   },
 };
 
