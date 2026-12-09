@@ -626,7 +626,7 @@ export function AiView() {
           {t("aiFootnote")}
           {/* Keyboard hints — every Latin token lives inside its own dir="ltr"
               kbd so it never interleaves with the Arabic phrases under bidi. */}
-          <span className="ms-auto hidden shrink-0 items-center gap-1.5 opacity-70 sm:flex">
+          <span className="ms-auto hidden shrink-0 items-center gap-1.5 sm:flex">
             <kbd dir="ltr" className="rounded border border-border bg-muted px-1 py-px text-[10px] font-medium">Enter ↵</kbd>
             <span>{lt(L.enterToSend, lang)}</span>
             <span aria-hidden>·</span>

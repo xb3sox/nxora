@@ -1012,7 +1012,7 @@ export function SettingsView() {
       {/* Version — moved here from the app footer (premium-audit chrome diet):
           product chrome stays out of the working surface; a quiet LTR line in
           Settings is where a version belongs. */}
-      <p dir="ltr" className="mt-6 text-center text-[11px] text-muted-foreground/70">
+      <p dir="ltr" className="mt-6 text-center text-[11px] text-muted-foreground">
         NEXORA <span className="tnum">v1.0</span>
       </p>
     </PageContainer>

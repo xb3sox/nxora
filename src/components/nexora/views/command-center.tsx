@@ -559,7 +559,7 @@ export function CommandCenterView() {
               const live = c.status === "CONNECTED" && data.channels!.serviceOnline;
               return (
                 <span key={c.id} className="inline-flex items-center gap-1.5 text-muted-foreground">
-                  <span aria-hidden className="text-border">·</span>
+                  <span aria-hidden className="text-muted-foreground">·</span>
                   <span>{c.provider === "WHATSAPP" ? t("whatsapp") : t("telegram")}</span>
                   <span className={live ? "font-medium text-emerald-600 dark:text-emerald-400" : "font-medium text-destructive"}>
                     {live ? t("liveChip") : c.status === "LINKING" ? t("statusLinking") : t("reconnectNeeded")}
