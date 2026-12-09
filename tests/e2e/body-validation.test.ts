@@ -68,9 +68,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const id of inboxIds) await api(`/api/inbox/${id}`, { method: "DELETE", userId: V });
-  // Contact DELETE removes its evidence, relationship edges and introductions.
+  // Contact DELETE removes relationship edges and introductions, not evidence notes.
+  await db.evidence.deleteMany({ where: { subjectType: "CONTACT", subjectId: { in: [target?.id, via?.id].filter(Boolean) } } });
   const report = await cleanupTracker(tracker);
-  await db.evidence.deleteMany({ where: { id: evidenceId } });
   await db.$disconnect();
   expect(report.failures).toEqual([]);
 });
