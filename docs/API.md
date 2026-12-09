@@ -144,7 +144,7 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 
 | Method & Path | Behavior |
 |---|---|
-| GET `/api/dashboard` | personalized: `{ counts: { openOpportunities, pendingFollowUps, newInbox, activeDeals, suggestedMatches }, priorityOpportunities (top 8), tasks: { overdue, dueSoon, upcoming (deduplicated) }, recentCaptures (latest 5, any status), activeDeals, commissionSummary (currency-grouped), suggestedMatches (take 10 — what Command Center renders) }` |
+| GET `/api/dashboard` | personalized: `{ brief (≤3 rule-based items, D54, viewer-visible only: { kind: 'match', id, title, titleAr, otherTitle, otherTitleAr, score, matched, total } \| { kind: 'deal', id, title, titleAr, lastActivityAt } \| { kind: 'task', id, title, titleAr, dueAt }), counts: { openOpportunities, pendingFollowUps, newInbox, activeDeals, suggestedMatches }, priorityOpportunities (top 8), tasks: { overdue, dueSoon, upcoming (deduplicated) }, recentCaptures (latest 5, any status), activeDeals, commissionSummary (currency-grouped), suggestedMatches (top 10 among pairs whose both opportunities the viewer can see — what Command Center renders) }` |
 
 ## Audit
 
