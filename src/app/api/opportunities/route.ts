@@ -5,7 +5,7 @@ import { visibleOpportunities } from '@/lib/list-queries'
 import { assertLinkable } from '@/lib/related'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
-import { recomputeMatchesForPartners } from '@/lib/match-service'
+import { refreshMatchesAfterWrite } from '@/lib/match-refresh'
 import { z } from 'zod'
 import { parseBody, requiredText, optionalText, optionalId, optionalAmount, optionalCurrency, optionalEnum, minorUnits } from '@/lib/body'
 import { OPPORTUNITY_CATEGORIES, PRIORITIES, VISIBILITIES } from '@/lib/enums'
@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
     publishRefresh('*', ['opportunities'])
     // Live matching: recompute suggestions as soon as the inputs change so
     // the match queue reflects the current pipeline, never stale rows.
-    await recomputeMatchesForPartners()
+    await refreshMatchesAfterWrite(req)
     return NextResponse.json({ opportunity }, { status: 201 })
   } catch (e) { return handleError(e, req) }
 }
