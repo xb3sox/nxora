@@ -30,7 +30,7 @@ Security posture for a private two-partner deployment, proportionate to deployme
 
 ## 3. Input validation (implemented)
 
-Hand-written typed guards in every route (`HttpError` → JSON via `handleError`); money parsing bounded (`Math.round(parseFloat(v)×100)`, rejects non-finite/negative); channel/enum/percent whitelists; webhook channel allowlist; upload caps (voice 20 MB, document 15 MB + 40k chars, image 10 MB + MIME allowlist). zod schemas are used in the AI triage layer (`src/lib/ai/triage.ts`); revisit if endpoints multiply.
+Hand-written typed guards in every route (`HttpError` → JSON via `handleError`); money parsing bounded (`Math.round(parseFloat(v)×100)`, rejects non-finite/negative); channel/enum/percent whitelists; webhook channel allowlist; upload caps (voice 20 MB, document 15 MB + 40k chars, image 10 MB + MIME allowlist). zod schemas are used in the AI triage layer (`src/lib/ai/triage.ts`); revisit if endpoints multiply. Request bodies of the mutating routes for contacts, companies, opportunities, tasks, deals, the deal ledger, match decisions (D51), introductions, evidence and inbox capture (D59) are parsed by one zod-based helper, `parseBody` (`src/lib/body.ts`): a wrong type, an unknown enum value or an unparseable date answers 400 with a stable message and is never recorded as a server error.
 
 ## 4. Audit logging (implemented)
 

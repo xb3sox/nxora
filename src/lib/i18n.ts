@@ -1000,6 +1000,11 @@ const SERVER_ERRORS: Record<string, { en: string; ar: string }> = {
   "Invalid language": { en: "Choose a valid language", ar: "اختر لغة صالحة" },
   "Invalid due date": { en: "Enter a valid due date", ar: "أدخل تاريخ استحقاق صحيحًا" },
   "Invalid assignee": { en: "That person cannot be assigned tasks here", ar: "لا يمكن إسناد المهام إلى هذا الشخص هنا" },
+  // Captures, evidence notes (D59)
+  "Content is required": { en: "Write something first", ar: "اكتب المحتوى أولًا" },
+  "Invalid channel": { en: "Choose a valid channel", ar: "اختر قناة صالحة" },
+  "Invalid date": { en: "Enter a valid date", ar: "أدخل تاريخًا صحيحًا" },
+  "Invalid subject type": { en: "A note cannot be attached to this kind of record", ar: "لا يمكن إرفاق ملاحظة بهذا النوع من السجلات" },
   // Channels / connections
   "This channel is already connected": {
     en: "This channel is already connected",

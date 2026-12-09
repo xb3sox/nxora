@@ -1,6 +1,6 @@
 # NEXORA — API Reference
 
-REST route handlers under `/api/*` (Next.js App Router). All routes require the signed session cookie `nexora_uid` (or `x-nexora-session` header) unless noted. Errors are JSON `{ "error": string }`: 400 validation (malformed JSON, wrong type, unknown enum value, missing required field, unknown related id — never recorded in the Mission Control error buffer; mutating routes for contacts, companies, opportunities, tasks, deals and matches validate through one shared parser, `src/lib/body.ts`, D51), 401 unauthenticated, 403 forbidden, 404 not found (also used for invisible records — no existence disclosure), 409 conflict, 410 gone, 413 payload too large, 422 semantic violation, 429 rate limited (carries a `Retry-After` header, D20), 500 internal.
+REST route handlers under `/api/*` (Next.js App Router). All routes require the signed session cookie `nexora_uid` (or `x-nexora-session` header) unless noted. Errors are JSON `{ "error": string }`: 400 validation (malformed JSON, wrong type, unknown enum value, missing required field, unknown related id — never recorded in the Mission Control error buffer; mutating routes for contacts, companies, opportunities, tasks, deals, matches, introductions, evidence and inbox capture validate through one shared parser, `src/lib/body.ts`, D51/D59), 401 unauthenticated, 403 forbidden, 404 not found (also used for invisible records — no existence disclosure), 409 conflict, 410 gone, 413 payload too large, 422 semantic violation, 429 rate limited (carries a `Retry-After` header, D20), 500 internal.
 
 Conventions:
 
@@ -82,7 +82,7 @@ Conventions:
 | Method & Path | Behavior |
 |---|---|
 | GET `/api/inbox?status=&limit=&cursor=` | **owner-scoped only**; status NEW (covers NEW+PROCESSING) \| PROCESSED \| ARCHIVED \| ALL — a server-side query, so the page window always matches the filter. **Cursor pagination (D37)**: `limit` default 50 (clamp 10–100), `cursor` from the previous response; keyset on `receivedAt desc, id desc`. Response `{ items, pending, counts, nextCursor }` — `counts` (ALL/NEW/PROCESSED/ARCHIVED) is the WHOLE inbox via groupBy, exact regardless of the loaded window; `nextCursor: null` = end. A stale/forged cursor degrades to the first page, never a 500 `contact` is `null` when the linked contact is no longer visible to the caller (D50). |
-| POST `/api/inbox` | `{ content (required), channel? (MANUAL\|WHATSAPP\|TELEGRAM\|VOICE\|EMAIL\|DOCUMENT), senderName?, senderInfo?, senderRef? (stable WA JID / TG user id), subject?, originalRef?, contactId?, receivedAt? }`; **idempotent** per `(ownerId, originalRef)` → `deduplicated: true`; audits `inbox.capture`. WHATSAPP/TELEGRAM captures auto-reconcile the sender into People (D19: match by externalRef → phone → create PRIVATE when allowed) and link `contactId` A `contactId` the caller cannot see (or that does not exist) → **400** `Invalid related record` (D50). |
+| POST `/api/inbox` | `{ content (required), channel? (MANUAL\|WHATSAPP\|TELEGRAM\|VOICE\|EMAIL\|DOCUMENT; absent or null → MANUAL), senderName?, senderInfo?, senderRef? (stable WA JID / TG user id), subject?, originalRef?, contactId?, receivedAt? (ISO string or epoch ms) }`; validated (D59): non-text `content` → 400 `Content is required`, an unknown `channel` → 400 `Invalid channel` (no longer stored as MANUAL), an unparseable `receivedAt` → 400 `Invalid date`, any other wrong type → 400; **idempotent** per `(ownerId, originalRef)` → `deduplicated: true`; audits `inbox.capture`. WHATSAPP/TELEGRAM captures auto-reconcile the sender into People (D19: match by externalRef → phone → create PRIVATE when allowed) and link `contactId` A `contactId` the caller cannot see (or that does not exist) → **400** `Invalid related record` (D50). |
 | PATCH `/api/inbox/[id]` | owner-only; `{ status }`; audits `inbox.status` |
 | DELETE `/api/inbox/[id]` | owner-only; audits `inbox.delete` |
 | POST `/api/inbox/[id]/extract` | owner-only; AI strict-JSON extraction → Evidence (AI_EXTRACTED, **UNVERIFIED**, confidence informational); item → PROCESSED (retry-safe). Response `{ evidence, parsed }`; audits `inbox.extract` |
@@ -133,8 +133,8 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 | Method & Path | Behavior |
 |---|---|
 | GET `/api/evidence?subjectType=&subjectId=` | rows filtered by the visibility of their subject (PRIVATE subjects never discoverable by the other partner); up to 200 |
-| POST `/api/evidence` | author must see the subject; `{ content, subjectType: CONTACT\|COMPANY\|OPPORTUNITY\|DEAL\|INBOX, subjectId, kind?, sourceRef? }` → origin USER_PROVIDED, UNVERIFIED; audits `evidence.create` |
-| PATCH `/api/evidence/[id]` | subject-visibility checked (IDOR closed); `{ status: UNVERIFIED\|VERIFIED\|DISPUTED\|OUTDATED }` records reviewer + verifiedAt; audits `evidence.verify` |
+| POST `/api/evidence` | author must see the subject (else 404, also for a `subjectId` that is not a string); `{ content, subjectType: CONTACT\|COMPANY\|OPPORTUNITY\|DEAL\|INBOX, subjectId, kind?, sourceRef? }` → origin USER_PROVIDED, UNVERIFIED; non-text `content`/`kind`/`sourceRef` or an unknown `subjectType` → 400 (D59); audits `evidence.create` |
+| PATCH `/api/evidence/[id]` | subject-visibility checked (IDOR closed); `{ status: UNVERIFIED\|VERIFIED\|DISPUTED\|OUTDATED }` records reviewer + verifiedAt; a body that is not an object or an unknown status → 400 (D59); audits `evidence.verify` |
 | DELETE `/api/evidence/[id]` | **author-only** (403); audits `evidence.delete` |
 
 ## Introductions
@@ -142,8 +142,8 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 | Method & Path | Behavior |
 |---|---|
 | GET `/api/introductions` | requester-scoped; rows whose target or connecting contact is no longer visible to the requester are hidden, and a contact's `company` is `null` when not visible (D50) |
-| POST `/api/introductions` | both contacts visible + real relationship edge required (422); `{ targetContactId, viaContactId, opportunityId?, message? }` → REQUESTED; an `opportunityId` the caller cannot see (or that does not exist, or is not a string) → **400** `Invalid related record`, the same answer for all three (D59); audits `introduction.request` |
-| PATCH `/api/introductions` | requester-only (404 otherwise); `{ id, status: REQUESTED\|MADE\|ACCEPTED\|DECLINED }` — changes the status only, the linked opportunity cannot be re-pointed; audits `introduction.update` |
+| POST `/api/introductions` | both contacts visible + real relationship edge required (422); `{ targetContactId, viaContactId, opportunityId?, message? }` → REQUESTED; ids must be strings and `message` text (else 400); an `opportunityId` the caller cannot see (or that does not exist, or is not a string) → **400** `Invalid related record`, the same answer for all three (D59); audits `introduction.request` |
+| PATCH `/api/introductions` | requester-only (404 otherwise); `{ id, status: REQUESTED\|MADE\|ACCEPTED\|DECLINED }` (a non-string `id` or unknown status → 400) — changes the status only, the linked opportunity cannot be re-pointed; audits `introduction.update` |
 
 ## Relationship Paths
 
@@ -206,7 +206,7 @@ Server-side automation preferences (D19) — channels are the source of truth. T
 | Method & Path | Auth | Behavior |
 |---|---|---|
 | GET `/api/preferences` | session | `{ prefs }` — provisions with defaults on first read: `autoSyncSources` true, `defaultWatchMode` ALL, `autoCreateContacts` true, `defaultCaptureChannel` MANUAL, `notifyOverdueTasks`/`notifyNewCaptures` true |
-| PATCH `/api/preferences` | session | partial update `{ autoSyncSources?, defaultWatchMode? (ALL\|MENTIONS\|SUMMARY), autoCreateContacts?, defaultCaptureChannel? (MANUAL\|WHATSAPP\|TELEGRAM\|VOICE\|EMAIL\|DOCUMENT), notifyOverdueTasks?, notifyNewCaptures? }` — enums validated server-side (400); returns the updated `{ prefs }` |
+| PATCH `/api/preferences` | session | partial update `{ autoSyncSources?, defaultWatchMode? (ALL\|MENTIONS\|SUMMARY), autoCreateContacts?, defaultCaptureChannel? (MANUAL\|WHATSAPP\|TELEGRAM\|VOICE\|EMAIL\|DOCUMENT), notifyOverdueTasks?, notifyNewCaptures? }` — enums and booleans validated server-side (400; a body that is not an object, an array included, is 400); unknown keys are ignored; returns the updated `{ prefs }` |
 
 ## Mission Control (opt-in dev tooling)
 
