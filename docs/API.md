@@ -94,7 +94,7 @@ Conventions:
 | Method & Path | Behavior |
 |---|---|
 | GET `/api/matches` | computes pairwise over **visible OPEN** opportunities; 7 weighted criteria (category 25, budget 15, currency 10, location 15, timeline 10, both-active 15, req↔offer fit 10); threshold ≥ 40; non-complementary pairs capped below threshold; returns top 24 `{ matches: [{ a, b, score, reasons[], missing[], action }], engine: "deterministic-rules-v2" }`; upserts up to 40 SUGGESTED rows — ACCEPTED/DISMISSED never overwritten |
-| POST `/api/matches` | ownership check (both opportunities visible); `{ opportunityAId, opportunityBId, status: ACCEPTED\|DISMISSED\|SUGGESTED }`; ACCEPTED sets both opportunities MATCHED; audits `match.accepted`/`match.dismissed` |
+| POST `/api/matches` | both opportunities visible AND the caller owns one of them (else 404, D49); `{ opportunityAId, opportunityBId, status: ACCEPTED\|DISMISSED\|SUGGESTED }`; ACCEPTED promotes only OPEN opportunities to MATCHED; audits `match.accepted`/`match.dismissed` |
 
 Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-service.ts`).
 
@@ -150,7 +150,7 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 
 | Method & Path | Behavior |
 |---|---|
-| GET `/api/audit?limit=&cursor=` | shared trail, newest first; meta redacted. **Cursor pagination (D37)**: `limit` default 50 (clamp 10–100) + `cursor` from the previous response — before, the endpoint hard-capped at 50 and older history was unreachable; now the whole trail is walkable. Response `{ entries, nextCursor, total }`; a forged cursor degrades to page 1 |
+| GET `/api/audit?limit=&cursor=` | shared trail, newest first; meta redacted; rows by the other partner carry `entityId: null` and empty `meta` (D49). **Cursor pagination (D37)**: `limit` default 50 (clamp 10–100) + `cursor` from the previous response — before, the endpoint hard-capped at 50 and older history was unreachable; now the whole trail is walkable. Response `{ entries, nextCursor, total }`; a forged cursor degrades to page 1 |
 
 ## Nexora AI
 
