@@ -1,0 +1,30 @@
+# Build context for the Dockerfile (D63). Secrets and runtime data never enter
+# an image layer; everything else the repository tracks stays available to the
+# build, so it sees the same tree as the CI `bun run build`.
+.git
+.claude
+node_modules
+**/node_modules
+.next
+out
+coverage
+test-results
+playwright-report
+tool-results
+agent-artifacts
+mini-services
+
+# secrets
+.env*
+.z-ai-config
+.dev-internal-token*
+*.pem
+
+# runtime data
+db
+backups
+upload
+download
+logs
+*.log
+*.pid

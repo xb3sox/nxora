@@ -12,6 +12,7 @@ Command-first operational notes for the two-partner deployment. Everything here 
 
 - **Sandbox caveat**: `bun run build` must NOT run in this sandbox (AGENTS.md §7). The build→boot chain was proven by the D15 fresh-clone simulation (provision → build → standalone boot → 200s with real data).
 - **CI proof (D62)**: the `production-build` job in `.github/workflows/ci.yml` runs `bun run build` on a GitHub runner on every push/PR, boots `bun .next/standalone/server.js` with `NODE_ENV=production`, `PORT`, `HOSTNAME=127.0.0.1` and throwaway random secrets, and requires 200 from `/`, `/app` and `/api/health`. Not yet run at the time of writing; production-URL checks and real secrets remain owner tasks (#27).
+- **Container deploy (D63)**: production on the owner's server runs from `Dockerfile` + `docker-compose.yml`, not from `bun run start` — see §6. The `docker-build` CI job builds the image and boots the compose stack on an empty volume.
 - **DB location** (`src/lib/db.ts` fallback chain): `DATABASE_URL` env → `db/custom.db` at CWD → `.next/standalone/db/custom.db`. Here: `file:/home/z/my-project/db/custom.db`.
 - **Prod secrets fail closed**: `NODE_ENV=production` without `NEXORA_SESSION_SECRET`, `NEXORA_ACCESS_CODE`, `NEXT_INTERNAL_SERVICE_TOKEN` → hard error (never run on defaults; SECURITY.md §1). The refusal is **lazy**, not a boot failure: `src/lib/session.ts` throws when the secret is first needed, so the server boots and serves pages and `/api/health`, but `POST /api/session` answers 500 and issues no session. The `production-build` CI job asserts this for each secret.
 - The connector is an independent Bun project (`mini-services/connector-service`, port 3031) with its own package.json — start it with `bun run dev` in its directory.
@@ -126,3 +127,117 @@ Ops:
 - Single-instance: one-shot lock `logs/watchdog.lock` (4-min freshness); daemon pidfile + `kill -0`+args re-check; daemon yields to a concurrent one-shot lock.
 - Cron `nexora-watchdog-daemon-keeper` (every 8h — IM cron caps at 3 runs/day) only re-launches the daemon if it died. Daily 03:00 backup job unchanged.
 - Manual planned restart: `NEXORA_WATCHDOG_RSS_MB=1 bun scripts/watchdog.ts`.
+
+## 6. Deploy to a VPS (Docker Compose) — D63
+
+Production target: the owner's own Linux server. One `docker compose` stack: the app image (`Dockerfile`), Caddy in front for automatic HTTPS (`deploy/Caddyfile`), and one data volume. Files: `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `deploy/docker-entrypoint.sh`, `deploy/Caddyfile`, `.env.production.example`.
+
+**Evidence labels.** `VERIFIED-IN-CI` = asserted by the `docker-build` job in `.github/workflows/ci.yml` on every push/PR (same compose file, `NEXORA_DOMAIN=localhost`, throwaway `openssl rand` secrets, empty volume). That job was written without a Docker daemon available (the sandbox has the client only) and **had not yet run on a runner at the time of writing — the labels hold from its first green run**. `NOT VERIFIED` = written from the code and the tools' documentation, never executed. Nothing in this section has been run on a real server.
+
+### 6.1 What is where
+
+| Thing | Location | Set by |
+|---|---|---|
+| SQLite database | volume `nexora-data` → `/data/db/custom.db` | `DATABASE_URL` (image ENV; `src/lib/db.ts`) |
+| Capture files (uploaded originals) | `/data/captures/` | `NEXORA_CAPTURE_DIR` (image ENV; `src/lib/capture-files.ts`) |
+| Local backups | `/data/backups/` | `scripts/backup.ts` writes `backups/` under its working directory; the `backup` tool runs in `/data` |
+| TLS certificates | volumes `caddy-data`, `caddy-config` | Caddy |
+| Logs | `docker compose logs app` / `caddy` (json-file, 5 × 10 MB) | `docker-compose.yml` |
+| Secrets | `.env` next to `docker-compose.yml` (git-ignored, `chmod 600`) | owner |
+
+On the host the data volume is `/var/lib/docker/volumes/nexora_nexora-data/_data`. Nothing a partner writes is inside the image; removing and recreating the containers keeps the data (VERIFIED-IN-CI). `docker compose down -v` or `docker volume rm nexora_nexora-data` **deletes the database**.
+
+Local backups sit on the same volume as the database — they protect against a bad change, not against losing the server (see §2).
+
+### 6.2 First boot and the demo dataset — owner decision
+
+`deploy/docker-entrypoint.sh` creates the database **once**, on an empty volume, by copying a template that was built into the image by `prisma/provision.ts`. The app never seeds at runtime in production (`src/lib/bootstrap.ts` is development-only). Which rows the template holds is `NEXORA_FIRST_BOOT_DATA` in `.env`, read at image build, with **no default**:
+
+| Value | Empty volume starts with |
+|---|---|
+| `principals` | schema, the two partner accounts (required for sign-in; fixed ids in `prisma/seed.ts`), the Mission Control baseline. No companies, contacts, opportunities, deals, ledger or audit rows. VERIFIED-IN-CI (2 users, 0 opportunities / deals / ledger entries / contacts) |
+| `demo` | the above plus the demo dataset of `prisma/seed.ts` (14 companies, 29 contacts, 12 opportunities, 2 deals, 10 ledger entries, audit rows) — what `bun run build` has always produced. Ledger and audit rows are append-only (R3): they cannot be removed through the product afterwards, only by starting from a new volume. NOT VERIFIED in the container (the `production-build` job covers the same provisioner outside Docker) |
+
+The value only matters while the volume is empty. If a volume that was initialised before has lost its database file, the container **refuses to start** rather than create a new one (marker `/data/db/.nexora-initialized`); restore a backup (6.6).
+
+### 6.3 Install and start
+
+1. **Server prerequisites** — NOT VERIFIED. A Linux server with ports 80 and 443 open to the internet, a DNS A/AAAA record for the domain pointing at it, and roughly 4 GB of memory free for the image build (`next build`; not measured on a small server).
+2. **Install Docker Engine with the compose plugin (Docker 25 or newer)** — NOT VERIFIED on the server (the CI runner image ships it):
+   ```bash
+   curl -fsSL https://get.docker.com | sudo sh
+   sudo docker compose version
+   ```
+3. **Clone** — NOT VERIFIED:
+   ```bash
+   sudo mkdir -p /opt/nexora && sudo chown "$USER" /opt/nexora
+   git clone https://github.com/xb3sox/nxora.git /opt/nexora && cd /opt/nexora
+   ```
+4. **Create `.env`** — the required-variable check is VERIFIED-IN-CI (the unchanged template is refused); the values are the owner's:
+   ```bash
+   cp .env.production.example .env && chmod 600 .env
+   openssl rand -hex 32   # run once per secret, paste into .env
+   nano .env              # NEXORA_DOMAIN, NEXORA_FIRST_BOOT_DATA, the three secrets
+   ```
+   `NEXORA_SESSION_SECRET`, `NEXORA_ACCESS_CODE` and `NEXT_INTERNAL_SERVICE_TOKEN` are the three values production refuses to run without (§1). `NEXORA_DOMAIN` is the bare hostname; compose derives `NEXT_PUBLIC_SITE_URL` and `NEXORA_ALLOWED_ORIGINS` (`https://<domain>`) from it.
+5. **Build and start** — VERIFIED-IN-CI:
+   ```bash
+   sudo docker compose --profile tools build
+   sudo docker compose up -d
+   sudo docker compose ps          # app: healthy, caddy: running
+   sudo docker compose logs app    # "[entrypoint] empty volume: database created from the image template"
+   ```
+6. **Verify the three URLs** — VERIFIED-IN-CI against `https://localhost` with Caddy's internal certificate; a public Let's Encrypt certificate for a real domain is NOT VERIFIED:
+   ```bash
+   for p in / /app /api/health; do curl -fsS -o /dev/null -w "%{http_code} $p\n" "https://$NEXORA_DOMAIN$p"; done
+   curl -fsS "https://$NEXORA_DOMAIN/api/health"   # {"status":"ok","db":{"connected":true,...}}
+   ```
+   Then sign in in a browser with the access code. Sign-in through the proxy, the `Secure` session cookie and the rejection of another origin (403) are VERIFIED-IN-CI.
+
+### 6.4 Backups in the container
+
+```bash
+sudo docker compose run --rm backup     # snapshot + restore drill -> /data/backups (VERIFIED-IN-CI)
+```
+Daily schedule on the host — NOT VERIFIED: `0 3 * * * cd /opt/nexora && docker compose run --rm -T backup >> /var/log/nexora-backup.log 2>&1` in root's crontab.
+
+### 6.5 Update and rollback
+
+Update — the individual commands are VERIFIED-IN-CI (build, `backup`, `migrate` on an in-sync schema, `up`); an update across a real schema change is NOT VERIFIED:
+```bash
+cd /opt/nexora
+git rev-parse HEAD                          # note it: the rollback target
+sudo docker compose run --rm backup         # snapshot before anything changes
+git pull --ff-only
+sudo docker compose --profile tools build   # the running containers keep the old image until `up`
+sudo docker compose run --rm migrate        # prisma db push; refuses changes that would lose data
+sudo docker compose up -d
+```
+If `migrate` refuses, stop: a data-losing schema change needs an explicit owner decision (AGENTS.md §6), not a flag.
+
+Rollback (code) — NOT VERIFIED:
+```bash
+git checkout <previous-commit>
+sudo docker compose --profile tools build && sudo docker compose up -d
+```
+If the update changed the schema, also restore the pre-update snapshot (6.6): older code may not read a newer schema.
+
+### 6.6 Restore a snapshot in the container — NOT VERIFIED
+
+Same procedure as §3, with the container paths:
+```bash
+sudo docker compose stop app
+sudo docker compose run --rm backup sh -c '
+  cp /data/db/custom.db /data/db/custom.db.pre-restore 2>/dev/null
+  cp /data/backups/nexora-<stamp>.db /data/db/custom.db &&
+  rm -f /data/db/custom.db-journal /data/db/custom.db-wal /data/db/custom.db-shm'
+sudo docker compose start app
+curl -fsS "https://$NEXORA_DOMAIN/api/health"
+```
+
+### 6.7 Not in this stack
+
+- **Connector service (WhatsApp / Telegram)** — left out. Its README calls the WhatsApp side testing-grade and names the WhatsApp Business Cloud API as the production path; the browser reaches it through the sandbox gateway's `?XTransformPort=3031` routing, which the production proxy does not provide; and linking needs a real phone, so none of it could be proven. The Channels view will show the connector as unreachable. Adding it is a separate decision.
+- **Mission Control** inspects the repository (source files, git, docs) at runtime (`src/lib/mission-control.ts`); the image holds only the built server, so its probes have nothing to read. `NEXT_PUBLIC_MISSION_CONTROL=0` in `.env` removes it at build. Behaviour in the container is NOT VERIFIED.
+- **AI features** use `z-ai-web-dev-sdk`, which reads its credentials from a `.z-ai-config` file in the working directory, the home directory or `/etc` (the file is git-ignored and never copied into the image). `docker-compose.yml` carries a commented-out read-only mount of `./.z-ai-config` to `/etc/.z-ai-config`; the file must be readable by uid 1000. NOT VERIFIED — without it, AI extraction and chat fail while the rest of the app works (expected from the code, not exercised).
+- Off-site backups, uptime monitoring, log shipping.
