@@ -175,11 +175,11 @@ The value only matters while the volume is empty. If a volume that was initialis
    sudo mkdir -p /opt/nexora && sudo chown "$USER" /opt/nexora
    git clone https://github.com/xb3sox/nxora.git /opt/nexora && cd /opt/nexora
    ```
-4. **Create `.env`** — the required-variable check is VERIFIED-IN-CI (the unchanged template is refused); the values are the owner's:
+4. **Create `.env`** — the required-variable check is VERIFIED-IN-CI (the unchanged template is refused because its three secrets are empty); the values are the owner's:
    ```bash
    cp .env.production.example .env && chmod 600 .env
    openssl rand -hex 32   # run once per secret, paste into .env
-   nano .env              # NEXORA_DOMAIN, NEXORA_FIRST_BOOT_DATA, the three secrets
+   nano .env              # NEXORA_DOMAIN, NEXORA_FIRST_BOOT_DATA, and fill the three EMPTY secrets
    ```
    `NEXORA_SESSION_SECRET`, `NEXORA_ACCESS_CODE` and `NEXT_INTERNAL_SERVICE_TOKEN` are the three values production refuses to run without (§1). `NEXORA_DOMAIN` is the bare hostname; compose derives `NEXT_PUBLIC_SITE_URL` and `NEXORA_ALLOWED_ORIGINS` (`https://<domain>`) from it.
 5. **Build and start** — VERIFIED-IN-CI:

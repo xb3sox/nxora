@@ -396,7 +396,7 @@ jobs:
           if docker compose --env-file .env.production.example config > /dev/null 2> template.err; then
             echo "FAIL: compose accepted .env.production.example unchanged"; exit 1
           fi
-          grep -q "NEXORA_FIRST_BOOT_DATA" template.err
+          grep -Eq "NEXORA_SESSION_SECRET|NEXORA_ACCESS_CODE|NEXT_INTERNAL_SERVICE_TOKEN" template.err
           docker compose --profile tools config > /dev/null
 
       - name: Build the images
