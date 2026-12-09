@@ -41,7 +41,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -60,8 +60,10 @@ import {
   History,
   ListChecks,
   MapPin,
+  ChevronDown,
   Pencil,
   Plus,
+  SlidersHorizontal,
   Search,
   ShieldCheck,
   Sparkles,
@@ -191,6 +193,8 @@ export function OpportunitiesView() {
   /* Bulk selection (audit #8) — mode-gated: zero chrome until the partner
    *  taps Select, then a quiet checkbox rail + floating bulk bar. */
   const [selectMode, setSelectMode] = React.useState(false);
+  /** Phone-only: status/category/sort/export/select live in one sheet (#57). */
+  const [filtersOpen, setFiltersOpen] = React.useState(false);
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
   const [bulkBusy, setBulkBusy] = React.useState<"archive" | "delete" | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = React.useState(false);
@@ -331,7 +335,7 @@ export function OpportunitiesView() {
   const exitSelect = React.useCallback(() => {
     setSelectMode(false);
     setSelectedIds(new Set());
-  }, []);
+  }, [setSelectMode, setSelectedIds]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -495,7 +499,7 @@ export function OpportunitiesView() {
               variant="outline"
               aria-label={EXPORT_CSV[lang]}
               disabled={exporting || visible.length === 0}
-              className="press h-8 max-sm:h-11 gap-1.5 text-[13px]"
+              className="press h-8 gap-1.5 text-[13px] max-sm:hidden"
               onClick={() => void exportCsv()}
             >
               {exporting ? <InlineSpinner className="h-4 w-4" /> : <Download className="size-4" aria-hidden />}{" "}
@@ -513,7 +517,7 @@ export function OpportunitiesView() {
           the page wide. */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] flex-1">
+          <div className="relative min-w-0 flex-1 sm:min-w-[200px]">
             <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input
               value={q}
@@ -532,15 +536,28 @@ export function OpportunitiesView() {
               </button>
             )}
           </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="press relative size-9 shrink-0 sm:hidden"
+            aria-label={t("filtersLabel")}
+            onClick={() => setFiltersOpen(true)}
+          >
+            <SlidersHorizontal className="size-4" aria-hidden />
+            {(statusF !== "ALL" || catF !== "ALL") && (
+              <span aria-hidden className="absolute end-1 top-1 size-2 rounded-full bg-primary" />
+            )}
+          </Button>
           <Select value={statusF} onValueChange={setStatusF}>
-            <SelectTrigger className="h-9 w-[130px] shrink-0 text-[13px]" aria-label={t("status")}><SelectValue /></SelectTrigger>
+            <SelectTrigger className="hidden h-9 w-[130px] shrink-0 text-[13px] sm:flex" aria-label={t("status")}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">{t("allStatuses")}</SelectItem>
               {STATUSES.map((s) => <SelectItem key={s} value={s}>{statusLabels[s]?.[lang] ?? s}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={catF} onValueChange={setCatF}>
-            <SelectTrigger className="h-9 w-[140px] shrink-0 text-[13px]" aria-label={t("category")}><SelectValue /></SelectTrigger>
+            <SelectTrigger className="hidden h-9 w-[140px] shrink-0 text-[13px] sm:flex" aria-label={t("category")}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">{t("allCategories")}</SelectItem>
               {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{t(c.toLowerCase() as never)}</SelectItem>)}
@@ -572,7 +589,7 @@ export function OpportunitiesView() {
             </Button>
           </div>
         ) : (
-          <div className="ms-auto flex shrink-0 items-center gap-2">
+          <div className="ms-auto hidden shrink-0 items-center gap-2 sm:flex">
             <Segmented
               value={sort}
               onChange={setSort}
@@ -602,7 +619,7 @@ export function OpportunitiesView() {
       {/* Results section — pulse line + grid, one rhythm (mt-5 after the
           toolbar, space-y-3 inside). Bottom breathing room comes from the
           app shell's pb — nothing here may negate it. */}
-      <div className="mt-5 space-y-3">
+      <div className="mt-3 space-y-3 sm:mt-5">
       {/* Pipeline pulse — count, single-currency total and a status legend, all from visible data */}
       {!loading && !error && visible.length > 0 && (
         <Reveal y={8} className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -618,7 +635,7 @@ export function OpportunitiesView() {
               <Money hero cents={totalCents} currency={singleCurrency} className="text-[11px] text-foreground" />
             </p>
           )}
-          <span className="ms-auto flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="ms-auto flex flex-wrap items-center gap-x-2 gap-y-1 max-sm:hidden">
             {["OPEN", "MATCHED", "NEGOTIATION", "WON", "LOST"].map((s) => {
               const n = visible.filter((o) => o.status === s).length;
               if (n === 0) return null;
@@ -719,7 +736,9 @@ export function OpportunitiesView() {
                         top-end. Priority is a separate dimension; visibility
                         moved to the footer so the top row stays stable. */}
                     <span className="ms-auto flex shrink-0 items-center gap-1.5">
-                      <PriorityBadge priority={o.priority} />
+                      <span role="img" aria-label={`${t("priorityLabelAria")}: ${priorityLabels[o.priority]?.[lang] ?? o.priority}`} title={`${t("priorityLabelAria")}: ${priorityLabels[o.priority]?.[lang] ?? o.priority}`}>
+                        <PriorityBadge priority={o.priority} />
+                      </span>
                       <StatusBadge status={o.status} />
                     </span>
                   </div>
@@ -796,6 +815,75 @@ export function OpportunitiesView() {
         )}
       </div>
       </div>
+
+      {/* Phone filter sheet (#57) — status, category, sort, Export and Select
+          sit here so the first card is visible without scrolling. */}
+      <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+        <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto sm:hidden">
+          <SheetHeader>
+            <SheetTitle>{t("filtersLabel")}</SheetTitle>
+            <SheetDescription className="sr-only">{t("opportunities")}</SheetDescription>
+          </SheetHeader>
+          <div className="space-y-4 px-4 pb-5">
+            <div className="space-y-1.5">
+              <Label className="text-[13px]">{t("status")}</Label>
+              <Select value={statusF} onValueChange={setStatusF}>
+                <SelectTrigger className="h-10 w-full text-[13px]" aria-label={t("status")}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">{t("allStatuses")}</SelectItem>
+                  {STATUSES.map((s) => <SelectItem key={s} value={s}>{statusLabels[s]?.[lang] ?? s}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[13px]">{t("category")}</Label>
+              <Select value={catF} onValueChange={setCatF}>
+                <SelectTrigger className="h-10 w-full text-[13px]" aria-label={t("category")}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">{t("allCategories")}</SelectItem>
+                  {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{t(c.toLowerCase() as never)}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-[13px]">{SORT_ARIA[lang]}</Label>
+              <Segmented
+                value={sort}
+                onChange={setSort}
+                ariaLabel={SORT_ARIA[lang]}
+                options={[
+                  { value: "RECENT", label: SORT_RECENT[lang], icon: History },
+                  { value: "BUDGET", label: SORT_BUDGET[lang], icon: Banknote },
+                  { value: "PRIORITY", label: SORT_PRIORITY[lang], icon: Flag },
+                ]}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <Button
+                variant="outline"
+                className="press h-10 gap-1.5 text-[13px]"
+                disabled={visible.length === 0}
+                onClick={() => {
+                  setSelectedIds(new Set());
+                  setSelectMode(true);
+                  setFiltersOpen(false);
+                }}
+              >
+                <ListChecks className="h-3.5 w-3.5" aria-hidden /> {t("selectMode")}
+              </Button>
+              <Button
+                variant="outline"
+                className="press h-10 gap-1.5 text-[13px]"
+                disabled={exporting || visible.length === 0}
+                onClick={() => void exportCsv()}
+              >
+                {exporting ? <InlineSpinner className="h-4 w-4" /> : <Download className="size-4" aria-hidden />} {EXPORT_CSV[lang]}
+              </Button>
+            </div>
+            <Button className="press h-10 w-full text-[13px]" onClick={() => setFiltersOpen(false)}>{t("selectDone")}</Button>
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {/* Detail sheet */}
       <Sheet open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
@@ -1174,6 +1262,9 @@ function OpportunityFormDialog({
    *  (case-insensitive) + whether the user acknowledged the soft warning. */
   const [dupMatch, setDupMatch] = React.useState<Opportunity | null>(null);
   const [dupAck, setDupAck] = React.useState(false);
+  /** "More details" disclosure (#59): collapsed for a blank capture; open when
+   *  editing or reviewing an AI draft, where the extra fields hold real data. */
+  const [more, setMore] = React.useState(false);
 
   // Every open starts from a known state: edit prefill, draft prefill, or
   // blank. Applied during render on (open, editing, prefill) transitions —
@@ -1188,6 +1279,7 @@ function OpportunityFormDialog({
       setPersonHint(null);
       setDupMatch(null);
       setDupAck(false);
+      setMore(!!editing || !!prefill);
       if (editing) {
         setForm({
           title: editing.title,
@@ -1305,9 +1397,8 @@ function OpportunityFormDialog({
           <DialogTitle className="text-[15px] tracking-tight">{editing ? EDIT_TITLE[lang] : t("newOpportunity")}</DialogTitle>
           <DialogDescription className="text-[13px]">{editing ? EDIT_SUB[lang] : t("captureNote")}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-5">
-          <FormSection eyebrow={FORM_BASICS[lang]}>
-            <div className="space-y-1.5">
+        <div className="space-y-4">
+          <div className="space-y-1.5">
               <Label className="text-[13px]">{t("name")} *</Label>
               <Input
                 value={form.title}
@@ -1336,7 +1427,7 @@ function OpportunityFormDialog({
                 </div>
               )}
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label className="text-[13px]">{t("category")}</Label>
                 <Select value={form.category} onValueChange={set("category")}>
@@ -1344,6 +1435,37 @@ function OpportunityFormDialog({
                   <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c} value={c}>{t(c.toLowerCase() as never)}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
+            <div className="grid grid-cols-[1fr_6.5rem] gap-2">
+              <div className="space-y-1.5">
+                <Label className="text-[13px]">{t("budget")}</Label>
+                <Input type="number" min="0" value={form.budget} onChange={(e) => set("budget")(e.target.value)} className={`h-9 tnum text-[13px] ${fieldGlow}`} aria-label={t("budget")} placeholder={lang === "ar" ? "٠" : "0"} />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[13px]">{t("currency")}</Label>
+                <Select value={form.currency} onValueChange={set("currency")}>
+                  <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
+                  <SelectContent>{currencyOptions.map((c) => <SelectItem key={c} value={c}>{currencyLabel(c, lang === "ar" ? "ar" : "en")}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="press -ms-2 h-8 gap-1.5 px-2 text-[13px] text-muted-foreground"
+            aria-expanded={more}
+            aria-controls="opp-more-details"
+            onClick={() => setMore((v) => !v)}
+          >
+            <ChevronDown className={cn("size-3.5 transition-transform", more && "rotate-180")} aria-hidden />
+            {more ? t("fewerDetails") : t("moreDetails")}
+          </Button>
+
+          {more && (
+            <div id="opp-more-details" className="space-y-5">
+              <FormSection eyebrow={FORM_BASICS[lang]}>
               <div className="space-y-1.5">
                 <Label className="text-[13px]">{t("priority")}</Label>
                 <Select value={form.priority} onValueChange={set("priority")}>
@@ -1351,12 +1473,12 @@ function OpportunityFormDialog({
                   <SelectContent>{PRIORITIES.map((p) => <SelectItem key={p} value={p}>{priorityLabels[p]?.[lang] ?? p}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
-            </div>
             <div className="space-y-1.5">
               <Label className="text-[13px]">{t("description")}</Label>
               <Textarea value={form.description} onChange={(e) => set("description")(e.target.value)} rows={2} className={`text-[13px] ${fieldGlow}`} />
             </div>
-          </FormSection>
+              </FormSection>
+
 
           <FormSection eyebrow={FORM_STRUCTURE[lang]}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1371,24 +1493,11 @@ function OpportunityFormDialog({
             </div>
           </FormSection>
 
-          <FormSection eyebrow={FORM_VALUE[lang]}>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label className="text-[13px]">{t("budget")}</Label>
-                <Input type="number" min="0" value={form.budget} onChange={(e) => set("budget")(e.target.value)} className={`h-9 tnum text-[13px] ${fieldGlow}`} aria-label={t("budget")} placeholder={lang === "ar" ? "٠" : "0"} />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[13px]">{t("currency")}</Label>
-                <Select value={form.currency} onValueChange={set("currency")}>
-                  <SelectTrigger className="h-9 text-[13px]"><SelectValue /></SelectTrigger>
-                  <SelectContent>{currencyOptions.map((c) => <SelectItem key={c} value={c}>{currencyLabel(c, lang === "ar" ? "ar" : "en")}</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
+              <FormSection eyebrow={FORM_VALUE[lang]}>
               <div className="space-y-1.5">
                 <Label className="text-[13px]">{t("location")}</Label>
                 <Input value={form.location} onChange={(e) => set("location")(e.target.value)} className={`h-9 text-[13px] ${fieldGlow}`} aria-label={t("location")} placeholder={lang === "ar" ? "الرياض" : "Riyadh"} />
               </div>
-            </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label className="text-[13px]">{t("timeline")}</Label>
@@ -1419,7 +1528,7 @@ function OpportunityFormDialog({
                 </Select>
               </div>
             </div>
-          </FormSection>
+              </FormSection>
 
           <FormSection eyebrow={FORM_LINKING[lang]}>
             <div className="space-y-1.5">
@@ -1445,6 +1554,8 @@ function OpportunityFormDialog({
               )}
             </div>
           </FormSection>
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="ghost" size="sm" className="press" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
