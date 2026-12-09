@@ -151,6 +151,8 @@ Local backups sit on the same volume as the database — they protect against a 
 
 ### 6.2 First boot and the demo dataset — owner decision
 
+**Owner decision (2026-12-09, D66): `principals`** — the production volume starts with the two partner accounts only, no demo data. The variable stays required (no default in compose).
+
 `deploy/docker-entrypoint.sh` creates the database **once**, on an empty volume, by copying a template that was built into the image by `prisma/provision.ts`. The app never seeds at runtime in production (`src/lib/bootstrap.ts` is development-only). Which rows the template holds is `NEXORA_FIRST_BOOT_DATA` in `.env`, read at image build, with **no default**:
 
 | Value | Empty volume starts with |
@@ -237,7 +239,7 @@ curl -fsS "https://$NEXORA_DOMAIN/api/health"
 
 ### 6.7 Not in this stack
 
-- **Connector service (WhatsApp / Telegram)** — left out. Its README calls the WhatsApp side testing-grade and names the WhatsApp Business Cloud API as the production path; the browser reaches it through the sandbox gateway's `?XTransformPort=3031` routing, which the production proxy does not provide; and linking needs a real phone, so none of it could be proven. The Channels view will show the connector as unreachable. Adding it is a separate decision.
+- **Connector service (WhatsApp / Telegram)** — left out. Its README calls the WhatsApp side testing-grade and names the WhatsApp Business Cloud API as the production path; the browser reaches it through the sandbox gateway's `?XTransformPort=3031` routing, which the production proxy does not provide; and linking needs a real phone, so none of it could be proven. The Channels view will show the connector as unreachable. Owner decision (2026-12-09, D66): the connector is NOT part of the v1 production deployment (testing-grade per its README); in production Channels shows it offline, and manual capture, paste, upload and the generic webhook remain.
 - **Mission Control** inspects the repository (source files, git, docs) at runtime (`src/lib/mission-control.ts`); the image holds only the built server, so its probes have nothing to read. `NEXT_PUBLIC_MISSION_CONTROL=0` in `.env` removes it at build. Behaviour in the container is NOT VERIFIED.
 - **AI features** use `z-ai-web-dev-sdk`, which reads its credentials from a `.z-ai-config` file in the working directory, the home directory or `/etc` (the file is git-ignored and never copied into the image). `docker-compose.yml` carries a commented-out read-only mount of `./.z-ai-config` to `/etc/.z-ai-config`; the file must be readable by uid 1000. NOT VERIFIED — without it, AI extraction and chat fail while the rest of the app works (expected from the code, not exercised).
 - Off-site backups, uptime monitoring, log shipping.

@@ -98,8 +98,8 @@ One prioritized list of everything open; numbering is continuous across tiers.
 ### P1 — high value
 | # | Item | Notes |
 |---|---|---|
-| 5 | WhatsApp Business Cloud API credentials | Human decision (Meta app + phone + verify token) |
-| 6 | Arabic-capable ASR service credentials/confirmation | Human decision; code path verified |
+| 5 | WhatsApp Business Cloud API credentials | **DEFERRED** — Deferred by owner decision 2026-12-09; review 2027-03-01 (#32, D66). The connector service is not part of the v1 production deployment; Channels shows it offline there |
+| 6 | Arabic-capable ASR service credentials/confirmation | **DEFERRED** — Deferred by owner decision 2026-12-09; review 2027-03-01 (#33, D66). Today without a working provider: `POST /api/inbox/voice` calls `zai.audio.asr.create` (`src/app/api/inbox/voice/route.ts:71`); a provider failure is an unhandled error returned as 500 (`handleError`), empty transcript returns 422 (`:73`); no Arabic-specific handling or fallback |
 | 7 | ~~Normalize opportunity `timeline` values~~ | **DONE in D25** — canonical keys + cutover + bilingual render + Select-authored form |
 | 8 | ~~Connector socket.io per-connection ticket auth~~ | **DONE in D29** — HMAC single-use room tickets, E2E-verified (7 cases incl. replay/wrong-room/forgery); see [SECURITY.md](SECURITY.md) socket-room tickets |
 
@@ -114,7 +114,7 @@ One prioritized list of everything open; numbering is continuous across tiers.
 | 12 | ~~People/Channels cards: last-activity timestamps~~ | **DONE** — Channels side in D28 (listening state + last-message + captured counts); People side in D29 (semantic last-activity: own captures / visible opportunities / record edit, owner-scoped by design) |
 | 13 | ~~Human sign-off on passwordless access-code sign-in for production~~ | **DECIDED (D65, 2026-12-09)** — owner accepts the current shared access-code sign-in for the v1 production launch; replacing it is a post-v1 item. Recording the decision does not approve the MC gate `g-release-approval`: that stays an owner action in the Mission Control panel ("Approve production release"), available once every other mandatory gate PASSes |
 | 14 | ~~Error tracking / uptime monitoring decision~~ | **DONE in D30** — decision: lightweight in-MC counter (ring buffer + 3 capture paths + panel feed); third-party error/uptime service remains a production-scale decision |
-| 15 | Brand validation: domain availability + trademark search | **Open** — research recorded (DESIGN.md §1, 2026-12-09); domain not secured; official register searches and attorney opinion outstanding |
+| 15 | Brand validation: domain availability + trademark search | **Open** — research recorded (DESIGN.md §1, 2026-12-09); domain not secured; official register searches and attorney opinion outstanding. Owner condition (D66): required BEFORE any public launch or marketing under the name; the private two-partner v1 may keep NEXORA |
 | 16 | ~~OG/Twitter image + `metadataBase` for marketing~~ | **DONE (D39 session)** — branded default `public/og.png` (1200×630, brand fonts rasterized, no blue) + `metadataBase` (`NEXT_PUBLIC_SITE_URL`, localhost fallback) + `summary_large_image`; swap the PNG + set the env when the production domain arrives |
 | 17 | Off-site backup storage | **Built (D64, #28), not yet run against a real bucket** — `db:backup:offsite` + `db:restore:drill`; owner supplies bucket + `BACKUP_S3_*` secrets, then runs both once and schedules the cron (RUNBOOK §2) |
 

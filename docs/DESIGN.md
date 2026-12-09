@@ -16,6 +16,8 @@ The single design source of truth: why the brand is what it is, how the identity
 
 Partial research. **Not legal advice.**
 
+**Owner decision (2026-12-09, D66):** NEXORA stays the name for the private two-partner v1 deployment. A trademark attorney's clearance opinion and the official register searches listed below (USPTO TSDR, EUIPO, WIPO, UK IPO, SAIP) are required BEFORE any public launch or marketing under the name.
+
 Method limits: domains could not be resolved directly from the research sandbox; no official trademark register (USPTO TSDR, EUIPO, WIPO, UK IPO, SAIP) could be queried. Findings come from search results and the Justia mirror of USPTO data.
 
 **Domains**

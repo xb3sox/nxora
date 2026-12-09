@@ -374,6 +374,13 @@ Numbered, ADR-style. Statuses: ACCEPTED (in force), SUPERSEDED (replaced by a la
 - **Decision**: The owner accepts this sign-in model as it is for the v1 production launch. No code change. Accepted with the limits already recorded in SECURITY.md: no password authentication — trusted two-partner deployment only (§12.3); rate limiting is per-deployment, not global (§12.1; sign-in is limited to 10 attempts / 5 min / IP, §1 and §9); no security monitoring/alerting, audit review is manual (§12.6); no in-app HTTPS termination (§12.5). SECURITY.md §1 already says to revisit before any wider rollout.
 - **Consequences**: Replacing the access code (per-user credentials or SSO, with the session model re-reviewed) is a post-v1 item and, as a session-model change, needs fresh human approval (AGENTS.md §6). This decision is not the release approval: the Mission Control gate `g-release-approval` ("Human release approval") is recorded only by a product owner in the Mission Control panel (`POST /api/mission-control/gates/g-release-approval/approve`, immutable once recorded) and only once all other mandatory gates PASS. It was not approved by script.
 
+## D66 — Owner launch decisions, 2026-12-09
+
+- **Status**: ACCEPTED (owner decision given 2026-12-09)
+- **Context**: Five open questions for the v1 production launch were put to the owner, who followed the lead's recommendations.
+- **Decision**: (1) First-boot data is `principals` (the two partner accounts only, no demo data); `NEXORA_FIRST_BOOT_DATA` stays required with no default in compose (D63 open point closed). (2) The WhatsApp/Telegram connector service is not part of the v1 production deployment (testing-grade per its README); Channels shows it offline in production; manual capture, paste, upload and the generic webhook remain. (3) #32 WhatsApp Business Cloud API credentials: deferred, review 2027-03-01 (register #5). (4) #33 Arabic speech-to-text provider credentials: deferred, review 2027-03-01 (register #6). (5) Brand: NEXORA stays the name for the private two-partner v1; an attorney's clearance opinion and the official register searches (DESIGN.md "Brand validation") are required before any public launch or marketing under the name (register #15 stays open).
+- **Consequences**: Docs only (`.env.production.example`, RUNBOOK 6.2/6.7, ROADMAP #5/#6/#15, DESIGN.md); no code change. Registers #2, #15 and #17 are unchanged and still open.
+
 ## D63 — Production runs as a Docker Compose stack on the owner's server (#27, buildable half)
 
 - **Status**: ACCEPTED (target chosen by the owner 2026-12-09); the first-boot data choice below is OPEN for the owner

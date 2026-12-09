@@ -141,7 +141,7 @@ One authority per topic — no append-only session logs (history lives in git). 
 | [docs/SECURITY.md](docs/SECURITY.md) | Controls, threats, limitations, PDPL notes |
 | [docs/DESIGN.md](docs/DESIGN.md) | Brand + identity + design system (single design source of truth) |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phases, current verified state, QA verdict, prioritized next-steps register |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (ADR-style, decisions numbered D1–D65; D30–D32, D36–D38 and D40–D44 have no entry) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (ADR-style, decisions numbered D1–D66; D30–D32, D36–D38 and D40–D44 have no entry) |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | Operational runbook: deploy path, backup/restore |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Performance baseline and scale ceilings |
 | [docs/PRODUCT-PLAN.md](docs/PRODUCT-PLAN.md) | v1.0 launch plan |
