@@ -959,7 +959,12 @@ export function SettingsView() {
         <div className="nexora-scroll mt-4 max-h-72 overflow-y-auto rounded-xl border border-border bg-muted/40">
           {loading && <div className="p-3"><LoadingRows rows={4} /></div>}
           {entries?.length === 0 && !loading && !auditError && (
-            <EmptyState compact icon={ScrollText} title={t("noAuditEntries")} />
+            <EmptyState
+              compact
+              icon={ScrollText}
+              title={t("emptyAudit")}
+              primary={{ label: t("refreshList"), icon: RefreshCcw, onClick: () => void loadAudit() }}
+            />
           )}
           {auditError && !loading && (
             <ErrorState message={t("auditFetchFailed")} onRetry={loadAudit} retryLabel={t("retry")} title={t("errorTitle")} />
@@ -1007,7 +1012,7 @@ export function SettingsView() {
       {/* Version — moved here from the app footer (premium-audit chrome diet):
           product chrome stays out of the working surface; a quiet LTR line in
           Settings is where a version belongs. */}
-      <p dir="ltr" className="mt-6 text-center text-[11px] text-muted-foreground/70">
+      <p dir="ltr" className="mt-6 text-center text-[11px] text-muted-foreground">
         NEXORA <span className="tnum">v1.0</span>
       </p>
     </PageContainer>

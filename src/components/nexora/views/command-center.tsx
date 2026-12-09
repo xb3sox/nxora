@@ -18,7 +18,7 @@ import {
 import { Stagger, StaggerItem, CountUp, Shimmer } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import {
-  ArrowRight, ArrowLeftRight, CalendarClock, Check, Handshake, Inbox, MessagesSquare, Sparkles, Target, X, Zap,
+  ArrowRight, ArrowLeftRight, CalendarClock, Check, Handshake, Inbox, MessagesSquare, Plus, Sparkles, Target, X, Zap,
 } from "lucide-react";
 
 /* =====================================================================
@@ -101,7 +101,7 @@ function serverDismissal(): boolean {
   return true;
 }
 
-function SetupCard({ hasCaptures }: { hasCaptures: boolean }) {
+function SetupCard({ hasCaptures, serviceOnline }: { hasCaptures: boolean; serviceOnline: boolean }) {
   const { lang, setView } = useNexora();
   const t = makeT(lang);
   const storedDismissed = React.useSyncExternalStore(subscribeDismissal, readDismissal, serverDismissal);
@@ -151,7 +151,8 @@ function SetupCard({ hasCaptures }: { hasCaptures: boolean }) {
         <div className="flex shrink-0 items-center gap-1.5">
           <Button size="sm" className="press h-8 gap-1.5 text-[13px]" onClick={() => setView("channels")}>
             <MessagesSquare className="h-3.5 w-3.5" aria-hidden />
-            {t("setupCta")}
+            {/* #56: never invite "Connect" while the connector is offline. */}
+            {serviceOnline ? t("setupCta") : t("manageInChannels")}
           </Button>
           <Button variant="ghost" size="icon" className="press h-9 w-9 sm:h-8 sm:w-8" onClick={dismiss} aria-label={t("setupDismiss")}>
             <X className="h-3.5 w-3.5" aria-hidden />
@@ -268,7 +269,7 @@ function ActivityStrip({ counts }: { counts: number[] }) {
 }
 
 export function CommandCenterView() {
-  const { lang, user, setView, openRecord } = useNexora();
+  const { lang, user, setView, openRecord, startOpportunityDraft } = useNexora();
   const t = makeT(lang);
   const [data, setData] = React.useState<Dash | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -402,9 +403,9 @@ export function CommandCenterView() {
           {loading && <LoadingRows rows={2} />}
           {!loading && matchCount === 0 && (
             <EmptyState
-              title={t("ccMatchesEmpty")}
+              title={t("emptyCommand")}
               icon={Sparkles}
-              action={<Button size="sm" variant="outline" className="press" onClick={() => setView("inbox")}>{t("inbox")}</Button>}
+              primary={{ label: t("newOpportunity"), icon: Plus, onClick: () => startOpportunityDraft({}) }}
             />
           )}
           {!loading && focusMatches.map((m) => (
@@ -533,7 +534,7 @@ export function CommandCenterView() {
       </div>
 
       {/* One-time automation onboarding — only while no channel is linked */}
-      <SetupCard hasCaptures={(data?.recentCaptures?.length ?? 0) > 0} />
+      <SetupCard hasCaptures={(data?.recentCaptures?.length ?? 0) > 0} serviceOnline={data?.channels?.serviceOnline ?? false} />
 
       {/* Channel health strip — answers "is my listening working?" at a
           glance: service dot + per-channel live/reconnect state + watched
@@ -558,7 +559,7 @@ export function CommandCenterView() {
               const live = c.status === "CONNECTED" && data.channels!.serviceOnline;
               return (
                 <span key={c.id} className="inline-flex items-center gap-1.5 text-muted-foreground">
-                  <span aria-hidden className="text-border">·</span>
+                  <span aria-hidden className="text-muted-foreground">·</span>
                   <span>{c.provider === "WHATSAPP" ? t("whatsapp") : t("telegram")}</span>
                   <span className={live ? "font-medium text-emerald-600 dark:text-emerald-400" : "font-medium text-destructive"}>
                     {live ? t("liveChip") : c.status === "LINKING" ? t("statusLinking") : t("reconnectNeeded")}

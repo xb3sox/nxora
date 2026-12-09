@@ -1141,13 +1141,13 @@ function SourcesCard({
         ) : (sources ?? []).length === 0 ? (
           <EmptyState
             icon={connection.provider === "WHATSAPP" ? MessageCircle : Send}
-            title={t("emptyTitle")}
-            sub={connection.provider === "WHATSAPP" ? t("watchedEmptyWa") : t("watchedEmptyTg")}
-            action={
-              <Button variant="outline" size="sm" className="press h-9 gap-1.5 text-[13px] sm:h-7 sm:text-[12px]" disabled={syncing} onClick={() => void load(true)}>
-                {syncing ? <InlineSpinner className="h-3.5 w-3.5" /> : <RefreshCcw className="h-3.5 w-3.5" aria-hidden />} {syncing ? t("syncing") : t("syncChats")}
-              </Button>
-            }
+            title={connection.provider === "WHATSAPP" ? t("watchedEmptyWa") : t("watchedEmptyTg")}
+            primary={{
+              label: syncing ? t("syncing") : t("syncChats"),
+              icon: syncing ? InlineSpinner : RefreshCcw,
+              disabled: syncing,
+              onClick: () => void load(true),
+            }}
           />
         ) : (
           <>

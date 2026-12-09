@@ -421,9 +421,8 @@ export function ActionCenterView() {
             {visible.length === 0 && (
               <EmptyState
                 icon={CheckSquare}
-                title={t("emptyTitle")}
-                sub={t("actionsEmpty")}
-                action={<Button size="sm" variant="outline" className="press" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" aria-hidden /> {t("newTask")}</Button>}
+                title={t("emptyActions")}
+                primary={{ label: t("newTask"), icon: Plus, onClick: () => setDialogOpen(true) }}
               />
             )}
           </>

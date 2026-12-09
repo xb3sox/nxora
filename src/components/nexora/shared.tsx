@@ -434,7 +434,7 @@ export function DueChip({
       className={cn(
         "tnum inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-medium",
         overdue
-          ? "border border-destructive/25 bg-destructive/10 text-destructive"
+          ? "border border-destructive/25 bg-destructive/10 text-destructive-solid dark:text-destructive"
           : soon
             ? "text-amber-700 dark:text-amber-400"
             : "text-muted-foreground"
@@ -742,15 +742,26 @@ export function EmptyState({
   action,
   icon: Icon,
   compact,
+  primary,
 }: {
   title: string;
   sub?: string;
+  /** Free-form action slot (filters, secondary sub-panels). */
   action?: React.ReactNode;
   icon?: React.ComponentType<{ className?: string }>;
   /** Compact tier for inline slots (filtered lists, sub-panels). */
   compact?: boolean;
+  /** A view's empty state (#25): ONE primary action, rendered here so every
+   *  view starts the same way — one line of copy (`title`), one button. */
+  primary?: {
+    label: string;
+    onClick: () => void;
+    icon?: React.ComponentType<{ className?: string }>;
+    disabled?: boolean;
+  };
 }) {
   const DisplayIcon = Icon ?? InboxIcon;
+  const PrimaryIcon = primary?.icon;
   return (
     <div
       className={cn(
@@ -775,6 +786,18 @@ export function EmptyState({
       </div>
       <p className={cn("relative font-medium", compact ? "text-[13px]" : "text-[14px]")}>{title}</p>
       {sub && <p className="relative mt-1 max-w-sm text-[13px] leading-relaxed text-muted-foreground">{sub}</p>}
+      {primary && (
+        <Button
+          size="sm"
+          className="press relative mt-4 h-11 gap-1.5 px-4 text-[13px] sm:h-9"
+          onClick={primary.onClick}
+          disabled={primary.disabled}
+          data-testid="empty-primary"
+        >
+          {PrimaryIcon && <PrimaryIcon className="h-3.5 w-3.5" aria-hidden />}
+          {primary.label}
+        </Button>
+      )}
       {action && <div className="relative mt-4">{action}</div>}
     </div>
   );

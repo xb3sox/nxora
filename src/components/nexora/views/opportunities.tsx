@@ -694,9 +694,8 @@ export function OpportunitiesView() {
           ) : (
             <EmptyState
               icon={Target}
-              title={t("emptyTitle")}
-              sub={t("emptyOpportunities")}
-              action={<Button size="sm" variant="outline" className="press" onClick={openCreate}><Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOpportunity")}</Button>}
+              title={t("emptyOpps")}
+              primary={{ label: t("newOpportunity"), icon: Plus, onClick: openCreate }}
             />
           )
         )}
@@ -788,7 +787,7 @@ export function OpportunitiesView() {
                             {o.contact && <UserAvatar name={biText(lang, o.contact.name, o.contact.nameAr) ?? o.contact.name} hue={hueFromString(o.contact.name)} size={22} />}
                           </span>
                           <span dir="auto" className="min-w-0 truncate text-[11.5px] text-muted-foreground">{biText(lang, o.owner.name, o.owner.nameAr) ?? ""}</span>
-                          <span aria-hidden className="shrink-0 text-[11.5px] text-muted-foreground/50">·</span>
+                          <span aria-hidden className="shrink-0 text-[11.5px] text-muted-foreground">·</span>
                         </>
                       )}
                       {/* Record age — same relative-time treatment as the app's
@@ -1095,7 +1094,7 @@ export function OpportunitiesView() {
                                 <p className="mt-1 flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
                                   {other.owner && <UserAvatar name={biText(lang, other.owner.name, other.owner.nameAr) ?? other.owner.name} hue={other.owner.hue} size={16} />}
                                   <span dir="auto" className="truncate">{biText(lang, other.owner?.name, other.owner?.nameAr) ?? ""}</span>
-                                  <span aria-hidden className="text-muted-foreground/50">·</span>
+                                  <span aria-hidden className="text-muted-foreground">·</span>
                                   <StatusBadge status={m.status} className="shrink-0" />
                                 </p>
                               </div>

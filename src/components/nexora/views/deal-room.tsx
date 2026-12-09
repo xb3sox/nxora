@@ -418,9 +418,8 @@ export function DealRoomView() {
         {!loading && !error && dealList.length === 0 && (
           <EmptyState
             icon={Handshake}
-            title={t("emptyTitle")}
-            sub={t("dealsEmpty")}
-            action={<Button size="sm" variant="outline" className="press" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" aria-hidden /> {t("newDeal")}</Button>}
+            title={t("emptyDeals")}
+            primary={{ label: t("newDeal"), icon: Plus, onClick: () => setDialogOpen(true) }}
           />
         )}
         {!loading && !error && dealList.length > 0 && (
@@ -926,26 +925,17 @@ function DealBoardCard({ deal, lang, isOwner, onOpen, onMove, dragging, onDealDr
   // PATCH is owner-only; a non-owner drop would only bounce back).
   const draggable = isOwner && !!onDealDragStart;
   return (
+    // #26 (axe nested-interactive): the card is no longer a role="button"
+    // wrapping the stage buttons. The title is the keyboard/AT button; a
+    // pointer click anywhere on the card still opens it.
     <div
-      role="button"
-      tabIndex={0}
       data-deal-id={deal.id}
       draggable={draggable}
       onDragStart={draggable ? (e) => onDealDragStart(deal, e) : undefined}
       onDragEnd={draggable ? onDealDragEnd : undefined}
       onClick={onOpen}
-      onKeyDown={(e) => {
-        // Inner controls keep their own keys — the card opens only when it
-        // itself is focused.
-        if (e.target !== e.currentTarget) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
-      aria-label={`${title || deal.title} — ${t("counterparty")}: ${biText(lang, deal.counterparty, deal.counterpartyAr) ?? deal.counterparty ?? "—"}`}
       className={cn(
-        "group flex w-full cursor-pointer flex-col gap-2.5 rounded-lg border border-border bg-card p-3 text-start transition hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        "group flex w-full cursor-pointer flex-col gap-2.5 rounded-lg border border-border bg-card p-3 text-start transition hover:bg-accent/50 has-[[data-deal-open]:focus-visible]:ring-2 has-[[data-deal-open]:focus-visible]:ring-ring/50",
         dragging
           ? // In-flight source: the browser carries the snapshot; the seat the
             // card leaves reads as a dashed, gently lifted ghost. No transform
@@ -956,7 +946,20 @@ function DealBoardCard({ deal, lang, isOwner, onOpen, onMove, dragging, onDealDr
     >
       {/* row 1 — title + stage controls (owner-only, revealed on hover/focus) */}
       <div className="flex items-start gap-1.5">
-        <p dir="auto" title={title || deal.title} className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-snug">{title}</p>
+        <button
+          type="button"
+          data-deal-open
+          dir="auto"
+          title={title || deal.title}
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen();
+          }}
+          aria-label={`${title || deal.title} — ${t("counterparty")}: ${biText(lang, deal.counterparty, deal.counterpartyAr) ?? deal.counterparty ?? "—"}`}
+          className="min-w-0 flex-1 truncate text-start text-[13px] font-semibold leading-snug focus-visible:outline-none"
+        >
+          {title}
+        </button>
         {isOwner && (
           <span className="flex shrink-0 items-center gap-0.5">
             {next && (

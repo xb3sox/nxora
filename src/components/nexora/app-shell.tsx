@@ -1429,8 +1429,8 @@ function StickyFooter() {
         {/* Latin brand lockup — one LTR island so the wordmark never gets
             reordered by RTL bidi. */}
         <span dir="ltr" className="flex shrink-0 items-center gap-2">
-          <NexoraMark className="h-3.5 w-3.5 shrink-0 opacity-70" />
-          <span className="text-[10.5px] font-semibold tracking-[0.22em] text-muted-foreground/80">NEXORA</span>
+          <NexoraMark compact className="h-3.5 w-3.5 shrink-0 opacity-70" />
+          <span className="text-[10.5px] font-semibold tracking-[0.22em] text-muted-foreground">NEXORA</span>
         </span>
       </div>
     </footer>
