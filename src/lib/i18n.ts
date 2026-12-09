@@ -77,6 +77,15 @@ const dict = {
   ccCommissionsByCurrency: { en: "My earned commissions", ar: "عمولاتي المكتسبة" },
   viewAll: { en: "View all", ar: "عرض الكل" },
   ccMatchScoreOf: { en: "of 100", ar: "من ١٠٠" },
+  // Command Center — daily brief (D54)
+  briefTitle: { en: "Today's brief", ar: "موجز اليوم" },
+  briefEmpty: { en: "Nothing needs you today.", ar: "لا شيء ينتظرك اليوم." },
+  briefMatchLabel: { en: "Top new match", ar: "أفضل مطابقة جديدة" },
+  briefDealLabel: { en: "Stalled open deal", ar: "صفقة مفتوحة متوقفة" },
+  briefTaskLabel: { en: "Most overdue follow-up", ar: "أقدم متابعة متأخرة" },
+  briefWhyMatch: { en: "score {score} · {matched} of {total} criteria met", ar: "الدرجة {score} · تحققت {matched} من {total} معايير" },
+  briefWhyDeal: { en: "last activity {time}", ar: "آخر نشاط {time}" },
+  briefWhyTask: { en: "was due {time}", ar: "كان موعدها {time}" },
 
   // Settings — anchor tabs (D23)
   tabAccount: { en: "Account", ar: "الحساب" },

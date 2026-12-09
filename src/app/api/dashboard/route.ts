@@ -4,6 +4,7 @@ import { requireUser, canSee, orgPartnerIds, handleError } from '@/lib/session'
 import { nextAction, type Criterion, type LocalizedKey } from '@/lib/matching'
 import { connectorHealthy } from '@/lib/connector-client'
 import { scrubLinked, visibleRefs } from '@/lib/related'
+import { buildDailyBrief } from '@/lib/daily-brief'
 
 /** GET /api/dashboard — Command Center aggregate, personalized by ownership. */
 export async function GET(req: NextRequest) {
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
 
     const soon = new Date(now.getTime() + 3 * 24 * 3600 * 1000)
     const refs = await visibleRefs(user.id)
-    const [oppRows, tasks, inboxRows, deals, matches, connections, serviceOnline, pendingFollowUps, newInbox] = await Promise.all([
+    const [oppRows, tasks, inboxRows, deals, connections, serviceOnline, pendingFollowUps, newInbox, mostOverdue] = await Promise.all([
       db.opportunity.findMany({
         where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
         include: { owner: { select: { id: true, name: true, nameAr: true, hue: true } }, contact: { select: { id: true, name: true, nameAr: true } } },
@@ -39,7 +40,6 @@ export async function GET(req: NextRequest) {
           owner: { select: { id: true, name: true, nameAr: true, hue: true } },
         },
       }),
-      db.match.findMany({ where: { status: 'SUGGESTED' }, orderBy: { score: 'desc' }, take: 10 }),
       // Channel health for the dashboard strip — DB truth + one cheap liveness
       // probe; the deep runtime check stays on the Channels view.
       db.integrationConnection.findMany({ where: { ownerId: user.id }, include: { sources: { select: { enabled: true } } } }),
@@ -47,10 +47,26 @@ export async function GET(req: NextRequest) {
       // Totals come from count(), not the bounded preview lists above.
       db.task.count({ where: { assigneeId: user.id, status: 'OPEN', dueAt: { lt: soon } } }),
       db.inboxItem.count({ where: { ownerId: user.id, status: { in: ['NEW', 'PROCESSING'] } } }),
+      // Daily brief: the viewer's single most overdue open follow-up. Its own
+      // query — the preview list above sorts undated tasks first and is capped.
+      db.task.findMany({
+        where: { assigneeId: user.id, status: 'OPEN', dueAt: { lt: now } },
+        orderBy: [{ dueAt: 'asc' }, { id: 'asc' }],
+        take: 1,
+      }),
     ])
     // Linked contacts are re-checked on read: a record can outlive their visibility.
     const opportunities = oppRows.map(o => scrubLinked(o, refs))
     const inbox = inboxRows.map(i => scrubLinked(i, refs))
+
+    // #47: restrict to pairs whose BOTH sides the viewer can see BEFORE taking
+    // the top 10 — otherwise pairs hidden from this viewer crowd out their own.
+    const visibleOppIds = opportunities.filter(o => canSee(o, user.id, partners)).map(o => o.id)
+    const matches = await db.match.findMany({
+      where: { status: 'SUGGESTED', opportunityAId: { in: visibleOppIds }, opportunityBId: { in: visibleOppIds } },
+      orderBy: [{ score: 'desc' }, { computedAt: 'desc' }, { id: 'asc' }],
+      take: 10,
+    })
 
     // Hydrate raw match rows into the explainable shape the UI expects
     // (embedded a/b opportunities, parsed reasons/missing, next action).
@@ -118,7 +134,12 @@ export async function GET(req: NextRequest) {
       suggestedMatches: suggestedMatches.length,
     }
 
+    // Daily brief (D54): rule-based, explainable, no AI. Inputs are already
+    // limited to what this viewer can see (R1).
+    const brief = buildDailyBrief({ now, matches: suggestedMatches, deals, ledger, tasks: mostOverdue })
+
     return NextResponse.json({
+      brief,
       counts,
       priorityOpportunities: priorityOpps,
       tasks: { overdue, dueSoon, upcoming: upcoming.slice(0, 5) },
