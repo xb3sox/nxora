@@ -12,7 +12,7 @@ bun install
 bun run dev        # auto-provisions SQLite (db/custom.db) + seeds, then serves :3000
 ```
 
-Open `/` for the marketing site; `/app` for the product. Static gates: `bun run lint`, `bunx tsc --noEmit`. Never run `bun run build` in the sandbox (see AGENTS.md §7).
+Open `/` for the marketing site; `/app` for the product. Gates: `bun run lint`, `bunx tsc --noEmit`, `bun run test` (unit), `bun run test:e2e` (API, server running), `bun run test:browser`. Never run `bun run build` in the sandbox (see AGENTS.md §7).
 
 **Sign in** (no passwords by design — trusted two-partner deployment): choose a partner and enter the access code (env `NEXORA_ACCESS_CODE`; dev default `nexora`).
 
@@ -94,13 +94,14 @@ Next.js 16 (App Router, two routes) · TypeScript 5 (strict) · React 19 · Tail
 | [AGENTS.md](AGENTS.md) | Engineering constitution & agent protocol |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Topology, auth, permissions, matching, AI, connector, i18n, Mission Control |
 | [docs/API.md](docs/API.md) | Complete endpoint reference |
-| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | All 31 models + seed data reference |
+| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | All 32 models + seed data reference |
 | [docs/SECURITY.md](docs/SECURITY.md) | Controls, threats, PDPL notes, limitations |
 | [docs/DESIGN.md](docs/DESIGN.md) | Brand + identity + design system (one source of truth) |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phases, current verified state, QA verdict, prioritized next-steps register |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (D1–D19, ADR-style) |
+| [docs/RUNBOOK.md](docs/RUNBOOK.md) · [PERFORMANCE.md](docs/PERFORMANCE.md) · [PRODUCT-PLAN.md](docs/PRODUCT-PLAN.md) · [BUILD-QUEUE.md](docs/BUILD-QUEUE.md) · [DESIGN-PROPOSAL.md](docs/DESIGN-PROPOSAL.md) · [UPGRADE-D43.md](docs/UPGRADE-D43.md) | Operations, performance, launch plan, build queue, design proposal, historical upgrade runbook (see AGENTS.md §9) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (49 entries, D1–D60, ADR-style) |
 | [mini-services/connector-service/README.md](mini-services/connector-service/README.md) | Connector service: topology, internal API, env, honest limitations |
 
 ## Repo layout
 
-`src/app` (routes + API) · `src/components/nexora` (product) · `src/components/marketing` (public site) · `src/components/mission-control` (opt-in dev tooling, `NEXT_PUBLIC_MISSION_CONTROL=1`) · `src/lib` · `prisma` (schema, seeds, provisioner) · `mini-services/connector-service` (independent Bun project) · `scripts` (backup, MC tools).
+`src/app` (routes + API) · `src/components/nexora` (product) · `src/components/marketing` (public site) · `src/components/mission-control` (dev tooling: opened from the profile menu; the floating launcher only with `NEXT_PUBLIC_MISSION_CONTROL=1`, D52) · `src/lib` · `prisma` (schema, seeds, provisioner) · `mini-services/connector-service` (independent Bun project) · `scripts` (backup, MC tools).

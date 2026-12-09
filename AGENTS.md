@@ -103,11 +103,18 @@ Require explicit human approval before:
 ```bash
 bun run dev            # dev server on port 3000 (logs to dev.log)
 bun run lint           # eslint over the repo
-bunx tsc --noEmit      # type safety gate (next.config.ts ignores build-time errors, so this is the real check)
+bunx tsc --noEmit      # type safety gate (the production build is never run here, so this is the type check)
 bun run db:push        # apply prisma/schema.prisma to SQLite (refuses data-losing changes)
 bun run db:push:force  # same with --accept-data-loss — only when intended
 bun run db:seed        # seed the demo dataset + Mission Control baseline; exits 1 on a non-empty DB or NODE_ENV=production
 bun run db:seed:force  # wipe + reseed anyway (NEXORA_SEED_FORCE=1) — destroys ledger/audit rows
+bun run db:generate    # prisma generate
+bun run db:backup      # online SQLite snapshot (scripts/backup.ts)
+bun run test           # vitest unit suite (tests/*.test.ts)
+bun run test:e2e       # API suite against a running server (E2E_BASE=http://localhost:3000; tests/e2e/)
+bun run test:e2e:clean # remove records the E2E suites created
+bun run test:browser   # Playwright journeys (tests/browser/)
+bun run audit:deps     # bun audit --prod
 ```
 
 **NEVER run `bun run build` in this environment.** The sandbox serves the dev server behind a gateway (`Caddyfile`: port 81 → localhost:3000, with `XTransformPort` query routing to other local services). Production build/deploy is a pending Phase 6 item (docs/ROADMAP.md).
@@ -116,13 +123,13 @@ Note: `mini-services/` holds independent projects with their own package.json (t
 
 ## 8. Engineering Philosophies
 
-Eight engineering philosophies (deterministic engineering, context engineering, agent workflows, engineering discipline, systems thinking, TDD, refactoring, SRE reliability) are deliberately not maintained as a separate framework here — they are embodied in the rules above: R1–R9 (Section 3), the fixed stack (Section 2), the agent lifecycle (Section 4) and the human-approval triggers (Section 6). Honest gaps (no automated test suite, no CI, no monitoring/SLOs yet) are tracked in [docs/ROADMAP.md](docs/ROADMAP.md), not restated here.
+Eight engineering philosophies (deterministic engineering, context engineering, agent workflows, engineering discipline, systems thinking, TDD, refactoring, SRE reliability) are deliberately not maintained as a separate framework here — they are embodied in the rules above: R1–R9 (Section 3), the fixed stack (Section 2), the agent lifecycle (Section 4) and the human-approval triggers (Section 6). Open gaps (for example no SLOs, and the Phase 6 production build/deploy) are tracked in [docs/ROADMAP.md](docs/ROADMAP.md), not restated here. Tests (`vitest` unit, API E2E, Playwright) and CI (`.github/workflows/ci.yml`) exist; see Section 7.
 
 Rule: do not grow this matrix into a bureaucratic framework. Consolidate overlapping practices; prefer executable controls over documentation-only policies.
 
 ## 9. Documentation Map
 
-Ten files, one authority per topic — no append-only session logs (history lives in git):
+One authority per topic — no append-only session logs (history lives in git). `docs/` holds 13 files; the table lists each:
 
 | File | Responsibility |
 |---|---|
@@ -130,11 +137,17 @@ Ten files, one authority per topic — no append-only session logs (history live
 | [AGENTS.md](AGENTS.md) | This constitution — engineering rules and agent protocol |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System: topology, auth, permissions, matching, AI, connector, i18n, Mission Control |
 | [docs/API.md](docs/API.md) | Complete endpoint reference |
-| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | All 31 models + seed data reference |
+| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | All 32 models + seed data reference |
 | [docs/SECURITY.md](docs/SECURITY.md) | Controls, threats, limitations, PDPL notes |
 | [docs/DESIGN.md](docs/DESIGN.md) | Brand + identity + design system (single design source of truth) |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phases, current verified state, QA verdict, prioritized next-steps register |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (ADR-style, D1–D19) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (ADR-style, 49 entries numbered D1–D60; D30–D32, D36–D38 and D40–D44 have no entry) |
+| [docs/RUNBOOK.md](docs/RUNBOOK.md) | Operational runbook: deploy path, backup/restore |
+| [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Performance baseline and scale ceilings |
+| [docs/PRODUCT-PLAN.md](docs/PRODUCT-PLAN.md) | v1.0 launch plan |
+| [docs/BUILD-QUEUE.md](docs/BUILD-QUEUE.md) | Build-loop queue of pending/done items |
+| [docs/DESIGN-PROPOSAL.md](docs/DESIGN-PROPOSAL.md) | Design-system proposal (D47 sprint; its own header says not implemented, pending owner approval) |
+| [docs/UPGRADE-D43.md](docs/UPGRADE-D43.md) | Historical runbook for the D43 `next`/`sharp` upgrade (package.json now pins `next` 16.4.6) |
 | [mini-services/connector-service/README.md](mini-services/connector-service/README.md) | Connector service: topology, internal API, env, honest limitations |
 
 Classify important information as VERIFIED, DOCUMENTED, ASSUMED, CONFLICTING, or UNKNOWN. Never invent missing requirements, metrics, capabilities, approvals, or test results.
