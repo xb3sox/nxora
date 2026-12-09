@@ -38,10 +38,10 @@ Conventions:
 
 | Method & Path | Behavior |
 |---|---|
-| GET `/api/contacts?q=&tag=` | owner's + SHARED, `notes` masked for non-owners; q matches name/title/email/phone/city/company |
-| POST `/api/contacts` | `{ name (required), title?, email?, phone?, city?, companyId?, tags?, notes?, language?, visibility? }` → 201; audits `contact.create` |
-| GET `/api/contacts/[id]` | `canSee` else 404; returns contact + relationship edges (hidden endpoints filtered) + linked visible opportunities |
-| PATCH `/api/contacts/[id]` | visible; **owner-only** (403); audits `contact.update` |
+| GET `/api/contacts?q=&tag=` | owner's + SHARED, `notes` masked for non-owners; q matches name/title/email/phone/city/company `company` is `null` when the linked company is not visible to the caller, and `q` then does not match its name (D50). |
+| POST `/api/contacts` | `{ name (required), title?, email?, phone?, city?, companyId?, tags?, notes?, language?, visibility? }` → 201; audits `contact.create` A `companyId` the caller cannot see (or that does not exist) → **400** `Invalid related record` (D50). |
+| GET `/api/contacts/[id]` | `canSee` else 404; returns contact + relationship edges (hidden endpoints filtered) + linked visible opportunities `company` (on the contact and on each relationship endpoint) is `null` when not visible to the caller (D50). |
+| PATCH `/api/contacts/[id]` | visible; **owner-only** (403); audits `contact.update` A new `companyId` the caller cannot see → **400**; re-sending the current value is always accepted (D50). |
 | DELETE `/api/contacts/[id]` | owner-only; cascades relationship edges + introductions referencing the contact; audits `contact.delete` |
 | GET `/api/contacts/dupes` | owner's own contacts only; deterministic pairs `{ pairs: [{ key, aId, bId, reasons[] }] }` (nameIdentical / nameSimilar / samePhone / sameEmail, + sameCompany); dismissed pairs never return. Surfaced as the People "Possible duplicates" card |
 | POST `/api/contacts/dupes` | `{ aId, bId }` — dismiss a pair (both must be yours, else 404) |
@@ -58,26 +58,26 @@ Conventions:
 
 | Method & Path | Behavior |
 |---|---|
-| GET `/api/opportunities?q=&status=&category=` | owner's + SHARED, incl. contact/owner/collaborators |
-| POST `/api/opportunities` | `{ title (required), category?, description?, requirements?, offer?, budget?, currency?, location?, timeline?, priority?, source?, contactId?, visibility? }`; status starts OPEN → 201; **recomputes matches**; audits `opportunity.create` |
-| GET `/api/opportunities/[id]` | `canSee` else 404; returns opportunity + evidence (subject OPPORTUNITY) + related tasks |
-| PATCH `/api/opportunities/[id]` | owner-only; any editable field incl. status (OPEN/MATCHED/NEGOTIATION/WON/LOST/ARCHIVED); **recomputes matches**; audits `opportunity.update` |
+| GET `/api/opportunities?q=&status=&category=` | owner's + SHARED, incl. contact/owner/collaborators The linked `contact` (and its `company`) is `null` when the caller cannot see it — re-checked on every read; `contactId` is unchanged (D50). |
+| POST `/api/opportunities` | `{ title (required), category?, description?, requirements?, offer?, budget?, currency?, location?, timeline?, priority?, source?, contactId?, visibility? }`; status starts OPEN → 201; **recomputes matches**; audits `opportunity.create` A `contactId` the caller cannot see (or that does not exist) → **400** `Invalid related record` (D50). |
+| GET `/api/opportunities/[id]` | `canSee` else 404; returns opportunity + evidence (subject OPPORTUNITY) + related tasks `contact` is `null` when the caller cannot see the linked contact (D50). |
+| PATCH `/api/opportunities/[id]` | owner-only; any editable field incl. status (OPEN/MATCHED/NEGOTIATION/WON/LOST/ARCHIVED); **recomputes matches**; audits `opportunity.update` A new `contactId` the caller cannot see → **400**; re-sending the current value is always accepted (D50). |
 | DELETE `/api/opportunities/[id]` | owner-only; cascades OPPORTUNITY evidence, clears task relations, reverts the counterpart MATCHED→OPEN when its only accepted match disappears, removes collaborators + Match rows; audits `opportunity.delete` |
 | POST `/api/opportunities/[id]/share` | owner-only; `{ visibility: SHARED\|PRIVATE, role? }`; upserts/removes collaborator rows; audits `opportunity.share`/`unshare` |
-| GET `/api/opportunities/export?q=&status=&category=&lang=` | the visible list as CSV (B2) — SAME scoping + filters as the list route (one shared helper, `src/lib/list-queries.ts`); `lang=ar` localizes headers, status/visibility labels and biText name picks; UTF-8 with BOM (Excel-safe Arabic), RFC-4180 escaping, `attachment; filename="nexora-opportunities-YYYY-MM-DD.csv"`; columns: title EN/AR, status, value + currency, contact, company, owner, created/updated (ISO), visibility, source |
+| GET `/api/opportunities/export?q=&status=&category=&lang=` | the visible list as CSV (B2) — SAME scoping + filters as the list route (one shared helper, `src/lib/list-queries.ts`); `lang=ar` localizes headers, status/visibility labels and biText name picks; UTF-8 with BOM (Excel-safe Arabic), RFC-4180 escaping, `attachment; filename="nexora-opportunities-YYYY-MM-DD.csv"`; columns: title EN/AR, status, value + currency, contact, company, owner, created/updated (ISO), visibility, source Contact and company columns are blank when the linked record is not visible to the caller (D50). |
 
 ## Inbox (Capture)
 
 | Method & Path | Behavior |
 |---|---|
-| GET `/api/inbox?status=&limit=&cursor=` | **owner-scoped only**; status NEW (covers NEW+PROCESSING) \| PROCESSED \| ARCHIVED \| ALL — a server-side query, so the page window always matches the filter. **Cursor pagination (D37)**: `limit` default 50 (clamp 10–100), `cursor` from the previous response; keyset on `receivedAt desc, id desc`. Response `{ items, pending, counts, nextCursor }` — `counts` (ALL/NEW/PROCESSED/ARCHIVED) is the WHOLE inbox via groupBy, exact regardless of the loaded window; `nextCursor: null` = end. A stale/forged cursor degrades to the first page, never a 500 |
-| POST `/api/inbox` | `{ content (required), channel? (MANUAL\|WHATSAPP\|TELEGRAM\|VOICE\|EMAIL\|DOCUMENT), senderName?, senderInfo?, senderRef? (stable WA JID / TG user id), subject?, originalRef?, contactId?, receivedAt? }`; **idempotent** per `(ownerId, originalRef)` → `deduplicated: true`; audits `inbox.capture`. WHATSAPP/TELEGRAM captures auto-reconcile the sender into People (D19: match by externalRef → phone → create PRIVATE when allowed) and link `contactId` |
+| GET `/api/inbox?status=&limit=&cursor=` | **owner-scoped only**; status NEW (covers NEW+PROCESSING) \| PROCESSED \| ARCHIVED \| ALL — a server-side query, so the page window always matches the filter. **Cursor pagination (D37)**: `limit` default 50 (clamp 10–100), `cursor` from the previous response; keyset on `receivedAt desc, id desc`. Response `{ items, pending, counts, nextCursor }` — `counts` (ALL/NEW/PROCESSED/ARCHIVED) is the WHOLE inbox via groupBy, exact regardless of the loaded window; `nextCursor: null` = end. A stale/forged cursor degrades to the first page, never a 500 `contact` is `null` when the linked contact is no longer visible to the caller (D50). |
+| POST `/api/inbox` | `{ content (required), channel? (MANUAL\|WHATSAPP\|TELEGRAM\|VOICE\|EMAIL\|DOCUMENT), senderName?, senderInfo?, senderRef? (stable WA JID / TG user id), subject?, originalRef?, contactId?, receivedAt? }`; **idempotent** per `(ownerId, originalRef)` → `deduplicated: true`; audits `inbox.capture`. WHATSAPP/TELEGRAM captures auto-reconcile the sender into People (D19: match by externalRef → phone → create PRIVATE when allowed) and link `contactId` A `contactId` the caller cannot see (or that does not exist) → **400** `Invalid related record` (D50). |
 | PATCH `/api/inbox/[id]` | owner-only; `{ status }`; audits `inbox.status` |
 | DELETE `/api/inbox/[id]` | owner-only; audits `inbox.delete` |
 | POST `/api/inbox/[id]/extract` | owner-only; AI strict-JSON extraction → Evidence (AI_EXTRACTED, **UNVERIFIED**, confidence informational); item → PROCESSED (retry-safe). Response `{ evidence, parsed }`; audits `inbox.extract` |
-| POST `/api/inbox/voice` | `{ audioBase64 (required, ≤ 20 MB → 413), senderName?, originalRef?, receivedAt? }` → ASR transcript becomes the preserved capture → auto-pipeline; idempotent |
-| POST `/api/inbox/document` | multipart `file` ≤ 15 MB; PDF (pdf-parse), DOCX (mammoth), txt/md/csv/json/rtf/log/vcf/yml/yaml/xml/html; 40k-char cap; scanned-image PDFs → 422; idempotent per `doc:<name>:<size>` |
-| POST `/api/inbox/image` | `{ imageBase64, mimeType?, caption?, senderName?, originalRef? }` ≤ 10 MB, MIME allowlist (jpeg/png/webp/gif); AI vision description becomes the content (original bytes never stored; honest placeholder on vision failure); idempotent |
+| POST `/api/inbox/voice` | `{ audioBase64 (required, ≤ 20 MB → 413), senderName?, originalRef?, receivedAt? }` → ASR transcript becomes the preserved capture → auto-pipeline; idempotent Optional `contactId` must be visible to the caller, else 400 (D50). |
+| POST `/api/inbox/document` | multipart `file` ≤ 15 MB; PDF (pdf-parse), DOCX (mammoth), txt/md/csv/json/rtf/log/vcf/yml/yaml/xml/html; 40k-char cap; scanned-image PDFs → 422; idempotent per `doc:<name>:<size>` Optional `contactId` form field must be visible to the caller, else 400 (D50). |
+| POST `/api/inbox/image` | `{ imageBase64, mimeType?, caption?, senderName?, originalRef? }` ≤ 10 MB, MIME allowlist (jpeg/png/webp/gif); AI vision description becomes the content (original bytes never stored; honest placeholder on vision failure); idempotent Optional `contactId` must be visible to the caller, else 400 (D50). |
 | POST `/api/inbox/process` | sweep: AI-process up to 10 NEW items sequentially (staggered — no provider burst); reports what was queued |
 
 ## Tasks
@@ -93,7 +93,7 @@ Conventions:
 
 | Method & Path | Behavior |
 |---|---|
-| GET `/api/matches` | computes pairwise over **visible OPEN** opportunities; 7 weighted criteria (category 25, budget 15, currency 10, location 15, timeline 10, both-active 15, req↔offer fit 10); threshold ≥ 40; non-complementary pairs capped below threshold; returns top 24 `{ matches: [{ a, b, score, reasons[], missing[], action }], engine: "deterministic-rules-v2" }`; upserts up to 40 SUGGESTED rows — ACCEPTED/DISMISSED never overwritten |
+| GET `/api/matches` | computes pairwise over **visible OPEN** opportunities; 7 weighted criteria (category 25, budget 15, currency 10, location 15, timeline 10, both-active 15, req↔offer fit 10); threshold ≥ 40; non-complementary pairs capped below threshold; returns top 24 `{ matches: [{ a, b, score, reasons[], missing[], action }], engine: "deterministic-rules-v2" }`; upserts up to 40 SUGGESTED rows — ACCEPTED/DISMISSED never overwritten Each opportunity's `contact` is `null` when the caller cannot see it (D50). |
 | POST `/api/matches` | both opportunities visible AND the caller owns one of them (else 404, D49); `{ opportunityAId, opportunityBId, status: ACCEPTED\|DISMISSED\|SUGGESTED }`; ACCEPTED promotes only OPEN opportunities to MATCHED; audits `match.accepted`/`match.dismissed` |
 
 Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-service.ts`).
@@ -124,7 +124,7 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 
 | Method & Path | Behavior |
 |---|---|
-| GET `/api/introductions` | requester-scoped |
+| GET `/api/introductions` | requester-scoped; rows whose target or connecting contact is no longer visible to the requester are hidden, and a contact's `company` is `null` when not visible (D50) |
 | POST `/api/introductions` | both contacts visible + real relationship edge required (422); `{ targetContactId, viaContactId, opportunityId? }` → REQUESTED; audits `introduction.request` |
 | PATCH `/api/introductions` | requester-only; `{ id, status: REQUESTED\|MADE\|ACCEPTED\|DECLINED }`; audits `introduction.update` |
 
@@ -132,19 +132,20 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 
 | Method & Path | Behavior |
 |---|---|
-| GET `/api/relationships/paths?targetContactId=` | BFS depth ≤ 2 over edges whose BOTH endpoints are visible; `{ paths: [{ via, via2?, hops, strength, note? }] }` sorted hops→strength, max 10 |
+| GET `/api/relationships/paths?targetContactId=` | BFS depth ≤ 2 over edges whose BOTH endpoints are visible; `{ paths: [{ via, via2?, hops, strength, note? }] }` sorted hops→strength, max 10; `company` on `via`/`via2` is `null` when not visible to the caller (D50) |
 
 ## Search
 
 | Method & Path | Behavior |
 |---|---|
-| GET `/api/search?q=` | permission-aware per entity: contacts/opportunities (`canSee`), companies, deals (owner/participant), tasks (assignee/creator), inbox (owner); grouped results `{ contacts[≤8], companies[≤5], opportunities[≤8], deals[≤5], tasks[≤5], inbox[≤5] }` |
+| GET `/api/search?q=` | permission-aware per entity: contacts/opportunities (`canSee`), companies, deals (owner/participant), tasks (assignee/creator), inbox (owner); grouped results `{ contacts[≤8], companies[≤5], opportunities[≤8], deals[≤5], tasks[≤5], inbox[≤5] }`. A contact's `company` is `null` when not visible, and a company name only matches contacts when the caller can see that company (D50) |
 
 ## Dashboard
 
 | Method & Path | Behavior |
 |---|---|
 | GET `/api/dashboard` | personalized: `{ brief (≤3 rule-based items, D54, viewer-visible only: { kind: 'match', id, title, titleAr, otherTitle, otherTitleAr, score, matched, total } \| { kind: 'deal', id, title, titleAr, lastActivityAt } \| { kind: 'task', id, title, titleAr, dueAt }), counts: { openOpportunities, pendingFollowUps, newInbox, activeDeals, suggestedMatches }, priorityOpportunities (top 8), tasks: { overdue, dueSoon, upcoming (deduplicated) }, recentCaptures (latest 5, any status), activeDeals, commissionSummary (currency-grouped), suggestedMatches (top 10 among pairs whose both opportunities the viewer can see — what Command Center renders) }` |
+| GET `/api/dashboard` | personalized: `{ counts: { openOpportunities, pendingFollowUps, newInbox, activeDeals, suggestedMatches }, priorityOpportunities (top 8), tasks: { overdue, dueSoon, upcoming (deduplicated) }, recentCaptures (latest 5, any status), activeDeals, commissionSummary (currency-grouped), suggestedMatches (take 10 — what Command Center renders) }` Linked `contact` on opportunities, captures and suggested matches is `null` when not visible to the caller (D50). |
 
 ## Audit
 
@@ -156,7 +157,7 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 
 | Method & Path | Behavior |
 |---|---|
-| POST `/api/ai` | context built **only from accessible records**; `{ message, history?, stream? }` (server keeps last 6 turns). `stream: true` → `text/plain` token deltas (client renders incrementally); else `{ answer }`. Prompt enforces: provided data only, facts vs assumptions, declare restricted access, no autonomous approvals, answer in the user's language. Audits `ai.query` |
+| POST `/api/ai` | context built **only from accessible records**; `{ message, history?, stream? }` (server keeps last 6 turns). `stream: true` → `text/plain` token deltas (client renders incrementally); else `{ answer }`. Prompt enforces: provided data only, facts vs assumptions, declare restricted access, no autonomous approvals, answer in the user's language. Audits `ai.query` A contact's company name enters the context only when the caller can see the company (D50). |
 
 ## Connections (Channels)
 
@@ -177,7 +178,7 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 
 | Method & Path | Auth | Behavior |
 |---|---|---|
-| POST `/api/integrations/webhook` (`Authorization: Bearer nxt_…` only; `?token=` → 401 since #11) | per-partner token | universal ingestion: `{ content (required), channel?, senderName?, senderInfo?, senderRef? (stable WA JID / TG user id — reconciles the sender into People, D19), subject?, originalRef?, receivedAt? }` → CAPTURE → EXTRACT → EVIDENCE pipeline; idempotent on `originalRef` → `{ item, deduplicated: true }` |
+| POST `/api/integrations/webhook` (`Authorization: Bearer nxt_…` only; `?token=` → 401 since #11) | per-partner token | universal ingestion: `{ content (required), channel?, senderName?, senderInfo?, senderRef? (stable WA JID / TG user id — reconciles the sender into People, D19), subject?, originalRef?, receivedAt? }` → CAPTURE → EXTRACT → EVIDENCE pipeline; idempotent on `originalRef` → `{ item, deduplicated: true }` Optional `contactId` must be visible to the token's partner, else 400 (D50). |
 | GET `/api/integrations/token` | session | lazily provisions + returns the personal ingestion token (`nxt_…`) |
 | POST `/api/integrations/token` | session | rotates (old token stops working immediately); audits `integrations.token.rotate` |
 

@@ -68,7 +68,12 @@ path — so the gateway query param survives and the REST routes stay free.
 - `.env`:
   - `NEXT_INTERNAL_SERVICE_TOKEN` — shared secret; every NEXORA call carries
     `x-internal-token` and every service-to-NEXORA call carries the same.
-    Never logged, never echoed.
+    Never logged, never echoed. Required in production (the service
+    refuses to boot without it). In development, when it is unset, the service
+    and the web app share a random per-install token in the git-ignored
+    `.dev-internal-token` file at the repository root — whichever starts first
+    creates it (D50). Running the two from different checkouts requires the
+    env var on both.
   - `NEXORA_BASE_URL` — default `http://localhost:3000`.
   - `CONNECTOR_ALLOWED_ORIGINS` — comma-separated CORS allowlist for the
     browser socket.io connection (production: set it to the deployed origin;
