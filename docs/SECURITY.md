@@ -25,7 +25,7 @@ Security posture for a private two-partner deployment, proportionate to deployme
 - **Indirect-leak defenses**: contact detail filters relationship edges; relationship-path BFS traverses only edges whose BOTH endpoints are visible; introductions require both contacts visible + a real edge (422).
 - **Least privilege**: owner-only edit/delete/share (contacts, companies, opportunities, deals); assignee-only task completion; evidence delete author-only; evidence PATCH subject-visibility checked (IDOR closed); match decisions require the caller to own one side of the pair (enforced since D49); the audit trail hides record ids and meta of the other partner's rows (D49).
 - **Private notes masking** (`maskForViewer`) — defense in depth beyond row-level scoping. Strips both `notes` and `notesAr` for non-owners; applied in contacts list/detail, `/api/search`, and the `/api/ai` context (2026-11-29 fix, PR #10).
-- **Deal deletion guard**: 409 when the ledger holds history.
+- **Deal deletion guard (R3)**: 409 unless the ledger is empty or holds only the EXPECTED entry deal creation wrote itself, and the deal has no commission agreement (D51). Any entry a person appended — a PAYOUT on a value-0 deal included — makes the deal undeletable; close it instead.
 
 ## 3. Input validation (implemented)
 
@@ -37,7 +37,7 @@ Append-only `AuditLog` for all consequential actions (signin/**signout/session-r
 
 ## 5. Idempotency & financial integrity (implemented)
 
-Inbox/webhook capture idempotent per `(ownerId, originalRef)` → `deduplicated: true` on replay; `LedgerEntry` append-only; EARNED requires an agreement (409); entitlements computed from ledger sums with integer math (`percentOf` floor).
+Inbox/webhook capture idempotent per `(ownerId, originalRef)` → `deduplicated: true` on replay; `LedgerEntry` append-only; one currency per deal (an entry in another currency is 400); commission splits are whole percents validated before any write and replaced as one set in one transaction, so the stored total never exceeds 100 (D51); amounts beyond the Int columns (21,474,836.47) are refused with 400; EARNED requires an agreement (409); entitlements computed from ledger sums with integer math (`percentOf` floor).
 
 ## 6. AI controls (implemented)
 
