@@ -3,7 +3,9 @@ import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
-import { recomputeMatches } from '@/lib/match-service'
+import { releaseUnmatched } from '@/lib/match-service'
+import { z } from 'zod'
+import { parseBody } from '@/lib/body'
 import { scoreOpposites, nextAction, type Criterion, type LocalizedKey } from '@/lib/matching'
 import { scrubLinked, visibleRefs } from '@/lib/related'
 
@@ -16,9 +18,19 @@ import { scrubLinked, visibleRefs } from '@/lib/related'
  * persistence + refresh logic in src/lib/match-service.ts.
  */
 
-/** GET /api/matches — compute (and persist) explainable matches across visible OPEN opportunities.
- *  `?opportunityId=` scopes the response to that opportunity's PERSISTED
- *  matches (SUGGESTED + ACCEPTED decisions) — the detail-sheet source of truth. */
+const Decision = z.object({
+  opportunityAId: z.string({ error: 'Matched opportunities not found' }).min(1, { error: 'Matched opportunities not found' }),
+  opportunityBId: z.string({ error: 'Matched opportunities not found' }).min(1, { error: 'Matched opportunities not found' }),
+  status: z.enum(['ACCEPTED', 'DISMISSED', 'SUGGESTED'], { error: 'Invalid status' }),
+})
+
+/** GET /api/matches — explainable matches across the caller's visible opportunities.
+ *  Strictly read-only (D51): scores are computed in memory on every call and
+ *  nothing is written; persisted rows are refreshed only when an opportunity
+ *  is created or edited (src/lib/match-service.ts).
+ *  `?opportunityId=` scopes the response to that opportunity: its ACCEPTED
+ *  decisions plus its current suggestions (dismissed pairs are left out) —
+ *  the detail-sheet source of truth. */
 export async function GET(req: NextRequest) {
   try {
     const user = await requireUser(req)
@@ -26,37 +38,40 @@ export async function GET(req: NextRequest) {
     const refs = await visibleRefs(user.id)
     const scopedId = req.nextUrl.searchParams.get('opportunityId')
 
-    await recomputeMatches(user.id)
-
-    if (scopedId) {
-      const rows = await db.match.findMany({
-        where: { OR: [{ opportunityAId: scopedId }, { opportunityBId: scopedId }], status: { in: ['SUGGESTED', 'ACCEPTED'] } },
-        orderBy: [{ status: 'asc' }, { score: 'desc' }], // ACCEPTED (A) before SUGGESTED (S), best first
-      })
-      // Hydrate both sides; drop any pair the user cannot see (privacy boundary).
-      const ids = [...new Set(rows.flatMap(r => [r.opportunityAId, r.opportunityBId]))]
-      const opps = (await db.opportunity.findMany({
-        where: { id: { in: ids } },
-        include: { owner: { select: { id: true, name: true, nameAr: true, hue: true } }, contact: { select: { id: true, name: true, nameAr: true } } },
-      })).filter(o => canSee(o, user.id, partners)).map(o => scrubLinked(o, refs))
-      const byId = new Map(opps.map(o => [o.id, o]))
-      const matches = rows
-        .filter(r => byId.has(r.opportunityAId) && byId.has(r.opportunityBId))
-        .map(r => ({
-          a: byId.get(r.opportunityAId),
-          b: byId.get(r.opportunityBId),
-          score: r.score,
-          status: r.status,
-          reasons: JSON.parse(r.reasons || '[]'),
-          missing: JSON.parse(r.missing || '[]'),
-        }))
-      return NextResponse.json({ matches })
-    }
-
     const opps = (await db.opportunity.findMany({
       where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
       include: { owner: { select: { id: true, name: true, nameAr: true, hue: true } }, contact: { select: { id: true, name: true, nameAr: true } } },
     })).filter(o => canSee(o, user.id, partners)).map(o => scrubLinked(o, refs))
+
+    if (scopedId) {
+      const self = opps.find(o => o.id === scopedId)
+      // Not visible (or gone): nothing to show — same answer either way.
+      if (!self) return NextResponse.json({ matches: [] })
+      const decided = await db.match.findMany({
+        where: { OR: [{ opportunityAId: scopedId }, { opportunityBId: scopedId }], status: { in: ['ACCEPTED', 'DISMISSED'] } },
+      })
+      const decisionBy = new Map(decided.map(m => [m.opportunityAId === scopedId ? m.opportunityBId : m.opportunityAId, m]))
+      const matches: Array<{ a: typeof self; b: typeof self; score: number; status: string; reasons: unknown; missing: unknown }> = []
+      for (const other of opps) {
+        if (other.id === scopedId) continue
+        const decision = decisionBy.get(other.id)
+        if (decision?.status === 'DISMISSED') continue
+        const [a, b] = self.id < other.id ? [self, other] : [other, self]
+        const { score, reasons, missing } = scoreOpposites(a, b)
+        if (decision) {
+          // An accepted pair keeps the explanation it was accepted with.
+          const stored = JSON.parse(decision.reasons || '[]') as unknown[]
+          matches.push(stored.length
+            ? { a, b, score: decision.score, status: 'ACCEPTED', reasons: stored, missing: JSON.parse(decision.missing || '[]') }
+            : { a, b, score, status: 'ACCEPTED', reasons, missing })
+          continue
+        }
+        if (score >= 40) matches.push({ a, b, score, status: 'SUGGESTED', reasons, missing })
+      }
+      // ACCEPTED before SUGGESTED, best first.
+      matches.sort((x, y) => x.status.localeCompare(y.status) || y.score - x.score)
+      return NextResponse.json({ matches })
+    }
 
     const results: Array<{
       a: typeof opps[number]
@@ -88,10 +103,7 @@ export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
     const partners = await orgPartnerIds()
-    const { opportunityAId, opportunityBId, status } = await req.json()
-    if (!['ACCEPTED', 'DISMISSED', 'SUGGESTED'].includes(status)) {
-      return NextResponse.json({ error: 'Invalid status' }, { status: 400 })
-    }
+    const { opportunityAId, opportunityBId, status } = await parseBody(req, Decision)
     // Ownership boundary: a decision may only be recorded for pairs the user
     // can actually see. Prevents blind state corruption on arbitrary ids.
     const pair = await db.opportunity.findMany({
@@ -104,14 +116,27 @@ export async function POST(req: NextRequest) {
     if (!pair.some(o => o.ownerId === user.id)) throw new HttpError(404, 'Matched opportunities not found')
 
     const [aId, bId] = [opportunityAId, opportunityBId].sort()
+    const previous = await db.match.findUnique({
+      where: { opportunityAId_opportunityBId: { opportunityAId: aId, opportunityBId: bId } },
+      select: { status: true },
+    })
+    // Suggestions are computed on read, so a first decision may have no row
+    // yet: it is created with the pair's real score and explanation (R7).
+    const scored = scoreOpposites(pair[0], pair[1])
     const match = await db.match.upsert({
       where: { opportunityAId_opportunityBId: { opportunityAId: aId, opportunityBId: bId } },
-      create: { opportunityAId: aId, opportunityBId: bId, score: 0, reasons: '[]', missing: '[]', status },
+      create: { opportunityAId: aId, opportunityBId: bId, score: scored.score, reasons: JSON.stringify(scored.reasons), missing: JSON.stringify(scored.missing), status },
       update: { status },
     })
     if (status === 'ACCEPTED') {
       // Only promote untouched opportunities: a WON/LOST/NEGOTIATION status is never overwritten.
       await db.opportunity.updateMany({ where: { id: { in: [aId, bId] }, status: 'OPEN' }, data: { status: 'MATCHED' } })
+    } else if (previous?.status === 'ACCEPTED') {
+      // The decision left ACCEPTED: a side with no other accepted match goes
+      // back to OPEN (same rule as deleting an accepted counterpart).
+      for (const id of await releaseUnmatched([aId, bId])) {
+        await audit(user.id, 'opportunity.update', 'Opportunity', id, { status: 'OPEN', reason: 'accepted match withdrawn' })
+      }
     }
     await audit(user.id, `match.${status.toLowerCase()}`, 'Match', match.id, { a: aId, b: bId })
     publishRefresh('*', ['opportunities'])

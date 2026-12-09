@@ -1,6 +1,6 @@
 # NEXORA — API Reference
 
-REST route handlers under `/api/*` (Next.js App Router). All routes require the signed session cookie `nexora_uid` (or `x-nexora-session` header) unless noted. Errors are JSON `{ "error": string }`: 400 validation, 401 unauthenticated, 403 forbidden, 404 not found (also used for invisible records — no existence disclosure), 409 conflict, 410 gone, 413 payload too large, 422 semantic violation, 429 rate limited (carries a `Retry-After` header, D20), 500 internal.
+REST route handlers under `/api/*` (Next.js App Router). All routes require the signed session cookie `nexora_uid` (or `x-nexora-session` header) unless noted. Errors are JSON `{ "error": string }`: 400 validation (malformed JSON, wrong type, unknown enum value, missing required field, unknown related id — never recorded in the Mission Control error buffer; mutating routes for contacts, companies, opportunities, tasks, deals and matches validate through one shared parser, `src/lib/body.ts`, D51), 401 unauthenticated, 403 forbidden, 404 not found (also used for invisible records — no existence disclosure), 409 conflict, 410 gone, 413 payload too large, 422 semantic violation, 429 rate limited (carries a `Retry-After` header, D20), 500 internal.
 
 Conventions:
 
@@ -42,6 +42,10 @@ Conventions:
 | POST `/api/contacts` | `{ name (required), title?, email?, phone?, city?, companyId?, tags?, notes?, language?, visibility? }` → 201; audits `contact.create` A `companyId` the caller cannot see (or that does not exist) → **400** `Invalid related record` (D50). |
 | GET `/api/contacts/[id]` | `canSee` else 404; returns contact + relationship edges (hidden endpoints filtered) + linked visible opportunities `company` (on the contact and on each relationship endpoint) is `null` when not visible to the caller (D50). |
 | PATCH `/api/contacts/[id]` | visible; **owner-only** (403); audits `contact.update` A new `companyId` the caller cannot see → **400**; re-sending the current value is always accepted (D50). |
+| GET `/api/contacts?q=&tag=` | owner's + SHARED, `notes` masked for non-owners; q matches name/title/email/phone/city/company |
+| POST `/api/contacts` | `{ name (required), title?, email?, phone?, city?, companyId?, tags? (string[]), notes?, language? (EN\|AR), visibility? (PRIVATE\|SHARED) }` → 201; anything else 400; audits `contact.create` |
+| GET `/api/contacts/[id]` | `canSee` else 404; returns contact + relationship edges (hidden endpoints filtered) + linked visible opportunities |
+| PATCH `/api/contacts/[id]` | visible; **owner-only** (403); same fields and validation as POST (an empty `name` is 400); audits `contact.update` |
 | DELETE `/api/contacts/[id]` | owner-only; cascades relationship edges + introductions referencing the contact; audits `contact.delete` |
 | GET `/api/contacts/dupes` | owner's own contacts only; deterministic pairs `{ pairs: [{ key, aId, bId, reasons[] }] }` (nameIdentical / nameSimilar / samePhone / sameEmail, + sameCompany); dismissed pairs never return. Surfaced as the People "Possible duplicates" card |
 | POST `/api/contacts/dupes` | `{ aId, bId }` — dismiss a pair (both must be yours, else 404) |
@@ -52,7 +56,7 @@ Conventions:
 | Method & Path | Behavior |
 |---|---|
 | GET `/api/companies` | owner's + SHARED; embedded contacts filtered per `canSee` |
-| POST `/api/companies` | `{ name (required), industry?, location?, website?, visibility? (default SHARED) }` → 201; audits `company.create` |
+| POST `/api/companies` | `{ name (required), industry?, location?, website?, visibility? (default SHARED) }` → 201; invalid input 400; audits `company.create` |
 
 ## Opportunities
 
@@ -65,6 +69,13 @@ Conventions:
 | DELETE `/api/opportunities/[id]` | owner-only; cascades OPPORTUNITY evidence, clears task relations, reverts the counterpart MATCHED→OPEN when its only accepted match disappears, removes collaborators + Match rows; audits `opportunity.delete` |
 | POST `/api/opportunities/[id]/share` | owner-only; `{ visibility: SHARED\|PRIVATE, role? }`; upserts/removes collaborator rows; audits `opportunity.share`/`unshare` |
 | GET `/api/opportunities/export?q=&status=&category=&lang=` | the visible list as CSV (B2) — SAME scoping + filters as the list route (one shared helper, `src/lib/list-queries.ts`); `lang=ar` localizes headers, status/visibility labels and biText name picks; UTF-8 with BOM (Excel-safe Arabic), RFC-4180 escaping, `attachment; filename="nexora-opportunities-YYYY-MM-DD.csv"`; columns: title EN/AR, status, value + currency, contact, company, owner, created/updated (ISO), visibility, source Contact and company columns are blank when the linked record is not visible to the caller (D50). |
+| GET `/api/opportunities?q=&status=&category=` | owner's + SHARED, incl. contact/owner/collaborators |
+| POST `/api/opportunities` | `{ title (required), category?, description?, requirements?, offer?, budget?, currency?, location?, timeline?, priority?, source?, contactId?, visibility? }`; `category` BUYER\|SELLER\|INVESTOR\|PARTNERSHIP\|INTERMEDIARY\|OTHER, `priority` LOW\|MEDIUM\|HIGH\|URGENT, `currency` a 3-letter code, `budget` a number or numeric string in major units up to 21,474,836.47 (above → 400, D51); invalid input 400; status starts OPEN → 201; **recomputes matches** for both partners; audits `opportunity.create` |
+| GET `/api/opportunities/[id]` | `canSee` else 404; returns opportunity + evidence (subject OPPORTUNITY) + related tasks |
+| PATCH `/api/opportunities/[id]` | owner-only; any editable field incl. status (OPEN/MATCHED/NEGOTIATION/WON/LOST/ARCHIVED); same validation as POST — an unknown or null enum value, an empty title or an over-limit budget is 400 and nothing is stored; **recomputes matches** for both partners; audits `opportunity.update` |
+| DELETE `/api/opportunities/[id]` | owner-only; cascades OPPORTUNITY evidence, clears task relations, reverts the counterpart MATCHED→OPEN when its only accepted match disappears, removes collaborators + Match rows; audits `opportunity.delete` |
+| POST `/api/opportunities/[id]/share` | owner-only; `{ visibility: SHARED\|PRIVATE, role? }`; upserts/removes collaborator rows; **recomputes matches** for both partners; audits `opportunity.share`/`unshare` |
+| GET `/api/opportunities/export?q=&status=&category=&lang=` | the visible list as CSV (B2) — SAME scoping + filters as the list route (one shared helper, `src/lib/list-queries.ts`); `lang=ar` localizes headers, status/visibility labels and biText name picks; UTF-8 with BOM (Excel-safe Arabic), RFC-4180 escaping, `attachment; filename="nexora-opportunities-YYYY-MM-DD.csv"`; columns: title EN/AR, status, value + currency, contact, company, owner, created/updated (ISO), visibility, source |
 
 ## Inbox (Capture)
 
@@ -89,8 +100,8 @@ Conventions:
 | Method & Path | Behavior |
 |---|---|
 | GET `/api/tasks?status=` | assignee-or-creator; OPEN \| DONE \| ALL |
-| POST `/api/tasks` | `{ title (required), notes?, dueAt?, priority?, assigneeId?, relatedType?, relatedId? }` → 201; audits `task.create` |
-| PATCH `/api/tasks/[id]` | assignee-or-creator; **status change assignee-only**; audits `task.update` |
+| POST `/api/tasks` | `{ title (required), notes?, dueAt? (parseable date), priority? (LOW\|MEDIUM\|HIGH\|URGENT), assigneeId? (a partner), relatedType? (OPPORTUNITY\|CONTACT\|DEAL\|INBOX), relatedId? (visible to the caller, needs relatedType) }` → 201; anything else 400; audits `task.create` |
+| PATCH `/api/tasks/[id]` | assignee-or-creator; **status change assignee-only**; `{ status? (OPEN\|DONE), title?, priority?, dueAt?, relatedType?, relatedId? }` validated as on POST (400); audits `task.update` |
 | DELETE `/api/tasks/[id]` | creator or assignee; audits `task.delete` |
 
 ## Matches
@@ -99,6 +110,8 @@ Conventions:
 |---|---|
 | GET `/api/matches` | computes pairwise over **visible OPEN** opportunities; 7 weighted criteria (category 25, budget 15, currency 10, location 15, timeline 10, both-active 15, req↔offer fit 10); threshold ≥ 40; non-complementary pairs capped below threshold; returns top 24 `{ matches: [{ a, b, score, reasons[], missing[], action }], engine: "deterministic-rules-v2" }`; upserts up to 40 SUGGESTED rows — ACCEPTED/DISMISSED never overwritten Each opportunity's `contact` is `null` when the caller cannot see it (D50). |
 | POST `/api/matches` | both opportunities visible AND the caller owns one of them (else 404, D49); `{ opportunityAId, opportunityBId, status: ACCEPTED\|DISMISSED\|SUGGESTED }`; ACCEPTED promotes only OPEN opportunities to MATCHED; audits `match.accepted`/`match.dismissed` |
+| GET `/api/matches` | **read-only (D51)** — computes pairwise in memory over the caller's **visible** opportunities and writes nothing; 7 weighted criteria (category 25, budget 15, currency 10, location 15, timeline 10, both-active 15, req↔offer fit 10); threshold ≥ 40; non-complementary pairs capped below threshold; returns top 24 `{ matches: [{ a, b, score, reasons[], missing[], action }], engine: "deterministic-rules-v2" }`. `?opportunityId=` returns that opportunity's ACCEPTED decisions plus its current suggestions `{ a, b, score, status, reasons[], missing[] }` (dismissed pairs left out; empty list when the opportunity is not visible). Stored SUGGESTED rows are refreshed only by opportunity POST / PATCH / share — per partner two reads and one write transaction whatever the pipeline size, every qualifying pair stored, ACCEPTED/DISMISSED never overwritten |
+| POST `/api/matches` | both opportunities visible AND the caller owns one of them (else 404, D49); `{ opportunityAId, opportunityBId, status: ACCEPTED\|DISMISSED\|SUGGESTED }`; ACCEPTED promotes only OPEN opportunities to MATCHED (WON/LOST/NEGOTIATION/ARCHIVED untouched); leaving ACCEPTED returns a MATCHED side to OPEN when it has no other accepted match (D51); a first decision stores the pair's computed score and reasons; audits `match.accepted`/`match.dismissed` |
 
 Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-service.ts`).
 
@@ -107,12 +120,12 @@ Matches also recompute automatically on opportunity POST/PATCH (`src/lib/match-s
 | Method & Path | Behavior |
 |---|---|
 | GET `/api/deals` | owner or participant; incl. participants, agreements, opportunity, ledger |
-| POST `/api/deals` | `{ title (required), opportunityId?, counterparty?, value?, currency? }`; caller = owner + LEAD (100%); appends EXPECTED when value > 0; audits `deal.create` |
+| POST `/api/deals` | `{ title (required), opportunityId?, counterparty?, value?, currency? }`; `value` is a number or numeric string in major units up to 21,474,836.47 (above → 400, D51); invalid input 400; caller = owner + LEAD (100%); appends EXPECTED (note `Deal created`) when value > 0; audits `deal.create` |
 | GET `/api/deals/[id]` | owner/participant else 404; returns deal + `commission` (earnedPool/collected/adjustments/outstanding/perUser entitlements via `percentOf`, settled) — integer math from ledger sums |
-| PATCH `/api/deals/[id]` | **owner-only**; `{ title?, counterparty?, status? (ACTIVE\|WON\|SETTLED\|LOST) }`; never mutates ledger; audits `deal.update` |
-| DELETE `/api/deals/[id]` | owner-only; **409** when ledger has > 1 entry; audits `deal.delete` |
-| POST `/api/deals/[id]/ledger` | owner or participant; `{ type: EXPECTED\|EARNED\|PAYMENT\|PAYOUT\|ADJUSTMENT\|NOTE, amount?, currency?, note? }` — **append-only**; EARNED requires an existing agreement (409); PAYOUT records money disbursed to partners (distinct from PAYMENT collection); audits `ledger.append` |
-| PUT `/api/deals/[id]/ledger` | **owner-only**; `{ splits: [{ userId, percent, basis? }] }` (total ≤ 100); upserts CommissionAgreements; appends an AGREEMENT row; audits `agreement.set` |
+| PATCH `/api/deals/[id]` | **owner-only**; `{ title?, counterparty?, status? (ACTIVE\|WON\|SETTLED\|LOST) }` — an unknown status or empty title is 400; never mutates ledger; audits `deal.update` |
+| DELETE `/api/deals/[id]` | owner-only; **409** unless the ledger is empty or holds only the EXPECTED entry deal creation wrote itself, **and** the deal has no commission agreement (R3, D51); audits `deal.delete` |
+| POST `/api/deals/[id]/ledger` | owner or participant; `{ type: EXPECTED\|EARNED\|PAYMENT\|PAYOUT\|ADJUSTMENT\|NOTE, amount?, currency?, note? }` — **append-only**; `amount` up to 21,474,836.47 in either direction (above → 400); `currency`, when sent, must equal the deal's (400); EARNED requires an existing agreement (409); PAYOUT records money disbursed to partners (distinct from PAYMENT collection); audits `ledger.append` |
+| PUT `/api/deals/[id]/ledger` | **owner-only**; `{ splits: [{ userId, percent, basis? }] }` — the submitted list **is** the agreement: `percent` a whole number 0–100, total ≤ 100, each `userId` an existing partner named once, `basis` collected\|earned; anything else is 400 and nothing changes. Validated first, then the deal's whole agreement set is replaced, new split partners become participants and an AGREEMENT row is appended in one transaction (D51); audits `agreement.set` |
 | GET `/api/deals/export?lang=` | the visible deals as CSV (B2) — SAME owner-or-participant scoping as the list route (shared helper); `lang=ar` localizes headers, status labels and biText name picks; UTF-8 with BOM, RFC-4180, `attachment; filename="nexora-deals-YYYY-MM-DD.csv"`; columns: title EN/AR, status, value + currency, counterparty, owner, collected/earned (ledger sums), created/closed (ISO) |
 
 ## Evidence

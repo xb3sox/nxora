@@ -3,6 +3,21 @@ import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
+import { visibleRelatedId } from '@/lib/related'
+import { z } from 'zod'
+import { parseBody, requiredText, optionalText, optionalId, optionalDate, optionalEnum } from '@/lib/body'
+import { PRIORITIES, TASK_RELATED_TYPES } from '@/lib/enums'
+
+const CreateTask = z.object({
+  title: requiredText('Title is required'),
+  titleAr: optionalText,
+  notes: optionalText,
+  dueAt: optionalDate('Invalid due date'),
+  priority: optionalEnum(PRIORITIES, 'Invalid priority'),
+  assigneeId: optionalId('Invalid assignee'),
+  relatedType: optionalEnum(TASK_RELATED_TYPES, 'Invalid related record'),
+  relatedId: optionalId(),
+})
 
 /** GET /api/tasks — assignee-scoped action center. */
 export async function GET(req: NextRequest) {
@@ -34,18 +49,23 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    const body = await req.json()
-    if (!body?.title?.trim()) throw new HttpError(400, 'Title is required')
+    const body = await parseBody(req, CreateTask)
+    // A task can only be assigned to a partner of this workspace.
+    if (body.assigneeId && !(await orgPartnerIds()).includes(body.assigneeId)) throw new HttpError(400, 'Invalid assignee')
+    // A link must name a type and point at a record the creator can see.
+    if (body.relatedId && !(body.relatedType && (await visibleRelatedId(body.relatedType, body.relatedId, user.id)))) {
+      throw new HttpError(400, 'Invalid related record')
+    }
     const task = await db.task.create({
       data: {
-        title: body.title.trim(),
+        title: body.title,
         titleAr: body.titleAr?.trim() || null,
         notes: body.notes?.trim() || null,
         dueAt: body.dueAt ? new Date(body.dueAt) : null,
-        priority: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'].includes(body.priority) ? body.priority : 'MEDIUM',
+        priority: body.priority ?? 'MEDIUM',
         assigneeId: body.assigneeId || user.id,
         createdById: user.id,
-        relatedType: body.relatedType || null,
+        relatedType: (body.relatedId && body.relatedType) || null,
         relatedId: body.relatedId || null,
       },
     })

@@ -18,7 +18,7 @@
  * and node 24 (V8/ICU) before hardcoding.
  */
 import { describe, expect, it } from "vitest";
-import { currencyLabel, formatMajor, formatMoney, percentOf } from "@/lib/money";
+import { MAX_MINOR_UNITS, currencyLabel, fitsMinorUnits, formatMajor, formatMoney, percentOf, toMinorUnits } from "@/lib/money";
 
 /** Locale-robust expectation helper for ar-SA number rendering: computes the
  * expected string via Intl with the same options the impl picks for the given
@@ -183,5 +183,38 @@ describe("money — percentOf (integer-exact floor)", () => {
   it("stays exact on large safe-integer products", () => {
     // 2_500_000_000 * 33 = 82_500_000_000 — exact in float64 (< 2^53).
     expect(percentOf(2_500_000_000, 33)).toBe(825_000_000);
+  });
+});
+
+describe("money — toMinorUnits / fitsMinorUnits (API boundary, D51)", () => {
+  it("converts numbers and numeric strings to integer minor units", () => {
+    expect(toMinorUnits(10)).toBe(1000);
+    expect(toMinorUnits("10000")).toBe(1_000_000);
+    expect(toMinorUnits(" 1250.50 ")).toBe(125_050);
+    expect(toMinorUnits("0.07")).toBe(7);
+    expect(toMinorUnits(19.99)).toBe(1999);
+    expect(toMinorUnits("-5")).toBe(-500);
+    expect(toMinorUnits("1e3")).toBe(100_000);
+    expect(toMinorUnits(0)).toBe(0);
+    expect(Object.is(toMinorUnits("-0"), 0)).toBe(true);
+  });
+
+  it("returns null for anything that is not a finite decimal number", () => {
+    for (const bad of ["", "  ", "12abc", "abc", "1,000", "0x10", "Infinity", NaN, Infinity, null, undefined, true, {}, [5]]) {
+      expect(toMinorUnits(bad), String(bad)).toBeNull();
+    }
+  });
+
+  it("boundary: the signed 32-bit maximum fits, one minor unit more does not", () => {
+    expect(MAX_MINOR_UNITS).toBe(2_147_483_647);
+    expect(toMinorUnits("21474836.47")).toBe(MAX_MINOR_UNITS);
+    expect(toMinorUnits(21474836.47)).toBe(MAX_MINOR_UNITS);
+    expect(fitsMinorUnits(MAX_MINOR_UNITS)).toBe(true);
+    expect(fitsMinorUnits(-MAX_MINOR_UNITS)).toBe(true);
+    expect(toMinorUnits("21474836.48")).toBe(MAX_MINOR_UNITS + 1);
+    expect(fitsMinorUnits(MAX_MINOR_UNITS + 1)).toBe(false);
+    expect(fitsMinorUnits(-MAX_MINOR_UNITS - 1)).toBe(false);
+    expect(fitsMinorUnits(toMinorUnits(30_000_000) as number)).toBe(false);
+    expect(fitsMinorUnits(toMinorUnits("1e300") as number)).toBe(false);
   });
 });

@@ -55,3 +55,33 @@ export function currencyLabel(code: string, locale: 'en' | 'ar' = 'en'): string 
 export function percentOf(amountCents: number, percent: number): number {
   return Math.floor((amountCents * percent) / 100)
 }
+
+/**
+ * Largest amount the Int money columns hold (signed 32-bit, D51):
+ * 2,147,483,647 minor units = 21,474,836.47 major units. Anything larger is
+ * refused at the API boundary with a 400 instead of failing in the database.
+ */
+export const MAX_MINOR_UNITS = 2_147_483_647
+export const MAX_MAJOR_LABEL = '21,474,836.47'
+
+const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i
+
+/**
+ * Boundary conversion: a major-unit amount as sent by a client (number or
+ * numeric string) to integer minor units. Null when it is not a finite
+ * decimal number. The only place a non-integer amount is ever touched.
+ */
+export function toMinorUnits(input: unknown): number | null {
+  let major: number
+  if (typeof input === 'number') major = input
+  else if (typeof input === 'string' && DECIMAL.test(input.trim())) major = Number(input.trim())
+  else return null
+  if (!Number.isFinite(major)) return null
+  const cents = Math.round(major * 100)
+  return Object.is(cents, -0) ? 0 : cents
+}
+
+/** True when a minor-unit amount fits the Int money columns (either sign). */
+export function fitsMinorUnits(cents: number): boolean {
+  return Number.isSafeInteger(cents) && Math.abs(cents) <= MAX_MINOR_UNITS
+}

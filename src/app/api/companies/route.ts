@@ -1,8 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
+import { requireUser, canSee, orgPartnerIds, handleError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
+import { z } from 'zod'
+import { parseBody, requiredText, optionalText, optionalEnum } from '@/lib/body'
+import { VISIBILITIES } from '@/lib/enums'
+
+const CreateCompany = z.object({
+  name: requiredText('Name is required'),
+  industry: optionalText,
+  location: optionalText,
+  website: optionalText,
+  visibility: optionalEnum(VISIBILITIES, 'Invalid visibility'),
+})
 
 /** GET /api/companies — visible companies with contact counts. */
 export async function GET(req: NextRequest) {
@@ -30,11 +41,10 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    const body = await req.json()
-    if (!body?.name?.trim()) throw new HttpError(400, 'Name is required')
+    const body = await parseBody(req, CreateCompany)
     const company = await db.company.create({
       data: {
-        name: body.name.trim(),
+        name: body.name,
         industry: body.industry?.trim() || null,
         location: body.location?.trim() || null,
         website: body.website?.trim() || null,
