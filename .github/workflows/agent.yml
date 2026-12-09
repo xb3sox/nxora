@@ -30,7 +30,9 @@ on:
         type: string
 
 concurrency:
-  group: agent-build
+  # Label events other than `agent` get their own group, so they are skipped
+  # without cancelling a queued agent run.
+  group: ${{ (github.event_name != 'issues' || github.event.label.name == 'agent') && 'agent-build' || format('agent-skip-{0}', github.run_id) }}
   cancel-in-progress: false
 
 permissions:
@@ -87,7 +89,10 @@ jobs:
           ready=$(jq '[.labels[].name] | index("agent") != null and index("blocked") == null and index("human") == null' <<<"$info")
           open_prs=0
           for pr in $(jq -r '.closedByPullRequestsReferences[].number' <<<"$info"); do
-            [ "$(gh pr view "$pr" -R "$REPO" --json state -q .state)" = "OPEN" ] && open_prs=$((open_prs + 1))
+            # Only the owner's or the agent's own PRs count: a stranger's fork PR
+            # that says "Closes #n" must not block the issue.
+            pinfo=$(gh pr view "$pr" -R "$REPO" --json state,author -q '.state + " " + .author.login')
+            if [ "$pinfo" = "OPEN $OWNER" ] || [ "$pinfo" = "OPEN app/claude" ]; then open_prs=$((open_prs + 1)); fi
           done
           if [ "$state" != "OPEN" ] || [ "$author" != "$OWNER" ] || [ "$assigned" != "0" ] || [ "$ready" != "true" ] || [ "$open_prs" != "0" ]; then
             echo "#$n not ready (state=$state author=$author assignees=$assigned ready=$ready open_prs=$open_prs)"; exit 0
@@ -103,6 +108,7 @@ jobs:
     timeout-minutes: 150
     permissions:
       contents: read
+      issues: read
       pull-requests: read
       # Exchanged by the action for the Claude GitHub App's short-lived token.
       id-token: write
@@ -152,7 +158,7 @@ jobs:
             --model claude-opus-5-5
             --max-turns 200
             --permission-mode acceptEdits
-            --allowedTools "Read,Glob,Grep,Edit,Write,Task,TodoWrite,Bash(bun *),Bash(bunx *),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git show*),Bash(git add *),Bash(git commit *),Bash(git checkout *),Bash(git switch *),Bash(git branch *),Bash(git fetch *),Bash(git rebase origin/main),Bash(git push -u origin HEAD),Bash(git push origin HEAD),Bash(gh issue comment *),Bash(gh issue edit *),Bash(gh pr create *),Bash(gh pr edit *),Bash(gh pr comment *),Bash(gh pr checks *),Bash(node *),Bash(curl -s http://localhost:*),Bash(sleep *),Bash(kill *),Bash(ls *),Bash(mkdir *)"
+            --allowedTools "Read,Glob,Grep,Edit,Write,Task,TodoWrite,Bash(bun *),Bash(bunx *),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git show*),Bash(git add *),Bash(git commit *),Bash(git checkout *),Bash(git switch *),Bash(git branch *),Bash(git fetch *),Bash(git rebase origin/main),Bash(git push -u origin HEAD),Bash(git push origin HEAD),Bash(gh issue comment *),Bash(gh issue edit *),Bash(gh pr create *),Bash(gh pr edit *),Bash(gh pr comment *),Bash(gh pr checks *),Bash(node *),Bash(curl -s http://localhost:3000/*),Bash(pkill -f next*),Bash(sleep *),Bash(kill *),Bash(ls *),Bash(mkdir *)"
             --disallowedTools "Edit(.github/**),Write(.github/**),Bash(bun run build*),Bash(bun run db:reset*),Bash(gh pr merge *),Bash(git push * main*),Bash(git push --force*),Bash(gh secret *),Bash(gh api *)"
           prompt: |
             You are the single unattended agent for ${{ github.repository }}, running in
@@ -177,10 +183,10 @@ jobs:
               UI changes start `bun x next dev -p 3000` in the background, wait for
               `curl -s http://localhost:3000/api/health`, run `bun run test:e2e
               --exclude tests/e2e/ai-privacy.test.ts` and `bun run test:browser`,
-              then stop the server. Never run `bun run build`.
+              then stop the server (`pkill -f next`). Never run `bun run build`.
             - UI changes: screenshot EN + AR at 390 and 1440 px, light + dark, with
               Playwright (a small node script), read console errors. Save to
-              `agent-artifacts/` and link the run in the PR:
+              `agent-artifacts/` (git-ignored) and link the run in the PR:
               ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
             - Design: simple, clean, clear. Reuse existing shadcn primitives and
               tokens in docs/DESIGN.md. One primary action per screen. No new

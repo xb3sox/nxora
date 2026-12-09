@@ -83,3 +83,6 @@ qa-screenshots/
 # runtime databases & test caches
 db/*.db*
 tests/e2e/.session-cache.json
+
+# unattended agent run output (.github/workflows/agent.yml)
+/agent-artifacts/
