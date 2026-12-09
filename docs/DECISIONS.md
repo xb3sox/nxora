@@ -259,3 +259,8 @@ Numbered, ADR-style. Statuses: ACCEPTED (in force), SUPERSEDED (replaced by a la
   - 404 instead of 403 when the record is not visible: contact merge, commission-agreement PUT.
   - Match decisions: the caller must own one side of the pair; ACCEPTED promotes only `OPEN → MATCHED`.
 - **Consequences**: the Settings audit list still shows who did what to which kind of record. A partner can no longer decide on a pair owned entirely by the other. Covered by `tests/e2e/privacy-hardening.test.ts` (dashboard channel scoping has no automated test — it needs a linked channel). Still open from the audit: related-record leaks (contact/company on opportunities, inbox, search, AI context), the dev fallback service token, merge visibility.
+## D55 — One home for channel setup (#56)
+
+- **Context**: WhatsApp/Telegram connect cards lived in Channels and Settings › Integrations. Settings showed "Setup required" while Channels said the connector was offline; offline, Connect was disabled with a hover-only tooltip.
+- **Decision**: Channels is the only surface with Connect controls. Settings › Integrations keeps the webhook panel and shows WhatsApp/Telegram as status-only tiles using the shared `StatusBadge` (same text as Channels, "Disconnected" when no record exists) plus a "Manage in Channels" link and the connector-offline chip. Channels shows a visible offline notice with a Retry button (also when `/api/connections` answers `serviceOnline: false` without an error) and a visible hint under each disabled Connect; the tooltip is gone. The dashboard reads `channels.serviceOnline` from `/api/dashboard` for its CTA.
+- **Consequences**: no API or schema change. UI-only; #58 additionally wraps AI suggestion chips and the Settings tabs so nothing is clipped.

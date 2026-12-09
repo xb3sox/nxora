@@ -389,6 +389,11 @@ const dict = {
   reconnectNeeded: { en: "Reconnect needed", ar: "مطلوب إعادة الربط" },
   serviceOnlineChip: { en: "Connector service online", ar: "خدمة الربط تعمل" },
   serviceOfflineChip: { en: "Connector service offline", ar: "خدمة الربط متوقفة" },
+  manageInChannels: { en: "Manage in Channels", ar: "إدارة في القنوات" },
+  connectOfflineHint: {
+    en: "Connecting is paused until the connector service is back.",
+    ar: "الربط متوقف إلى أن تعود خدمة الربط.",
+  },
   checkConnection: { en: "Check connection", ar: "فحص الاتصال" },
   checkNoRuntime: { en: "No live link — reconnect the channel", ar: "لا يوجد ربط مباشر — أعد ربط القناة" },
   syncDoneTitle: { en: "Chats synced", ar: "تمت مزامنة المحادثات" },

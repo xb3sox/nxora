@@ -7,7 +7,7 @@ import { makeT, biText, localDigits, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { SPRINGS, springTransition, useMotionSafe } from "@/lib/motion";
-import { UserAvatar, LoadingRows, InlineSpinner, Segmented, ViewHeader, SectionTitle, EmptyState, ErrorState, PageContainer, actionTone, relativeTime, LoadMore } from "../shared";
+import { UserAvatar, StatusBadge, LoadingRows, InlineSpinner, Segmented, ViewHeader, SectionTitle, EmptyState, ErrorState, PageContainer, actionTone, relativeTime, LoadMore } from "../shared";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -557,6 +557,7 @@ function IntegrationsSection({ className }: { className?: string }) {
   const [loading, setLoading] = React.useState(true);
   const [rotating, setRotating] = React.useState(false);
   const [channelState, setChannelState] = React.useState<Record<string, string> | null>(null);
+  const [connectorOnline, setConnectorOnline] = React.useState<boolean | null>(null);
 
   React.useEffect(() => {
     api<{ token: string }>("/api/integrations/token")
@@ -569,13 +570,17 @@ function IntegrationsSection({ className }: { className?: string }) {
   }, []);
 
   React.useEffect(() => {
-    api<{ connections: Array<{ provider: string; status: string }> }>("/api/connections")
+    api<{ connections: Array<{ provider: string; status: string }>; serviceOnline?: boolean }>("/api/connections")
       .then((d) => {
         const byProvider: Record<string, string> = {};
         for (const c of d.connections) byProvider[c.provider] = c.status;
         setChannelState(byProvider);
+        setConnectorOnline(d.serviceOnline ?? null);
       })
-      .catch(() => setChannelState({}));
+      .catch(() => {
+        setChannelState({});
+        setConnectorOnline(false);
+      });
   }, []);
 
   const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
@@ -596,6 +601,8 @@ function IntegrationsSection({ className }: { className?: string }) {
 
   const liveTile = (status: string | undefined): TileState =>
     status === "CONNECTED" ? "active" : status === "LINKING" ? "linking" : "setup";
+  // WhatsApp/Telegram show the very same StatusBadge text as the Channels view.
+  const channelStatus = (status: string | undefined) => status ?? "DISCONNECTED";
 
   const tiles: Array<{
     icon: React.ComponentType<{ className?: string }>;
@@ -603,13 +610,15 @@ function IntegrationsSection({ className }: { className?: string }) {
     desc: string;
     state: TileState;
     channelsCta?: boolean;
+    /** Raw connection status — rendered with the shared StatusBadge (same text as Channels). */
+    status?: string;
   }> = [
     { icon: PenLine, name: t("chManual"), desc: t("chManualDesc"), state: "active" },
     { icon: Mic, name: t("chVoice"), desc: t("chVoiceDesc"), state: "active" },
     { icon: FileText, name: t("chDocument"), desc: t("chDocumentDesc"), state: "active" },
     { icon: Webhook, name: t("chWebhook"), desc: t("chWebhookDesc"), state: token ? "active" : "setup" },
-    { icon: MessageCircle, name: t("whatsapp"), desc: t("chWhatsappDesc"), state: liveTile(channelState?.WHATSAPP), channelsCta: true },
-    { icon: Send, name: t("telegram"), desc: t("chTelegramDesc"), state: liveTile(channelState?.TELEGRAM_BOT), channelsCta: true },
+    { icon: MessageCircle, name: t("whatsapp"), desc: t("chWhatsappDesc"), state: liveTile(channelState?.WHATSAPP), channelsCta: true, status: channelStatus(channelState?.WHATSAPP) },
+    { icon: Send, name: t("telegram"), desc: t("chTelegramDesc"), state: liveTile(channelState?.TELEGRAM_BOT), channelsCta: true, status: channelStatus(channelState?.TELEGRAM_BOT) },
   ];
 
   return (
@@ -628,37 +637,46 @@ function IntegrationsSection({ className }: { className?: string }) {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="truncate text-[13px] font-medium">{ch.name}</p>
-                  <Badge
-                    variant="outline"
-                    className={cn(
-                      "ms-auto shrink-0 gap-1 text-[11px]",
-                      ch.state === "active"
-                        ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
-                        : ch.state === "linking"
-                          ? "border-amber-600/25 bg-amber-600/10 text-amber-700 dark:text-amber-400"
-                          : "border-border bg-muted text-muted-foreground"
-                    )}
-                  >
-                    {ch.state === "active" ? (
-                      <CheckCircle2 className="h-3 w-3" aria-hidden />
-                    ) : ch.state === "linking" ? (
-                      <InlineSpinner className="h-3 w-3" />
-                    ) : (
-                      <CircleAlert className="h-3 w-3" aria-hidden />
-                    )}
-                    {ch.state === "active" ? t("channelActive") : ch.state === "linking" ? t("statusLinking") : t("channelSetupRequired")}
-                  </Badge>
+                  {ch.status ? (
+                    <StatusBadge status={ch.status} className="ms-auto shrink-0" />
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "ms-auto shrink-0 gap-1 text-[11px]",
+                        ch.state === "active"
+                          ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
+                          : ch.state === "linking"
+                            ? "border-amber-600/25 bg-amber-600/10 text-amber-700 dark:text-amber-400"
+                            : "border-border bg-muted text-muted-foreground"
+                      )}
+                    >
+                      {ch.state === "active" ? (
+                        <CheckCircle2 className="h-3 w-3" aria-hidden />
+                      ) : ch.state === "linking" ? (
+                        <InlineSpinner className="h-3 w-3" />
+                      ) : (
+                        <CircleAlert className="h-3 w-3" aria-hidden />
+                      )}
+                      {ch.state === "active" ? t("channelActive") : ch.state === "linking" ? t("statusLinking") : t("channelSetupRequired")}
+                    </Badge>
+                  )}
                 </div>
                 <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{ch.desc}</p>
-                {ch.channelsCta && ch.state !== "active" && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="press -ms-2 mt-1 h-9 gap-1 px-2.5 text-[12px] text-muted-foreground hover:text-foreground sm:h-7 sm:px-2 sm:text-[11px]"
-                    onClick={() => setView("channels")}
-                  >
-                    {t("connect")}
-                  </Button>
+                {ch.channelsCta && (
+                  <>
+                    {connectorOnline === false && (
+                      <p className="mt-1 text-[11.5px] leading-relaxed text-amber-700 dark:text-amber-400">{t("serviceOfflineChip")}</p>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="press -ms-2 mt-1 h-9 gap-1 px-2.5 text-[12px] text-muted-foreground hover:text-foreground sm:h-7 sm:px-2 sm:text-[11px]"
+                      onClick={() => setView("channels")}
+                    >
+                      {t("manageInChannels")}
+                    </Button>
+                  </>
                 )}
               </div>
             </div>
@@ -799,10 +817,10 @@ export function SettingsView() {
       <ViewHeader title={t("settings")} />
 
       {/* Anchor tabs — deliberately NOT sticky: panels are short, a sticky
-          bar is chrome for nothing. Mobile overflow scrolls for free since
-          Segmented is already overflow-x-auto nexora-scroll. */}
+          bar is chrome for nothing. The tabs wrap onto a second row on narrow
+          screens so all five stay visible (#58) — no hidden horizontal scroll. */}
       <Segmented
-        className="mt-4"
+        className="mt-4 flex-wrap overflow-visible"
         value={tab}
         onChange={setTab}
         ariaLabel={t("settingsTabsAria")}
