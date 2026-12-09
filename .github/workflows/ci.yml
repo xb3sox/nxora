@@ -218,3 +218,147 @@ jobs:
 
       - name: Production dependency audit (criticals = 0)
         run: bun audit --prod --audit-level=critical
+
+  # Production build + boot proof (D62, issue #27). `bun run build` must never
+  # run in the dev sandbox (AGENTS.md section 7), so it is proven here on every
+  # push. Secrets are throwaway random values generated in-step (never repo
+  # secrets). "Fails closed" in this codebase means LAZY refusal, not a boot
+  # failure: src/lib/session.ts throws when a secret is first needed under
+  # NODE_ENV=production (sessionSecret L39-47, expectedAccessCode L281-293,
+  # internalServiceToken L304-310), so POST /api/session answers 500 and issues
+  # no session token or cookie. Pages and /api/health still serve without them.
+  production-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Cache bun downloads
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Exactly the RUNBOOK build: prisma generate -> provision (throwaway
+      # SQLite db/custom.db) -> next build -> copy static/public/db into standalone.
+      - name: Production build
+        run: bun run build
+
+      - name: Fail-closed check (production boot without required secrets)
+        run: |
+          set -euo pipefail
+          PORT_NUM=3100
+          BASE="http://127.0.0.1:${PORT_NUM}"
+          SRV_PID=""
+          stop_server() {
+            if [ -n "$SRV_PID" ]; then
+              kill "$SRV_PID" 2>/dev/null || true
+              wait "$SRV_PID" 2>/dev/null || true
+              SRV_PID=""
+            fi
+          }
+          on_exit() {
+            rc=$?
+            stop_server
+            if [ "$rc" -ne 0 ]; then echo "--- server log ---"; cat failclosed.log 2>/dev/null || true; fi
+          }
+          trap on_exit EXIT
+
+          # start_server <label> [VAR=value ...]: production server with ONLY the given secrets.
+          start_server() {
+            label="$1"; shift
+            : > failclosed.log
+            env -u NEXORA_SESSION_SECRET -u NEXORA_ACCESS_CODE -u NEXT_INTERNAL_SERVICE_TOKEN \
+              NODE_ENV=production PORT="$PORT_NUM" HOSTNAME=127.0.0.1 "$@" \
+              bun .next/standalone/server.js >> failclosed.log 2>&1 &
+            SRV_PID=$!
+            for i in $(seq 1 60); do
+              if curl -sf "${BASE}/api/health" > /dev/null; then return 0; fi
+              sleep 1
+            done
+            echo "server did not become ready (${label})"; return 1
+          }
+
+          # The sign-in endpoint must refuse (5xx) and issue no token or cookie.
+          assert_signin_refused() {
+            label="$1"; code="$2"
+            uid="$(curl -fsS "${BASE}/api/session" | jq -r '.partners[0].id')"
+            [ -n "$uid" ] && [ "$uid" != "null" ]
+            status="$(curl -sS -o body.json -D headers.txt -w '%{http_code}' -X POST "${BASE}/api/session" \
+              -H 'content-type: application/json' \
+              --data "$(jq -cn --arg u "$uid" --arg c "$code" '{userId:$u,code:$c}')")"
+            if [ "$status" -lt 500 ] || [ "$status" -gt 599 ]; then
+              echo "FAIL (${label}): expected 5xx from POST /api/session, got ${status}"; return 1
+            fi
+            if grep -qi '^set-cookie:' headers.txt || grep -q '"token"' body.json; then
+              echo "FAIL (${label}): a session was issued without required secrets"; return 1
+            fi
+            echo "ok (${label}): POST /api/session -> ${status}, no token/cookie"
+          }
+
+          S="$(openssl rand -hex 32)"; T="$(openssl rand -hex 32)"; A="$(openssl rand -hex 16)"
+
+          start_server "no secrets"
+          assert_signin_refused "no secrets, default code" "nexora"
+          stop_server
+
+          start_server "missing NEXORA_SESSION_SECRET" "NEXORA_ACCESS_CODE=$A" "NEXT_INTERNAL_SERVICE_TOKEN=$T"
+          assert_signin_refused "missing NEXORA_SESSION_SECRET" "$A"
+          stop_server
+
+          start_server "missing NEXORA_ACCESS_CODE" "NEXORA_SESSION_SECRET=$S" "NEXT_INTERNAL_SERVICE_TOKEN=$T"
+          assert_signin_refused "missing NEXORA_ACCESS_CODE" "nexora"
+          stop_server
+
+          start_server "missing NEXT_INTERNAL_SERVICE_TOKEN" "NEXORA_SESSION_SECRET=$S" "NEXORA_ACCESS_CODE=$A"
+          assert_signin_refused "missing NEXT_INTERNAL_SERVICE_TOKEN" "$A"
+
+      - name: Production smoke (with secrets) - / , /app , /api/health return 200
+        run: |
+          set -euo pipefail
+          PORT_NUM=3100
+          BASE="http://127.0.0.1:${PORT_NUM}"
+          SRV_PID=""
+          on_exit() {
+            rc=$?
+            if [ -n "$SRV_PID" ]; then kill "$SRV_PID" 2>/dev/null || true; wait "$SRV_PID" 2>/dev/null || true; fi
+            if [ "$rc" -ne 0 ]; then echo "--- server log ---"; cat prod-smoke.log 2>/dev/null || true; fi
+          }
+          trap on_exit EXIT
+
+          NEXORA_SESSION_SECRET="$(openssl rand -hex 32)" \
+          NEXT_INTERNAL_SERVICE_TOKEN="$(openssl rand -hex 32)" \
+          NEXORA_ACCESS_CODE="$(openssl rand -hex 16)" \
+          NODE_ENV=production PORT="$PORT_NUM" HOSTNAME=127.0.0.1 \
+            bun .next/standalone/server.js > prod-smoke.log 2>&1 &
+          SRV_PID=$!
+
+          ready=0
+          for i in $(seq 1 60); do
+            if curl -sf "${BASE}/api/health" > /dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          [ "$ready" -eq 1 ] || { echo "server did not become ready"; exit 1; }
+
+          for path in / /app /api/health; do
+            curl -fsS -o /dev/null "${BASE}${path}"
+            echo "200 ${path}"
+          done
+
+      - name: Upload server logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: production-build-logs
+          path: |
+            failclosed.log
+            prod-smoke.log
+          if-no-files-found: ignore

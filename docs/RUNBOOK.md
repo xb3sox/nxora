@@ -11,8 +11,9 @@ Command-first operational notes for the two-partner deployment. Everything here 
 | Prod boot | `bun run start` | `NODE_ENV=production bun .next/standalone/server.js \| tee server.log` |
 
 - **Sandbox caveat**: `bun run build` must NOT run in this sandbox (AGENTS.md §7). The build→boot chain was proven by the D15 fresh-clone simulation (provision → build → standalone boot → 200s with real data).
+- **CI proof (D62)**: the `production-build` job in `.github/workflows/ci.yml` runs `bun run build` on a GitHub runner on every push/PR, boots `bun .next/standalone/server.js` with `NODE_ENV=production`, `PORT`, `HOSTNAME=127.0.0.1` and throwaway random secrets, and requires 200 from `/`, `/app` and `/api/health`. Not yet run at the time of writing; production-URL checks and real secrets remain owner tasks (#27).
 - **DB location** (`src/lib/db.ts` fallback chain): `DATABASE_URL` env → `db/custom.db` at CWD → `.next/standalone/db/custom.db`. Here: `file:/home/z/my-project/db/custom.db`.
-- **Prod secrets fail closed**: `NODE_ENV=production` without `NEXORA_SESSION_SECRET`, `NEXORA_ACCESS_CODE`, `NEXT_INTERNAL_SERVICE_TOKEN` → hard error (never run on defaults; SECURITY.md §1).
+- **Prod secrets fail closed**: `NODE_ENV=production` without `NEXORA_SESSION_SECRET`, `NEXORA_ACCESS_CODE`, `NEXT_INTERNAL_SERVICE_TOKEN` → hard error (never run on defaults; SECURITY.md §1). The refusal is **lazy**, not a boot failure: `src/lib/session.ts` throws when the secret is first needed, so the server boots and serves pages and `/api/health`, but `POST /api/session` answers 500 and issues no session. The `production-build` CI job asserts this for each secret.
 - The connector is an independent Bun project (`mini-services/connector-service`, port 3031) with its own package.json — start it with `bun run dev` in its directory.
 - `.zscripts/` holds the platform's own harness (`dev.sh`, `start.sh`, build scripts) — environment infrastructure, not project commands.
 
