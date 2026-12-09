@@ -101,7 +101,7 @@ function serverDismissal(): boolean {
   return true;
 }
 
-function SetupCard({ hasCaptures }: { hasCaptures: boolean }) {
+function SetupCard({ hasCaptures, serviceOnline }: { hasCaptures: boolean; serviceOnline: boolean }) {
   const { lang, setView } = useNexora();
   const t = makeT(lang);
   const storedDismissed = React.useSyncExternalStore(subscribeDismissal, readDismissal, serverDismissal);
@@ -151,7 +151,8 @@ function SetupCard({ hasCaptures }: { hasCaptures: boolean }) {
         <div className="flex shrink-0 items-center gap-1.5">
           <Button size="sm" className="press h-8 gap-1.5 text-[13px]" onClick={() => setView("channels")}>
             <MessagesSquare className="h-3.5 w-3.5" aria-hidden />
-            {t("setupCta")}
+            {/* #56: never invite "Connect" while the connector is offline. */}
+            {serviceOnline ? t("setupCta") : t("manageInChannels")}
           </Button>
           <Button variant="ghost" size="icon" className="press h-9 w-9 sm:h-8 sm:w-8" onClick={dismiss} aria-label={t("setupDismiss")}>
             <X className="h-3.5 w-3.5" aria-hidden />
@@ -533,7 +534,7 @@ export function CommandCenterView() {
       </div>
 
       {/* One-time automation onboarding — only while no channel is linked */}
-      <SetupCard hasCaptures={(data?.recentCaptures?.length ?? 0) > 0} />
+      <SetupCard hasCaptures={(data?.recentCaptures?.length ?? 0) > 0} serviceOnline={data?.channels?.serviceOnline ?? false} />
 
       {/* Channel health strip — answers "is my listening working?" at a
           glance: service dot + per-channel live/reconnect state + watched
