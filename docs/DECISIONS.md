@@ -242,3 +242,9 @@ Numbered, ADR-style. Statuses: ACCEPTED (in force), SUPERSEDED (replaced by a la
 - **Context**: work was driven session by session; open items lived in ROADMAP and two epics with no per-task acceptance list an agent could pick up alone.
 - **Decision**: issues carry Outcome + **Done when** (`.github/ISSUE_TEMPLATE/task.yml`); the owner labels one `agent` and `.github/workflows/agent.yml` builds it and opens a PR (AGENTS.md Section 4, "Agent workflow"). Guardrails: owner-written issues only, command allowlist, no `.github/**` edits, no merge, pinned action SHAs, one run at a time. `CODEOWNERS` names the owner. Needs the `CLAUDE_CODE_OAUTH_TOKEN` secret and the Claude GitHub App.
 - **Consequences**: the owner still merges every PR; Section 6 triggers are labelled `human`. Runs have no live AI credentials, so AI-dependent tests stay advisory. Not yet run on GitHub — first run is the proof.
+
+## D48 — Session route serializes users through an allowlist
+
+- **Context**: `GET /api/session` returned whole `User` rows (only `email` nulled for anonymous callers), so the personal webhook credential `webhookToken` reached anyone, signed in or not. Found by the 2026-12-09 audit.
+- **Decision**: the session route (GET roster, GET `user`, POST `user`) returns only `id, email, name, nameAr, title, titleAr, hue` — an allowlist, so new columns are private by default. Webhook responses (create and idempotent replay) pass through `stripStoragePath`. Owner-approved 2026-12-09.
+- **Consequences**: no client field is lost (`SessionUser` in `src/lib/store.ts` uses exactly these). Tokens issued before this change must be treated as exposed: rotate both partners' tokens (`POST /api/integrations/token`). Covered by `tests/e2e/webhook-auth.test.ts`.
