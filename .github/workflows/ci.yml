@@ -362,3 +362,122 @@ jobs:
             failclosed.log
             prod-smoke.log
           if-no-files-found: ignore
+
+  # Container deploy proof (D63, issue #27): the same `docker compose` stack the
+  # owner runs on the server (docs/RUNBOOK.md section 6) - image build, Caddy in
+  # front, an EMPTY data volume and throwaway random secrets generated in-step
+  # (never repo secrets). NEXORA_DOMAIN=localhost makes Caddy serve HTTPS with
+  # its internal CA, so the proxy path is exercised but public certificate
+  # issuance is not. Nothing is pushed anywhere. Docker and the compose plugin
+  # are preinstalled on the runner image; no extra action is used.
+  docker-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BASE: https://localhost
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Write a throwaway .env
+        run: |
+          set -euo pipefail
+          umask 077
+          {
+            echo "NEXORA_DOMAIN=localhost"
+            echo "NEXORA_FIRST_BOOT_DATA=principals"
+            echo "NEXORA_SESSION_SECRET=$(openssl rand -hex 32)"
+            echo "NEXORA_ACCESS_CODE=$(openssl rand -hex 16)"
+            echo "NEXT_INTERNAL_SERVICE_TOKEN=$(openssl rand -hex 32)"
+          } > .env
+
+      - name: The shipped template is refused until the owner fills it in
+        run: |
+          set -euo pipefail
+          if docker compose --env-file .env.production.example config > /dev/null 2> template.err; then
+            echo "FAIL: compose accepted .env.production.example unchanged"; exit 1
+          fi
+          grep -q "NEXORA_FIRST_BOOT_DATA" template.err
+          docker compose --profile tools config > /dev/null
+
+      - name: Build the images
+        run: docker compose --profile tools build
+
+      - name: First boot on an empty volume - / , /app , /api/health return 200
+        run: |
+          set -euo pipefail
+          docker compose up -d --wait --wait-timeout 240
+          ready=0
+          for i in $(seq 1 60); do
+            if curl -kfsS -o /dev/null "${BASE}/api/health"; then ready=1; break; fi
+            sleep 2
+          done
+          [ "$ready" -eq 1 ] || { echo "proxy did not become ready"; exit 1; }
+
+          for path in / /app /api/health; do
+            curl -kfsS -o /dev/null "${BASE}${path}"
+            echo "200 ${path}"
+          done
+          curl -kfsS "${BASE}/api/health" | jq -e '.status == "ok" and .db.connected == true' > /dev/null
+
+          docker compose logs app | grep -q "empty volume: database created from the image template"
+          [ "$(docker compose exec -T app id -u)" != "0" ]
+          [ "$(docker compose exec -T app printenv NODE_ENV)" = "production" ]
+          # The app port is not published on the host; only the proxy is.
+          if curl -fsS -m 5 -o /dev/null http://127.0.0.1:3000/api/health; then
+            echo "FAIL: app port 3000 is reachable from the host"; exit 1
+          fi
+
+      - name: Sign in through the proxy (two partners, no demo rows)
+        run: |
+          set -euo pipefail
+          code="$(sed -n 's/^NEXORA_ACCESS_CODE=//p' .env)"
+          roster="$(curl -kfsS "${BASE}/api/session")"
+          [ "$(echo "$roster" | jq '.partners | length')" = "2" ]
+          uid="$(echo "$roster" | jq -r '.partners[0].id')"
+          echo "$uid" > uid.txt
+          body="$(jq -cn --arg u "$uid" --arg c "$code" '{userId:$u,code:$c}')"
+
+          # A browser request from another origin is rejected (NEXORA_ALLOWED_ORIGINS).
+          status="$(curl -ksS -o /dev/null -w '%{http_code}' -X POST "${BASE}/api/session" \
+            -H 'content-type: application/json' -H 'origin: https://evil.example' --data "$body")"
+          [ "$status" = "403" ] || { echo "FAIL: cross-origin sign-in answered ${status}"; exit 1; }
+
+          curl -kfsS -c jar.txt -D signin.headers -o /dev/null -X POST "${BASE}/api/session" \
+            -H 'content-type: application/json' -H "origin: ${BASE}" --data "$body"
+          grep -i '^set-cookie:' signin.headers | grep -qi 'secure'
+          curl -kfsS -b jar.txt "${BASE}/api/session" | jq -e --arg u "$uid" '.user.id == $u' > /dev/null
+
+          # principals: the template holds the two partners and no demo business rows.
+          docker compose run --rm -T --no-deps backup | tee backup.out
+          grep -q '"users":2,"opportunities":0,"deals":0,"ledgerEntries":0,"contacts":0' backup.out
+          grep -q 'restore drill: PASSED' backup.out
+          docker compose exec -T app sh -c 'ls /data/backups/nexora-*.db' | grep -q .
+          echo "signed in as ${uid}"
+
+      - name: Schema tool runs against the volume
+        run: docker compose run --rm -T --no-deps migrate
+
+      - name: Data survives removing and recreating the containers
+        run: |
+          set -euo pipefail
+          uid="$(cat uid.txt)"
+          docker compose down
+          docker compose up -d --wait --wait-timeout 240
+          ok=0
+          for i in $(seq 1 60); do
+            if curl -kfsS -o /dev/null "${BASE}/api/health"; then ok=1; break; fi
+            sleep 2
+          done
+          [ "$ok" -eq 1 ] || { echo "proxy did not come back"; exit 1; }
+          docker compose logs app | grep -q "existing database kept"
+          # The session created before the containers were removed lives in the
+          # database on the volume: the same cookie still authenticates.
+          curl -kfsS -b jar.txt "${BASE}/api/session" | jq -e --arg u "$uid" '.user.id == $u' > /dev/null
+          docker compose exec -T app sh -c 'ls /data/backups/nexora-*.db' | grep -q .
+          echo "data persisted across container recreation"
+
+      - name: Container logs on failure
+        if: failure()
+        run: |
+          docker compose ps -a || true
+          docker compose logs --no-color --tail 300 || true

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { seedForced, seedRefusal } from '../prisma/seed-guard'
+import { seedForced, seedPrincipalsOnly, seedRefusal } from '../prisma/seed-guard'
 
 describe('seed guard', () => {
   it('allows an empty development database', () => {
@@ -18,5 +18,11 @@ describe('seed guard', () => {
     expect(seedForced([], { NEXORA_SEED_FORCE: '1' })).toBe(true)
     expect(seedForced(['--force'], {})).toBe(true)
     expect(seedForced([], {})).toBe(false)
+  })
+  it('seeds the full dataset unless principals-only is asked for explicitly', () => {
+    expect(seedPrincipalsOnly({})).toBe(false)
+    expect(seedPrincipalsOnly({ NEXORA_SEED_PRINCIPALS_ONLY: '0' })).toBe(false)
+    expect(seedPrincipalsOnly({ NEXORA_SEED_PRINCIPALS_ONLY: 'true' })).toBe(false)
+    expect(seedPrincipalsOnly({ NEXORA_SEED_PRINCIPALS_ONLY: '1' })).toBe(true)
   })
 })

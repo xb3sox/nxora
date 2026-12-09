@@ -1,0 +1,16 @@
+# NEXORA production reverse proxy (D63) - used by docker-compose.yml.
+# The repository-root Caddyfile is the development sandbox gateway; it is not
+# used in production.
+#
+# Caddy obtains and renews the TLS certificate for NEXORA_DOMAIN by itself
+# (ports 80 and 443 must reach this host and the domain's DNS must point here)
+# and redirects HTTP to HTTPS.
+#
+# reverse_proxy sets X-Forwarded-For to the connecting address and discards a
+# client-supplied value, which is what the per-IP rate limits read
+# (src/lib/session.ts clientIp), and X-Forwarded-Proto, which makes the session
+# cookie Secure (src/app/api/session/route.ts).
+{$NEXORA_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000
+}

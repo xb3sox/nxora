@@ -28,3 +28,12 @@ export function seedRefusal(input: SeedGuardInput): string | null {
 export function seedForced(argv: string[], env: Record<string, string | undefined>): boolean {
   return env.NEXORA_SEED_FORCE === '1' || argv.includes('--force')
 }
+
+/**
+ * NEXORA_SEED_PRINCIPALS_ONLY=1 stops the seed after the two partner rows
+ * (required for sign-in) are in place: no demo companies, contacts, deals,
+ * ledger or audit rows. Used to build a production database template (D63).
+ */
+export function seedPrincipalsOnly(env: Record<string, string | undefined>): boolean {
+  return env.NEXORA_SEED_PRINCIPALS_ONLY === '1'
+}

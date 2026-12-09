@@ -79,6 +79,7 @@ Phased delivery with honest statuses, the current verified state, and ONE priori
 | Sign-in rate limiting | DONE (10/5 min → 429) |
 | Automated backup + restore drill | DONE + scheduled daily (03:00 Asia/Riyadh) |
 | Self-provisioning deploy | DONE — verified by fresh-clone simulation (D15) |
+| Container deploy for the owner's server (D63) | BUILT, NOT DEPLOYED — `Dockerfile` + `docker-compose.yml` (Caddy HTTPS, data volume), `docker-build` CI job, RUNBOOK §6. Owner: server, DNS, `.env`, the first-boot data choice, first real deploy (#27) |
 | Platform publish re-run | PENDING (user action — fixes shipped) |
 | Monitoring / alerting / SLOs | PARTIAL — `/api/health` + in-app error tracking & bilingual ops alerting shipped (D30/D32; stale b-no-monitoring resolved in D43); external uptime monitoring + SLOs not wired |
 | Test suite + CI | DONE — D40: vitest 272 green (236 unit + 36 API E2E) + GitHub Actions lint/tsc/unit/E2E lanes; D41: browser-e2e lane (register #1 retired) |

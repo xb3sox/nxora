@@ -87,3 +87,6 @@ tests/e2e/.rate-ledger.json
 
 # unattended agent run output (.github/workflows/agent.yml)
 /agent-artifacts/
+
+# production settings template (D63) - placeholders only, tracked on purpose
+!.env.production.example

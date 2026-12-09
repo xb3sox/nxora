@@ -11,7 +11,7 @@
  * Then: bun prisma/seed-mission-control.ts
  */
 import { PrismaClient } from '@prisma/client'
-import { seedForced, seedRefusal } from './seed-guard'
+import { seedForced, seedPrincipalsOnly, seedRefusal } from './seed-guard'
 
 const db = new PrismaClient()
 
@@ -67,6 +67,12 @@ async function main() {
   }
   const ibrahem = await principal('cmwicuxgy0000smf997595q6l', 'ibrahem@nexora.sa', 'Ibrahem Darmosh', 'إبراهيم دارموش', 'Managing Partner', 'شريك إداري', 215)
   const basem = await principal('cmwicuxh00001smf9elrgbblr', 'basem@nexora.sa', 'Basem Sufan', 'باسم صُفّان', 'Founder & Technology', 'المؤسس والمسؤول عن التقنية', 165)
+
+  // Production template (D63): the partners exist, nothing else is created.
+  if (seedPrincipalsOnly(process.env)) {
+    console.log('Seed complete (principals only, no demo data):', { ibrahem: ibrahem.id, basem: basem.id })
+    return
+  }
 
   // ---------- Companies (14, Gulf-wide: Riyadh/Jeddah/Dammam/Khobar/Dubai) ----------
   const horizon = await db.company.create({ data: { name: 'Horizon Logistics Group', nameAr: 'مجموعة هورايزن للخدمات اللوجستية', industry: 'Logistics & Supply Chain', location: 'Riyadh', website: 'horizonlogistics.sa', ownerId: ibrahem.id, visibility: 'SHARED' } })

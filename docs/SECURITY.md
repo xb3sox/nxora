@@ -46,7 +46,7 @@ Permission-aware context (only accessible records reach the provider); no-fabric
 
 ## 7. Transport & headers
 
-HTTPS terminates at the sandbox gateway (Caddy); the app serves plain HTTP locally. **D43**: app-level security headers now ship on every route via `headers()` in `next.config.ts` — CSP (dev-only `'unsafe-eval'` for HMR; `frame-ancestors 'self' https://*.space-z.ai` so the preview iframe keeps working), HSTS `max-age=31536000; includeSubDomains` (takes effect once TLS terminates at the gateway), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`. Verified against the live app: headers on `/`, `/app`, `/api/*`; agent-browser sign-in + multi-view sweep with zero CSP console violations.
+HTTPS terminates at the sandbox gateway (Caddy); the app serves plain HTTP locally. In the container deployment (D63, RUNBOOK §6) HTTPS terminates at the Caddy service of `docker-compose.yml` (automatic certificates for `NEXORA_DOMAIN`, HTTP redirected to HTTPS); the app container runs as a non-root user with all capabilities dropped, is not published on the host, and receives `X-Forwarded-For` / `X-Forwarded-Proto` from Caddy only (Caddy discards a client-supplied `X-Forwarded-For`, which the per-IP rate limits read); `NEXORA_ALLOWED_ORIGINS` is pinned to `https://<NEXORA_DOMAIN>`. Covered by the `docker-build` CI job against `https://localhost`; not yet exercised on a real server. **D43**: app-level security headers now ship on every route via `headers()` in `next.config.ts` — CSP (dev-only `'unsafe-eval'` for HMR; `frame-ancestors 'self' https://*.space-z.ai` so the preview iframe keeps working), HSTS `max-age=31536000; includeSubDomains` (takes effect once TLS terminates at the gateway), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`. Verified against the live app: headers on `/`, `/app`, `/api/*`; agent-browser sign-in + multi-view sweep with zero CSP console violations.
 
 ## 8. Secrets
 
@@ -89,7 +89,7 @@ No secrets in code. `.env` (git-ignored) holds `DATABASE_URL`, `NEXORA_ACCESS_CO
 2. ~~No CSRF token~~ **Closed (D45)** — same-origin guard (D39: Fetch Metadata + Origin/Referer-vs-Host) is now backed by a session-bound double-submit token on every cookie-authenticated mutation (`requireUser` + sign-out); delivery via `GET /api/session` body, client-side self-heal on 403. Cookie attributes unchanged (`SameSite=None; Partitioned` stays — sandbox preview requirement).
 3. **No password authentication** — trusted two-partner deployment only.
 4. SQLite file permissions rely on host filesystem; no encryption at rest.
-5. No in-app HTTPS termination (gateway handles it).
+5. No in-app HTTPS termination (the sandbox gateway, or the Caddy service in the container deployment, handles it).
 6. No security monitoring/alerting; audit review is manual.
 7. Dependency scanning is advisory-only (D41 §13): the `deps-audit` CI lane reports but does not block — a known, triaged backlog (next < 16.2.5, sharp < 0.35) is deferred until a controlled upgrade window; promote the lane to a hard gate then.
 8. The v1 → v2 session cutover (D20) invalidated all pre-existing tokens once — every client re-signed-in with the access code; dev `db:push`/DB resets likewise require a fresh sign-in.
