@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AnimatePresence, motion, useAnimation } from "framer-motion";
 import { useNexora, type ViewKey, type UserPrefs } from "@/lib/store";
-import { makeT, langMeta, localDigits, serverMessage, biText } from "@/lib/i18n";
+import { makeT, langMeta, localDigits, serverMessage, biText, industryLabel } from "@/lib/i18n";
 import { api, setSessionToken, clearSessionToken, type Person, type Opportunity, type DealRow, type InboxRow, type TaskRow } from "@/lib/api-client";
 import { DURATIONS_S, EASINGS, SPRINGS, springTransition, staggerItems, useMotionSafe } from "@/lib/motion";
 import { NexoraMark } from "./logo";
@@ -17,14 +17,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, Command as CommandRoot } from "@/components/ui/command";
+import { CommandGroup, CommandInput, CommandItem, CommandList, Command as CommandRoot } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ArrowRight, CheckCircle2, Keyboard } from "lucide-react";
+import { CheckCircle2, Keyboard, MoreHorizontal, Radar } from "lucide-react";
 import {
   Inbox, Target, Users, Handshake, CheckSquare, Sparkles, Settings,
-  Search, Plus, Bell, Languages, Moon, Sun, LogOut, Zap,
+  Search, Plus, Bell, Languages, Moon, Sun, LogOut, Zap, Building2,
 } from "lucide-react";
 import { CommandCenterView } from "./views/command-center";
 import { InboxView } from "./views/inbox";
@@ -33,10 +33,11 @@ import { NetworkView } from "./views/network";
 import { ActionCenterView } from "./views/action-center";
 import { SettingsView } from "./views/settings";
 import { DealRoomSkeleton, AiSkeleton, ConnectionsSkeleton } from "./view-skeletons";
-import { MissionControl } from "@/components/mission-control";
+import { MissionControl, MC_OPEN_EVENT } from "@/components/mission-control";
+import { MissionControlPanel } from "@/components/mission-control/panel";
 import { ErrorReporter } from "@/components/nexora/error-reporter";
 import { useRefreshStream, useResourceRefresh } from "@/lib/use-refresh-stream";
-import { NAV_FLAT, NAV_GROUPS, type NavItem } from "./nav";
+import { NAV_FLAT, NAV_GROUPS, MOBILE_PRIMARY, MOBILE_MORE, type NavItem } from "./nav";
 import { AppShortcuts } from "./shortcuts-sheet";
 import { useShortcutsStore } from "./use-shortcuts";
 
@@ -229,15 +230,39 @@ export function NexoraApp() {
             views, ? reference sheet. Mounted only in the signed-in shell —
             the sign-in gate and the marketing site never run shortcuts. */}
         <AppShortcuts />
-        {/* Mission Control — delivery tooling on the product surface (D24).
-            ON by default; opt back out with NEXT_PUBLIC_MISSION_CONTROL=0. */}
-        {process.env.NEXT_PUBLIC_MISSION_CONTROL !== "0" && <MissionControl />}
+        {/* Mission Control (D52, reverses D24's default): no floating launcher
+            for partners. Default → panel only, opened from the profile menu
+            (or the bell's ops alert); =1 → the floating launcher too;
+            =0 → off entirely (no entry, no reporter, no ops alert). */}
+        {MC_LAUNCHER ? <MissionControl /> : MC_ENABLED && <MissionControlPanelHost />}
         {/* Client error reporter rides the same MC gate (D30). */}
-        {process.env.NEXT_PUBLIC_MISSION_CONTROL !== "0" && <ErrorReporter />}
+        {MC_ENABLED && <ErrorReporter />}
         <StickyFooter />
       </div>
     </TooltipProvider>
   );
+}
+
+/* ================= Mission Control gate (D52) =================
+   NEXT_PUBLIC_MISSION_CONTROL — inlined at build time:
+     unset (default) → MC available from ONE explicit entry (profile menu ›
+                       Mission Control); no floating element on any view.
+     "1"             → also mounts the floating launcher (D24 behaviour).
+     "0"             → MC off: no entry, no error reporter, no bell ops alert. */
+const MC_ENABLED = process.env.NEXT_PUBLIC_MISSION_CONTROL !== "0";
+const MC_LAUNCHER = process.env.NEXT_PUBLIC_MISSION_CONTROL === "1";
+
+/** The MC side panel without its floating launcher — opens on the shared
+ *  `mission-control:open` event (profile-menu entry, bell ops alert D32).
+ *  The panel only fetches while open, so the hidden default costs nothing. */
+function MissionControlPanelHost() {
+  const [open, setOpen] = React.useState(false);
+  React.useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener(MC_OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(MC_OPEN_EVENT, onOpen);
+  }, []);
+  return <MissionControlPanel open={open} onOpenChange={setOpen} />;
 }
 
 /* ================= Sidebar — grouped rail with sliding active pill ================= */
@@ -354,15 +379,13 @@ function MainColumn({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <TopBar />
       <MobileNav />
-      {/* pb-20 (all breakpoints): reserves clearance for the Mission Control
-          FAB (48px) fixed at bottom-[calc(3rem+env(safe-area-inset-bottom))]
-          over the canvas' bottom-inline-end. Required clearance = FAB height
-          (48) + its offset above the footer (48) − footer height (36) = 60px;
-          pb-20 (80px) clears it with a 20px gap on mobile and desktop alike
-          (D7 — mobile pb-6 left the last row 36px under the FAB). The
-          env(safe-area-inset-bottom) term cancels out: footer and FAB both
-          anchor to it, so the in-canvas distance is constant. */}
-      <main className="app-scroll min-h-0 min-w-0 flex-1 overflow-y-auto pb-20" aria-label={current?.label[lang] ?? t("commandCenter")}>
+      {/* pb-20 only when the opt-in Mission Control launcher is mounted
+          (NEXT_PUBLIC_MISSION_CONTROL=1, D52): it reserves clearance for the
+          48px FAB fixed at bottom-[calc(3rem+env(safe-area-inset-bottom))].
+          Required clearance = FAB height (48) + its offset above the footer
+          (48) − footer height (36) = 60px; pb-20 (80px) clears it with a 20px
+          gap (D7). Default (no floating element) → the ordinary pb-6 gutter. */}
+      <main className={cn("app-scroll min-h-0 min-w-0 flex-1 overflow-y-auto", MC_LAUNCHER ? "pb-20" : "pb-6")} aria-label={current?.label[lang] ?? t("commandCenter")}>
         {/* The chat view and the Channels hub fill the viewport height — the
             chat needs its full-height panel; Channels and Settings center their
             composition in the canvas (D5/D6 dead-space kill). Other views
@@ -371,8 +394,8 @@ function MainColumn({ children }: { children: React.ReactNode }) {
             border box, and Chrome does not extend the scroll area of `main`
             past spilled descendants, so main's padding-bottom would not protect
             that overflow. Scrolling inside the box pins every scrolled-out row
-            to the box's bottom edge, which sits one pb-20 above the footer and
-            clears the FAB. Inert when the content fits (desktop). */}
+            to the box's bottom edge, which sits one bottom gutter above the
+            footer (and clears the opt-in MC FAB). Inert when the content fits (desktop). */}
         <PageFade viewKey={view} className={view === "ai" || view === "channels" || view === "settings" ? "h-full min-h-0 overflow-y-auto" : undefined}>
           {children}
         </PageFade>
@@ -381,64 +404,79 @@ function MainColumn({ children }: { children: React.ReactNode }) {
   );
 }
 
-/* ================= Mobile nav — polished pill scroller with shared active pill ================= */
+/* ================= Mobile nav — 3 primary views + ONE "More" menu (#23) =================
+   No horizontal strip: four equal cells that fit 390px with full labels. The views
+   behind More (MOBILE_MORE) are one menu away, so every view is ≤ 2 taps. */
 
 function MobileNav() {
   const { lang, view, setView } = useNexora();
+  const t = makeT(lang);
   const safe = useMotionSafe();
-  const activeRef = React.useRef<HTMLButtonElement | null>(null);
+  const moreActive = MOBILE_MORE.some((n) => n.key === view);
 
-  // Keep the active pill visible in the horizontal scroller (no cut-off edges).
-  React.useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [view]);
+  const cell =
+    "relative flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1.5 text-[11px] font-medium leading-tight transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50";
+  const pill = (layoutKey: boolean) =>
+    layoutKey &&
+    (safe ? (
+      <motion.span
+        layoutId="nav-active-mobile"
+        className="absolute inset-0 rounded-lg bg-muted ring-1 ring-border"
+        transition={springTransition(SPRINGS.snappy)}
+      />
+    ) : (
+      <span className="absolute inset-0 rounded-lg bg-muted ring-1 ring-border" />
+    ));
 
   return (
-    <div
-      className="overflow-x-auto nexora-scroll border-b border-border/80 bg-card/75 backdrop-blur-md md:hidden"
-      // Symmetric edge fade — the gradient is geometric (not directional),
-      // so it reads correctly in both LTR and RTL without logical variants.
-      style={{
-        maskImage:
-          "linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent)",
-        WebkitMaskImage:
-          "linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent)",
-      }}
+    <nav
+      aria-label={t("mainNav")}
+      data-testid="mobile-nav"
+      className="grid grid-cols-4 gap-0.5 border-b border-border/80 bg-card/75 px-1.5 py-1.5 backdrop-blur-md md:hidden"
     >
-      <div className="flex w-max gap-1.5 px-3 py-2">
-        {NAV_FLAT.map((item) => {
-          const Icon = item.icon;
-          const active = view === item.key;
-          return (
-            <button
-              key={item.key}
-              ref={active ? activeRef : undefined}
-              onClick={() => setView(item.key)}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "relative flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-                active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {active &&
-                (safe ? (
-                  <motion.span
-                    layoutId="nav-active-mobile"
-                    className="absolute inset-0 rounded-full bg-muted ring-1 ring-border"
-                    transition={springTransition(SPRINGS.snappy)}
-                  />
-                ) : (
-                  <span className="absolute inset-0 rounded-full bg-muted ring-1 ring-border" />
-                ))}
-              <span className="relative z-10 flex items-center gap-1.5">
-                <Icon className={cn("h-3.5 w-3.5", active ? "text-primary" : "opacity-70")} aria-hidden />
+      {MOBILE_PRIMARY.map((item) => {
+        const Icon = item.icon;
+        const active = view === item.key;
+        return (
+          <button
+            key={item.key}
+            onClick={() => setView(item.key)}
+            aria-current={active ? "page" : undefined}
+            className={cn(cell, active ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+          >
+            {pill(active)}
+            <Icon className={cn("relative z-10 h-4 w-4", active ? "text-primary" : "opacity-70")} aria-hidden />
+            <span className={cn("relative z-10 w-full truncate text-center", lang === "ar" && "font-arabic")}>{item.label[lang]}</span>
+          </button>
+        );
+      })}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button className={cn(cell, moreActive ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
+            {pill(moreActive)}
+            <MoreHorizontal className={cn("relative z-10 h-4 w-4", moreActive ? "text-primary" : "opacity-70")} aria-hidden />
+            <span className={cn("relative z-10 w-full truncate text-center", lang === "ar" && "font-arabic")}>{t("moreViews")}</span>
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          {MOBILE_MORE.map((item) => {
+            const Icon = item.icon;
+            const active = view === item.key;
+            return (
+              <DropdownMenuItem
+                key={item.key}
+                onSelect={() => setView(item.key)}
+                aria-current={active ? "page" : undefined}
+                className={cn("gap-2.5 py-2 text-[13.5px]", active && "bg-accent/60 font-medium")}
+              >
+                <Icon className={cn("h-4 w-4", active ? "text-primary" : "text-muted-foreground")} aria-hidden />
                 {item.label[lang]}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </nav>
   );
 }
 
@@ -474,7 +512,7 @@ function TopBar() {
           // Alert routing (D32): server errors from the MC ring buffer reach
           // the human through the same bell — one summary item, deep-links to
           // the MC Error log. Rides the MC env gate; best-effort like the rest.
-          process.env.NEXT_PUBLIC_MISSION_CONTROL !== "0"
+          MC_ENABLED
             ? api<{ summary: { api24h: number } }>("/api/mission-control/errors").catch(() => null)
             : Promise.resolve(null),
         ]);
@@ -563,7 +601,10 @@ function TopBar() {
 
       <div className="flex-1" />
 
+      {/* data-search-opener marks the focus-return target when search was
+          opened by a shortcut (#18 — GlobalSearch onCloseAutoFocus). */}
       <button
+        data-search-opener
         onClick={() => setCmdk(true)}
         className="group hidden h-9 min-w-0 items-center gap-2 rounded-md border border-border bg-background/60 px-3 text-[13px] text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:flex sm:max-w-[260px] sm:flex-1"
         aria-label={t("search")}
@@ -579,7 +620,7 @@ function TopBar() {
           {isApple ? "⌘K" : "Ctrl K"}
         </kbd>
       </button>
-      <Button variant="ghost" size="icon" className="h-9 w-9 sm:hidden" onClick={() => setCmdk(true)} aria-label={t("search")}>
+      <Button data-search-opener variant="ghost" size="icon" className="h-9 w-9 sm:hidden" onClick={() => setCmdk(true)} aria-label={t("search")}>
         <Search className="h-4 w-4" />
       </Button>
 
@@ -716,6 +757,14 @@ function TopBar() {
                 ?
               </kbd>
             </DropdownMenuItem>
+            {/* D52 — the ONE explicit Mission Control entry (no floating
+                launcher by default). Deferred past the menu's close animation,
+                same as the bell deep links (no overlapping portal exits). */}
+            {MC_ENABLED && (
+              <DropdownMenuItem onClick={() => window.setTimeout(() => window.dispatchEvent(new Event(MC_OPEN_EVENT)), 120)}>
+                <Radar className="h-3.5 w-3.5" /> {t("missionControl")}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem variant="destructive" onClick={signOut}>
               <LogOut className="h-3.5 w-3.5" /> {t("signOut")}
             </DropdownMenuItem>
@@ -741,6 +790,10 @@ function SignInGate() {
   const [codeError, setCodeError] = React.useState(false);
   const codeRef = React.useRef<HTMLInputElement>(null);
   const ar = lang === "ar";
+  // #52 — the first partner is visibly preselected, so the form always names
+  // exactly who signs in (never an invisible fallback).
+  const selected = partners.find((p) => p.id === selectedPartner) ?? partners[0] ?? null;
+  const selectedName = selected ? biText(lang, selected.name, selected.nameAr) ?? selected.name : "";
 
   // Self-heal: a gate mounted with an empty roster (e.g. a sign-out that raced
   // its roster refetch) re-fetches GET /api/session — anonymous calls still
@@ -810,7 +863,7 @@ function SignInGate() {
   });
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+    <main className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center gap-3">
           <div className="rounded-xl border border-border bg-card elev-1 p-3">
@@ -840,9 +893,9 @@ function SignInGate() {
               toggle (same affordance as the topbar, available BEFORE sign-in
               so an Arabic partner lands on an Arabic RTL gate). */}
           <div className="mb-3 flex items-center justify-between gap-2">
-            <p className="text-[13px] font-medium text-muted-foreground">
+            <h1 className="text-[13px] font-medium text-muted-foreground">
               {ar ? "تسجيل الدخول كشريك" : "Sign in as a partner"}
-            </p>
+            </h1>
             <button
               type="button"
               onClick={() => setLang(lang === "en" ? "ar" : "en")}
@@ -854,10 +907,11 @@ function SignInGate() {
               <span>{lang === "en" ? "AR" : "EN"}</span>
             </button>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-2" role="group" aria-label={t("signInPartnerGroup")}>
             {partners.map((p, i) => {
               const busy = signingIn === p.id;
               const done = succeeded === p.id;
+              const isSelected = selected?.id === p.id;
               return (
                 <motion.div
                   key={p.id}
@@ -873,13 +927,17 @@ function SignInGate() {
                       setSelectedPartner(p.id);
                       requestAnimationFrame(() => codeRef.current?.focus());
                     }}
-                    onFocus={() => setSelectedPartner(p.id)}
+                    // #52 — toggle-button semantics: exactly one row is
+                    // pressed (the partner the form will sign in as).
+                    aria-pressed={isSelected}
                     disabled={!!signingIn || succeeded !== null}
                     className={cn(
                       "group flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-start transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60",
                       done
                         ? "border-primary/50 bg-primary/10"
-                        : "border-border bg-card hover:bg-accent disabled:hover:bg-card"
+                        : isSelected
+                          ? "border-primary/60 bg-primary/[0.06] ring-1 ring-primary/40"
+                          : "border-border bg-card hover:bg-accent disabled:hover:bg-card"
                     )}
                   >
                     <UserAvatar name={biText(lang, p.name, p.nameAr) ?? p.name} hue={p.hue} size={34} />
@@ -899,13 +957,13 @@ function SignInGate() {
                       </motion.span>
                     ) : busy ? (
                       <InlineSpinner className="text-muted-foreground motion-reduce:animate-none" />
-                    ) : (
-                      <span
-                        aria-hidden
-                        className="grid size-7 shrink-0 place-items-center rounded-full border border-border transition-colors duration-150 group-hover:border-muted-foreground/40 group-hover:bg-muted"
-                      >
-                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
+                    ) : isSelected ? (
+                      // Selected marker — a filled radio dot, readable without hover.
+                      <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-full border-2 border-primary">
+                        <span className="size-2 rounded-full bg-primary" />
                       </span>
+                    ) : (
+                      <span aria-hidden className="size-5 shrink-0 rounded-full border-2 border-border transition-colors duration-150 group-hover:border-muted-foreground/50" />
                     )}
                   </button>
                 </motion.div>
@@ -939,10 +997,8 @@ function SignInGate() {
                       requestAnimationFrame(() => codeRef.current?.focus());
                       return;
                     }
-                    // Sign in the partner the user focused (or hovered into the
-                    // code field from); fall back to the first partner.
-                    const target = partners.find((p) => p.id === selectedPartner) ?? partners[0];
-                    if (target) signIn(target);
+                    // Sign in the visibly selected partner (first row by default).
+                    if (selected) signIn(selected);
                   }}
                   dir="ltr"
                   autoComplete="current-password"
@@ -970,8 +1026,7 @@ function SignInGate() {
               <Button
                 type="submit"
                 onClick={() => {
-                  const target = partners.find((p) => p.id === selectedPartner) ?? partners[0];
-                  if (target) signIn(target);
+                  if (selected) signIn(selected);
                 }}
                 disabled={!code.trim() || !!signingIn || succeeded !== null}
                 className="press mt-3.5 h-10 w-full text-[13.5px] font-semibold"
@@ -982,7 +1037,8 @@ function SignInGate() {
                     {ar ? "جارٍ الدخول…" : "Signing in…"}
                   </>
                 ) : (
-                  ar ? "تسجيل الدخول" : "Sign in"
+                  // #52 — the button names exactly who signs in.
+                  <span dir="auto" className="min-w-0 truncate">{t("signInAs").replace("{name}", selectedName)}</span>
                 )}
               </Button>
             </motion.div>
@@ -995,24 +1051,49 @@ function SignInGate() {
           {ar ? "شبكة الأعمال الذكية — للشركاء فقط" : "The Intelligent Business Network — partners only"}
         </motion.p>
       </div>
-    </div>
+    </main>
   );
 }
 
 /* ================= Global search (Cmd/Ctrl+K) ================= */
 
+type SearchCompany = { id: string; name: string; nameAr?: string | null; industry?: string | null; location?: string | null };
+type SearchResults = {
+  contacts: Person[];
+  companies: SearchCompany[];
+  opportunities: Opportunity[];
+  deals: DealRow[];
+  tasks: TaskRow[];
+  inbox: InboxRow[];
+};
+/** #18 — four distinct states: idle (empty query), loading (debouncing OR
+ *  in flight), error (the latest request failed), done (the latest request
+ *  succeeded). "No results" renders ONLY in `done` with zero displayable rows. */
+type SearchStatus = "idle" | "loading" | "error" | "done";
+
+/** Visible topbar search opener (wide button at sm+, icon button below sm) —
+ *  the "defined equivalent" focus returns to when search was opened by a
+ *  shortcut (nothing had focus) or the opener has since disappeared. */
+function visibleSearchOpener(): HTMLElement | null {
+  const all = Array.from(document.querySelectorAll<HTMLElement>("[data-search-opener]"));
+  return all.find((el) => el.getClientRects().length > 0) ?? null;
+}
+
 function GlobalSearch() {
-  const { cmdkOpen, setCmdk, lang, setView, setCapture } = useNexora();
+  const { cmdkOpen, setCmdk, lang, setView, setCapture, openRecord } = useNexora();
   const t = makeT(lang);
   const [q, setQ] = React.useState("");
-  const [results, setResults] = React.useState<{
-    contacts: Person[];
-    opportunities: Opportunity[];
-    deals: DealRow[];
-    tasks: TaskRow[];
-    inbox: InboxRow[];
-  } | null>(null);
-  const [searching, setSearching] = React.useState(false);
+  const [results, setResults] = React.useState<SearchResults | null>(null);
+  const [status, setStatus] = React.useState<SearchStatus>("idle");
+  /** Element focused when the palette opened — captured in a layout effect,
+   *  i.e. BEFORE Radix's FocusScope moves focus into the input. */
+  const openerRef = React.useRef<HTMLElement | null>(null);
+
+  React.useLayoutEffect(() => {
+    if (!cmdkOpen) return;
+    const el = document.activeElement;
+    openerRef.current = el instanceof HTMLElement && el !== document.body ? el : null;
+  }, [cmdkOpen]);
 
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -1034,32 +1115,38 @@ function GlobalSearch() {
     if (!cmdkOpen) {
       setQ("");
       setResults(null);
+      setStatus("idle");
     }
   }
 
-  // Clearing the query clears the results — same render-time adjustment
-  // (react-hooks v7 set-state-in-effect); the debounce below only runs for
-  // non-empty queries, so its timer/cleanup semantics are untouched.
+  // Every query change resets to the matching state during render: empty →
+  // idle; non-empty → loading straight away, so the debounce window can never
+  // flash "No results" before the real answer lands.
   const [prevQ, setPrevQ] = React.useState("");
   if (q !== prevQ) {
     setPrevQ(q);
-    if (!q.trim()) setResults(null);
+    setResults(null);
+    setStatus(q.trim() ? "loading" : "idle");
   }
 
   React.useEffect(() => {
     if (!q.trim()) return;
+    // `alive` drops the reply of any query but the latest (the cleanup runs
+    // on the next keystroke), so a slow stale response can never win.
+    let alive = true;
     const timer = setTimeout(async () => {
-      setSearching(true);
       try {
-        const d = await api<typeof results>(`/api/search?q=${encodeURIComponent(q)}`);
+        const d = await api<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`);
+        if (!alive) return;
         setResults(d);
+        setStatus("done");
       } catch {
+        if (!alive) return;
         setResults(null);
-      } finally {
-        setSearching(false);
+        setStatus("error");
       }
     }, 220);
-    return () => clearTimeout(timer);
+    return () => { alive = false; clearTimeout(timer); };
   }, [q]);
 
   const go = (view: ViewKey) => {
@@ -1067,9 +1154,32 @@ function GlobalSearch() {
     setCmdk(false);
   };
 
+  const r = results;
+  const count = r
+    ? (r.contacts?.length ?? 0) + (r.companies?.length ?? 0) + (r.opportunities?.length ?? 0) +
+      (r.deals?.length ?? 0) + (r.tasks?.length ?? 0) + (r.inbox?.length ?? 0)
+    : 0;
+
   return (
     <Dialog open={cmdkOpen} onOpenChange={setCmdk}>
-      <DialogContent className="overflow-hidden p-0 top-[22%] translate-y-0 sm:max-w-xl" showCloseButton={false}>
+      <DialogContent
+        className="overflow-hidden p-0 top-[22%] translate-y-0 sm:max-w-xl"
+        showCloseButton={false}
+        // #18 — focus returns to the visible opener; when search was opened by
+        // a shortcut (nothing focused) or the opener is gone/hidden, to the
+        // visible topbar search button — never to <body>. (Radix's modal
+        // default only refocuses a DialogTrigger, and this palette has none.)
+        onCloseAutoFocus={(e) => {
+          const opener = openerRef.current;
+          openerRef.current = null;
+          const target =
+            opener && opener.isConnected && opener.getClientRects().length > 0 ? opener : visibleSearchOpener();
+          if (target) {
+            e.preventDefault();
+            target.focus();
+          }
+        }}
+      >
         <DialogHeader className="sr-only">
           <DialogTitle>{t("search")}</DialogTitle>
           <DialogDescription>{t("searchDialogDescription")}</DialogDescription>
@@ -1077,9 +1187,16 @@ function GlobalSearch() {
         <CommandRoot shouldFilter={false} className="[&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-item]]:px-2">
           <CommandInput placeholder={t("searchPlaceholder")} value={q} onValueChange={setQ} />
           <CommandList className="nexora-scroll max-h-[380px]">
-            {searching && <p className="px-4 py-3 text-[13px] text-muted-foreground">{t("loading")}</p>}
-            <CommandEmpty>{q.trim() && !searching ? t("noResults") : ""}</CommandEmpty>
-            {!q.trim() && (
+            {status === "loading" && (
+              <p role="status" className="px-4 py-3 text-[13px] text-muted-foreground">{t("searching")}</p>
+            )}
+            {status === "error" && (
+              <p role="alert" className="px-4 py-3 text-[13px] text-destructive">{t("searchFailed")}</p>
+            )}
+            {status === "done" && count === 0 && (
+              <p role="status" className="px-4 py-6 text-center text-[13px] text-muted-foreground">{t("noResults")}</p>
+            )}
+            {status === "idle" && (
               <CommandGroup heading={t("quickActions")}>
                 <CommandItem onSelect={() => { setCapture(true); setCmdk(false); }}>
                   <Zap className="h-4 w-4" /> {t("quickCapture")}
@@ -1095,9 +1212,9 @@ function GlobalSearch() {
                 </CommandItem>
               </CommandGroup>
             )}
-            {results && results.contacts.length > 0 && (
+            {status === "done" && r && r.contacts.length > 0 && (
               <CommandGroup heading={t("people")}>
-                {results.contacts.map((c) => (
+                {r.contacts.map((c) => (
                   <CommandItem key={c.id} onSelect={() => go("network")} value={`c-${c.id}`}>
                     <Users className="h-4 w-4 text-muted-foreground" />
                     <span dir="auto" className="min-w-0 truncate">{biText(lang, c.name, c.nameAr) ?? ""}</span>
@@ -1106,9 +1223,24 @@ function GlobalSearch() {
                 ))}
               </CommandGroup>
             )}
-            {results && results.opportunities.length > 0 && (
+            {status === "done" && r && (r.companies?.length ?? 0) > 0 && (
+              <CommandGroup heading={t("companies")}>
+                {r.companies.map((co) => (
+                  // Record focus on THIS company (People view, Companies tab) —
+                  // never a generic page.
+                  <CommandItem key={co.id} onSelect={() => { openRecord("company", co.id); setCmdk(false); }} value={`co-${co.id}`}>
+                    <Building2 className="h-4 w-4 text-muted-foreground" />
+                    <span dir="auto" className="min-w-0 truncate">{biText(lang, co.name, co.nameAr) ?? co.name}</span>
+                    {co.industry && (
+                      <span dir="auto" className="hidden min-w-0 truncate text-muted-foreground text-[12px] sm:inline">{industryLabel(co.industry, lang)}</span>
+                    )}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {status === "done" && r && r.opportunities.length > 0 && (
               <CommandGroup heading={t("opportunities")}>
-                {results.opportunities.map((o) => (
+                {r.opportunities.map((o) => (
                   <CommandItem key={o.id} onSelect={() => go("opportunities")} value={`o-${o.id}`}>
                     <Target className="h-4 w-4 text-muted-foreground" />
                     <span dir="auto" className="truncate">{biText(lang, o.title, o.titleAr) ?? ""}</span>
@@ -1117,9 +1249,9 @@ function GlobalSearch() {
                 ))}
               </CommandGroup>
             )}
-            {results && results.deals.length > 0 && (
+            {status === "done" && r && r.deals.length > 0 && (
               <CommandGroup heading={t("deals")}>
-                {results.deals.map((d) => (
+                {r.deals.map((d) => (
                   <CommandItem key={d.id} onSelect={() => go("deals")} value={`d-${d.id}`}>
                     <Handshake className="h-4 w-4 text-muted-foreground" />
                     <span dir="auto" className="truncate">{biText(lang, d.title, d.titleAr) ?? ""}</span>
@@ -1128,9 +1260,9 @@ function GlobalSearch() {
                 ))}
               </CommandGroup>
             )}
-            {results && results.tasks.length > 0 && (
+            {status === "done" && r && r.tasks.length > 0 && (
               <CommandGroup heading={t("tasks")}>
-                {results.tasks.map((tk) => (
+                {r.tasks.map((tk) => (
                   <CommandItem key={tk.id} onSelect={() => go("actions")} value={`t-${tk.id}`}>
                     <CheckSquare className="h-4 w-4 text-muted-foreground" />
                     <span dir="auto" className="truncate">{biText(lang, tk.title, tk.titleAr) ?? ""}</span>
@@ -1139,9 +1271,9 @@ function GlobalSearch() {
                 ))}
               </CommandGroup>
             )}
-            {results && results.inbox.length > 0 && (
+            {status === "done" && r && r.inbox.length > 0 && (
               <CommandGroup heading={t("inbox")}>
-                {results.inbox.map((m) => (
+                {r.inbox.map((m) => (
                   <CommandItem key={m.id} onSelect={() => go("inbox")} value={`i-${m.id}`}>
                     <Inbox className="h-4 w-4 text-muted-foreground" />
                     <span dir="auto" className="truncate">{biText(lang, m.senderName, m.senderNameAr) ?? ""}: {(biText(lang, m.content, m.contentAr) ?? "").slice(0, 50)}</span>

@@ -27,7 +27,7 @@ export interface SessionUser {
 }
 
 /** Cross-view record focus: "open THIS capture/deal/opportunity", not just its view. */
-export type FocusKind = "inbox" | "opportunity" | "deal" | "task" | "contact";
+export type FocusKind = "inbox" | "opportunity" | "deal" | "task" | "contact" | "company";
 export interface RecordFocus {
   kind: FocusKind;
   id: string;
@@ -127,6 +127,7 @@ const FOCUS_VIEW: Record<FocusKind, ViewKey> = {
   deal: "deals",
   task: "actions",
   contact: "network",
+  company: "network",
 };
 
 /** The ONE shared language key. The marketing site (marketing/lang.tsx) and

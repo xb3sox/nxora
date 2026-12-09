@@ -210,16 +210,17 @@ export const SIDEBAR = `[data-testid="sidebar"]`;
 /**
  * Wait for the signed-in app shell. Viewport-independent: on <md widths the
  * sidebar is hidden (md:flex) and the mobile nav takes over, so the shell
- * signal is the view <main> — the sign-in gate never renders one.
+ * signal is the view <main aria-label> — the sign-in gate's own <main>
+ * landmark (#52) carries no aria-label, so it never satisfies this.
  */
 export async function expectShell(page: Page): Promise<void> {
-  await expect(page.locator("main")).toBeVisible();
+  await expect(page.locator("main[aria-label]")).toBeVisible();
   await expect(page.locator("main")).toHaveAttribute("aria-label", /\S+/);
 }
 
 /**
  * Sign in through the REAL UI gate: pick the first partner row, type the dev
- * access code, click "Sign in", wait for the app shell. Consumes one
+ * access code, click "Sign in as <partner>", wait for the app shell. Consumes one
  * POST /api/session attempt from the shared 10/5min/IP budget — prefer
  * bootAuthed() for journeys that don't exercise the gate itself.
  */
@@ -230,7 +231,8 @@ export async function signIn(page: Page): Promise<void> {
   await expect(page.getByText("Sign in as a partner")).toBeVisible();
   await page.getByRole("button").filter({ hasText: partner.name }).first().click();
   await page.locator("#access-code").fill(ACCESS_CODE);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  // #52 — the submit button names the selected partner.
+  await page.getByRole("button", { name: `Sign in as ${partner.name}`, exact: true }).click();
   await expectShell(page);
 }
 
