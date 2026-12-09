@@ -36,14 +36,14 @@ function databaseFilePath(): string {
 }
 
 /** Minimal Prisma client bound to an explicit SQLite file. */
-function clientFor(file: string): PrismaClient {
+export function clientFor(file: string): PrismaClient {
   return new PrismaClient({
     datasources: { db: { url: `file:${file}` } },
     log: ["error"],
   });
 }
 
-async function countAll(client: PrismaClient) {
+export async function countAll(client: PrismaClient) {
   const [users, opportunities, deals, ledger, contacts] = await Promise.all([
     client.user.count(),
     client.opportunity.count(),
@@ -54,13 +54,23 @@ async function countAll(client: PrismaClient) {
   return { users, opportunities, deals, ledgerEntries: ledger, contacts };
 }
 
-async function main(): Promise<number> {
+export interface BackupResult {
+  code: number;
+  /** Absolute path of the snapshot, set once it was created. */
+  snapshot?: string;
+  manifest?: string;
+}
+
+export async function runBackup(): Promise<BackupResult> {
+  const result: BackupResult = { code: 1 };
   const startedAt = new Date();
   const live = databaseFilePath();
   mkdirSync(BACKUP_DIR, { recursive: true });
 
   const stamp = startedAt.toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const target = path.join(BACKUP_DIR, `nexora-${stamp}.db`);
+  result.snapshot = target;
+  result.manifest = target.replace(/\.db$/, ".manifest.json");
 
   console.log(`[backup] source     : ${live}`);
   console.log(`[backup] snapshot   : ${target}`);
@@ -133,16 +143,19 @@ async function main(): Promise<number> {
 
     if (!ok) {
       console.error("[backup] FAILED — integrity or count mismatch; snapshot kept for inspection.");
-      return 1;
+      return result;
     }
     console.log(`[backup] SUCCESS — snapshot verified at ${target}`);
-    return 0;
+    result.code = 0;
+    return result;
   } catch (err) {
     console.error("[backup] ERROR:", err instanceof Error ? err.message : err);
-    return 1;
+    return { code: 1 };
   } finally {
     await liveDb.$disconnect();
   }
 }
 
-process.exit(await main());
+if (import.meta.main) {
+  process.exit((await runBackup()).code);
+}

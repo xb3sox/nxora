@@ -74,7 +74,7 @@ No secrets in code. `.env` (git-ignored) holds `DATABASE_URL`, `NEXORA_ACCESS_CO
 
 ## 10. Backup & recovery (implemented + scheduled)
 
-`bun scripts/backup.ts` (`db:backup`): online SQLite `VACUUM INTO` snapshot (safe while live), `PRAGMA integrity_check` + live-vs-snapshot count comparison per run (drill must PASS or non-zero exit), JSON manifest, retention 14. Scheduled daily 03:00 Asia/Riyadh (platform job `nexora-daily-db-backup`). First executed run verified: integrity ok, counts matched, drill PASSED. Restore: stop server → swap `db/custom.db` from `backups/` → restart → `/api/health` must report `db.connected: true`. **Off-site storage not configured** (snapshots on the same host).
+`bun scripts/backup.ts` (`db:backup`): online SQLite `VACUUM INTO` snapshot (safe while live), `PRAGMA integrity_check` + live-vs-snapshot count comparison per run (drill must PASS or non-zero exit), JSON manifest, retention 14. Scheduled daily 03:00 Asia/Riyadh (platform job `nexora-daily-db-backup`). First executed run verified: integrity ok, counts matched, drill PASSED. Restore: stop server → swap `db/custom.db` from `backups/` → restart → `/api/health` must report `db.connected: true`. **Off-site copy (D64):** `bun run db:backup:offsite` uploads the verified snapshot and manifest to an S3-compatible bucket (R2/B2/S3) over HTTPS only (non-https endpoints are refused); credentials come from environment variables only (`BACKUP_S3_*`, never in code or logs); encryption in transit is TLS, while **encryption at rest is the bucket provider's setting and is not enforced or verified by NEXORA** (see §12.4). Status: built, NOT yet run against a real bucket; restore drill from off-site (`bun run db:restore:drill`) NOT yet executed.
 
 ## 11. PDPL notes (Saudi Personal Data Protection Law)
 
@@ -88,7 +88,7 @@ No secrets in code. `.env` (git-ignored) holds `DATABASE_URL`, `NEXORA_ACCESS_CO
 1. **Rate limiting is per-deployment, not global** — fixed windows in SQLite are correct for the single-instance two-partner deployment; multi-instance hosting would need a shared store.
 2. ~~No CSRF token~~ **Closed (D45)** — same-origin guard (D39: Fetch Metadata + Origin/Referer-vs-Host) is now backed by a session-bound double-submit token on every cookie-authenticated mutation (`requireUser` + sign-out); delivery via `GET /api/session` body, client-side self-heal on 403. Cookie attributes unchanged (`SameSite=None; Partitioned` stays — sandbox preview requirement).
 3. **No password authentication** — trusted two-partner deployment only.
-4. SQLite file permissions rely on host filesystem; no encryption at rest.
+4. SQLite file permissions rely on host filesystem; no encryption at rest. Off-site copies (D64) are encrypted at rest only if the bucket is configured for it; the local `backups/` snapshots are plain SQLite files.
 5. No in-app HTTPS termination (gateway handles it).
 6. No security monitoring/alerting; audit review is manual.
 7. Dependency scanning is advisory-only (D41 §13): the `deps-audit` CI lane reports but does not block — a known, triaged backlog (next < 16.2.5, sharp < 0.35) is deferred until a controlled upgrade window; promote the lane to a hard gate then.

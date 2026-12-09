@@ -23,7 +23,13 @@ Command-first operational notes for the two-partner deployment. Everything here 
 - Snapshots: `backups/nexora-<ISO-stamp>.db` + `.manifest.json` (git-ignored). Exit 0 only when the drill PASSED.
 - Schedule: daily 03:00 Asia/Riyadh, platform job `nexora-daily-db-backup` (documented SECURITY.md §10; the scheduler lives outside the repo).
 - **Executed 2026-11-21 (this runbook's verification)**: snapshot created in 23 ms, integrity ok, live=snapshot counts (2 users / 12 opportunities / 2 deals / 10 ledger entries / 29 contacts), drill PASSED, exit 0.
-- Off-site storage is NOT configured — snapshots sit on the same host (SECURITY.md §12.4 area; copy `backups/` elsewhere if the host matters).
+- **Off-site copy (D64, #28) — built, NOT yet run against a real bucket; restore drill from off-site NOT yet executed.** `bun run db:backup:offsite` runs the same snapshot + local drill, then uploads the newest `.db` and its `.manifest.json` over HTTPS to an S3-compatible bucket (Cloudflare R2 / Backblaze B2 / AWS S3) using Bun's built-in S3 client, and checks each object exists with the same size. Config is env only (put it in the VPS `.env`/systemd environment, never in git): `BACKUP_S3_ENDPOINT` (must be `https://`), `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, optional `BACKUP_S3_REGION` (default `auto`), optional `BACKUP_S3_PREFIX`. Missing/invalid config exits 1 before anything is snapshotted or uploaded.
+  - Daily cron on the VPS, in the app directory with the env loaded (replace the placeholder path):
+    ```
+    0 0 * * * cd /srv/nexora && set -a && . ./.env && set +a && bun run db:backup:offsite >> logs/backup-offsite.log 2>&1
+    ```
+    (00:00 UTC = 03:00 Asia/Riyadh.) Use a bucket-scoped key that can write and list but not delete, and set a bucket lifecycle rule for off-site retention; the local retention (14) does not prune the bucket.
+  - **Restore drill from off-site**: `bun run db:restore:drill` downloads the newest off-site snapshot to a temp dir, runs `PRAGMA integrity_check` and the manifest's per-table counts on it, prints `PASS`/`FAIL` (exit 0/1) and deletes the temp dir. It never touches the live database file. Run it once after the first real upload and record the result here.
 
 ## 3. Restore / incident
 

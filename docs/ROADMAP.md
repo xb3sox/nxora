@@ -115,7 +115,7 @@ One prioritized list of everything open; numbering is continuous across tiers.
 | 14 | ~~Error tracking / uptime monitoring decision~~ | **DONE in D30** — decision: lightweight in-MC counter (ring buffer + 3 capture paths + panel feed); third-party error/uptime service remains a production-scale decision |
 | 15 | Brand validation: domain availability + trademark search | Human action (BRAND validation pending) |
 | 16 | ~~OG/Twitter image + `metadataBase` for marketing~~ | **DONE (D39 session)** — branded default `public/og.png` (1200×630, brand fonts rasterized, no blue) + `metadataBase` (`NEXT_PUBLIC_SITE_URL`, localhost fallback) + `summary_large_image`; swap the PNG + set the env when the production domain arrives |
-| 17 | Off-site backup storage | Snapshots currently same-host |
+| 17 | Off-site backup storage | **Built (D64, #28), not yet run against a real bucket** — `db:backup:offsite` + `db:restore:drill`; owner supplies bucket + `BACKUP_S3_*` secrets, then runs both once and schedules the cron (RUNBOOK §2) |
 
 ### P3 — nice to have
 | # | Item | Notes |

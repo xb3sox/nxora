@@ -11,6 +11,8 @@
     "db:push:force": "prisma db push --accept-data-loss",
     "db:seed": "bun prisma/seed.ts && bun prisma/seed-mission-control.ts",
     "db:backup": "bun scripts/backup.ts",
+    "db:backup:offsite": "bun scripts/backup-offsite.ts",
+    "db:restore:drill": "bun scripts/restore-drill-offsite.ts",
     "db:generate": "prisma generate",
     "db:seed:force": "NEXORA_SEED_FORCE=1 bun prisma/seed.ts && NEXORA_SEED_FORCE=1 bun prisma/seed-mission-control.ts",
     "test": "vitest run",
