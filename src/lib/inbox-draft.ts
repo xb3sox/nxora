@@ -10,6 +10,7 @@
  *    opportunity carries `budgetSar` (major units, SAR).
  * Readers go through these helpers so neither shape renders blank.
  */
+import { OPPORTUNITY_CATEGORIES } from "@/lib/enums";
 
 export interface DraftOpportunity {
   title: string | null;
@@ -49,6 +50,20 @@ function num(v: unknown): number | null {
   return null;
 }
 
+/** ISO-style currency code, upper-cased. The AI may write "sar" or "ريال";
+ *  the opportunity validator accepts only ^[A-Z]{3}$, so anything else is
+ *  dropped here and the create route falls back to its default. */
+function currencyCode(v: unknown): string | null {
+  const s = str(v)?.toUpperCase() ?? null;
+  return s && /^[A-Z]{3}$/.test(s) ? s : null;
+}
+
+/** A category the API accepts (src/lib/enums.ts), upper-cased; otherwise null. */
+function category(v: unknown): string | null {
+  const s = str(v)?.toUpperCase() ?? null;
+  return s && (OPPORTUNITY_CATEGORIES as readonly string[]).includes(s) ? s : null;
+}
+
 /** Follow-up texts from either shape: `"text"` or `{ title: "text" }`.
  *  Anything without usable text is dropped (never a blank bullet). */
 export function draftTaskTitles(tasks: unknown): string[] {
@@ -69,9 +84,9 @@ export function normalizeDraftOpportunity(raw: unknown): DraftOpportunity | null
   const budgetSar = num(o.budgetSar);
   const out: DraftOpportunity = {
     title: str(o.title),
-    category: str(o.category),
+    category: category(o.category),
     budget: budget ?? budgetSar,
-    currency: str(o.currency) ?? (budget == null && budgetSar != null ? "SAR" : null),
+    currency: currencyCode(o.currency) ?? (budget == null && budgetSar != null ? "SAR" : null),
     location: str(o.location),
     timeline: str(o.timeline),
     requirements: str(o.requirements),
