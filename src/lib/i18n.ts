@@ -602,6 +602,13 @@ const dict = {
   // Bulk selection (design audit #8 — Origin-UI row-selection pattern)
   selectMode: { en: "Select", ar: "تحديد" },
   selectDone: { en: "Done", ar: "تم" },
+  // Opportunities: mobile filter sheet + form disclosure (#57, #59)
+  filtersLabel: { en: "Filters", ar: "التصفية" },
+  moreDetails: { en: "More details", ar: "المزيد من التفاصيل" },
+  fewerDetails: { en: "Fewer details", ar: "تفاصيل أقل" },
+  priorityLabelAria: { en: "Priority", ar: "الأولوية" },
+  rowActions: { en: "Actions", ar: "إجراءات" },
+  openLinkedOpportunity: { en: "Open linked opportunity", ar: "فتح الفرصة المرتبطة" },
   selectAll: { en: "Select all", ar: "تحديد الكل" },
   archiveSelected: { en: "Archive", ar: "أرشفة" },
   deleteSelected: { en: "Delete", ar: "حذف" },

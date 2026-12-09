@@ -20,7 +20,8 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, ListChecks, CircleDashed, CheckCircle2, CheckSquare, Check, Link2, Pencil, Trash2 } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Plus, ListChecks, CircleDashed, CheckCircle2, CheckSquare, Check, Link2, Pencil, Trash2, MoreHorizontal } from "lucide-react";
 
 /* ---------------- local bilingual strings (view-scoped) ---------------- */
 
@@ -265,15 +266,21 @@ export function ActionCenterView() {
 
   const visible = all.filter((tk) => filter === "ALL" || tk.status === filter);
   const open = visible.filter((tk) => tk.status === "OPEN");
+  // The list groups and the summary above share ONE bucket rule: "Due soon"
+  // is <=3 days out (the threshold DueChip uses), anything further is
+  // "Scheduled" - so a heading's count always equals its summary count.
+  const SOON_MS = 3 * 24 * 3600_000;
   const overdue = open.filter((tk) => tk.dueAt && new Date(tk.dueAt).getTime() < now);
-  const dueSoon = open.filter((tk) => tk.dueAt && new Date(tk.dueAt).getTime() >= now);
+  const dueSoon = open.filter((tk) => {
+    if (!tk.dueAt) return false;
+    const due = new Date(tk.dueAt).getTime();
+    return due >= now && due - now <= SOON_MS;
+  });
+  const scheduled = open.filter((tk) => tk.dueAt && new Date(tk.dueAt).getTime() - now > SOON_MS);
   const later = open.filter((tk) => !tk.dueAt);
   const done = visible.filter((tk) => tk.status === "DONE");
 
   // Due-time rhythm across ALL open tasks (independent of the filter).
-  // "Due soon" means ≤3 days out — the SAME threshold DueChip uses; anything
-  // further is "Scheduled". Before, every future-dated task read as due-soon.
-  const SOON_MS = 3 * 24 * 3600_000;
   const openAll = all.filter((tk) => tk.status === "OPEN");
   const overdueAll = openAll.filter((tk) => tk.dueAt && new Date(tk.dueAt).getTime() < now);
   const dueSoonAll = openAll.filter((tk) => {
@@ -363,7 +370,7 @@ export function ActionCenterView() {
                   { dot: "bg-amber-500/70", label: t("dueSoon"), count: dueSoonAll.length },
                   { dot: "bg-primary/45", label: t("scheduled"), count: scheduledAll.length },
                   { dot: "bg-muted-foreground/40", label: t("noDueDate"), count: laterAll.length },
-                ].map((s) => (
+                ].filter((s) => s.count > 0).map((s) => (
                   <span key={s.label} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                     <span aria-hidden className={cn("size-1.5 rounded-full", s.dot)} />
                     {s.label}
@@ -404,11 +411,12 @@ export function ActionCenterView() {
 
         {!loading && !error && (
           <>
-            {/* The three open-time groups already show their count in the
-                rhythm legend above — only "Completed" keeps a header count. */}
-            <TaskGroup title={t("overdue")} tone="destructive" tasks={overdue} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} hideCount />
-            <TaskGroup title={t("dueSoon")} tone="warn" tasks={dueSoon} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} hideCount />
-            <TaskGroup title={t("noDueDate")} tasks={later} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} hideCount />
+            {/* Every heading carries its count; they equal the summary's.
+                Empty buckets render nothing (TaskGroup returns null). */}
+            <TaskGroup title={t("overdue")} tone="destructive" tasks={overdue} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} />
+            <TaskGroup title={t("dueSoon")} tone="warn" tasks={dueSoon} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} />
+            <TaskGroup title={t("scheduled")} tasks={scheduled} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} />
+            <TaskGroup title={t("noDueDate")} tasks={later} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} />
             {filter !== "OPEN" && <TaskGroup title={t("completed")} tasks={done} onToggle={toggle} onEdit={openEdit} onDelete={removeTask} muted />}
             {visible.length === 0 && (
               <EmptyState
@@ -528,12 +536,14 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
           const related = tk.relatedType ? RELATED_LABELS[tk.relatedType]?.[lang] ?? tk.relatedType : null;
           return (
             <StaggerItem key={tk.id} as="li">
-              <div className="group/row flex items-center gap-3 px-3 py-2.5 transition-colors duration-200 hover:bg-accent/50">
-                <TaskCheckbox checked={isDone} onToggle={() => onToggle(tk)} label={biText(lang, tk.title, tk.titleAr) ?? tk.title} />
+              <div className="group/row flex items-start gap-3 px-3 py-2.5 transition-colors duration-200 hover:bg-accent/50 sm:items-center">
+                <span className="mt-0.5 sm:mt-0"><TaskCheckbox checked={isDone} onToggle={() => onToggle(tk)} label={biText(lang, tk.title, tk.titleAr) ?? tk.title} /></span>
+                {/* Phone: title (two lines) over the meta chips; desktop: one row. */}
+                <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
                 <p
                   dir="auto"
                   className={cn(
-                    "relative min-w-0 max-w-2xl flex-1 truncate text-[13.5px] transition-colors duration-200",
+                    "relative line-clamp-2 min-w-0 max-w-2xl flex-1 break-words text-[13.5px] transition-colors duration-200 sm:block sm:truncate sm:line-clamp-none",
                     isDone
                       ? safe
                         ? "text-muted-foreground"
@@ -556,7 +566,7 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
                 {/* Row actions — edit + delete, revealed on hover/focus, keyboard operable.
                     ms-auto pins the row-end cluster (actions + pills) to the inline
                     end so badges align across rows at any frame width. */}
-                <span className="ms-auto flex shrink-0 items-center gap-0.5 transition-opacity sm:opacity-0 sm:group-hover/row:opacity-100 sm:group-focus-within/row:opacity-100">
+                <span className="ms-auto hidden shrink-0 items-center gap-0.5 transition-opacity sm:flex sm:opacity-0 sm:group-hover/row:opacity-100 sm:group-focus-within/row:opacity-100">
                   <button
                     type="button"
                     onClick={() => onEdit(tk)}
@@ -569,24 +579,35 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
                 </span>
                 {/* Row-end pill cluster — one consistent gap and reading
                     order (type → priority → due) instead of row-level gaps. */}
-                <span className="flex shrink-0 items-center gap-1.5">
+                <span className="flex min-w-0 flex-wrap items-center gap-1.5 sm:shrink-0 sm:flex-nowrap">
                   {related && (
                     /* Linked-opportunity chips are click-through: they open the
                        record (same openRecord recipe as Command Center rows).
                        Other/missing links stay a plain chip. */
                     tk.relatedType === "OPPORTUNITY" && tk.relatedId ? (
-                      <button
-                        type="button"
-                        onClick={() => openRecord("opportunity", tk.relatedId as string)}
-                        className="hidden max-w-[180px] shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:inline-flex"
-                        title={biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? tk.relatedTitle ?? undefined}
-                      >
-                        <Link2 className="h-3 w-3 shrink-0" aria-hidden />
-                        <span dir="auto" className="truncate">{biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? related}</span>
-                      </button>
+                      <>
+                        {/* Phone: a plain chip (the row keeps <=2 controls); the
+                            click-through lives in the row menu instead. */}
+                        <span
+                          className="inline-flex max-w-[180px] shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground sm:hidden"
+                          title={biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? tk.relatedTitle ?? undefined}
+                        >
+                          <Link2 className="h-3 w-3 shrink-0" aria-hidden />
+                          <span dir="auto" className="truncate">{biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? related}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openRecord("opportunity", tk.relatedId as string)}
+                          className="hidden max-w-[180px] shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:inline-flex"
+                          title={biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? tk.relatedTitle ?? undefined}
+                        >
+                          <Link2 className="h-3 w-3 shrink-0" aria-hidden />
+                          <span dir="auto" className="truncate">{biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? related}</span>
+                        </button>
+                      </>
                     ) : (
                       <span
-                        className="hidden max-w-[180px] shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground sm:inline-flex"
+                        className="inline-flex max-w-[180px] shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
                         title={biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? tk.relatedTitle ?? undefined}
                       >
                         <Link2 className="h-3 w-3 shrink-0" aria-hidden />
@@ -598,6 +619,9 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
                   {!isDone && <PriorityBadge priority={tk.priority} />}
                   {!isDone && <DueChip iso={tk.dueAt} lang={lang} />}
                 </span>
+                </div>
+                {/* Phone: one always-visible "more" menu holds edit + delete. */}
+                <TaskRowMenu task={tk} lang={lang} onEdit={onEdit} onDelete={onDelete} onOpenRelated={tk.relatedType === "OPPORTUNITY" && tk.relatedId ? () => openRecord("opportunity", tk.relatedId as string) : undefined} />
                 {/* Completion stamp on done rows only — open rows surface the
                     DUE date (chip above), not the creation time. */}
                 {isDone && (
@@ -620,8 +644,60 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
 /** Visible destructive delete: a trash button opens an explicit confirm
  *  (AlertDialog) — destructive intent is never a hidden double-click. */
 function DeleteButton({ onDelete, taskTitle, lang }: { onDelete: () => void; taskTitle: string; lang: "en" | "ar" }) {
-  const t = makeT(lang);
   const [open, setOpen] = React.useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`${lt(L.deleteTask, lang)} — ${taskTitle}`}
+        className="press relative grid size-7 place-items-center rounded-md text-muted-foreground transition-colors after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        <Trash2 className="h-3.5 w-3.5" aria-hidden />
+      </button>
+      <DeleteConfirm open={open} onOpenChange={setOpen} onDelete={onDelete} taskTitle={taskTitle} lang={lang} />
+    </>
+  );
+}
+
+/** Phone row menu (#51): edit + delete behind one tap target. */
+function TaskRowMenu({ task, lang, onEdit, onDelete, onOpenRelated }: { task: TaskRow; lang: "en" | "ar"; onEdit: (t: TaskRow) => void; onDelete: (t: TaskRow) => void; onOpenRelated?: () => void }) {
+  const t = makeT(lang);
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const title = biText(lang, task.title, task.titleAr) ?? task.title;
+  return (
+    <div className="sm:hidden">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={`${t("rowActions")} — ${title}`}
+            className="press -my-1 grid size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            <MoreHorizontal className="h-4 w-4" aria-hidden />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52">
+          {onOpenRelated && (
+            <DropdownMenuItem className="gap-2 text-[13px]" onClick={onOpenRelated}>
+              <Link2 className="h-3.5 w-3.5" aria-hidden /> {t("openLinkedOpportunity")}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem className="gap-2 text-[13px]" onClick={() => onEdit(task)}>
+            <Pencil className="h-3.5 w-3.5" aria-hidden /> {lt(L.editTask, lang)}
+          </DropdownMenuItem>
+          <DropdownMenuItem className="gap-2 text-[13px] text-destructive focus:text-destructive" onClick={() => setConfirmOpen(true)}>
+            <Trash2 className="h-3.5 w-3.5" aria-hidden /> {lt(L.deleteTask, lang)}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DeleteConfirm open={confirmOpen} onOpenChange={setConfirmOpen} onDelete={() => onDelete(task)} taskTitle={title} lang={lang} />
+    </div>
+  );
+}
+
+function DeleteConfirm({ open, onOpenChange: setOpen, onDelete, taskTitle, lang }: { open: boolean; onOpenChange: (v: boolean) => void; onDelete: () => void; taskTitle: string; lang: "en" | "ar" }) {
+  const t = makeT(lang);
   const [busy, setBusy] = React.useState(false);
 
   const confirmDelete = async () => {
@@ -637,14 +713,6 @@ function DeleteButton({ onDelete, taskTitle, lang }: { onDelete: () => void; tas
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={`${lt(L.deleteTask, lang)} — ${taskTitle}`}
-        className="press relative grid size-7 place-items-center rounded-md text-muted-foreground transition-colors after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-      >
-        <Trash2 className="h-3.5 w-3.5" aria-hidden />
-      </button>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent size="sm">
           <AlertDialogHeader>
