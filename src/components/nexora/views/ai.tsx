@@ -492,16 +492,17 @@ export function AiView() {
               <Eyebrow>{lt(L.capabilities, lang)}</Eyebrow>
               <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{lt(L.askLine, lang)}</p>
               {/* Suggestion chips — contextual (recent opportunities) +
-                  evergreen, one horizontally scrollable row. Picking one
+                  evergreen, wrapping onto as many rows as needed so every chip is
+                  fully visible (#58). Picking one
                   seeds the composer, exactly like the cards it replaces. */}
-              <div className="nexora-scroll -mx-1.5 mt-5 flex gap-2 overflow-x-auto px-1.5 pb-1.5">
+              <div className="mt-5 flex flex-wrap gap-2">
                 {chips.map((chip) => (
                   <button
                     key={chip.prompt}
                     type="button"
                     onClick={() => setInput(chip.prompt)}
                     dir="auto"
-                    className="press shrink-0 whitespace-nowrap rounded-full border border-border bg-card px-3 py-1.5 text-[12.5px] text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    className="press max-w-full rounded-full border border-border bg-card px-3 py-1.5 text-start text-[12.5px] text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                   >
                     {chip.label}
                   </button>

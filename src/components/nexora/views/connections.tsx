@@ -1442,7 +1442,7 @@ export function ConnectionsView() {
         </div>
       )}
 
-      {serviceOffline && error && (
+      {(serviceOffline || (offlineBanner && !error)) && (
         <div className="mt-6">
           <ErrorState title={t("serviceOfflineTitle")} message={t("serviceOfflineMsg")} onRetry={() => void load()} retryLabel={t("retry")} />
         </div>
@@ -1504,7 +1504,7 @@ export function ConnectionsView() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-[14px] font-semibold">{t("whatsapp")}</h4>
-                  {wa && <StatusBadge status={wa.status} />}
+                  <StatusBadge status={wa?.status ?? "DISCONNECTED"} />
                 </div>
                 <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{t("chWhatsappDesc")}</p>
               </div>
@@ -1546,20 +1546,11 @@ export function ConnectionsView() {
               </div>
             )}
 
-            <div className="mt-4 flex items-center gap-2">
+            <div className="mt-4 flex flex-wrap items-center gap-2">
               {offlineBanner && (
-                <TooltipProvider delayDuration={200}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span title={t("serviceOfflineTitle")}>
-                        <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled>
-                          <Link2 className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
-                        </Button>
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent>{t("serviceOfflineTitle")}</TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
+                <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled aria-describedby="connect-offline-hint-wa">
+                  <Link2 className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
+                </Button>
               )}
               {!offlineBanner && (!wa || wa.status === "DISCONNECTED" || wa.status === "ERROR") && (
                 <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled={busy} onClick={() => void connectWhatsApp()}>
@@ -1610,6 +1601,11 @@ export function ConnectionsView() {
                 </Button>
               )}
             </div>
+            {offlineBanner && (
+              <p id="connect-offline-hint-wa" className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
+                {t("connectOfflineHint")}
+              </p>
+            )}
           </div>
         </section>
 
@@ -1621,7 +1617,7 @@ export function ConnectionsView() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-[14px] font-semibold">{t("telegram")}</h4>
-                  {tg && <StatusBadge status={tg.status} />}
+                  <StatusBadge status={tg?.status ?? "DISCONNECTED"} />
                 </div>
                 <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{t("chTelegramDesc")}</p>
               </div>
@@ -1663,20 +1659,11 @@ export function ConnectionsView() {
               </div>
             )}
 
-            <div className="mt-4 flex items-center gap-2">
+            <div className="mt-4 flex flex-wrap items-center gap-2">
               {offlineBanner && (
-                <TooltipProvider delayDuration={200}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span title={t("serviceOfflineTitle")}>
-                        <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled>
-                          <Link2 className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
-                        </Button>
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent>{t("serviceOfflineTitle")}</TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
+                <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled aria-describedby="connect-offline-hint-tg">
+                  <Link2 className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
+                </Button>
               )}
               {!offlineBanner && (!tg || tg.status !== "CONNECTED") && (
                 <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled={busy} onClick={() => setTgDialogOpen(true)}>
@@ -1721,6 +1708,11 @@ export function ConnectionsView() {
                 </Button>
               )}
             </div>
+            {offlineBanner && (
+              <p id="connect-offline-hint-tg" className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
+                {t("connectOfflineHint")}
+              </p>
+            )}
           </div>
         </section>
       </div>

@@ -236,3 +236,9 @@ Numbered, ADR-style. Statuses: ACCEPTED (in force), SUPERSEDED (replaced by a la
 - **Context**: `/api/integrations/webhook` still accepted the per-partner `nxt_…` token as `?token=`. URLs land in proxy and access logs, so the credential leaked wherever the URL did. The connector and the Settings panel already used `Authorization: Bearer`.
 - **Decision**: the query-string credential is rejected with 401 (message names the fix); only the Bearer header authenticates. Rotation (`POST /api/integrations/token`) stays the way to revoke a leaked token.
 - **Consequences**: breaking for any external caller still on `?token=` (owner-approved 2026-11-30). Covered by `tests/e2e/webhook-auth.test.ts`.
+
+## D55 — One home for channel setup (#56)
+
+- **Context**: WhatsApp/Telegram connect cards lived in Channels and Settings › Integrations. Settings showed "Setup required" while Channels said the connector was offline; offline, Connect was disabled with a hover-only tooltip.
+- **Decision**: Channels is the only surface with Connect controls. Settings › Integrations keeps the webhook panel and shows WhatsApp/Telegram as status-only tiles using the shared `StatusBadge` (same text as Channels, "Disconnected" when no record exists) plus a "Manage in Channels" link and the connector-offline chip. Channels shows a visible offline notice with a Retry button (also when `/api/connections` answers `serviceOnline: false` without an error) and a visible hint under each disabled Connect; the tooltip is gone. The dashboard reads `channels.serviceOnline` from `/api/dashboard` for its CTA.
+- **Consequences**: no API or schema change. UI-only; #58 additionally wraps AI suggestion chips and the Settings tabs so nothing is clipped.
