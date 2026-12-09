@@ -3,7 +3,7 @@
  * per-install dev service token file (src/lib/dev-token.ts). Pure logic: no
  * database, no server.
  */
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -97,6 +97,15 @@ describe("readOrCreateDevToken", () => {
 
   it("two installs get different tokens", () => {
     expect(readOrCreateDevToken(path.join(dir, "b"))).not.toBe(readOrCreateDevToken(path.join(dir, "c")));
+  });
+
+  it("tightens an existing token file that others can read to owner-only", () => {
+    const file = path.join(dir, "e");
+    const token = "ab".repeat(32);
+    writeFileSync(file, token + "\n");
+    chmodSync(file, 0o644);
+    expect(readOrCreateDevToken(file)).toBe(token);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
   });
 
   it("refuses a file that does not hold a valid token instead of using it", () => {

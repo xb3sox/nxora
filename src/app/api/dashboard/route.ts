@@ -61,9 +61,19 @@ export async function GET(req: NextRequest) {
 
     // #47: restrict to pairs whose BOTH sides the viewer can see BEFORE taking
     // the top 10 — otherwise pairs hidden from this viewer crowd out their own.
-    const visibleOppIds = opportunities.filter(o => canSee(o, user.id, partners)).map(o => o.id)
+    // D60: and only pairs with an OWN side — a decision on a pair that belongs
+    // entirely to the other partner is refused (POST /api/matches, D49), so
+    // such a card would offer an action that cannot succeed.
+    const visibleForMatching = opportunities.filter(o => canSee(o, user.id, partners))
+    const visibleOppIds = visibleForMatching.map(o => o.id)
+    const ownOppIds = visibleForMatching.filter(o => o.ownerId === user.id).map(o => o.id)
     const matches = await db.match.findMany({
-      where: { status: 'SUGGESTED', opportunityAId: { in: visibleOppIds }, opportunityBId: { in: visibleOppIds } },
+      where: {
+        status: 'SUGGESTED',
+        opportunityAId: { in: visibleOppIds },
+        opportunityBId: { in: visibleOppIds },
+        OR: [{ opportunityAId: { in: ownOppIds } }, { opportunityBId: { in: ownOppIds } }],
+      },
       orderBy: [{ score: 'desc' }, { computedAt: 'desc' }, { id: 'asc' }],
       take: 10,
     })
@@ -130,7 +140,7 @@ export async function GET(req: NextRequest) {
       // the Inbox view's semantics exactly — one number, one meaning.
       newInbox,
       activeDeals: activeDeals.length,
-      // Visible pairs only: raw matches.length also counted pairs hidden from this viewer.
+      // Pairs this viewer can see AND decide on (own side) — same list as below.
       suggestedMatches: suggestedMatches.length,
     }
 

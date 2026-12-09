@@ -4,7 +4,8 @@ import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/li
 import { audit } from '@/lib/audit'
 import { assertLinkable, scrubLinked, visibleRefs } from '@/lib/related'
 import { publishRefresh } from '@/lib/events-bus'
-import { recomputeMatchesForPartners, releaseUnmatched } from '@/lib/match-service'
+import { releaseUnmatched } from '@/lib/match-service'
+import { refreshMatchesAfterWrite } from '@/lib/match-refresh'
 import { z } from 'zod'
 import { parseBody, requiredText, optionalText, optionalId, optionalAmount, strictEnum, minorUnits } from '@/lib/body'
 import { OPPORTUNITY_CATEGORIES, OPPORTUNITY_STATUSES, PRIORITIES, VISIBILITIES } from '@/lib/enums'
@@ -87,7 +88,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     await audit(user.id, 'opportunity.update', 'Opportunity', id, { changed: Object.keys(data) })
     publishRefresh('*', ['opportunities'])
     // Structured fields feed the matching engine — refresh suggestions on change.
-    await recomputeMatchesForPartners()
+    await refreshMatchesAfterWrite(req)
     return NextResponse.json({ opportunity: updated })
   } catch (e) { return handleError(e, req) }
 }

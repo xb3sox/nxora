@@ -21,7 +21,7 @@
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { linkSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, linkSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { Server as SocketIOServer } from 'socket.io'
@@ -51,7 +51,11 @@ function devServiceToken(): string {
   const valid = (t: string) => /^[0-9a-f]{64}$/.test(t)
   const read = () => { try { return readFileSync(file, 'utf8').trim() } catch { return '' } }
   const existing = read()
-  if (valid(existing)) return existing
+  if (valid(existing)) {
+    // An existing file with wider permissions is narrowed to owner read/write (best effort).
+    try { if (statSync(file).mode & 0o077) chmodSync(file, 0o600) } catch { /* best effort */ }
+    return existing
+  }
   // Full value to a private temp file, then hard-link into place: link() fails
   // if the target exists, so both processes agree on one token.
   const tmp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`

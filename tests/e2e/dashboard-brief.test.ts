@@ -9,6 +9,10 @@
  * taking its top 10. Basem floods the match table with private score-100
  * pairs (more than 10); Ibrahem's own lower-scoring private pair must still
  * appear in his suggestions.
+ *
+ * D60: a decision on a pair needs an own side (POST /api/matches, D49), so the
+ * dashboard offers a pair only to a partner who owns one of its opportunities.
+ * Ibrahem's SHARED score-100 pair is visible to Basem but never on his dashboard.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -42,6 +46,8 @@ const tasks: Array<{ id: string; owner: string }> = [];
 const basemOpps: OpportunityRecord[] = [];
 // Ibrahem: one pair that matches on everything but timeline (score 90).
 const ibrahemOpps: OpportunityRecord[] = [];
+// Ibrahem: a SHARED pair, perfect score — Basem can see both sides, owns neither.
+const sharedOpps: OpportunityRecord[] = [];
 let basemTaskId = "";
 let ibrahemTaskId = "";
 let basemDealId = "";
@@ -108,6 +114,21 @@ beforeAll(async () => {
       timeline,
       requirements: "refrigerated warehousing",
       offer: "refrigerated warehousing",
+    }));
+  }
+
+  const sharedTown = unique("brief-town-s");
+  for (const category of ["BUYER", "SELLER"]) {
+    sharedOpps.push(await createOpp(IBRAHEM, {
+      title: unique(`brief-s-${category.toLowerCase()}`),
+      category,
+      visibility: "SHARED",
+      budget: "70000",
+      currency: "SAR",
+      location: sharedTown,
+      timeline: "2031",
+      requirements: "solar inverters",
+      offer: "solar inverters",
     }));
   }
 
@@ -187,5 +208,49 @@ describe("GET /api/dashboard — match selection (#47)", () => {
     );
     expect(own, "Ibrahem's own pair was crowded out by pairs he cannot see").toBeDefined();
     expect(own!.score).toBe(90);
+  });
+});
+
+describe("GET /api/dashboard — only pairs the viewer can decide on (D60)", () => {
+  const isSharedPair = (m: { a: { id: string }; b: { id: string } }) => {
+    const ids = sharedOpps.map((o) => o.id);
+    return ids.includes(m.a.id) && ids.includes(m.b.id);
+  };
+
+  it("offers a SHARED pair to its owner", async () => {
+    const d = await dashboard(IBRAHEM);
+    const pair = d.suggestedMatches.find(isSharedPair);
+    expect(pair).toBeDefined();
+    expect(pair!.score).toBe(100);
+  });
+
+  it("does not offer the other partner a pair they own no side of", async () => {
+    // Basem can see both opportunities…
+    for (const o of sharedOpps) expect((await api(`/api/opportunities/${o.id}`, { userId: BASEM })).status).toBe(200);
+    // …but a decision by him is refused (D49), so the card must not be shown.
+    const [a, b] = sharedOpps;
+    const decision = await api("/api/matches", {
+      method: "POST",
+      userId: BASEM,
+      body: { opportunityAId: a.id, opportunityBId: b.id, status: "ACCEPTED" },
+    });
+    expect(decision.status).toBe(404);
+
+    const d = await dashboard(BASEM);
+    expect(d.suggestedMatches.find(isSharedPair)).toBeUndefined();
+    const sharedIds = sharedOpps.map((o) => o.id);
+    for (const item of d.brief) expect(sharedIds.includes(item.id)).toBe(false);
+  });
+
+  it("shows only pairs with an own side, and counts exactly those", async () => {
+    for (const userId of [IBRAHEM, BASEM]) {
+      const res = await api("/api/dashboard", { userId });
+      const d = await body<{
+        counts: { suggestedMatches: number };
+        suggestedMatches: Array<{ a: { ownerId: string }; b: { ownerId: string } }>;
+      }>(res);
+      for (const m of d.suggestedMatches) expect(m.a.ownerId === userId || m.b.ownerId === userId).toBe(true);
+      expect(d.counts.suggestedMatches).toBe(d.suggestedMatches.length);
+    }
   });
 });

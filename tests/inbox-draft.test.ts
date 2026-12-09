@@ -54,6 +54,29 @@ describe("normalizeDraftOpportunity", () => {
     expect(o).toMatchObject({ budget: 8500000, currency: "SAR" });
   });
 
+  it("upper-cases a currency code and drops anything that is not a 3-letter code", () => {
+    // The opportunity validator requires ^[A-Z]{3}$ — a raw AI value must never 400 the one-tap create.
+    expect(normalizeDraftOpportunity({ title: "T", budget: 10, currency: "sar" })?.currency).toBe("SAR");
+    expect(normalizeDraftOpportunity({ title: "T", budget: 10, currency: " usd " })?.currency).toBe("USD");
+    for (const currency of ["ريال", "riyals", "SR", "$", "S4R", 682]) {
+      const o = normalizeDraftOpportunity({ title: "T", budget: 10, currency });
+      expect(o?.currency, String(currency)).toBeNull();
+      expect(o?.budget).toBe(10);
+    }
+  });
+
+  it("keeps only a known category", () => {
+    expect(normalizeDraftOpportunity({ title: "T", category: "INVESTOR" })?.category).toBe("INVESTOR");
+    expect(normalizeDraftOpportunity({ title: "T", category: "seller" })?.category).toBe("SELLER");
+    for (const category of ["SUPPLIER", "مشتري", "buyer/seller", 3]) {
+      expect(normalizeDraftOpportunity({ title: "T", category })?.category, String(category)).toBeNull();
+    }
+  });
+
+  it("returns null when only an unusable currency or category is present", () => {
+    expect(normalizeDraftOpportunity({ currency: "ريال", category: "SUPPLIER" })).toBeNull();
+  });
+
   it("returns null when nothing usable is present", () => {
     expect(normalizeDraftOpportunity({ title: null, budget: null })).toBeNull();
     expect(normalizeDraftOpportunity(null)).toBeNull();
