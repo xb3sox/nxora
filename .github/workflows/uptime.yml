@@ -1,0 +1,52 @@
+name: Uptime
+
+# Production liveness probe (#29, D64). A failing run makes GitHub email the
+# owner (workflow-failure notification). Harmless until the repository
+# variable PRODUCTION_URL is set.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+    steps:
+      - name: Probe /api/health
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${PRODUCTION_URL// /}" ]; then
+            echo "::notice::PRODUCTION_URL is not set - skipping (set it under Settings > Secrets and variables > Actions > Variables)."
+            exit 0
+          fi
+          case "$PRODUCTION_URL" in
+            https://*) ;;
+            *) echo "::error::PRODUCTION_URL must start with https://"; exit 1 ;;
+          esac
+          url="${PRODUCTION_URL%/}/api/health"
+          body="$(mktemp)"
+          code="$(curl -sS --max-time 20 --retry 2 --retry-all-errors -o "$body" -w '%{http_code}' "$url" || true)"
+          echo "GET $url -> HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::health check failed: HTTP $code"
+            head -c 500 "$body" || true
+            exit 1
+          fi
+          # Documented healthy shape: {"status":"ok","db":{"connected":true,...}}
+          if ! grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"' "$body"; then
+            echo '::error::HTTP 200 but body does not report "status":"ok"'
+            head -c 500 "$body" || true
+            exit 1
+          fi
+          echo "healthy"

@@ -31,6 +31,14 @@ Command-first operational notes for the two-partner deployment. Everything here 
     (00:00 UTC = 03:00 Asia/Riyadh.) Use a bucket-scoped key that can write and list but not delete, and set a bucket lifecycle rule for off-site retention; the local retention (14) does not prune the bucket.
   - **Restore drill from off-site**: `bun run db:restore:drill` downloads the newest off-site snapshot to a temp dir, runs `PRAGMA integrity_check` and the manifest's per-table counts on it, prints `PASS`/`FAIL` (exit 0/1) and deletes the temp dir. It never touches the live database file. Run it once after the first real upload and record the result here.
 
+## 2a. Uptime alert (D64, #29)
+
+`.github/workflows/uptime.yml` probes production every 5 minutes (`schedule: */5 * * * *`, also `workflow_dispatch`). It does `curl -fsS`-style GET on `<PRODUCTION_URL>/api/health` (20 s timeout, 2 retries) and fails unless the response is HTTP 200 **and** the body has `"status":"ok"` (the documented healthy shape; a DB outage returns 503 `degraded`). A failed run makes GitHub email the owner (workflow-failure notification, on by default for the person who last touched the schedule/workflow; check Settings → Notifications → Actions).
+
+- **Enable**: repo Settings → Secrets and variables → Actions → **Variables** tab → New repository variable `PRODUCTION_URL` = `https://your-domain.example` (https, no trailing path). While the variable is empty the job exits successfully with a notice, so it is harmless before deploy. It is a variable, not a secret; the job only reads it through `env:`.
+- **Test the alert once**: temporarily set `PRODUCTION_URL` to a URL that fails (for example `https://your-domain.example/nonexistent-prefix` — the probe appends `/api/health`, which then 404s), run the workflow from the Actions tab (Run workflow), confirm the failure email arrives, then restore the real value. There is deliberately no URL-override input on the manual run.
+- **Honest limits**: GitHub cron is best-effort and runs can be delayed by several minutes (or skipped) under load, so this is not a 5-minute SLA; scheduled workflows are automatically disabled after 60 days without repository activity (re-enable from the Actions tab); the probe runs from GitHub's network, so it does not see a problem that affects only certain regions. Not yet run against a real production URL.
+
 ## 3. Restore / incident
 
 ### Restore-to-live procedure — ALL STEPS VERIFIED (live drill executed 2026-11-21)
