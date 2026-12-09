@@ -7,6 +7,7 @@ import { publishRefresh } from '@/lib/events-bus'
 import { queueTriage } from '@/lib/ai/triage'
 import ZAI from 'z-ai-web-dev-sdk'
 import type { CreateChatCompletionVisionBody, VisionMessage } from 'z-ai-web-dev-sdk'
+import { assertLinkable } from '@/lib/related'
 
 /**
  * POST /api/inbox/image — image ingestion with AI vision description.
@@ -84,6 +85,8 @@ export async function POST(req: NextRequest) {
     // 2. Capture into the unified pipeline (caption + description preserved).
     const caption: string = body.caption?.trim() ?? ''
     const content = caption ? `${caption}\n\n[image description] ${description}` : `[image description] ${description}`
+
+    await assertLinkable('CONTACT', body.contactId, user.id)
 
     const item = await db.inboxItem.create({
       data: {

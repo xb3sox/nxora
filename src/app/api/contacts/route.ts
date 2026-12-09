@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError, maskForViewer } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
+import { assertLinkable, scrubLinked, visibleRefs } from '@/lib/related'
 
 /** Aliases are stored as a JSON string array — parse defensively for search. */
 function parseAliases(raw: string | null | undefined): string[] {
@@ -34,7 +35,8 @@ export async function GET(req: NextRequest) {
       orderBy: { updatedAt: 'desc' },
     })
 
-    let visible = rows.filter(r => canSee(r, user.id, partners))
+    const refs = await visibleRefs(user.id)
+    let visible = rows.filter(r => canSee(r, user.id, partners)).map(r => scrubLinked(r, refs))
     if (q) {
       visible = visible.filter(r =>
         [r.name, r.title, r.email, r.phone, r.city, r.company?.name, ...parseAliases(r.aliases)]
@@ -109,6 +111,7 @@ export async function POST(req: NextRequest) {
     if (!body?.name || typeof body.name !== 'string' || !body.name.trim()) {
       throw new HttpError(400, 'Name is required')
     }
+    await assertLinkable('COMPANY', body.companyId, user.id)
     const contact = await db.contact.create({
       data: {
         name: body.name.trim(),

@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError } from '@/lib/session'
 import { nextAction, type Criterion, type LocalizedKey } from '@/lib/matching'
 import { connectorHealthy } from '@/lib/connector-client'
+import { scrubLinked, visibleRefs } from '@/lib/related'
 
 /** GET /api/dashboard — Command Center aggregate, personalized by ownership. */
 export async function GET(req: NextRequest) {
@@ -12,7 +13,8 @@ export async function GET(req: NextRequest) {
     const now = new Date()
 
     const soon = new Date(now.getTime() + 3 * 24 * 3600 * 1000)
-    const [opportunities, tasks, inbox, deals, matches, connections, serviceOnline, pendingFollowUps, newInbox] = await Promise.all([
+    const refs = await visibleRefs(user.id)
+    const [oppRows, tasks, inboxRows, deals, matches, connections, serviceOnline, pendingFollowUps, newInbox] = await Promise.all([
       db.opportunity.findMany({
         where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
         include: { owner: { select: { id: true, name: true, nameAr: true, hue: true } }, contact: { select: { id: true, name: true, nameAr: true } } },
@@ -46,6 +48,9 @@ export async function GET(req: NextRequest) {
       db.task.count({ where: { assigneeId: user.id, status: 'OPEN', dueAt: { lt: soon } } }),
       db.inboxItem.count({ where: { ownerId: user.id, status: { in: ['NEW', 'PROCESSING'] } } }),
     ])
+    // Linked contacts are re-checked on read: a record can outlive their visibility.
+    const opportunities = oppRows.map(o => scrubLinked(o, refs))
+    const inbox = inboxRows.map(i => scrubLinked(i, refs))
 
     // Hydrate raw match rows into the explainable shape the UI expects
     // (embedded a/b opportunities, parsed reasons/missing, next action).
@@ -56,7 +61,7 @@ export async function GET(req: NextRequest) {
       ? (await db.opportunity.findMany({
           where: { id: { in: matchOppIds } },
           include: { owner: { select: { id: true, name: true, nameAr: true, hue: true } }, contact: { select: { id: true, name: true, nameAr: true } } },
-        })).filter(o => canSee(o, user.id, partners))
+        })).filter(o => canSee(o, user.id, partners)).map(o => scrubLinked(o, refs))
       : []
     const oppById = new Map(matchOpps.map(o => [o.id, o]))
     const suggestedMatches = matches

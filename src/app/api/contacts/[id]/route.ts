@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError, maskForViewer } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
+import { assertLinkable, scrubLinked, visibleRefs } from '@/lib/related'
 
 async function loadVisibleContact(id: string, userId: string) {
   const partners = await orgPartnerIds()
@@ -31,10 +32,11 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       orderBy: { strength: 'desc' },
     })
     const contactIds = [...new Set(rels.flatMap(r => [r.fromContactId, r.toContactId]))]
-    const related = await db.contact.findMany({
+    const refs = await visibleRefs(user.id)
+    const related = (await db.contact.findMany({
       where: { id: { in: contactIds }, OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
-      select: { id: true, name: true, nameAr: true, title: true, titleAr: true, companyId: true, company: { select: { name: true, nameAr: true } } },
-    })
+      select: { id: true, name: true, nameAr: true, title: true, titleAr: true, companyId: true, company: { select: { id: true, name: true, nameAr: true } } },
+    })).map(r => scrubLinked(r, refs))
     const nameOf = (cid: string) => related.find(r => r.id === cid)
     const edges = rels
       .map(r => ({ ...r, from: nameOf(r.fromContactId), to: nameOf(r.toContactId) }))
@@ -46,7 +48,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     })
 
     return NextResponse.json({
-      contact: maskForViewer(contact, user.id),
+      contact: scrubLinked(maskForViewer(contact, user.id), refs),
       relationships: edges,
       opportunities,
     })
@@ -66,7 +68,10 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     for (const k of ['name', 'title', 'email', 'phone', 'city', 'notes']) {
       if (k in body) data[k] = body[k]?.trim?.() ?? body[k] ?? null
     }
-    if ('companyId' in body) data.companyId = body.companyId || null
+    if ('companyId' in body) {
+      await assertLinkable('COMPANY', body.companyId, user.id, contact.companyId)
+      data.companyId = body.companyId || null
+    }
     if ('tags' in body) data.tags = JSON.stringify(Array.isArray(body.tags) ? body.tags : [])
     if ('language' in body) data.language = body.language === 'AR' ? 'AR' : 'EN'
     if ('visibility' in body) {

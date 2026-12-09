@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
 import { canSee, orgPartnerIds } from '@/lib/session'
+import { scrubLinked, visibleRefs } from '@/lib/related'
 
 /**
  * Permission-scoped list queries SHARED by the list routes and the CSV export
@@ -33,7 +34,7 @@ export async function visibleOpportunities(userId: string, filters: OpportunityL
           id: true,
           name: true,
           nameAr: true,
-          company: { select: { name: true, nameAr: true } },
+          company: { select: { id: true, name: true, nameAr: true } },
         },
       },
       owner: { select: { id: true, name: true, nameAr: true, hue: true } },
@@ -47,7 +48,8 @@ export async function visibleOpportunities(userId: string, filters: OpportunityL
   if (q) visible = visible.filter((r) => [r.title, r.description, r.location].filter(Boolean).some((v) => String(v).toLowerCase().includes(q)))
   if (filters.status && filters.status !== 'ALL') visible = visible.filter((r) => r.status === filters.status)
   if (filters.category && filters.category !== 'ALL') visible = visible.filter((r) => r.category === filters.category)
-  return visible
+  const refs = await visibleRefs(userId)
+  return visible.map((r) => scrubLinked(r, refs))
 }
 
 /**

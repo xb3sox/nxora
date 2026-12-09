@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { assertLinkable, scrubLinked, visibleRefs } from '@/lib/related'
 import { publishRefresh } from '@/lib/events-bus'
 import { recomputeMatches } from '@/lib/match-service'
 
@@ -31,7 +32,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     const tasks = await db.task.findMany({
       where: { relatedType: 'OPPORTUNITY', relatedId: id, OR: [{ assigneeId: user.id }, { createdById: user.id }] },
     })
-    return NextResponse.json({ opportunity: opp, evidence, tasks })
+    return NextResponse.json({ opportunity: scrubLinked(opp, await visibleRefs(user.id)), evidence, tasks })
   } catch (e) { return handleError(e, req) }
 }
 
@@ -49,7 +50,10 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     for (const k of ['category', 'status', 'priority', 'currency']) {
       if (k in body) data[k] = body[k]
     }
-    if ('contactId' in body) data.contactId = body.contactId || null
+    if ('contactId' in body) {
+      await assertLinkable('CONTACT', body.contactId, user.id, opp.contactId)
+      data.contactId = body.contactId || null
+    }
     if ('visibility' in body) {
       if (!['PRIVATE', 'SHARED'].includes(body.visibility)) throw new HttpError(400, 'Invalid visibility')
       data.visibility = body.visibility

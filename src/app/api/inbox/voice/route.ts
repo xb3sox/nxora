@@ -6,6 +6,7 @@ import { processInBackground } from '@/lib/extract'
 import { publishRefresh } from '@/lib/events-bus'
 import { deleteCaptureFile, displayFileName, saveCaptureFile, sniffAudioMime, stripStoragePath } from '@/lib/capture-files'
 import ZAI from 'z-ai-web-dev-sdk'
+import { assertLinkable } from '@/lib/related'
 
 /**
  * POST /api/inbox/voice — voice-note ingestion.
@@ -57,6 +58,8 @@ export async function POST(req: NextRequest) {
     if (!transcript) throw new HttpError(422, 'Transcription returned no text')
 
     // 2. Capture into the unified pipeline (zero manual steps afterwards).
+    await assertLinkable('CONTACT', body.contactId, user.id)
+
     let item = await db.inboxItem.create({
       data: {
         channel: 'VOICE',

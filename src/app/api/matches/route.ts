@@ -5,6 +5,7 @@ import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
 import { recomputeMatches } from '@/lib/match-service'
 import { scoreOpposites, nextAction, type Criterion, type LocalizedKey } from '@/lib/matching'
+import { scrubLinked, visibleRefs } from '@/lib/related'
 
 /**
  * NEXORA deterministic matching engine.
@@ -22,6 +23,7 @@ export async function GET(req: NextRequest) {
   try {
     const user = await requireUser(req)
     const partners = await orgPartnerIds()
+    const refs = await visibleRefs(user.id)
     const scopedId = req.nextUrl.searchParams.get('opportunityId')
 
     await recomputeMatches(user.id)
@@ -36,7 +38,7 @@ export async function GET(req: NextRequest) {
       const opps = (await db.opportunity.findMany({
         where: { id: { in: ids } },
         include: { owner: { select: { id: true, name: true, nameAr: true, hue: true } }, contact: { select: { id: true, name: true, nameAr: true } } },
-      })).filter(o => canSee(o, user.id, partners))
+      })).filter(o => canSee(o, user.id, partners)).map(o => scrubLinked(o, refs))
       const byId = new Map(opps.map(o => [o.id, o]))
       const matches = rows
         .filter(r => byId.has(r.opportunityAId) && byId.has(r.opportunityBId))
@@ -54,7 +56,7 @@ export async function GET(req: NextRequest) {
     const opps = (await db.opportunity.findMany({
       where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
       include: { owner: { select: { id: true, name: true, nameAr: true, hue: true } }, contact: { select: { id: true, name: true, nameAr: true } } },
-    })).filter(o => canSee(o, user.id, partners))
+    })).filter(o => canSee(o, user.id, partners)).map(o => scrubLinked(o, refs))
 
     const results: Array<{
       a: typeof opps[number]

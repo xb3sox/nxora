@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { visibleOpportunities } from '@/lib/list-queries'
+import { assertLinkable } from '@/lib/related'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
 import { recomputeMatches } from '@/lib/match-service'
@@ -30,6 +31,8 @@ export async function POST(req: NextRequest) {
     if (!body?.title?.trim()) throw new HttpError(400, 'Title is required')
     const cents = body.budget != null ? Math.round(parseFloat(body.budget) * 100) : null
     if (cents !== null && (!Number.isFinite(cents) || cents < 0)) throw new HttpError(400, 'Invalid budget')
+
+    await assertLinkable('CONTACT', body.contactId, user.id)
 
     const opportunity = await db.opportunity.create({
       data: {

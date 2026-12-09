@@ -9,6 +9,7 @@ import { queueTriage } from '@/lib/ai/triage'
 import { reconcileChannelContact } from '@/lib/contact-sync'
 import { decodeCursor, keysetBefore, pageLimit, windowResult } from '@/lib/cursor'
 import { stripStoragePath } from '@/lib/capture-files'
+import { assertLinkable, scrubLinked, visibleRefs } from '@/lib/related'
 
 /**
  * GET /api/inbox — unified inbox, cursor-paginated (register #9).
@@ -70,7 +71,8 @@ export async function GET(req: NextRequest) {
     const verifiedIds = new Set(verifiedEvidence.map(e => e.subjectId))
     // stripStoragePath: the disk pointer is server-internal; the client renders
     // fileName/fileMime/fileSizeBytes only (D42).
-    const items = page.map(r => stripStoragePath({ ...r, verified: verifiedIds.has(r.id) }))
+    const refs = await visibleRefs(user.id)
+    const items = page.map(r => stripStoragePath(scrubLinked({ ...r, verified: verifiedIds.has(r.id) }, refs)))
     return NextResponse.json({ items, pending, counts, nextCursor })
   } catch (e) { return handleError(e, req) }
 }
@@ -97,6 +99,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ item: dupe, deduplicated: true }, { status: 200 })
       }
     }
+
+    await assertLinkable('CONTACT', body.contactId, user.id)
 
     const item = await db.inboxItem.create({
       data: {

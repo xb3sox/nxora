@@ -984,6 +984,10 @@ const SERVER_ERRORS: Record<string, { en: string; ar: string }> = {
     en: "Only the author can remove an evidence note",
     ar: "كاتب الملاحظة فقط يمكنه إزالتها",
   },
+  "Invalid related record": {
+    en: "That linked record is not available",
+    ar: "السجل المرتبط غير متاح",
+  },
   // Matching / sync
   "Matched opportunities not found": {
     en: "Matched opportunities not found",

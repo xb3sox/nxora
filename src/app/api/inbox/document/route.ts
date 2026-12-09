@@ -5,6 +5,7 @@ import { audit } from '@/lib/audit'
 import { processInBackground } from '@/lib/extract'
 import { publishRefresh } from '@/lib/events-bus'
 import { deleteCaptureFile, displayFileName, saveCaptureFile, stripStoragePath } from '@/lib/capture-files'
+import { assertLinkable } from '@/lib/related'
 
 /**
  * POST /api/inbox/document — document ingestion (multipart form-data, field "file").
@@ -110,6 +111,8 @@ export async function POST(req: NextRequest) {
     }
     if (!text.trim()) throw new HttpError(422, `No readable text found in ${name} (scanned image PDFs are not OCR-ready yet)`)
     if (text.length > MAX_CONTENT_CHARS) text = text.slice(0, MAX_CONTENT_CHARS) + '\n…[truncated]'
+
+    await assertLinkable('CONTACT', form.get('contactId'), user.id)
 
     let item = await db.inboxItem.create({
       data: {

@@ -8,6 +8,7 @@ import { processInBackground } from '@/lib/extract'
 import { queueTriage } from '@/lib/ai/triage'
 import { reconcileChannelContact } from '@/lib/contact-sync'
 import { stripStoragePath } from '@/lib/capture-files'
+import { assertLinkable } from '@/lib/related'
 
 /**
  * POST /api/integrations/webhook  (Authorization: Bearer nxt_… — header only;
@@ -70,6 +71,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ item: stripStoragePath(dupe), deduplicated: true }, { status: 200 })
       }
     }
+
+    await assertLinkable('CONTACT', body.contactId, user.id)
 
     const item = await db.inboxItem.create({
       data: {

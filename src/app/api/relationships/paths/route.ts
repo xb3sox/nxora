@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError } from '@/lib/session'
+import { scrubLinked, visibleRefs } from '@/lib/related'
 
 /**
  * GET /api/relationships/paths?targetContactId=
@@ -24,10 +25,11 @@ export async function GET(req: NextRequest) {
     if (edges.length === 0) return NextResponse.json({ paths: [] })
 
     const contactIds = [...new Set(edges.flatMap(e => [e.fromContactId, e.toContactId]))]
-    const contacts = await db.contact.findMany({
+    const refs = await visibleRefs(user.id)
+    const contacts = (await db.contact.findMany({
       where: { id: { in: contactIds }, OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
-      select: { id: true, name: true, nameAr: true, title: true, titleAr: true, companyId: true, company: { select: { name: true, nameAr: true } } },
-    })
+      select: { id: true, name: true, nameAr: true, title: true, titleAr: true, companyId: true, company: { select: { id: true, name: true, nameAr: true } } },
+    })).map(c => scrubLinked(c, refs))
     const known = new Set(contacts.map(c => c.id))
     const visibleEdges = edges.filter(e => known.has(e.fromContactId) && known.has(e.toContactId) && e.fromContactId !== e.toContactId)
 

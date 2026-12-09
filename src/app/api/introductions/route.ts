@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
+import { scrubLinked, visibleRefs } from '@/lib/related'
 
 /**
  * POST /api/introductions — request an introduction to a target person via a
@@ -15,11 +16,17 @@ export async function GET(req: NextRequest) {
       where: { fromUserId: user.id },
       orderBy: { createdAt: 'desc' },
       include: {
-        target: { select: { id: true, name: true, nameAr: true, title: true, titleAr: true, company: { select: { name: true, nameAr: true } } } },
-        via: { select: { id: true, name: true, nameAr: true, title: true, titleAr: true, company: { select: { name: true, nameAr: true } } } },
+        target: { select: { id: true, name: true, nameAr: true, title: true, titleAr: true, company: { select: { id: true, name: true, nameAr: true } } } },
+        via: { select: { id: true, name: true, nameAr: true, title: true, titleAr: true, company: { select: { id: true, name: true, nameAr: true } } } },
       },
     })
-    return NextResponse.json({ introductions: rows })
+    // A contact can be un-shared after the introduction was requested: such
+    // rows are hidden, and a private company behind a visible contact is dropped.
+    const refs = await visibleRefs(user.id)
+    const introductions = rows
+      .filter(r => refs.contacts.has(r.target.id) && refs.contacts.has(r.via.id))
+      .map(r => ({ ...r, target: scrubLinked(r.target, refs), via: scrubLinked(r.via, refs) }))
+    return NextResponse.json({ introductions })
   } catch (e) { return handleError(e, req) }
 }
 
