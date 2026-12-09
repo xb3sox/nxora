@@ -45,7 +45,7 @@ Conventions:
 | DELETE `/api/contacts/[id]` | owner-only; cascades relationship edges + introductions referencing the contact; audits `contact.delete` |
 | GET `/api/contacts/dupes` | owner's own contacts only; deterministic pairs `{ pairs: [{ key, aId, bId, reasons[] }] }` (nameIdentical / nameSimilar / samePhone / sameEmail, + sameCompany); dismissed pairs never return. Surfaced as the People "Possible duplicates" card |
 | POST `/api/contacts/dupes` | `{ aId, bId }` — dismiss a pair (both must be yours, else 404) |
-| POST `/api/contacts/merge` | `{ primaryId, secondaryId }` — owner-only (403), transactional: linked records move to the primary, fields gap-filled, tags/aliases unioned, notes folded, secondary deleted |
+| POST `/api/contacts/merge` | `{ primaryId, secondaryId }` — owner-only (403; 404 when either contact is not visible to the caller), transactional: linked records move to the primary, fields gap-filled, tags/aliases unioned, notes folded, secondary deleted |
 
 ## Companies
 

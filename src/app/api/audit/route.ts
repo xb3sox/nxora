@@ -12,7 +12,8 @@ import { decodeCursor, keysetBefore, pageLimit, windowResult } from '@/lib/curso
  * Meta is redacted to non-sensitive values: private record names/titles
  * written into meta at audit time are stripped before leaving the server —
  * the trail shows WHAT happened and WHO did it, never the contents of
- * records the reader may not be allowed to see.
+ * records the reader may not be allowed to see. Rows written by the other
+ * partner carry no meta and no entityId at all (D49).
  */
 const SENSITIVE_META_KEYS = new Set(['name', 'title', 'a', 'b', 'changed'])
 
@@ -33,7 +34,7 @@ function redactMeta(raw: string | null): Record<string, unknown> {
 
 export async function GET(req: NextRequest) {
   try {
-    await requireUser(req)
+    const user = await requireUser(req)
     const sp = req.nextUrl.searchParams
     const limit = pageLimit(sp.get('limit'), 50, 100)
     const where: Prisma.AuditLogWhereInput = {}
@@ -51,7 +52,12 @@ export async function GET(req: NextRequest) {
     ])
     const { page, nextCursor } = windowResult(rows, limit, (r) => r.createdAt.getTime())
     return NextResponse.json({
-      entries: page.map(r => ({ ...r, meta: redactMeta(r.meta) })),
+      // The reader's own rows keep their (redacted) detail. The other partner's
+      // rows show only WHO did WHAT to which kind of record: no meta and no
+      // record id, since either can describe a record the reader cannot see.
+      entries: page.map(r => r.userId === user.id
+        ? { ...r, meta: redactMeta(r.meta) }
+        : { ...r, entityId: null, meta: {} }),
       nextCursor,
       total,
     })

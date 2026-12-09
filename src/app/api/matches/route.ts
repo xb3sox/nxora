@@ -97,6 +97,9 @@ export async function POST(req: NextRequest) {
     })
     const visible = pair.filter(o => canSee(o, user.id, partners))
     if (pair.length !== 2 || visible.length !== 2) throw new HttpError(404, 'Matched opportunities not found')
+    // Pair ownership: you decide on matches that involve your own opportunity,
+    // not on a pair that belongs entirely to the other partner.
+    if (!pair.some(o => o.ownerId === user.id)) throw new HttpError(404, 'Matched opportunities not found')
 
     const [aId, bId] = [opportunityAId, opportunityBId].sort()
     const match = await db.match.upsert({
@@ -105,7 +108,8 @@ export async function POST(req: NextRequest) {
       update: { status },
     })
     if (status === 'ACCEPTED') {
-      await db.opportunity.updateMany({ where: { id: { in: [aId, bId] } }, data: { status: 'MATCHED' } })
+      // Only promote untouched opportunities: a WON/LOST/NEGOTIATION status is never overwritten.
+      await db.opportunity.updateMany({ where: { id: { in: [aId, bId] }, status: 'OPEN' }, data: { status: 'MATCHED' } })
     }
     await audit(user.id, `match.${status.toLowerCase()}`, 'Match', match.id, { a: aId, b: bId })
     publishRefresh('*', ['opportunities'])

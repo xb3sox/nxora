@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
+import { requireUser, orgPartnerIds, handleError, HttpError } from '@/lib/session'
+import { evidenceSubjectVisible } from '@/lib/evidence-access'
 import { audit } from '@/lib/audit'
 
 /**
@@ -12,17 +13,7 @@ import { audit } from '@/lib/audit'
  */
 
 async function subjectVisible(evidence: { subjectType: string; subjectId: string }, userId: string): Promise<boolean> {
-  const partners = await orgPartnerIds()
-  if (evidence.subjectType === 'OPPORTUNITY') {
-    const o = await db.opportunity.findUnique({ where: { id: evidence.subjectId } })
-    return !!o && canSee(o, userId, partners)
-  }
-  if (evidence.subjectType === 'INBOX') {
-    const i = await db.inboxItem.findUnique({ where: { id: evidence.subjectId }, select: { ownerId: true } })
-    return !!i && i.ownerId === userId
-  }
-  // Unknown subject types fall back to author-only.
-  return false
+  return evidenceSubjectVisible(evidence.subjectType, evidence.subjectId, userId, await orgPartnerIds())
 }
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
@@ -40,8 +31,9 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       where: { id },
       data: {
         status: body.status,
-        reviewerId: user.id,
-        verifiedAt: new Date(),
+        // A review stamp only exists while the note is in a reviewed state.
+        reviewerId: body.status === 'UNVERIFIED' ? null : user.id,
+        verifiedAt: body.status === 'UNVERIFIED' ? null : new Date(),
       },
     })
     await audit(user.id, 'evidence.verify', 'Evidence', id, { status: body.status, prior: evidence.status })
@@ -54,7 +46,8 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     const user = await requireUser(req)
     const { id } = await ctx.params
     const evidence = await db.evidence.findUnique({ where: { id } })
-    if (!evidence) throw new HttpError(404, 'Not found')
+    // Same answer for "does not exist" and "not yours to see".
+    if (!evidence || !(await subjectVisible(evidence, user.id))) throw new HttpError(404, 'Not found')
     if (evidence.createdBy !== user.id) throw new HttpError(403, 'Only the author can remove an evidence note')
     await db.evidence.delete({ where: { id } })
     await audit(user.id, 'evidence.delete', 'Evidence', id, {})

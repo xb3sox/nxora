@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
       db.match.findMany({ where: { status: 'SUGGESTED' }, orderBy: { score: 'desc' }, take: 10 }),
       // Channel health for the dashboard strip — DB truth + one cheap liveness
       // probe; the deep runtime check stays on the Channels view.
-      db.integrationConnection.findMany({ include: { sources: { select: { enabled: true } } } }),
+      db.integrationConnection.findMany({ where: { ownerId: user.id }, include: { sources: { select: { enabled: true } } } }),
       connectorHealthy(),
       // Totals come from count(), not the bounded preview lists above.
       db.task.count({ where: { assigneeId: user.id, status: 'OPEN', dueAt: { lt: soon } } }),

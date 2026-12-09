@@ -80,7 +80,8 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
     const user = await requireUser(req)
     const { id } = await ctx.params
     const deal = await db.deal.findUnique({ where: { id }, include: { participants: { include: { user: { select: { name: true } } } }, agreements: true } })
-    if (!deal) throw new HttpError(404, 'Not found')
+    // Same answer for "does not exist" and "not yours to see".
+    if (!deal || !(deal.ownerId === user.id || deal.participants.some(p => p.userId === user.id))) throw new HttpError(404, 'Not found')
     if (deal.ownerId !== user.id) throw new HttpError(403, 'Only the deal owner can set commission agreements')
 
     const body = await req.json()

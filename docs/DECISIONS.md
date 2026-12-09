@@ -248,3 +248,14 @@ Numbered, ADR-style. Statuses: ACCEPTED (in force), SUPERSEDED (replaced by a la
 - **Context**: `GET /api/session` returned whole `User` rows (only `email` nulled for anonymous callers), so the personal webhook credential `webhookToken` reached anyone, signed in or not. Found by the 2026-12-09 audit.
 - **Decision**: the session route (GET roster, GET `user`, POST `user`) returns only `id, email, name, nameAr, title, titleAr, hue` — an allowlist, so new columns are private by default. Webhook responses (create and idempotent replay) pass through `stripStoragePath`. Owner-approved 2026-12-09.
 - **Consequences**: no client field is lost (`SessionUser` in `src/lib/store.ts` uses exactly these). Tokens issued before this change must be treated as exposed: rotate both partners' tokens (`POST /api/integrations/token`). Covered by `tests/e2e/webhook-auth.test.ts`.
+
+## D49 — Privacy hardening from the 2026-12-09 audit
+
+- **Context**: the audit found paths where one partner could learn about, or act on, records they cannot see. Owner asked to continue the fixes after D48.
+- **Decision**:
+  - `GET /api/audit`: rows written by the other partner carry no `entityId` and no `meta`; the reader's own rows are unchanged.
+  - `GET /api/dashboard`: the channel strip lists only the caller's own connections.
+  - Evidence: one visibility rule for every subject type (`src/lib/evidence-access.ts`), so evidence on contacts, companies and deals can be verified; DELETE answers 404 when the subject is not visible; setting UNVERIFIED clears `reviewerId`/`verifiedAt`.
+  - 404 instead of 403 when the record is not visible: contact merge, commission-agreement PUT.
+  - Match decisions: the caller must own one side of the pair; ACCEPTED promotes only `OPEN → MATCHED`.
+- **Consequences**: the Settings audit list still shows who did what to which kind of record. A partner can no longer decide on a pair owned entirely by the other. Covered by `tests/e2e/privacy-hardening.test.ts` (dashboard channel scoping has no automated test — it needs a linked channel). Still open from the audit: related-record leaks (contact/company on opportunities, inbox, search, AI context), the dev fallback service token, merge visibility.
