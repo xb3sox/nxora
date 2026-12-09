@@ -438,6 +438,8 @@ const dict = {
   // Task T-i18n additions — app shell & global search
   notifications: { en: "Notifications", ar: "الإشعارات" },
   allClear: { en: "All clear", ar: "لا توجد إشعارات" },
+  // Match notifications in the bell (#36, D58)
+  newMatchNotice: { en: "New match · score {score}", ar: "مطابقة جديدة · الدرجة {score}" },
   profile: { en: "Profile", ar: "الملف الشخصي" },
   lightMode: { en: "Light mode", ar: "الوضع الفاتح" },
   darkMode: { en: "Dark mode", ar: "الوضع الداكن" },

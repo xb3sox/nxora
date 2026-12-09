@@ -1,6 +1,7 @@
 import { db } from '@/lib/db'
 import { canSee, orgPartnerIds } from '@/lib/session'
 import { scoreOpposites } from '@/lib/matching'
+import { publishRefresh } from '@/lib/events-bus'
 
 /**
  * Server-side match recompute service.
@@ -18,7 +19,7 @@ const SUGGESTION_THRESHOLD = 40
 
 const pairKey = (x: string, y: string) => [x, y].sort().join('|')
 
-export async function recomputeMatches(userId: string): Promise<number> {
+export async function recomputeMatches(userId: string, newPairs?: Set<string>): Promise<number> {
   const partners = await orgPartnerIds()
   // A fixed number of queries whatever the pipeline size (D51): two reads,
   // then ONE write transaction (drop what is stale or changed, insert what is
@@ -52,6 +53,12 @@ export async function recomputeMatches(userId: string): Promise<number> {
   const amongVisible = { opportunityAId: { in: ids }, opportunityBId: { in: ids } }
   const existing = await db.match.findMany({ where: amongVisible })
   const keep: string[] = []
+  // A pair is NEW when no row exists for it at all (no suggestion, no
+  // decision) — a changed score re-inserts a row but is not a new match.
+  if (newPairs) {
+    const known = new Set(existing.map(m => pairKey(m.opportunityAId, m.opportunityBId)))
+    for (const key of results.keys()) if (!known.has(key)) newPairs.add(key)
+  }
   for (const m of existing) {
     const key = pairKey(m.opportunityAId, m.opportunityBId)
     const fresh = results.get(key)
@@ -81,7 +88,45 @@ export async function recomputeMatches(userId: string): Promise<number> {
  * write path refreshes each partner's view: one bounded transaction each.
  */
 export async function recomputeMatchesForPartners(): Promise<void> {
-  for (const partnerId of await orgPartnerIds()) await recomputeMatches(partnerId)
+  const partners = await orgPartnerIds()
+  const newPairs = new Set<string>()
+  for (const partnerId of partners) await recomputeMatches(partnerId, newPairs)
+  await notifyNewMatches(newPairs, partners)
+}
+
+/** AuditLog action that records "this partner was told about this match" (D58). */
+export const MATCH_NOTIFY_ACTION = 'match.notify'
+
+/**
+ * Match notifications (issue #36, D58). Every pair that just became a match
+ * is announced to each partner who can see BOTH of its opportunities (R1) —
+ * once per partner and pair, ever: the AuditLog row (append-only, R3) is both
+ * the notification and the de-duplication key (entityId = sorted pair key).
+ * Nothing is scored here (R7): the pairs come straight from the recompute.
+ */
+export async function notifyNewMatches(newPairs: Set<string>, partners: string[]): Promise<number> {
+  if (newPairs.size === 0) return 0
+  const keys = [...newPairs]
+  const ids = [...new Set(keys.flatMap(k => k.split('|')))]
+  const [opps, already] = await Promise.all([
+    db.opportunity.findMany({ where: { id: { in: ids } }, select: { id: true, ownerId: true, visibility: true } }),
+    db.auditLog.findMany({ where: { action: MATCH_NOTIFY_ACTION, entityId: { in: keys } }, select: { userId: true, entityId: true } }),
+  ])
+  const byId = new Map(opps.map(o => [o.id, o]))
+  const sent = new Set(already.map(r => `${r.userId}#${r.entityId}`))
+  const rows: Array<{ userId: string; action: string; entity: string; entityId: string; meta: string }> = []
+  for (const userId of partners) {
+    for (const key of keys) {
+      const [a, b] = key.split('|').map(id => byId.get(id))
+      if (!a || !b || !canSee(a, userId, partners) || !canSee(b, userId, partners)) continue
+      if (sent.has(`${userId}#${key}`)) continue
+      rows.push({ userId, action: MATCH_NOTIFY_ACTION, entity: 'Match', entityId: key, meta: '{}' })
+    }
+  }
+  if (rows.length === 0) return 0
+  await db.auditLog.createMany({ data: rows })
+  for (const userId of new Set(rows.map(r => r.userId))) publishRefresh(userId, ['notifications'])
+  return rows.length
 }
 
 /**

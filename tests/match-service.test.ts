@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   matches: [] as Record<string, unknown>[],
   created: [] as Record<string, unknown>[],
   kept: [] as string[],
+  audit: [] as Record<string, unknown>[],
 }));
 
 vi.mock("@/lib/db", () => {
@@ -22,7 +23,7 @@ vi.mock("@/lib/db", () => {
     new Proxy({}, {
       get: (_t, method: string) => async (args: { data?: Row[]; where?: { id?: { notIn?: string[] } } } = {}) => {
         state.calls.push(`${name}.${method}`);
-        if (method === "findMany") return name === "opportunity" ? state.opps : name === "match" ? state.matches : [];
+        if (method === "findMany") return name === "opportunity" ? state.opps : name === "match" ? state.matches : name === "auditLog" ? state.audit : [];
         if (method === "createMany") { state.created.push(...(args.data ?? [])); return { count: args.data?.length ?? 0 }; }
         if (method === "deleteMany") { state.kept = args.where?.id?.notIn ?? []; return { count: 0 }; }
         if (method === "count") return 0;
@@ -40,7 +41,8 @@ vi.mock("@/lib/db", () => {
 vi.mock("@/lib/session", () => ({
   requireUser: async () => ({ id: "u1" }),
   orgPartnerIds: async () => ["u1", "u2"],
-  canSee: () => true,
+  // The real rule (src/lib/session.ts), so the notification boundary is exercised.
+  canSee: (r: { ownerId: string; visibility: string }, u: string, p: string[]) => r.ownerId === u || (r.visibility === "SHARED" && p.includes(u)),
   handleError: (e: unknown) => { throw e; },
   HttpError: class HttpError extends Error {},
 }));
@@ -52,7 +54,7 @@ vi.mock("@/lib/audit", () => ({ audit: async () => {} }));
 vi.mock("@/lib/events-bus", () => ({ publishRefresh: () => {} }));
 
 import { GET } from "@/app/api/matches/route";
-import { recomputeMatches, recomputeMatchesForPartners } from "@/lib/match-service";
+import { notifyNewMatches, recomputeMatches, recomputeMatchesForPartners } from "@/lib/match-service";
 import { scoreOpposites } from "@/lib/matching";
 
 /** n buyers and n sellers that all pair up above the threshold (n² pairs). */
@@ -71,6 +73,7 @@ beforeEach(() => {
   state.matches = [];
   state.created = [];
   state.kept = [];
+  state.audit = [];
 });
 
 describe("GET /api/matches is read-only", () => {
@@ -122,7 +125,9 @@ describe("recomputeMatches", () => {
   it("the write path refreshes each partner once: two partners, two bounded transactions", async () => {
     await recomputeMatchesForPartners();
     expect(state.calls.filter((c) => c === "$transaction(2)")).toHaveLength(2);
-    expect(state.calls).toHaveLength(2 * 5);
+    // Plus the match notifications (D58): two reads and one insert, once for both partners.
+    expect(state.calls).toHaveLength(2 * 5 + 3);
+    expect(state.calls.slice(-3)).toEqual(["opportunity.findMany", "auditLog.findMany", "auditLog.createMany"]);
   });
 
   it("stores the engine's score and explanation, pair ids sorted", async () => {
@@ -151,5 +156,51 @@ describe("recomputeMatches", () => {
     expect(created).not.toContain("buyer-01|seller-01");
     expect(created).not.toContain("buyer-02|seller-02");
     expect(created).not.toContain("buyer-00|seller-00");
+  });
+});
+
+describe("match notifications (issue #36, D58)", () => {
+  const notices = () => state.created.filter((r) => r.action === "match.notify");
+
+  it("each new match is announced once to every partner who can see both sides", async () => {
+    await recomputeMatchesForPartners();
+    // 9 new pairs, all SHARED: both partners are told about each one.
+    expect(notices()).toHaveLength(9 * 2);
+    expect(notices().filter((r) => r.userId === "u2")).toHaveLength(9);
+    expect(notices().every((r) => r.entity === "Match" && String(r.entityId).includes("|"))).toBe(true);
+  });
+
+  it("no duplicate: a pair already announced to a partner is not announced again", async () => {
+    state.audit = [{ userId: "u1", entityId: "buyer-00|seller-00" }];
+    await recomputeMatchesForPartners();
+    const keys = notices().map((r) => `${r.userId}#${r.entityId}`);
+    expect(keys).not.toContain("u1#buyer-00|seller-00");
+    expect(keys).toContain("u2#buyer-00|seller-00");
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("a pair that already has a row (suggested, re-scored or decided) is not new", async () => {
+    state.matches = [
+      { id: "m1", opportunityAId: "buyer-00", opportunityBId: "seller-00", status: "SUGGESTED", score: 1, reasons: "[]", missing: "[]" },
+      { id: "m2", opportunityAId: "buyer-01", opportunityBId: "seller-01", status: "DISMISSED", score: 1, reasons: "[]", missing: "[]" },
+    ];
+    await recomputeMatchesForPartners();
+    const pairs = new Set(notices().map((r) => r.entityId));
+    expect(pairs.has("buyer-00|seller-00")).toBe(false);
+    expect(pairs.has("buyer-01|seller-01")).toBe(false);
+    expect(pairs.size).toBe(7);
+  });
+
+  it("R1: a partner is never told about a pair with a side they cannot see", async () => {
+    state.opps = state.opps.map((o) => (o.id === "buyer-00" ? { ...o, visibility: "PRIVATE" } : o));
+    await recomputeMatchesForPartners();
+    const u2 = notices().filter((r) => r.userId === "u2").map((r) => String(r.entityId));
+    expect(u2.some((k) => k.includes("buyer-00"))).toBe(false);
+    expect(notices().filter((r) => r.userId === "u1" && String(r.entityId).includes("buyer-00"))).toHaveLength(3);
+  });
+
+  it("no new pair: no query and no write", async () => {
+    expect(await notifyNewMatches(new Set(), ["u1", "u2"])).toBe(0);
+    expect(state.calls).toEqual([]);
   });
 });

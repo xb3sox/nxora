@@ -38,6 +38,7 @@ import { MissionControlPanel } from "@/components/mission-control/panel";
 import { ErrorReporter } from "@/components/nexora/error-reporter";
 import { useRefreshStream, useResourceRefresh } from "@/lib/use-refresh-stream";
 import { NAV_FLAT, NAV_GROUPS, MOBILE_PRIMARY, MOBILE_MORE, type NavItem } from "./nav";
+import { matchCriterionLabel } from "@/lib/matching-i18n";
 import { AppShortcuts } from "./shortcuts-sheet";
 import { useShortcutsStore } from "./use-shortcuts";
 
@@ -495,18 +496,20 @@ function TopBar() {
   const t = makeT(lang);
   const safe = useMotionSafe();
   const [notifOpen, setNotifOpen] = React.useState(false);
-  const [notifications, setNotifications] = React.useState<Array<{ kind: string; id?: string; label: string; sub?: string }>>([]);
+  const [notifications, setNotifications] = React.useState<Array<{ kind: string; id?: string; label: string; label2?: string; sub?: string }>>([]);
   // Refresh orchestrator (D34, register #10): the bell recomputes the moment
   // a capture lands, a task flips, or a server error is recorded — no polling
   // tick to wait for. The ref bridges to the effect-scoped loader.
   const reloadRef = React.useRef<() => void>(() => {});
-  useResourceRefresh(["notifications", "inbox", "tasks"], () => reloadRef.current());
+  // "opportunities" too: a match decision clears its notification (D58).
+  useResourceRefresh(["notifications", "inbox", "tasks", "opportunities"], () => reloadRef.current());
 
   React.useEffect(() => {
     let alive = true;
     const load = async () => {
       try {
-        const [dash, tasks, errors] = await Promise.all([
+        type MatchSide = { id: string; title: string; titleAr: string | null; mine: boolean };
+        const [dash, tasks, errors, matchNotes] = await Promise.all([
           api<{ recentCaptures: InboxRow[]; counts: { newInbox: number } }>("/api/dashboard"),
           api<{ tasks: TaskRow[] }>("/api/tasks"),
           // Alert routing (D32): server errors from the MC ring buffer reach
@@ -515,9 +518,14 @@ function TopBar() {
           MC_ENABLED
             ? api<{ summary: { api24h: number } }>("/api/mission-control/errors").catch(() => null)
             : Promise.resolve(null),
+          // New-match notifications (#36, D58): the server returns only pairs
+          // whose BOTH opportunities the caller can see (R1).
+          api<{ notifications: Array<{ id: string; a: MatchSide; b: MatchSide; score: number; reasons: string[] }> }>(
+            "/api/matches/notifications"
+          ).catch(() => null),
         ]);
         if (!alive) return;
-        const items: Array<{ kind: string; id?: string; label: string; sub?: string }> = [];
+        const items: Array<{ kind: string; id?: string; label: string; label2?: string; sub?: string }> = [];
         // Notification kinds respect the owner's preferences (D19); a null
         // prefs payload (not loaded / load failed) means "all defaults on".
         if (prefs === null || prefs.notifyNewCaptures) {
@@ -546,6 +554,21 @@ function TopBar() {
             kind: "ops",
             label: `${localDigits(lang, apiErrors)} ${t("opsErrorsAlert")}`,
             sub: t("opsErrorsSub"),
+          });
+        }
+        // New matches come last: a single new opportunity can match many
+        // records, and must not push captures / tasks / ops out of view.
+        for (const m of matchNotes?.notifications ?? []) {
+          const [own, other] = m.b.mine && !m.a.mine ? [m.b, m.a] : [m.a, m.b];
+          const title = (o: MatchSide) => biText(lang, o.title, o.titleAr) ?? o.title;
+          const why = m.reasons.map((k) => matchCriterionLabel(k, lang)).join(lang === "ar" ? "، " : ", ");
+          items.push({
+            kind: "match",
+            // Opens the caller's own side: its sheet lists this match.
+            id: own.id,
+            label: title(own),
+            label2: `↔ ${title(other)}`,
+            sub: [t("newMatchNotice").replace("{score}", localDigits(lang, m.score)), why].filter(Boolean).join(" — "),
           });
         }
         setNotifications(items);
@@ -671,6 +694,9 @@ function TopBar() {
                     window.dispatchEvent(new Event("mission-control:open"));
                   } else if (n.kind === "inbox" && n.id) {
                     openRecord("inbox", n.id);
+                  } else if (n.kind === "match" && n.id) {
+                    // The opportunity sheet's Matches section lists this match.
+                    openRecord("opportunity", n.id);
                   } else {
                     setView("actions");
                   }
@@ -678,6 +704,7 @@ function TopBar() {
               }}
             >
               <span className="w-full truncate text-[13px] font-medium">{n.label}</span>
+              {n.label2 && <span className="w-full truncate text-[13px] font-medium">{n.label2}</span>}
               {n.sub && <span className="w-full truncate text-[11.5px] text-muted-foreground">{n.sub}</span>}
             </DropdownMenuItem>
           ))}
