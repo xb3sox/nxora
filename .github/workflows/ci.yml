@@ -19,7 +19,9 @@ jobs:
     env:
       NEXORA_SESSION_SECRET: ci-session-secret-for-tests-only
       NEXT_INTERNAL_SERVICE_TOKEN: ci-internal-token-for-tests-only
-      Z_AI_CONFIG: ${{ secrets.Z_AI_CONFIG }}
+      # Presence flag only. The secret itself is passed to the one step that
+      # needs it — never to install scripts or the other test steps.
+      HAS_ZAI: ${{ secrets.Z_AI_CONFIG != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -65,7 +67,9 @@ jobs:
       # Needs live z-ai credentials. Skipped (not failed) unless the repo secret
       # Z_AI_CONFIG (contents of .z-ai-config) is set; when set it is a hard gate.
       - name: AI privacy E2E (live z-ai)
-        if: ${{ env.Z_AI_CONFIG != '' }}
+        if: ${{ env.HAS_ZAI == 'true' }}
+        env:
+          Z_AI_CONFIG: ${{ secrets.Z_AI_CONFIG }}
         run: |
           printf '%s' "$Z_AI_CONFIG" > .z-ai-config
           bun run test:e2e tests/e2e/ai-privacy.test.ts
