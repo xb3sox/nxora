@@ -4,7 +4,8 @@ import * as React from "react";
 import { useNexora } from "@/lib/store";
 import { makeT, localDigits, biText, timelineLabel, placeListLabel, serverMessage, type Lang } from "@/lib/i18n";
 import { categoryLabel } from "@/lib/matching-i18n";
-import { api, fetchWithSession, getSessionToken, type InboxRow, type EvidenceRow } from "@/lib/api-client";
+import { api, fetchWithSession, getSessionToken, type InboxRow, type EvidenceRow, type Person } from "@/lib/api-client";
+import { parseDraftJson, type NormalizedDraft } from "@/lib/inbox-draft";
 import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { cn } from "@/lib/utils";
 import { Stagger, StaggerItem, Shimmer } from "../motion-primitives";
@@ -13,14 +14,20 @@ import {
   ViewHeader, Segmented, LoadingRows, Eyebrow, channelSpec, ChannelTile, relativeTime, hueFromString, statusLabels,
   LoadMore,
 } from "../shared";
-import { formatMoney } from "@/lib/money";
+import { currencyLabel } from "@/lib/money";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Archive, AudioLines, Bot, CheckCheck, Download, FileText, Inbox as InboxIcon, RotateCcw, Search, ShieldCheck,
-  ShieldX, Sparkles, Upload,
+  Archive, AudioLines, Bot, CheckCheck, Download, FileText, Inbox as InboxIcon, MoreHorizontal, Plus, RotateCcw, Search,
+  ShieldCheck, ShieldX, Sparkles, Upload,
 } from "lucide-react";
 
 /* =====================================================================
@@ -65,38 +72,22 @@ interface InboxPage {
   nextCursor: string | null;
 }
 
-/* ---------- Structured extraction draft (shape produced by lib/extract.ts) ---------- */
+/* ---------- Structured extraction draft (shape normalised by lib/inbox-draft.ts) ---------- */
 
-interface ExtractionDraft {
-  summary?: string | null;
-  person?: { name?: string | null; company?: string | null; role?: string | null } | null;
-  opportunity?: {
-    title?: string | null;
-    category?: string | null;
-    budget?: number | null;
-    currency?: string | null;
-    location?: string | null;
-    timeline?: string | null;
-    requirements?: string | null;
-    offer?: string | null;
-  } | null;
-  tasks?: Array<{ title?: string | null; priority?: string | null }> | null;
-}
-
-function parseDraft(evidence: EvidenceRow | null): ExtractionDraft | null {
+/** Parse the draft for the active language. The AR mirror is used only when
+ *  it is itself a structured draft (seeded demo data); the extractor stores
+ *  the raw original text there, which falls back to the English draft. */
+function parseDraft(evidence: EvidenceRow | null, lang: Lang): NormalizedDraft | null {
   if (!evidence) return null;
-  try {
-    const parsed = JSON.parse(evidence.content) as ExtractionDraft;
-    return parsed && typeof parsed === "object" ? parsed : null;
-  } catch {
-    return null;
+  if (lang === "ar") {
+    const ar = parseDraftJson(evidence.contentAr);
+    if (ar) return ar;
   }
+  return parseDraftJson(evidence.content);
 }
 
-/** True when the draft carries at least one usable opportunity signal. */
-function draftHasSignals(d: ExtractionDraft | null): boolean {
-  return !!d?.opportunity && Object.values(d.opportunity).some((v) => v != null && v !== "");
-}
+const OPP_CATEGORIES = ["BUYER", "SELLER", "INVESTOR", "PARTNERSHIP", "INTERMEDIARY", "OTHER"] as const;
+const OPP_CURRENCIES = ["SAR", "USD", "EUR", "AED", "KWD", "GBP"] as const;
 
 /** Normalized comparison form — whitespace-folded, case/diacritic-insensitive
  *  enough for a containment check (Arabic tashkeel stripped, both cases). */
@@ -138,6 +129,9 @@ export function InboxView() {
   const [selected, setSelected] = React.useState<InboxRow | null>(null);
   const [extracting, setExtracting] = React.useState(false);
   const [extracted, setExtracted] = React.useState<EvidenceRow | null>(null);
+  /** Opportunities created from a capture this session — the panel shows the
+   *  result instead of offering the button twice. */
+  const [createdFrom, setCreatedFrom] = React.useState<Record<string, CreatedOpp>>({});
   const [uploading, setUploading] = React.useState<"doc" | "voice" | null>(null);
   /** Stored-original download in flight (D42) — one row, one spinner. */
   const [downloading, setDownloading] = React.useState(false);
@@ -615,9 +609,18 @@ export function InboxView() {
               </div>
 
               <DraftPanel
+                key={`${selected.id}:${extracted?.id ?? "none"}`}
                 evidence={extracted}
                 lang={lang}
                 extracting={extracting}
+                item={selected}
+                created={createdFrom[selected.id] ?? null}
+                onCreated={(opp) => {
+                  setCreatedFrom((m) => ({ ...m, [selected.id]: opp }));
+                  setItems((prev) => prev?.map((i) => (i.id === selected.id && i.status !== "PROCESSED" ? { ...i, status: "PROCESSED" } : i)) ?? null);
+                  setSelected((s) => (s?.id === selected.id && s.status !== "PROCESSED" ? { ...s, status: "PROCESSED" } : s));
+                }}
+                onSetStatus={(status) => setStatus(selected, status)}
                 onRerun={() => extract(selected)}
                 onChanged={(e) => setExtracted(e)}
                 originalContent={biText(lang, selected.content, selected.contentAr) ?? selected.content}
@@ -627,18 +630,6 @@ export function InboxView() {
                   setSelected((s) => (s?.id === selected.id ? { ...s, verified } : s));
                 }}
               />
-
-              <div className="hairline mt-5" />
-              <div className="mt-3 flex flex-wrap gap-2">
-                {selected.status !== "PROCESSED" && (
-                  <Button variant="outline" size="sm" className="press h-8 text-[12px]" onClick={() => setStatus(selected, "PROCESSED")}>
-                    <CheckCheck className="h-3.5 w-3.5" aria-hidden /> {t("markProcessed")}
-                  </Button>
-                )}
-                <Button variant="ghost" size="sm" className="press h-8 text-[12px]" onClick={() => setStatus(selected, "ARCHIVED")}>
-                  <Archive className="h-3.5 w-3.5" aria-hidden /> {t("archive")}
-                </Button>
-              </div>
             </div>
           )}
         </SheetContent>
@@ -647,12 +638,21 @@ export function InboxView() {
   );
 }
 
-/* ---------- The structured draft — review, verify, then act ---------- */
+/* ---------- The structured draft — review, edit, create in one tap ---------- */
+
+interface CreatedOpp {
+  id: string;
+  title: string;
+}
 
 function DraftPanel({
   evidence,
   lang,
   extracting,
+  item,
+  created,
+  onCreated,
+  onSetStatus,
   onRerun,
   onChanged,
   onVerified,
@@ -661,6 +661,12 @@ function DraftPanel({
   evidence: EvidenceRow | null;
   lang: Lang;
   extracting: boolean;
+  /** The capture this draft belongs to (linked contact, status). */
+  item: InboxRow;
+  /** Opportunity already created from this capture in this session. */
+  created: CreatedOpp | null;
+  onCreated: (opp: CreatedOpp) => void;
+  onSetStatus: (status: "PROCESSED" | "ARCHIVED") => void;
   onRerun: () => void;
   onChanged: (e: EvidenceRow | null) => void;
   /** Reports the human verdict so the row's verified flag stays honest. */
@@ -670,9 +676,48 @@ function DraftPanel({
 }) {
   const t = makeT(lang);
   const { toast } = useToast();
-  const { startOpportunityDraft } = useNexora();
-  const draft = parseDraft(evidence);
-  const hasSignals = draftHasSignals(draft);
+  const { startOpportunityDraft, openRecord } = useNexora();
+  const draft = parseDraft(evidence, lang);
+  const o = draft?.opportunity ?? null;
+  const hasSignals = !!o;
+  const tasks = draft?.tasks ?? [];
+
+  // The pre-filled opportunity — every field editable before the one tap.
+  // The panel is keyed by capture + evidence, so this initialiser re-runs
+  // whenever a different draft is shown.
+  const [form, setForm] = React.useState(() => ({
+    title: o?.title ?? "",
+    category: o?.category && (OPP_CATEGORIES as readonly string[]).includes(o.category) ? o.category : "OTHER",
+    budget: o?.budget != null ? String(o.budget) : "",
+    currency: o?.currency ?? "SAR",
+    contactId: item.contactId ?? "",
+  }));
+  const [contacts, setContacts] = React.useState<Person[] | null>(null);
+  const [creating, setCreating] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!hasSignals || created) return;
+    let alive = true;
+    api<{ contacts: Person[] }>("/api/contacts")
+      .then((d) => {
+        if (!alive) return;
+        setContacts(d.contacts);
+        // No linked contact on the capture: an exact name match on the
+        // extracted person selects it — a miss leaves "No contact".
+        const name = draft?.person?.name?.trim().toLowerCase();
+        if (!item.contactId && name) {
+          const match = d.contacts.find(
+            (c) => c.name.trim().toLowerCase() === name || (c.nameAr ?? "").trim().toLowerCase() === name
+          );
+          if (match) setForm((f) => (f.contactId ? f : { ...f, contactId: match.id }));
+        }
+      })
+      .catch(() => { /* the linked contact (if any) stays selectable */ });
+    return () => { alive = false; };
+    // Runs once per mounted draft (the panel is keyed by capture + evidence).
+  }, []);
+
+  const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   const verify = async (status: "VERIFIED" | "DISPUTED") => {
     if (!evidence) return;
@@ -686,24 +731,102 @@ function DraftPanel({
     }
   };
 
-  const createFromDraft = () => {
-    if (!draft?.opportunity) return;
-    const o = draft.opportunity;
-    startOpportunityDraft({
-      title: o.title ?? undefined,
-      category: o.category ?? undefined,
-      budget: o.budget != null ? String(o.budget) : undefined,
-      currency: o.currency ?? undefined,
-      location: o.location ?? undefined,
-      timeline: o.timeline ?? undefined,
-      requirements: o.requirements ?? undefined,
-      offer: o.offer ?? undefined,
-      description: draft.summary ?? undefined,
-      // Carry the extracted person — the form links or hints, never guesses.
-      personName: draft.person?.name ?? undefined,
-    });
-    toast({ title: t("inboxCreateFromDraft"), description: t("inboxDraftConsumed") });
+  /** The one tap: POST the confirmed values. Nothing is created before this. */
+  const createOpportunity = async () => {
+    if (!form.title.trim() || creating) return;
+    setCreating(true);
+    try {
+      const d = await api<{ opportunity: CreatedOpp }>(`/api/inbox/${item.id}/opportunity`, {
+        method: "POST",
+        json: {
+          title: form.title.trim(),
+          category: form.category,
+          budget: form.budget.trim() || null,
+          currency: form.currency,
+          contactId: form.contactId || null,
+          // Text the partner just read, in the language they read it.
+          description: draft?.summary ?? null,
+          requirements: o?.requirements ?? null,
+          offer: o?.offer ?? null,
+          location: o?.location ?? null,
+          timeline: o?.timeline ?? null,
+        },
+      });
+      onCreated({ id: d.opportunity.id, title: d.opportunity.title });
+      toast({ title: t("inboxOpportunityCreated"), description: d.opportunity.title });
+    } catch (e) {
+      toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setCreating(false);
+    }
   };
+
+  /** Secondary path: hand the draft to the full New opportunity form. */
+  const openFullForm = () => {
+    startOpportunityDraft({
+      title: form.title || undefined,
+      category: form.category,
+      budget: form.budget || undefined,
+      currency: form.currency,
+      location: o?.location ?? undefined,
+      timeline: o?.timeline ?? undefined,
+      requirements: o?.requirements ?? undefined,
+      offer: o?.offer ?? undefined,
+      description: draft?.summary ?? undefined,
+      personName: draft?.person?.name ?? undefined,
+    });
+    toast({ title: t("inboxOpenFullForm"), description: t("inboxDraftConsumed") });
+  };
+
+  /** Everything except the one primary action lives here. */
+  const moreMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="press h-9 w-9 shrink-0 p-0 sm:h-8 sm:w-8"
+          aria-label={t("inboxMoreActions")}
+          title={t("inboxMoreActions")}
+        >
+          <MoreHorizontal className="h-4 w-4" aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-48">
+        {evidence && evidence.status !== "VERIFIED" && (
+          <DropdownMenuItem onSelect={() => void verify("VERIFIED")}>
+            <ShieldCheck aria-hidden /> {t("markVerified")}
+          </DropdownMenuItem>
+        )}
+        {evidence && evidence.status !== "DISPUTED" && (
+          <DropdownMenuItem onSelect={() => void verify("DISPUTED")}>
+            <ShieldX aria-hidden /> {t("markDisputed")}
+          </DropdownMenuItem>
+        )}
+        {evidence && (
+          <DropdownMenuItem onSelect={onRerun}>
+            <RotateCcw aria-hidden /> {t("rerunExtraction")}
+          </DropdownMenuItem>
+        )}
+        {hasSignals && !created && (
+          <DropdownMenuItem onSelect={openFullForm}>
+            <FileText aria-hidden /> {t("inboxOpenFullForm")}
+          </DropdownMenuItem>
+        )}
+        {evidence && <DropdownMenuSeparator />}
+        {item.status !== "PROCESSED" && (
+          <DropdownMenuItem onSelect={() => onSetStatus("PROCESSED")}>
+            <CheckCheck aria-hidden /> {t("markProcessed")}
+          </DropdownMenuItem>
+        )}
+        {item.status !== "ARCHIVED" && (
+          <DropdownMenuItem onSelect={() => onSetStatus("ARCHIVED")}>
+            <Archive aria-hidden /> {t("archive")}
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 
   if (extracting) {
     return (
@@ -726,48 +849,49 @@ function DraftPanel({
           </p>
           <p className="mt-0.5 text-[12px] text-muted-foreground">{t("inboxDraftNoSignals")}</p>
         </div>
-        <Button size="sm" variant="outline" className="press h-9 shrink-0 text-[13px] sm:h-8 sm:text-[12px]" onClick={onRerun}>
-          <Sparkles className="h-3.5 w-3.5" aria-hidden /> {t("rerunExtraction")}
-        </Button>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button size="sm" variant="outline" className="press h-9 text-[13px] sm:h-8 sm:text-[12px]" onClick={onRerun}>
+            <Sparkles className="h-3.5 w-3.5" aria-hidden /> {t("rerunExtraction")}
+          </Button>
+          {moreMenu}
+        </div>
       </div>
     );
   }
 
-  const o = draft.opportunity;
   const person = draft.person;
   // Summary-echo guard: hide the prose summary when it merely restates the
   // capture the user just read above ("Original content" card).
   const showSummary = !!draft.summary && !summaryDuplicatesContent(draft.summary, originalContent);
+  const linkedContact = item.contact ?? null;
+  // The capture's linked contact stays selectable even if the list has not
+  // loaded (or it is not in it).
+  const contactOptions: Array<{ id: string; label: string }> = [
+    ...(linkedContact && !(contacts ?? []).some((c) => c.id === linkedContact.id)
+      ? [{ id: linkedContact.id, label: biText(lang, linkedContact.name, linkedContact.nameAr) ?? linkedContact.name }]
+      : []),
+    ...(contacts ?? []).map((c) => ({ id: c.id, label: biText(lang, c.name, c.nameAr) ?? c.name })),
+  ];
+  const currencyOptions = (OPP_CURRENCIES as readonly string[]).includes(form.currency)
+    ? [...OPP_CURRENCIES]
+    : [form.currency, ...OPP_CURRENCIES];
+  const fieldCls = "h-9 text-[13px]";
+  // SelectTrigger pins its own height via data-size — match the inputs.
+  const selectCls = "h-9 data-[size=default]:h-9 text-[13px]";
+
   return (
     <div className="mt-3 rounded-xl border border-border bg-card elev-1 p-4">
-      {/* Draft header — Sparkles + title already say "AI"; the verdict +
-          confidence are the two numbers that matter. Re-run lives here (an
-          icon affordance on what it re-runs) instead of competing with the
-          three decision actions below. */}
+      {/* Draft header — the verification verdict stays visible (R4); the
+          confidence is informational only. */}
       <div className="flex flex-wrap items-center gap-2">
         <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden />
         <p className="text-[13px] font-semibold">{t("inboxExtractedDraft")}</p>
-        {/* The verification verdict, visible — no silent state changes. */}
         <StatusBadge status={evidence.status} className="shrink-0" />
-        <span className="ms-auto flex shrink-0 items-center gap-2">
-          {evidence.confidence != null && (
-            <Badge variant="outline" className="tnum text-[11px]">{t("confidenceShort")} {pct(lang, evidence.confidence)}</Badge>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="press h-8 w-8 shrink-0 gap-1.5 p-0"
-            onClick={onRerun}
-            aria-label={t("rerunExtraction")}
-            title={t("rerunExtraction")}
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-          </Button>
-        </span>
+        {evidence.confidence != null && (
+          <Badge variant="outline" className="tnum ms-auto shrink-0 text-[11px]">{t("confidenceShort")} {pct(lang, evidence.confidence)}</Badge>
+        )}
       </div>
 
-      {/* Sections separated by hairlines — same recipe as the opportunity
-          detail sheet. No muted box-in-box stacking: one card, one rhythm. */}
       {showSummary && (
         <div className="mt-3">
           <Eyebrow className="mb-1">{t("inboxDraftSummary")}</Eyebrow>
@@ -775,8 +899,8 @@ function DraftPanel({
         </div>
       )}
 
-      {person && (person.name || person.company || person.role) && (
-        <div className={cn(showSummary && "mt-3")}>
+      {person && (
+        <div className="mt-3">
           <Eyebrow className="mb-1">{t("inboxDraftPerson")}</Eyebrow>
           <p dir="auto" className="text-[13px] leading-relaxed">
             {person.name}
@@ -786,59 +910,120 @@ function DraftPanel({
         </div>
       )}
 
-      {/* Opportunity signals */}
-      {hasSignals && o && (
-        <div className="mt-3">
-          <Eyebrow className="mb-2">{t("inboxDraftOpportunity")}</Eyebrow>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px]">
-            {o.title && <p dir="auto" className="col-span-2 font-medium">{o.title}</p>}
-            {o.category && <p><span className="text-muted-foreground">{t("category")}: </span>{categoryLabel(o.category, lang)}</p>}
-            {o.budget != null && (
-              <p className="tnum"><span className="text-muted-foreground">{t("budget")}: </span>{formatMoney(Math.round(o.budget * 100), o.currency ?? "SAR", lang === "ar" ? "ar" : "en")}</p>
+      {/* The pre-filled opportunity — editable until the one tap. */}
+      {hasSignals && o && !created && (
+        <div className="mt-3" data-testid="draft-opportunity">
+          <Eyebrow className="mb-2">{t("inboxOppHeading")}</Eyebrow>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="draft-opp-title" className="text-[12px] text-muted-foreground">{t("inboxOppTitle")}</Label>
+              <Input
+                id="draft-opp-title"
+                dir="auto"
+                value={form.title}
+                onChange={(e) => set("title")(e.target.value)}
+                className={fieldCls}
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-[12px] text-muted-foreground">{t("category")}</Label>
+                <Select value={form.category} onValueChange={set("category")}>
+                  <SelectTrigger className={cn(selectCls, "w-full")} aria-label={t("category")}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {OPP_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{categoryLabel(c, lang)}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[12px] text-muted-foreground">{t("inboxOppContact")}</Label>
+                <Select value={form.contactId || "none"} onValueChange={(v) => set("contactId")(v === "none" ? "" : v)}>
+                  <SelectTrigger className={cn(selectCls, "w-full")} aria-label={t("inboxOppContact")}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">{t("inboxOppNoContact")}</SelectItem>
+                    {contactOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="draft-opp-budget" className="text-[12px] text-muted-foreground">{t("budget")}</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="draft-opp-budget"
+                  type="number"
+                  min="0"
+                  inputMode="decimal"
+                  value={form.budget}
+                  onChange={(e) => set("budget")(e.target.value)}
+                  className={cn(fieldCls, "tnum min-w-0 flex-1")}
+                  placeholder={lang === "ar" ? "٠" : "0"}
+                />
+                <Select value={form.currency} onValueChange={set("currency")}>
+                  <SelectTrigger className={cn(selectCls, "w-24 shrink-0")} aria-label={t("currency")}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {currencyOptions.map((c) => <SelectItem key={c} value={c}>{currencyLabel(c, lang === "ar" ? "ar" : "en")}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            {(o.location || o.timeline) && (
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px]">
+                {o.location && <p dir="auto"><span className="text-muted-foreground">{t("location")}: </span>{placeListLabel(o.location, lang)}</p>}
+                {o.timeline && <p dir="auto"><span className="text-muted-foreground">{t("timeline")}: </span>{timelineLabel(o.timeline, lang)}</p>}
+              </div>
             )}
-            {o.location && <p dir="auto"><span className="text-muted-foreground">{t("location")}: </span>{placeListLabel(o.location, lang)}</p>}
-            {o.timeline && <p dir="auto"><span className="text-muted-foreground">{t("timeline")}: </span>{timelineLabel(o.timeline, lang)}</p>}
+            {o.requirements && <p dir="auto" className="text-[12px] leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">{t("requirements")}: </span>{o.requirements}</p>}
+            {o.offer && <p dir="auto" className="text-[12px] leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">{t("offer")}: </span>{o.offer}</p>}
           </div>
-          {o.requirements && <p dir="auto" className="mt-2 text-[12px] leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">{t("requirements")}: </span>{o.requirements}</p>}
-          {o.offer && <p dir="auto" className="mt-1 text-[12px] leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">{t("offer")}: </span>{o.offer}</p>}
         </div>
       )}
 
-      {/* Suggested follow-ups */}
-      {draft.tasks && draft.tasks.length > 0 && (
-        <div className="mt-3">
+      {/* Suggested follow-ups — hidden when no item carries text (#53). */}
+      {tasks.length > 0 && (
+        <div className="mt-3" data-testid="draft-tasks">
           <Eyebrow className="mb-1.5">{t("inboxDraftTasks")}</Eyebrow>
           <ul className="space-y-1">
-            {draft.tasks.map((tk, i) => (
-              <li key={i} dir="auto" className="flex items-center gap-2 text-[13px]">
-                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-primary/60" />
-                {tk.title}
+            {tasks.map((text, i) => (
+              <li key={i} dir="auto" className="flex items-baseline gap-2 text-[13px] leading-relaxed">
+                <span aria-hidden className="size-1.5 shrink-0 translate-y-[-2px] rounded-full bg-primary/60" />
+                <span className="min-w-0">{text}</span>
               </li>
             ))}
           </ul>
         </div>
       )}
 
-      {((showSummary || person) || hasSignals || (draft.tasks?.length ?? 0) > 0) && <div className="hairline mt-3.5" />}
+      <div className="hairline mt-3.5" />
 
-      {/* Decision row — three actions, one hierarchy: create (primary),
-          verify, dispute. Re-run moved to the card header. */}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button size="sm" className="press h-9 gap-1.5 text-[13px] sm:h-8 sm:text-[12px]" onClick={createFromDraft} disabled={!hasSignals}>
-          <FileText className="h-3.5 w-3.5" aria-hidden /> {t("inboxCreateFromDraft")}
-        </Button>
-        {evidence.status !== "VERIFIED" && (
-          <Button size="sm" variant="outline" className="press h-9 gap-1.5 text-[13px] sm:h-8 sm:text-[12px]" onClick={() => verify("VERIFIED")}>
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> {t("markVerified")}
+      {/* One primary action; everything else is in the menu. */}
+      <div className="mt-3 flex items-center gap-2">
+        {created ? (
+          <p className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] font-medium" role="status">
+            <CheckCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+            <span className="truncate">{t("inboxOpportunityCreated")}</span>
+            <Button variant="link" size="sm" className="h-auto px-1 text-[13px]" onClick={() => openRecord("opportunity", created.id)}>
+              {t("inboxOpenOpportunity")}
+            </Button>
+          </p>
+        ) : hasSignals ? (
+          <Button
+            size="sm"
+            className="press h-9 flex-1 gap-1.5 text-[13px] sm:h-8 sm:flex-none sm:text-[12px]"
+            onClick={() => void createOpportunity()}
+            disabled={!form.title.trim() || creating}
+          >
+            {creating ? <InlineSpinner className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" aria-hidden />}
+            {t("inboxCreateOpportunity")}
           </Button>
+        ) : (
+          <span className="flex-1" />
         )}
-        {evidence.status !== "DISPUTED" && (
-          <Button size="sm" variant="ghost" className="press h-9 gap-1.5 text-[13px] sm:h-8 sm:text-[12px]" onClick={() => verify("DISPUTED")}>
-            <ShieldX className="h-3.5 w-3.5" aria-hidden /> {t("markDisputed")}
-          </Button>
-        )}
+        {moreMenu}
       </div>
-      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{t("aiConfidenceNotVerification")}</p>
+      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+        {hasSignals && !created ? t("inboxOppPrivateHint") : t("aiConfidenceNotVerification")}
+      </p>
     </div>
   );
 }

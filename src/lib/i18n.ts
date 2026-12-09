@@ -93,6 +93,16 @@ const dict = {
   inboxCreateFromDraft: { en: "Create opportunity from draft", ar: "إنشاء فرصة من المسودة" },
   inboxDraftConsumed: { en: "Draft loaded — review and save", ar: "حُمّلت المسودة — راجعها واحفظها" },
   inboxDraftNoSignals: { en: "No opportunity signals found in this capture.", ar: "لا توجد مؤشرات فرصة في هذا الالتقاط." },
+  inboxOppHeading: { en: "Opportunity", ar: "الفرصة" },
+  inboxOppTitle: { en: "Title", ar: "العنوان" },
+  inboxOppContact: { en: "Contact", ar: "جهة الاتصال" },
+  inboxOppNoContact: { en: "No contact", ar: "بدون جهة اتصال" },
+  inboxCreateOpportunity: { en: "Create opportunity", ar: "إنشاء الفرصة" },
+  inboxOpportunityCreated: { en: "Opportunity created", ar: "تم إنشاء الفرصة" },
+  inboxOpenOpportunity: { en: "Open", ar: "فتح" },
+  inboxMoreActions: { en: "More actions", ar: "إجراءات أخرى" },
+  inboxOpenFullForm: { en: "Edit in full form", ar: "التعديل في النموذج الكامل" },
+  inboxOppPrivateHint: { en: "Saved as private to you. The draft stays unverified until you verify it.", ar: "تُحفظ خاصةً بك، وتبقى المسودة غير موثّقة إلى أن توثّقها بنفسك." },
 
   // Network
   people: { en: "People", ar: "الأشخاص" },
