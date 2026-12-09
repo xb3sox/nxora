@@ -10,7 +10,48 @@ The single design source of truth: why the brand is what it is, how the identity
 - **Positioning vs conventional CRM**: records-to-administrate → a network that actively surfaces opportunity (deterministic, explainable matching); data entry as a tax → capture-first (Quick Capture → Inbox → AI extraction → evidence); "trust me" fields → evidence-based verification (AI facts start UNVERIFIED); opaque scores → per-criterion reasons + missing info + next action; spreadsheets → Deal Room with an append-only ledger.
 - **Personality**: intelligent, trustworthy, premium, modern, connected, human, international. Visual register: calm, precise, premium-minimal SaaS quality (Linear/Attio/Stripe as quality references — never copies).
 - **Voice**: confident and precise; never hype. Say what the system did and what a human must still confirm. Explanations over scores. Privacy spoken plainly ("Only you can see this record", "AI confidence is not verification. A human must confirm."). Bilingual by design — Arabic is first-class, never a translated afterthought.
-- **Validation status**: identity implemented and verified in the product; **domain availability + trademark search NOT performed — pending human action**. EN/AR linguistic suitability assumed by informal review (native AR review recommended).
+- **Validation status**: identity implemented and verified in the product; **partial brand research recorded below (2026-12-09); domain not secured, official register searches and attorney opinion outstanding**. EN/AR linguistic suitability assumed by informal review (native AR review recommended).
+
+### Brand validation (2026-12-09)
+
+Partial research. **Not legal advice.**
+
+Method limits: domains could not be resolved directly from the research sandbox; no official trademark register (USPTO TSDR, EUIPO, WIPO, UK IPO, SAIP) could be queried. Findings come from search results and the Justia mirror of USPTO data.
+
+**Domains**
+- nexora.com — appears registered, live corporate site of a professional-technology distributor (https://www.nexora.com/). Owner not identified.
+- nexora.ai / .io / .app / .sa / .co — UNKNOWN (not checked; needs WHOIS/RDAP and a registrar; .sa via SaudiNIC).
+- Live look-alikes seen: nexoraai.co, nexoraai.agency, nexoraaitech.com (Dubai), nexoratech.info, nexoraledger.com, nexorasolution.us, nexoraautomations.com, nexora.co.ua.
+
+**Existing users of the name in business software (search-result level)**
+- Nexora AI Tech — UAE (Dubai) — AI automation, CRM integration — https://www.nexoraaitech.com/
+- Nexora Ledger — Saudi Arabia — accounting/VAT/Zakat, business software — https://nexoraledger.com/
+- Nexora (marketing automation) — Saudi / MENA — https://lucidityinsights.com/startups/nexora-17795
+- Nexora AI Solutions — Ukraine — AI bots, CRM — https://nexora.co.ua/
+- Nexora Solution — US — AI POS, CRM — https://nexorasolution.us/ai/
+- Others: Nexora Technologies Corp. (Canada), Nexora Automations, Nexora Tech, Nexora Solutions LLC (US), Nexora Technologies (Cameroon), Nexora Global Tech (India), Nexora (fintech, North Macedonia).
+
+**Trademarks**
+Read on Justia (USPTO mirror), none in classes 9/35/42:
+- NEXORA 99439627 — Twin State, Inc. — Class 1 — filed 2025-10-13
+- NEXORA 99102720 — Juhui Gu — Class 6 — filed 2025-03-25
+- NEXORA 98762332 — Guangzhou Lingshi E-commerce — Class 14 — filed 2024-09-21
+Seen only in search summaries, status UNKNOWN (must be confirmed on USPTO TSDR):
+- NEXORA 99203230 — Nexora Technologies LLC — Class 9 — filed May 2025 (one aggregator says dead)
+- NEXORA 99132320 — GrowPath LLC — Class 42 — filed 2025-04-11 (one aggregator says dead)
+- NEXORA LLC THE BUYING POINT 99156516 — Class 35 (reported active)
+- Near-marks: NXORA 99195149 (9, 42), NEXIRA 99229121 (9, 42), NOXERA UK00004361724 (42).
+EUIPO, WIPO Global Brand Database, UK IPO, SAIP (Saudi), GCC offices: NOT QUERIED.
+
+**Risk read**
+MEDIUM to HIGH conflict risk in software classes (9/35/42): exact-name commercial use for business software/CRM/AI by several firms, two in the Gulf (Dubai, Saudi); nexora.com held by an established company; two US filings in classes 9 and 42 with unconfirmed status.
+
+**Remaining owner / attorney checks**
+1. WHOIS/RDAP for candidate TLDs incl. .sa; secure a domain.
+2. Official searches: USPTO (tmsearch.uspto.gov), EUIPO eSearch, WIPO branddb, UK IPO, SAIP, UAE and other GCC offices — classes 9, 35, 42 (and 38); phonetic variants (Nexorra, Nexura, Nixora, NXORA) and Arabic نيكسورا.
+3. Confirm status of 99203230 and 99132320 on TSDR.
+4. Saudi Ministry of Commerce commercial-registration name search; check the Saudi Nexora firms' rights.
+5. Attorney clearance opinion; decide on a fallback name or distinctive modifier.
 
 ## 2. Identity
 
