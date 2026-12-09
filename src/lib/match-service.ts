@@ -1,41 +1,42 @@
 import { db } from '@/lib/db'
 import { canSee, orgPartnerIds } from '@/lib/session'
-import { scoreOpposites, nextAction } from '@/lib/matching'
+import { scoreOpposites } from '@/lib/matching'
 
 /**
  * Server-side match recompute service.
  *
  * Recomputes explainable matches across all opportunities visible to the
- * given user and upserts them as SUGGESTED rows. User decisions (ACCEPTED /
+ * given user and stores them as SUGGESTED rows. User decisions (ACCEPTED /
  * DISMISSED) are never overwritten.
  *
- * Called whenever the match inputs change (opportunity create / update) so
- * suggestions are always live — never stale seed data.
+ * Called whenever the match inputs change (opportunity create / update /
+ * share) so suggestions are always live — never stale seed data. Reading
+ * matches never calls this (GET /api/matches is read-only, D51).
  */
 
 const SUGGESTION_THRESHOLD = 40
-// Generous ceiling: every qualifying pair for a freshly created/edited
-// opportunity must persist — a global top-N cap would silently drop the new
-// record's matches whenever older, stronger pairs fill the quota. At this
-// deployment's scale (tens of opportunities, n² pairs) 40 is far above the
-// qualifying set, and stale rows are pruned below.
-const MAX_PERSISTED = 40
+
+const pairKey = (x: string, y: string) => [x, y].sort().join('|')
 
 export async function recomputeMatches(userId: string): Promise<number> {
   const partners = await orgPartnerIds()
+  // A fixed number of queries whatever the pipeline size (D51): two reads,
+  // then ONE write transaction (drop what is stale or changed, insert what is
+  // current). Every qualifying pair is persisted — there is no top-N cap to
+  // silently drop a new record's matches.
   const opps = (await db.opportunity.findMany({
     where: { OR: [{ ownerId: userId }, { visibility: 'SHARED' }] },
-    include: { owner: { select: { id: true, name: true, hue: true } }, contact: { select: { id: true, name: true } } },
   })).filter(o => canSee(o, userId, partners))
 
-  const results: Array<{ aId: string; bId: string; score: number; reasons: string; missing: string }> = []
+  const results = new Map<string, { opportunityAId: string; opportunityBId: string; score: number; reasons: string; missing: string }>()
   for (let i = 0; i < opps.length; i++) {
     for (let j = i + 1; j < opps.length; j++) {
       const { score, reasons, missing } = scoreOpposites(opps[i], opps[j])
       if (score >= SUGGESTION_THRESHOLD) {
-        results.push({
-          aId: opps[i].id,
-          bId: opps[j].id,
+        const [opportunityAId, opportunityBId] = [opps[i].id, opps[j].id].sort()
+        results.set(pairKey(opportunityAId, opportunityBId), {
+          opportunityAId,
+          opportunityBId,
           score,
           reasons: JSON.stringify(reasons),
           missing: JSON.stringify(missing),
@@ -43,35 +44,61 @@ export async function recomputeMatches(userId: string): Promise<number> {
       }
     }
   }
-  results.sort((x, y) => y.score - x.score)
+  const qualifying = results.size
 
-  // Prune stale suggestions: SUGGESTED rows whose pair no longer qualifies
-  // (inputs changed, an opportunity closed, or fabricated seed data the real
-  // engine would never produce). Scoped to pairs of opportunities visible to
-  // THIS user — the other partner's private suggestions are untouched, and
-  // user decisions are always preserved.
-  const keep = new Set(results.map(r => [r.aId, r.bId].sort().join('|')))
-  const visibleIds = new Set(opps.map(o => o.id))
-  const stale = await db.match.findMany({ where: { status: 'SUGGESTED' } })
-  const staleIds = stale
-    .filter(m => visibleIds.has(m.opportunityAId) && visibleIds.has(m.opportunityBId))
-    .filter(m => !keep.has([m.opportunityAId, m.opportunityBId].sort().join('|')))
-    .map(m => m.id)
-  if (staleIds.length) await db.match.deleteMany({ where: { id: { in: staleIds } } })
-
-  for (const r of results.slice(0, MAX_PERSISTED)) {
-    const [aId, bId] = [r.aId, r.bId].sort()
-    const existing = await db.match.findUnique({
-      where: { opportunityAId_opportunityBId: { opportunityAId: aId, opportunityBId: bId } },
-    })
-    // Never overwrite a user decision — only refresh still-suggested pairs.
-    if (!existing || existing.status === 'SUGGESTED') {
-      await db.match.upsert({
-        where: { opportunityAId_opportunityBId: { opportunityAId: aId, opportunityBId: bId } },
-        create: { opportunityAId: aId, opportunityBId: bId, score: r.score, reasons: r.reasons, missing: r.missing },
-        update: { score: r.score, reasons: r.reasons, missing: r.missing, computedAt: new Date() },
-      })
+  // Only pairs of opportunities visible to THIS user are touched — the other
+  // partner's private suggestions stay as they are.
+  const ids = opps.map(o => o.id)
+  const amongVisible = { opportunityAId: { in: ids }, opportunityBId: { in: ids } }
+  const existing = await db.match.findMany({ where: amongVisible })
+  const keep: string[] = []
+  for (const m of existing) {
+    const key = pairKey(m.opportunityAId, m.opportunityBId)
+    const fresh = results.get(key)
+    if (m.status !== 'SUGGESTED') {
+      // Never overwrite a user decision (ACCEPTED / DISMISSED).
+      results.delete(key)
+    } else if (fresh && fresh.score === m.score && fresh.reasons === m.reasons && fresh.missing === m.missing) {
+      keep.push(m.id) // already current
+      results.delete(key)
     }
+    // Anything else is stale (the pair no longer qualifies) or changed
+    // (re-inserted below) and goes with the delete.
   }
-  return results.length
+  // The delete names what to KEEP rather than what to drop, so a suggestion
+  // another request stored since the read above is replaced, not collided with.
+  await db.$transaction([
+    db.match.deleteMany({ where: { ...amongVisible, status: 'SUGGESTED', id: { notIn: keep } } }),
+    db.match.createMany({ data: [...results.values()] }),
+  ])
+  return qualifying
+}
+
+/**
+ * Refresh the stored suggestions of every partner. A change to one partner's
+ * opportunity also changes what the OTHER partner can pair it with (their own
+ * private records included), and nobody recomputes on read any more — so the
+ * write path refreshes each partner's view: one bounded transaction each.
+ */
+export async function recomputeMatchesForPartners(): Promise<void> {
+  for (const partnerId of await orgPartnerIds()) await recomputeMatches(partnerId)
+}
+
+/**
+ * An opportunity is MATCHED only while it has an accepted match. Once the last
+ * one is gone (decision withdrawn, counterpart deleted) it returns to OPEN.
+ * Later pipeline stages (NEGOTIATION / WON / LOST / ARCHIVED) are never
+ * touched. Returns the ids that were reverted.
+ */
+export async function releaseUnmatched(opportunityIds: string[]): Promise<string[]> {
+  const reverted: string[] = []
+  for (const id of opportunityIds) {
+    const remaining = await db.match.count({
+      where: { status: 'ACCEPTED', OR: [{ opportunityAId: id }, { opportunityBId: id }] },
+    })
+    if (remaining > 0) continue
+    const { count } = await db.opportunity.updateMany({ where: { id, status: 'MATCHED' }, data: { status: 'OPEN' } })
+    if (count) reverted.push(id)
+  }
+  return reverted
 }
