@@ -54,8 +54,6 @@ test
 prompt
 
 server.log
-# Skills directory
-/skills/
 # nexora runtime artifacts
 .env*
 db/*.db
@@ -76,10 +74,19 @@ qa-*.png
 qa-screenshots/
 /download/
 
+# per-install dev service token (D50) — never commit
+.dev-internal-token*
+
 # runtime process ids
 *.pid
-.zscripts/
 
 # runtime databases & test caches
 db/*.db*
 tests/e2e/.session-cache.json
+tests/e2e/.rate-ledger.json
+
+# unattended agent run output (.github/workflows/agent.yml)
+/agent-artifacts/
+
+# production settings template (D63) - placeholders only, tracked on purpose
+!.env.production.example

@@ -13,10 +13,22 @@ import type { Lang } from '@/lib/i18n'
 export type CsvCell = string | number | null | undefined
 export type CsvRow = CsvCell[]
 
-/** Escape one field per RFC-4180 (quote when needed, double embedded quotes). */
+/** A text cell a spreadsheet would evaluate: starts with = + - @, tab or CR. */
+const FORMULA_START = /^[=+\-@\t\r]/
+/** A plain (possibly negative) decimal number is data, never a formula. */
+const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/
+
+/**
+ * Render one field: neutralise spreadsheet formulas (D59), then escape per
+ * RFC-4180 (quote when needed, double embedded quotes). User text such as
+ * `=HYPERLINK(...)` in a title would otherwise run when the export is opened
+ * in Excel, LibreOffice or Google Sheets; a leading apostrophe makes the
+ * application treat the cell as text.
+ */
 export function csvField(value: CsvCell): string {
-  const s = value === null || value === undefined ? '' : String(value)
+  let s = value === null || value === undefined ? '' : String(value)
   if (s === '') return ''
+  if (FORMULA_START.test(s) && !PLAIN_NUMBER.test(s)) s = `'${s}`
   if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`
   return s
 }

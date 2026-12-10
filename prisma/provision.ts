@@ -52,7 +52,8 @@ async function main(): Promise<void> {
   console.log(
     `[provision] database missing or empty (users=${count ?? "unreadable"}) — provisioning`,
   );
-  const env = { ...process.env, DATABASE_URL: url };
+  // The DB was just found empty above, so the destructive-seed guard is satisfied.
+  const env = { ...process.env, DATABASE_URL: url, NEXORA_SEED_FORCE: "1" };
   execSync("bunx prisma db push --accept-data-loss", { stdio: "inherit", env });
   execSync("bun prisma/seed.ts", { stdio: "inherit", env });
   execSync("bun prisma/seed-mission-control.ts", { stdio: "inherit", env });

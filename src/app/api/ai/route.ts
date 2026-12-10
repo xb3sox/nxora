@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { requireUser, canSee, orgPartnerIds, handleError, maskForViewer } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import ZAI from 'z-ai-web-dev-sdk'
+import { scrubLinked, visibleRefs } from '@/lib/related'
 
 /**
  * POST /api/ai — Nexora AI assistant.
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
     const [contacts, opportunities, deals, tasks] = await Promise.all([
       db.contact.findMany({
         where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
-        include: { company: { select: { name: true } } },
+        include: { company: { select: { id: true, name: true } } },
         take: 60,
       }),
       db.opportunity.findMany({
@@ -53,7 +54,8 @@ export async function POST(req: NextRequest) {
       db.task.findMany({ where: { assigneeId: user.id, status: 'OPEN' }, take: 20 }),
     ])
 
-    const visibleContacts = contacts.filter(c => canSee(c, user.id, partners)).map(c => maskForViewer(c, user.id))
+    const refs = await visibleRefs(user.id)
+    const visibleContacts = contacts.filter(c => canSee(c, user.id, partners)).map(c => scrubLinked(maskForViewer(c, user.id), refs))
       .map(c => ({ name: c.name, role: c.title ?? null, company: c.company?.name ?? null, city: c.city, owner: c.ownerId === user.id ? 'you' : 'shared' }))
     const visibleOpps = opportunities.filter(o => canSee(o, user.id, partners))
       .map(o => ({ title: o.title, category: o.category, status: o.status, priority: o.priority, budget: o.budgetCents ? o.budgetCents / 100 : null, currency: o.currency, location: o.location, owner: o.ownerId === user.id ? 'you' : 'shared' }))

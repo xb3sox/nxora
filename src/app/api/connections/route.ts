@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
     if (!provider || !PROVIDERS.includes(provider)) {
       throw new HttpError(400, 'provider must be WHATSAPP or TELEGRAM_BOT')
     }
-    if (provider === 'TELEGRAM_BOT' && !body?.token?.trim()) {
+    if (provider === 'TELEGRAM_BOT' && !(typeof body?.token === 'string' && body.token.trim())) {
       throw new HttpError(400, 'token is required for Telegram (paste the BotFather token)')
     }
 

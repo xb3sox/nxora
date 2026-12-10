@@ -5,19 +5,36 @@ on:
     branches: [main, master]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
-    runs-on: ubuntu-24.04  # GitHub-hosted (free on public repos); ubuntu-latest=26.04 unsupported by Playwright 1.57
+    runs-on: ubuntu-24.04  # GitHub-hosted (free on public repos); the floating ubuntu alias (26.04) is unsupported by Playwright 1.57
     timeout-minutes: 20
     env:
       NEXORA_SESSION_SECRET: ci-session-secret-for-tests-only
       NEXT_INTERNAL_SERVICE_TOKEN: ci-internal-token-for-tests-only
+      # Presence flag only. The secret itself is passed to the one step that
+      # needs it — never to install scripts or the other test steps.
+      HAS_ZAI: ${{ secrets.Z_AI_CONFIG != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: latest
+          bun-version: 1.4.4
+
+      - name: Cache bun downloads
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -47,14 +64,19 @@ jobs:
       - name: E2E API tests (privacy boundaries + deal flows)
         run: bun run test:e2e --exclude tests/e2e/ai-privacy.test.ts
 
-      # Needs live z-ai credentials, which CI does not have. Advisory until #7 decides it; failures stay visible.
-      - name: AI privacy E2E (live z-ai, advisory)
-        run: bun run test:e2e tests/e2e/ai-privacy.test.ts
-        continue-on-error: true
+      # Needs live z-ai credentials. Skipped (not failed) unless the repo secret
+      # Z_AI_CONFIG (contents of .z-ai-config) is set; when set it is a hard gate.
+      - name: AI privacy E2E (live z-ai)
+        if: ${{ env.HAS_ZAI == 'true' }}
+        env:
+          Z_AI_CONFIG: ${{ secrets.Z_AI_CONFIG }}
+        run: |
+          printf '%s' "$Z_AI_CONFIG" > .z-ai-config
+          bun run test:e2e tests/e2e/ai-privacy.test.ts
 
       - name: Upload server log on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dev-e2e-log
           path: dev-e2e.log
@@ -66,23 +88,36 @@ jobs:
   # check. Requires the dev server (started here on its own runner) and a
   # chromium install — the sandbox cache is not available on GitHub runners.
   browser-e2e:
-    runs-on: ubuntu-24.04  # GitHub-hosted (free on public repos); ubuntu-latest=26.04 unsupported by Playwright 1.57
+    runs-on: ubuntu-24.04  # GitHub-hosted (free on public repos); the floating ubuntu alias (26.04) is unsupported by Playwright 1.57
     timeout-minutes: 20
     env:
       NEXORA_SESSION_SECRET: ci-session-secret-for-tests-only
       NEXT_INTERNAL_SERVICE_TOKEN: ci-internal-token-for-tests-only
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: latest
+          bun-version: 1.4.4
+
+      - name: Cache bun downloads
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
       - name: Generate Prisma client
         run: bun run db:generate
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
       - name: Install Playwright chromium
         run: bunx playwright install --with-deps chromium
@@ -102,7 +137,7 @@ jobs:
 
       - name: Upload artifacts on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: browser-e2e-artifacts
           path: |
@@ -118,14 +153,21 @@ jobs:
   # this repo without a package.json change. The prod step was promoted to a
   # hard gate in D43 (criticals = 0); the full audit stays advisory.
   deps-audit:
-    runs-on: ubuntu-24.04  # GitHub-hosted (free on public repos); ubuntu-latest=26.04 unsupported by Playwright 1.57
+    runs-on: ubuntu-24.04  # GitHub-hosted (free on public repos); the floating ubuntu alias (26.04) is unsupported by Playwright 1.57
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: latest
+          bun-version: 1.4.4
+
+      - name: Cache bun downloads
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -141,3 +183,301 @@ jobs:
       - name: Full dependency audit (informational, includes dev tooling)
         run: bun audit
         continue-on-error: true
+
+  # Connector service (mini-services/connector-service) has its own package.json
+  # and lockfile and is excluded from the root type gate, so it is checked here.
+  # bun-types/typescript are not declared by the service; they are added to the
+  # CI checkout only (--no-save), never to package.json or the lockfile.
+  connector:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: mini-services/connector-service
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Cache bun downloads
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.bun/install/cache
+          key: bun-connector-${{ runner.os }}-${{ hashFiles('mini-services/connector-service/bun.lock') }}
+          restore-keys: bun-connector-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: |
+          bun add --no-save --dev typescript bun-types
+          bunx tsc --noEmit -p .
+
+      - name: Production dependency audit (criticals = 0)
+        run: bun audit --prod --audit-level=critical
+
+  # Production build + boot proof (D62, issue #27). `bun run build` must never
+  # run in the dev sandbox (AGENTS.md section 7), so it is proven here on every
+  # push. Secrets are throwaway random values generated in-step (never repo
+  # secrets). "Fails closed" in this codebase means LAZY refusal, not a boot
+  # failure: src/lib/session.ts throws when a secret is first needed under
+  # NODE_ENV=production (sessionSecret L39-47, expectedAccessCode L281-293,
+  # internalServiceToken L304-310), so POST /api/session answers 500 and issues
+  # no session token or cookie. Pages and /api/health still serve without them.
+  production-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Cache bun downloads
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Exactly the RUNBOOK build: prisma generate -> provision (throwaway
+      # SQLite db/custom.db) -> next build -> copy static/public/db into standalone.
+      - name: Production build
+        run: bun run build
+
+      - name: Fail-closed check (production boot without required secrets)
+        run: |
+          set -euo pipefail
+          PORT_NUM=3100
+          BASE="http://127.0.0.1:${PORT_NUM}"
+          SRV_PID=""
+          stop_server() {
+            if [ -n "$SRV_PID" ]; then
+              kill "$SRV_PID" 2>/dev/null || true
+              wait "$SRV_PID" 2>/dev/null || true
+              SRV_PID=""
+            fi
+          }
+          on_exit() {
+            rc=$?
+            stop_server
+            if [ "$rc" -ne 0 ]; then echo "--- server log ---"; cat failclosed.log 2>/dev/null || true; fi
+          }
+          trap on_exit EXIT
+
+          # start_server <label> [VAR=value ...]: production server with ONLY the given secrets.
+          start_server() {
+            label="$1"; shift
+            : > failclosed.log
+            env -u NEXORA_SESSION_SECRET -u NEXORA_ACCESS_CODE -u NEXT_INTERNAL_SERVICE_TOKEN \
+              NODE_ENV=production PORT="$PORT_NUM" HOSTNAME=127.0.0.1 "$@" \
+              bun .next/standalone/server.js >> failclosed.log 2>&1 &
+            SRV_PID=$!
+            for i in $(seq 1 60); do
+              if curl -sf "${BASE}/api/health" > /dev/null; then return 0; fi
+              sleep 1
+            done
+            echo "server did not become ready (${label})"; return 1
+          }
+
+          # The sign-in endpoint must refuse (5xx) and issue no token or cookie.
+          assert_signin_refused() {
+            label="$1"; code="$2"
+            uid="$(curl -fsS "${BASE}/api/session" | jq -r '.partners[0].id')"
+            [ -n "$uid" ] && [ "$uid" != "null" ]
+            status="$(curl -sS -o body.json -D headers.txt -w '%{http_code}' -X POST "${BASE}/api/session" \
+              -H 'content-type: application/json' \
+              --data "$(jq -cn --arg u "$uid" --arg c "$code" '{userId:$u,code:$c}')")"
+            if [ "$status" -lt 500 ] || [ "$status" -gt 599 ]; then
+              echo "FAIL (${label}): expected 5xx from POST /api/session, got ${status}"; return 1
+            fi
+            if grep -qi '^set-cookie:' headers.txt || grep -q '"token"' body.json; then
+              echo "FAIL (${label}): a session was issued without required secrets"; return 1
+            fi
+            echo "ok (${label}): POST /api/session -> ${status}, no token/cookie"
+          }
+
+          S="$(openssl rand -hex 32)"; T="$(openssl rand -hex 32)"; A="$(openssl rand -hex 16)"
+
+          start_server "no secrets"
+          assert_signin_refused "no secrets, default code" "nexora"
+          stop_server
+
+          start_server "missing NEXORA_SESSION_SECRET" "NEXORA_ACCESS_CODE=$A" "NEXT_INTERNAL_SERVICE_TOKEN=$T"
+          assert_signin_refused "missing NEXORA_SESSION_SECRET" "$A"
+          stop_server
+
+          start_server "missing NEXORA_ACCESS_CODE" "NEXORA_SESSION_SECRET=$S" "NEXT_INTERNAL_SERVICE_TOKEN=$T"
+          assert_signin_refused "missing NEXORA_ACCESS_CODE" "nexora"
+          stop_server
+
+          start_server "missing NEXT_INTERNAL_SERVICE_TOKEN" "NEXORA_SESSION_SECRET=$S" "NEXORA_ACCESS_CODE=$A"
+          assert_signin_refused "missing NEXT_INTERNAL_SERVICE_TOKEN" "$A"
+
+      - name: Production smoke (with secrets) - / , /app , /api/health return 200
+        run: |
+          set -euo pipefail
+          PORT_NUM=3100
+          BASE="http://127.0.0.1:${PORT_NUM}"
+          SRV_PID=""
+          on_exit() {
+            rc=$?
+            if [ -n "$SRV_PID" ]; then kill "$SRV_PID" 2>/dev/null || true; wait "$SRV_PID" 2>/dev/null || true; fi
+            if [ "$rc" -ne 0 ]; then echo "--- server log ---"; cat prod-smoke.log 2>/dev/null || true; fi
+          }
+          trap on_exit EXIT
+
+          NEXORA_SESSION_SECRET="$(openssl rand -hex 32)" \
+          NEXT_INTERNAL_SERVICE_TOKEN="$(openssl rand -hex 32)" \
+          NEXORA_ACCESS_CODE="$(openssl rand -hex 16)" \
+          NODE_ENV=production PORT="$PORT_NUM" HOSTNAME=127.0.0.1 \
+            bun .next/standalone/server.js > prod-smoke.log 2>&1 &
+          SRV_PID=$!
+
+          ready=0
+          for i in $(seq 1 60); do
+            if curl -sf "${BASE}/api/health" > /dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          [ "$ready" -eq 1 ] || { echo "server did not become ready"; exit 1; }
+
+          for path in / /app /api/health; do
+            curl -fsS -o /dev/null "${BASE}${path}"
+            echo "200 ${path}"
+          done
+
+      - name: Upload server logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: production-build-logs
+          path: |
+            failclosed.log
+            prod-smoke.log
+          if-no-files-found: ignore
+
+  # Container deploy proof (D63, issue #27): the same `docker compose` stack the
+  # owner runs on the server (docs/RUNBOOK.md section 6) - image build, Caddy in
+  # front, an EMPTY data volume and throwaway random secrets generated in-step
+  # (never repo secrets). NEXORA_DOMAIN=localhost makes Caddy serve HTTPS with
+  # its internal CA, so the proxy path is exercised but public certificate
+  # issuance is not. Nothing is pushed anywhere. Docker and the compose plugin
+  # are preinstalled on the runner image; no extra action is used.
+  docker-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BASE: https://localhost
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Write a throwaway .env
+        run: |
+          set -euo pipefail
+          umask 077
+          {
+            echo "NEXORA_DOMAIN=localhost"
+            echo "NEXORA_FIRST_BOOT_DATA=principals"
+            echo "NEXORA_SESSION_SECRET=$(openssl rand -hex 32)"
+            echo "NEXORA_ACCESS_CODE=$(openssl rand -hex 16)"
+            echo "NEXT_INTERNAL_SERVICE_TOKEN=$(openssl rand -hex 32)"
+          } > .env
+
+      - name: The shipped template is refused until the owner fills it in
+        run: |
+          set -euo pipefail
+          if docker compose --env-file .env.production.example config > /dev/null 2> template.err; then
+            echo "FAIL: compose accepted .env.production.example unchanged"; exit 1
+          fi
+          grep -Eq "NEXORA_SESSION_SECRET|NEXORA_ACCESS_CODE|NEXT_INTERNAL_SERVICE_TOKEN" template.err
+          docker compose --profile tools config > /dev/null
+
+      - name: Build the images
+        run: docker compose --profile tools build
+
+      - name: First boot on an empty volume - / , /app , /api/health return 200
+        run: |
+          set -euo pipefail
+          docker compose up -d --wait --wait-timeout 240
+          ready=0
+          for i in $(seq 1 60); do
+            if curl -kfsS -o /dev/null "${BASE}/api/health"; then ready=1; break; fi
+            sleep 2
+          done
+          [ "$ready" -eq 1 ] || { echo "proxy did not become ready"; exit 1; }
+
+          for path in / /app /api/health; do
+            curl -kfsS -o /dev/null "${BASE}${path}"
+            echo "200 ${path}"
+          done
+          curl -kfsS "${BASE}/api/health" | jq -e '.status == "ok" and .db.connected == true' > /dev/null
+
+          docker compose logs app | grep -q "empty volume: database created from the image template"
+          [ "$(docker compose exec -T app id -u)" != "0" ]
+          [ "$(docker compose exec -T app printenv NODE_ENV)" = "production" ]
+          # The app port is not published on the host; only the proxy is.
+          if curl -fsS -m 5 -o /dev/null http://127.0.0.1:3000/api/health; then
+            echo "FAIL: app port 3000 is reachable from the host"; exit 1
+          fi
+
+      - name: Sign in through the proxy (two partners, no demo rows)
+        run: |
+          set -euo pipefail
+          code="$(sed -n 's/^NEXORA_ACCESS_CODE=//p' .env)"
+          roster="$(curl -kfsS "${BASE}/api/session")"
+          [ "$(echo "$roster" | jq '.partners | length')" = "2" ]
+          uid="$(echo "$roster" | jq -r '.partners[0].id')"
+          echo "$uid" > uid.txt
+          body="$(jq -cn --arg u "$uid" --arg c "$code" '{userId:$u,code:$c}')"
+
+          # A browser request from another origin is rejected (NEXORA_ALLOWED_ORIGINS).
+          status="$(curl -ksS -o /dev/null -w '%{http_code}' -X POST "${BASE}/api/session" \
+            -H 'content-type: application/json' -H 'origin: https://evil.example' --data "$body")"
+          [ "$status" = "403" ] || { echo "FAIL: cross-origin sign-in answered ${status}"; exit 1; }
+
+          curl -kfsS -c jar.txt -D signin.headers -o /dev/null -X POST "${BASE}/api/session" \
+            -H 'content-type: application/json' -H "origin: ${BASE}" --data "$body"
+          grep -i '^set-cookie:' signin.headers | grep -qi 'secure'
+          curl -kfsS -b jar.txt "${BASE}/api/session" | jq -e --arg u "$uid" '.user.id == $u' > /dev/null
+
+          # principals: the template holds the two partners and no demo business rows.
+          docker compose run --rm -T --no-deps backup | tee backup.out
+          grep -q '"users":2,"opportunities":0,"deals":0,"ledgerEntries":0,"contacts":0' backup.out
+          grep -q 'restore drill: PASSED' backup.out
+          docker compose exec -T app sh -c 'ls /data/backups/nexora-*.db' | grep -q .
+          echo "signed in as ${uid}"
+
+      - name: Schema tool runs against the volume
+        run: docker compose run --rm -T --no-deps migrate
+
+      - name: Data survives removing and recreating the containers
+        run: |
+          set -euo pipefail
+          uid="$(cat uid.txt)"
+          docker compose down
+          docker compose up -d --wait --wait-timeout 240
+          ok=0
+          for i in $(seq 1 60); do
+            if curl -kfsS -o /dev/null "${BASE}/api/health"; then ok=1; break; fi
+            sleep 2
+          done
+          [ "$ok" -eq 1 ] || { echo "proxy did not come back"; exit 1; }
+          docker compose logs app | grep -q "existing database kept"
+          # The session created before the containers were removed lives in the
+          # database on the volume: the same cookie still authenticates.
+          curl -kfsS -b jar.txt "${BASE}/api/session" | jq -e --arg u "$uid" '.user.id == $u' > /dev/null
+          docker compose exec -T app sh -c 'ls /data/backups/nexora-*.db' | grep -q .
+          echo "data persisted across container recreation"
+
+      - name: Container logs on failure
+        if: failure()
+        run: |
+          docker compose ps -a || true
+          docker compose logs --no-color --tail 300 || true

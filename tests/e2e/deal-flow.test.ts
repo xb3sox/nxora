@@ -400,8 +400,9 @@ describe("deal flow: commercial loop with exact integer commission math", () => 
   });
 
   it("boundary: a deal whose ledger has exactly ONE entry is deletable", async () => {
-    // The 409 guard triggers only when ledger.length > 1 — a fresh deal with
-    // just the seeded EXPECTED entry must be deletable.
+    // The 409 guard (D51) allows deletion only while the ledger is empty or
+    // holds just the EXPECTED entry deal creation wrote itself, and there is
+    // no commission agreement — a fresh draft like this one must be deletable.
     const created = await body<{ deal: DealRecord }>(
       await api("/api/deals", {
         method: "POST",

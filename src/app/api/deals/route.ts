@@ -4,6 +4,18 @@ import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/li
 import { visibleDeals } from '@/lib/list-queries'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
+import { z } from 'zod'
+import { parseBody, requiredText, optionalText, optionalId, optionalAmount, optionalCurrency, minorUnits } from '@/lib/body'
+
+const CreateDeal = z.object({
+  title: requiredText('Title is required'),
+  titleAr: optionalText,
+  counterparty: optionalText,
+  counterpartyAr: optionalText,
+  value: optionalAmount('Invalid value'),
+  currency: optionalCurrency,
+  opportunityId: optionalId('Invalid opportunity reference'),
+})
 
 /** GET /api/deals — deal room list with computed commission state.
  * Visibility (owner or participant) lives in the shared helper, which is also
@@ -20,10 +32,10 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    const body = await req.json()
-    if (!body?.title?.trim()) throw new HttpError(400, 'Title is required')
-    const valueCents = body.value != null ? Math.round(parseFloat(body.value) * 100) : 0
-    if (!Number.isFinite(valueCents) || valueCents < 0) throw new HttpError(400, 'Invalid value')
+    const body = await parseBody(req, CreateDeal)
+    // '' / null = no value yet; otherwise integer minor units within the Int column (D51).
+    const valueCents = body.value == null || body.value === '' ? 0 : minorUnits(body.value, 'Invalid value')
+    if (valueCents < 0) throw new HttpError(400, 'Invalid value')
 
     // A linked opportunity must exist and be visible to the creator.
     let opportunityId: string | null = null
@@ -39,7 +51,7 @@ export async function POST(req: NextRequest) {
 
     const deal = await db.deal.create({
       data: {
-        title: body.title.trim(),
+        title: body.title,
         titleAr: body.titleAr?.trim() || null,
         opportunityId,
         ownerId: user.id,

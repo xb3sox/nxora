@@ -66,6 +66,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // `next dev` otherwise appends a managed agent-rules block to AGENTS.md on
+  // every start, dirtying the constitution. The Next.js warning lives in
+  // AGENTS.md as plain text instead (#49).
+  agentRules: false,
   // Type errors fail the build — the manual `bunx tsc --noEmit` gate is
   // mirrored here so type errors can never reach production silently.
   reactStrictMode: false,

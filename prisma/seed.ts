@@ -7,10 +7,11 @@
  *   - the two partners are UPSERTED by email (stable ids → session cookies survive)
  *   - every other product table is wiped and rebuilt on each run
  *
- * Run: bun prisma/seed.ts
+ * Run: bun prisma/seed.ts   (refuses a non-empty DB or production unless NEXORA_SEED_FORCE=1)
  * Then: bun prisma/seed-mission-control.ts
  */
 import { PrismaClient } from '@prisma/client'
+import { seedForced, seedPrincipalsOnly, seedRefusal } from './seed-guard'
 
 const db = new PrismaClient()
 
@@ -19,6 +20,21 @@ const daysAhead = (n: number) => new Date(Date.now() + n * 24 * 60 * 60 * 1000)
 const J = (v: unknown) => JSON.stringify(v)
 
 async function main() {
+  // ---------- guard: this seed is destructive (see prisma/seed-guard.ts) ----------
+  const counts = await Promise.all([
+    db.contact.count(), db.company.count(), db.opportunity.count(), db.deal.count(),
+    db.ledgerEntry.count(), db.auditLog.count(), db.inboxItem.count(), db.evidence.count(),
+  ])
+  const refusal = seedRefusal({
+    nodeEnv: process.env.NODE_ENV,
+    force: seedForced(process.argv.slice(2), process.env),
+    productRows: counts.reduce((a, b) => a + b, 0),
+  })
+  if (refusal) {
+    console.error(`[seed] ${refusal}`)
+    process.exit(1)
+  }
+
   // ---------- wipe product tables (users are upserted, never deleted) ----------
   await db.auditLog.deleteMany()
   await db.ledgerEntry.deleteMany()
@@ -51,6 +67,12 @@ async function main() {
   }
   const ibrahem = await principal('cmwicuxgy0000smf997595q6l', 'ibrahem@nexora.sa', 'Ibrahem Darmosh', 'إبراهيم دارموش', 'Managing Partner', 'شريك إداري', 215)
   const basem = await principal('cmwicuxh00001smf9elrgbblr', 'basem@nexora.sa', 'Basem Sufan', 'باسم صُفّان', 'Founder & Technology', 'المؤسس والمسؤول عن التقنية', 165)
+
+  // Production template (D63): the partners exist, nothing else is created.
+  if (seedPrincipalsOnly(process.env)) {
+    console.log('Seed complete (principals only, no demo data):', { ibrahem: ibrahem.id, basem: basem.id })
+    return
+  }
 
   // ---------- Companies (14, Gulf-wide: Riyadh/Jeddah/Dammam/Khobar/Dubai) ----------
   const horizon = await db.company.create({ data: { name: 'Horizon Logistics Group', nameAr: 'مجموعة هورايزن للخدمات اللوجستية', industry: 'Logistics & Supply Chain', location: 'Riyadh', website: 'horizonlogistics.sa', ownerId: ibrahem.id, visibility: 'SHARED' } })
@@ -406,7 +428,7 @@ async function main() {
     ],
   })
 
-  // ---------- Matches (seeded 3; the live engine recomputes and upserts more) ----------
+  // ---------- Matches (3 hand-written; the engine recompute at the end of this file stores the rest) ----------
   // Reasons follow the deterministic engine's structured Criterion shape:
   // { key, weight, matched, detail: { key, params } } — localized at render
   // time (src/lib/matching-i18n.ts); never pre-rendered English.
@@ -821,10 +843,25 @@ async function main() {
     ],
   })
 
+  // ---------- Suggestions: stored rows = what the engine computes (D60) ----------
+  // The three rows above are a starting point only. The dashboard reads STORED
+  // suggestions and nothing recomputes until the first opportunity write, so a
+  // fresh database would show 2 hand-written pairs while GET /api/matches
+  // computes the full set. Run the same recompute the write path uses; it
+  // never touches a decision (the ACCEPTED pair above stays as seeded).
+  // Imported here, not at the top: src/lib/db.ts must open the database only
+  // after the guard above has passed.
+  const { recomputeMatchesForPartners } = await import('../src/lib/match-service')
+  await recomputeMatchesForPartners({ notify: false }) // seeded pairs are not news (D58)
+  const [suggested, accepted] = await Promise.all([
+    db.match.count({ where: { status: 'SUGGESTED' } }),
+    db.match.count({ where: { status: 'ACCEPTED' } }),
+  ])
+
   console.log('Seed complete (rich dataset):', {
     ibrahem: ibrahem.id, basem: basem.id,
     companies: 14, contacts: 29, opportunities: 12, inboxItems: 14,
-    matches: 3, deals: 2, acceptedMatchPair: [m1a, m1b],
+    matches: { suggested, accepted }, deals: 2, acceptedMatchPair: [m1a, m1b],
   })
 }
 

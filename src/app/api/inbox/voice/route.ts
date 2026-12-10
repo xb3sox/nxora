@@ -6,6 +6,9 @@ import { processInBackground } from '@/lib/extract'
 import { publishRefresh } from '@/lib/events-bus'
 import { deleteCaptureFile, displayFileName, saveCaptureFile, sniffAudioMime, stripStoragePath } from '@/lib/capture-files'
 import ZAI from 'z-ai-web-dev-sdk'
+import { assertLinkable } from '@/lib/related'
+import { z } from 'zod'
+import { parseBody, optionalText } from '@/lib/body'
 
 /**
  * POST /api/inbox/voice — voice-note ingestion.
@@ -21,6 +24,20 @@ import ZAI from 'z-ai-web-dev-sdk'
  * `voicefile:<name>:<size>` ref, then to `voice-note.<sniffed ext>`). A
  * storage failure never loses the capture — the transcript is the product.
  */
+const VoiceCapture = z.object({
+  audioBase64: z.string({ error: 'audioBase64 is required' }).min(1, { error: 'audioBase64 is required' }),
+  mimeType: optionalText,
+  caption: optionalText,
+  fileName: optionalText,
+  senderName: optionalText,
+  senderInfo: optionalText,
+  originalRef: optionalText,
+  contactId: z.unknown().optional(),
+  receivedAt: z.union([z.string(), z.number()], { error: 'Invalid date' })
+    .refine(v => v === '' || !Number.isNaN(new Date(v).getTime()), { error: 'Invalid date' })
+    .nullish(),
+})
+
 const MAX_AUDIO_BYTES = 20 * 1024 * 1024 // 20 MB audio
 
 /** The inbox UI references its voice uploads as `voicefile:<name>:<size>` —
@@ -34,9 +51,8 @@ function nameFromRef(originalRef: string | null | undefined): string | null {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    const body = await req.json()
-    const audioBase64: string | undefined = body?.audioBase64
-    if (!audioBase64) throw new HttpError(400, 'audioBase64 is required')
+    const body = await parseBody(req, VoiceCapture)
+    const audioBase64 = body.audioBase64
 
     const approxBytes = Math.floor(audioBase64.length * 0.75)
     if (approxBytes > MAX_AUDIO_BYTES) throw new HttpError(413, 'Audio too large (max 20 MB)')
@@ -57,6 +73,8 @@ export async function POST(req: NextRequest) {
     if (!transcript) throw new HttpError(422, 'Transcription returned no text')
 
     // 2. Capture into the unified pipeline (zero manual steps afterwards).
+    await assertLinkable('CONTACT', body.contactId, user.id)
+
     let item = await db.inboxItem.create({
       data: {
         channel: 'VOICE',
@@ -65,7 +83,7 @@ export async function POST(req: NextRequest) {
         subject: null,
         content: transcript,
         originalRef: body.originalRef?.trim() || `voice:${Date.now()}`,
-        contactId: body.contactId || null,
+        contactId: typeof body.contactId === 'string' && body.contactId ? body.contactId : null,
         ownerId: user.id,
         receivedAt: body.receivedAt ? new Date(body.receivedAt) : new Date(),
       },
@@ -83,7 +101,7 @@ export async function POST(req: NextRequest) {
       // Display name: caller-provided > UI's voicefile:<name>:<size> ref >
       // `voice-note` — with the sniffed extension appended when missing.
       const rawName =
-        (typeof body.fileName === 'string' && body.fileName.trim()) ||
+        body.fileName?.trim() ||
         nameFromRef(body.originalRef) ||
         'voice-note'
       const displayName = /[.][A-Za-z0-9]{1,10}$/.test(rawName)

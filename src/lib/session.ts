@@ -3,6 +3,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'crypto'
 import { db } from '@/lib/db'
 import { consumeRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { recordMcError } from '@/lib/error-track'
+import { devServiceToken } from '@/lib/dev-token'
 
 /**
  * NEXORA session model.
@@ -303,13 +304,13 @@ export function verifyAccessCode(code: unknown): boolean {
 export function internalServiceToken(): string {
   const token = process.env.NEXT_INTERNAL_SERVICE_TOKEN
   if (token) return token
-  // Fail closed in production: the dev fallback token is public knowledge in
-  // the repo and would let anyone sign in as any userId via service-auth.
-  // Development keeps the out-of-the-box experience.
+  // Fail closed in production: refuse to run without a configured token.
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('NEXT_INTERNAL_SERVICE_TOKEN must be set in production — refusing to run with a fallback token.')
+    throw new Error('NEXT_INTERNAL_SERVICE_TOKEN must be set in production — refusing to run without a service token.')
   }
-  return 'nexora-dev-internal-token'
+  // Development: a random per-install token in a git-ignored file that the
+  // connector service reads too (D50). No token value lives in the repository.
+  return devServiceToken()
 }
 
 /** Trusted internal services (connector ingestion agent) bypass the code. */
@@ -382,6 +383,10 @@ export function jsonError(status: number, message: string, retryAfterSec?: numbe
 
 export function handleError(e: unknown, req?: NextRequest) {
   if (e instanceof HttpError) return jsonError(e.status, e.message, e.retryAfterSec)
+  // A body that is not JSON is the caller's mistake (400), not a server
+  // failure: routes that still call req.json() directly get the same answer
+  // as the shared parser (src/lib/body.ts) and stay out of the error buffer.
+  if (e instanceof SyntaxError && req?.bodyUsed && req.method !== 'GET') return jsonError(400, 'Invalid JSON body')
   console.error('[nexora:api]', e)
   // Handled 500s feed the Mission Control error ring buffer (D30).
   // Unhandled ones are captured by src/instrumentation.ts onRequestError.

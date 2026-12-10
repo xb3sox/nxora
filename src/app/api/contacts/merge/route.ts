@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireUser, handleError, HttpError } from '@/lib/session'
+import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
 
@@ -71,7 +71,11 @@ export async function POST(req: NextRequest) {
         tx.contact.findUnique({ where: { id: primaryId } }),
         tx.contact.findUnique({ where: { id: secondaryId } }),
       ])
-      if (!primary || !secondary) throw new HttpError(404, 'Not found')
+      // Same answer for "does not exist" and "not yours to see".
+      const partners = await orgPartnerIds()
+      if (!primary || !secondary || !canSee(primary, user.id, partners) || !canSee(secondary, user.id, partners)) {
+        throw new HttpError(404, 'Not found')
+      }
       if (primary.ownerId !== user.id || secondary.ownerId !== user.id) {
         throw new HttpError(403, 'Both contacts must be yours to merge them')
       }

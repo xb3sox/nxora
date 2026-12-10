@@ -32,7 +32,18 @@ const dict = {
   loading: { en: "Loading…", ar: "جارٍ التحميل…" },
   // Cursor pagination (register #9) — Load more + honest window count.
   loadMore: { en: "Load more", ar: "تحميل المزيد" },
-  emptyTitle: { en: "Nothing here yet", ar: "لا يوجد شيء بعد" },
+  /* #25 — view empty states: one line on what the view is for. */
+  emptyCommand: { en: "Matches appear here when two opportunities fit each other.", ar: "تظهر المطابقات هنا عندما تتوافق فرصتان." },
+  emptyInbox: { en: "Messages, notes and files you capture land here for review.", ar: "تصل هنا الرسائل والملاحظات والملفات التي تلتقطها لتراجعها." },
+  emptyOpps: { en: "Every opportunity you capture or create is tracked here.", ar: "هنا تتابع كل فرصة تلتقطها أو تنشئها." },
+  emptyDeals: { en: "Deals and the commissions they earn are tracked here.", ar: "هنا تتابع الصفقات والعمولات التي تحققها." },
+  emptyActions: { en: "Your follow-ups and tasks are listed here.", ar: "هنا تجد متابعاتك ومهامك." },
+  emptyPeople: { en: "Keep the people you do business with here.", ar: "احفظ هنا الأشخاص الذين تتعامل معهم." },
+  emptyCompanies: { en: "Companies appear here once you add people who work there.", ar: "تظهر الشركات هنا عندما تضيف أشخاصًا يعملون فيها." },
+  emptyAi: { en: "Ask about your network, deals and follow-ups.", ar: "اسأل عن شبكتك وصفقاتك ومتابعاتك." },
+  emptyAiCta: { en: "Review my priorities", ar: "راجع أولوياتي" },
+  emptyAudit: { en: "Every change to your records is logged here.", ar: "يُسجَّل هنا كل تغيير على سجلاتك." },
+  refreshList: { en: "Refresh", ar: "تحديث" },
   errorTitle: { en: "Something went wrong", ar: "حدث خطأ ما" },
   retry: { en: "Retry", ar: "إعادة المحاولة" },
   close: { en: "Close", ar: "إغلاق" },
@@ -62,13 +73,11 @@ const dict = {
   commissionSummary: { en: "Commission summary", ar: "ملخص العمولات" },
   noOpenOpportunities: { en: "No open opportunities right now.", ar: "لا توجد فرص مفتوحة حاليًا." },
   noPendingFollowUps: { en: "No pending follow-ups.", ar: "لا توجد متابعات معلقة." },
-  inboxZeroHint: { en: "Inbox zero. New captures appear here.", ar: "الصندوق فارغ. الالتقاطات الجديدة تظهر هنا." },
   noCommissionEntries: { en: "No commission entries yet.", ar: "لا توجد قيود عمولات بعد." },
 
   // Command Center — focused redesign
   ccFocus: { en: "Today's focus", ar: "تركيز اليوم" },
   ccMatchesSub: { en: "Accept to link both sides.", ar: "اقبل لربط الطرفين." },
-  ccMatchesEmpty: { en: "No matches yet — capture more opportunities.", ar: "لا مطابقات بعد — التقط فرصًا أكثر." },
   ccMatchAccepted: { en: "Match accepted — both opportunities linked", ar: "تم قبول المطابقة — رُبطت الفرصتان" },
   ccMatchDismissed: { en: "Match dismissed", ar: "تم تجاهل المطابقة" },
   ccTaskDone: { en: "Follow-up completed", ar: "تمت المتابعة" },
@@ -76,7 +85,15 @@ const dict = {
   ccTaskFailed: { en: "Could not update the follow-up", ar: "تعذر تحديث المتابعة" },
   ccCommissionsByCurrency: { en: "My earned commissions", ar: "عمولاتي المكتسبة" },
   viewAll: { en: "View all", ar: "عرض الكل" },
-  ccMatchScoreOf: { en: "of 100", ar: "من ١٠٠" },
+  // Command Center — daily brief (D54)
+  briefTitle: { en: "Today's brief", ar: "موجز اليوم" },
+  briefEmpty: { en: "Nothing needs you today.", ar: "لا شيء ينتظرك اليوم." },
+  briefMatchLabel: { en: "Top new match", ar: "أفضل مطابقة جديدة" },
+  briefDealLabel: { en: "Stalled open deal", ar: "صفقة مفتوحة متوقفة" },
+  briefTaskLabel: { en: "Most overdue follow-up", ar: "أقدم متابعة متأخرة" },
+  briefWhyMatch: { en: "score {score} · {matched} of {total} criteria met", ar: "الدرجة {score} · تحققت {matched} من {total} معايير" },
+  briefWhyDeal: { en: "last activity {time}", ar: "آخر نشاط {time}" },
+  briefWhyTask: { en: "was due {time}", ar: "كان موعدها {time}" },
 
   // Settings — anchor tabs (D23)
   tabAccount: { en: "Account", ar: "الحساب" },
@@ -88,11 +105,19 @@ const dict = {
   inboxExtractedDraft: { en: "AI-extracted draft", ar: "مسودة مستخرجة بالذكاء" },
   inboxDraftSummary: { en: "Summary", ar: "الملخص" },
   inboxDraftPerson: { en: "Person", ar: "الشخص" },
-  inboxDraftOpportunity: { en: "Opportunity signals", ar: "مؤشرات الفرصة" },
   inboxDraftTasks: { en: "Suggested follow-ups", ar: "متابعات مقترحة" },
-  inboxCreateFromDraft: { en: "Create opportunity from draft", ar: "إنشاء فرصة من المسودة" },
   inboxDraftConsumed: { en: "Draft loaded — review and save", ar: "حُمّلت المسودة — راجعها واحفظها" },
   inboxDraftNoSignals: { en: "No opportunity signals found in this capture.", ar: "لا توجد مؤشرات فرصة في هذا الالتقاط." },
+  inboxOppHeading: { en: "Opportunity", ar: "الفرصة" },
+  inboxOppTitle: { en: "Title", ar: "العنوان" },
+  inboxOppContact: { en: "Contact", ar: "جهة الاتصال" },
+  inboxOppNoContact: { en: "No contact", ar: "بدون جهة اتصال" },
+  inboxCreateOpportunity: { en: "Create opportunity", ar: "إنشاء الفرصة" },
+  inboxOpportunityCreated: { en: "Opportunity created", ar: "تم إنشاء الفرصة" },
+  inboxOpenOpportunity: { en: "Open", ar: "فتح" },
+  inboxMoreActions: { en: "More actions", ar: "إجراءات أخرى" },
+  inboxOpenFullForm: { en: "Edit in full form", ar: "التعديل في النموذج الكامل" },
+  inboxOppPrivateHint: { en: "Saved as private to you. The draft stays unverified until you verify it.", ar: "تُحفظ خاصةً بك، وتبقى المسودة غير موثّقة إلى أن توثّقها بنفسك." },
 
   // Network
   people: { en: "People", ar: "الأشخاص" },
@@ -110,7 +135,6 @@ const dict = {
   relationships: { en: "Relationships", ar: "العلاقات" },
   whoCanIntroduce: { en: "Who can introduce you", ar: "من يمكنه تعريفك" },
   requestIntro: { en: "Request introduction", ar: "طلب تعريف" },
-  introRequested: { en: "Introduction requested", ar: "طُلب التعريف" },
   onlyYouSee: { en: "Only you can see this record", ar: "أنت فقط من يرى هذا السجل" },
   partnerSeesToo: { en: "Visible to both partners", ar: "مرئي للشريكين" },
   evidenceNotes: { en: "Evidence", ar: "الأدلة" },
@@ -146,8 +170,6 @@ const dict = {
   extractWithAI: { en: "Extract with AI", ar: "استخراج بالذكاء الاصطناعي" },
   markProcessed: { en: "Mark processed", ar: "وضع علامة معالج" },
   archive: { en: "Archive", ar: "أرشفة" },
-  captureProcessedToast: { en: "Capture processed", ar: "تمت معالجة الالتقاط" },
-  captureArchivedToast: { en: "Capture archived", ar: "تمت أرشفة الالتقاط" },
   whatsapp: { en: "WhatsApp", ar: "واتساب" },
   voice: { en: "Voice", ar: "صوت" },
   document: { en: "Document", ar: "مستند" },
@@ -194,10 +216,8 @@ const dict = {
   dataPolicies: { en: "Data policies", ar: "سياسات البيانات" },
 
   // Task 2-c additions
-  opportunitiesSub: { en: "Track buyers, sellers, investors and partnerships.", ar: "تتبّع المشترين والبائعين والمستثمرين والشراكات." },
   allStatuses: { en: "All statuses", ar: "كل الحالات" },
   allCategories: { en: "All categories", ar: "كل الفئات" },
-  emptyOpportunities: { en: "Capture an opportunity from the Inbox, or create one now.", ar: "التقط فرصة من صندوق الوارد، أو أنشئ فرصة الآن." },
   captureNote: { en: "Minimal capture — enrich later.", ar: "التقاط موجز — الإثراء لاحقًا." },
   titleRequired: { en: "Title is required", ar: "العنوان مطلوب" },
   relatedPerson: { en: "Related person", ar: "شخص مرتبط" },
@@ -208,18 +228,14 @@ const dict = {
   doneStatus: { en: "Done", ar: "منجزة" },
   noDueDate: { en: "No due date", ar: "بدون تاريخ استحقاق" },
   completed: { en: "Completed", ar: "مكتملة" },
-  actionsEmpty: { en: "Follow-ups from opportunities, captures and your own tasks appear here.", ar: "تظهر هنا المتابعات من الفرص والالتقاطات ومهامك الخاصة." },
   taskTitlePlaceholder: { en: "Call Fahad about the candidate list", ar: "اتصل بفهد بخصوص قائمة المرشحين" },
-  dealsEmpty: { en: "Create a deal to track its commissions.", ar: "أنشئ صفقة لتتبّع عمولاتها." },
   noEntries: { en: "No entries yet.", ar: "لا توجد قيود بعد." },
   entryType: { en: "Type", ar: "النوع" },
   amount: { en: "Amount", ar: "المبلغ" },
   note: { en: "Note", ar: "ملاحظة" },
   ledgerNotePlaceholder: { en: "Second client payment received", ar: "استلام الدفعة الثانية من العميل" },
-  splitNote: { en: "Percentages of collected commissions. Total must not exceed 100%.", ar: "نِسب من العمولات المُحصَّلة. يجب ألا يتجاوز الإجمالي ١٠٠٪." },
   total: { en: "Total", ar: "الإجمالي" },
   splitSaved: { en: "Split saved", ar: "تم حفظ تقسيم العمولة" },
-  entryRecordedToast: { en: "Entry recorded", ar: "تم تسجيل القيد" },
   // shortcut: restored for views not yet re-synced from local bb82f65; drop once they use the U2 keys.
   entryRecorded: { en: "recorded — immutable", ar: "تم تسجيله — غير قابل للتغيير" },
   send: { en: "Send", ar: "إرسال" },
@@ -233,7 +249,6 @@ const dict = {
   offerPlaceholder: { en: "Structured: what is provided", ar: "منظَّم: ما هو مقدَّم" },
 
   // Task 2-a additions — automatic pipeline & integrations
-  autoPipeline: { en: "Automatic capture", ar: "الالتقاط الآلي" },
   processing: { en: "Processing", ar: "قيد المعالجة" },
   rerunExtraction: { en: "Re-run extraction", ar: "إعادة الاستخراج" },
   integrations: { en: "Integrations", ar: "التكاملات" },
@@ -249,7 +264,6 @@ const dict = {
   chDocument: { en: "Documents", ar: "المستندات" },
   chDocumentDesc: { en: "PDF, DOCX and text files are parsed and preserved — original first, extraction second.", ar: "تُحلَّل ملفات PDF وDOCX والنصوص وتُحفظ — الأصل أولًا ثم الاستخراج." },
   webhookUrl: { en: "Webhook endpoint", ar: "نقطة نهاية الويب هوك" },
-  bearerLabel: { en: "Authorization header", ar: "ترويسة المصادقة" },
   copyEndpoint: { en: "Copy endpoint", ar: "نسخ نقطة النهاية" },
   copyHeader: { en: "Copy header", ar: "نسخ الترويسة" },
   copy: { en: "Copy", ar: "نسخ" },
@@ -257,8 +271,6 @@ const dict = {
   rotate: { en: "Rotate", ar: "تجديد الرمز" },
   rotateConfirmTitle: { en: "Rotate token?", ar: "تجديد الرمز؟" },
   rotateConfirmBody: { en: "The current token stops working immediately and every automation using it must be updated.", ar: "يتوقف الرمز الحالي فورًا، ويجب تحديث كل الأتمتة التي تستخدمه." },
-  rotateDone: { en: "Token rotated", ar: "تم تجديد الرمز" },
-  rotateDoneDesc: { en: "The previous token no longer works.", ar: "لم يعد الرمز السابق يعمل." },
   reveal: { en: "Reveal", ar: "إظهار" },
   hide: { en: "Hide", ar: "إخفاء" },
   uploading: { en: "Uploading", ar: "جارٍ الرفع" },
@@ -360,12 +372,12 @@ const dict = {
   modeLabel: { en: "Capture mode", ar: "وضع الالتقاط" },
   lastMessage: { en: "Last message", ar: "آخر رسالة" },
   watchedEmptyWa: {
-    en: "No chats yet. Send a message in a chat, or press Sync now.",
-    ar: "لا محادثات بعد. أرسل رسالة في محادثة، أو اضغط المزامنة الآن.",
+    en: "No chats yet. Send a message in a chat, then press Sync chats.",
+    ar: "لا محادثات بعد. أرسل رسالة في محادثة، ثم اضغط «مزامنة المحادثات».",
   },
   watchedEmptyTg: {
-    en: "No chats yet. Add the bot to a group, or press Sync now.",
-    ar: "لا محادثات بعد. أضف البوت إلى مجموعة، أو اضغط المزامنة الآن.",
+    en: "No chats yet. Add the bot to a group, then press Sync chats.",
+    ar: "لا محادثات بعد. أضف البوت إلى مجموعة، ثم اضغط «مزامنة المحادثات».",
   },
   watchedEmptyFiltered: { en: "No chat matches this filter.", ar: "لا توجد محادثة مطابقة للتصفية." },
   sourcesLoadFailed: { en: "Could not load the chat list.", ar: "تعذر تحميل قائمة المحادثات." },
@@ -380,7 +392,6 @@ const dict = {
   // Task 2-a additions — honest connector-pipe feedback (live chips, listening
   // state, honest sync outcomes, relink hints)
   listeningNoMessages: { en: "Listening — no messages yet", ar: "بانتظار الرسائل — لا رسائل بعد" },
-  capturedWord: { en: "captured", ar: "التُقطت" },
   liveChip: { en: "Live", ar: "نشط" },
   lastActivity: { en: "last activity", ar: "آخر نشاط" },
   liveNoActivity: { en: "Live · no activity yet", ar: "نشط · لا نشاط بعد" },
@@ -389,6 +400,11 @@ const dict = {
   reconnectNeeded: { en: "Reconnect needed", ar: "مطلوب إعادة الربط" },
   serviceOnlineChip: { en: "Connector service online", ar: "خدمة الربط تعمل" },
   serviceOfflineChip: { en: "Connector service offline", ar: "خدمة الربط متوقفة" },
+  manageInChannels: { en: "Manage in Channels", ar: "إدارة في القنوات" },
+  connectOfflineHint: {
+    en: "Connecting is paused until the connector service is back.",
+    ar: "الربط متوقف إلى أن تعود خدمة الربط.",
+  },
   checkConnection: { en: "Check connection", ar: "فحص الاتصال" },
   checkNoRuntime: { en: "No live link — reconnect the channel", ar: "لا يوجد ربط مباشر — أعد ربط القناة" },
   syncDoneTitle: { en: "Chats synced", ar: "تمت مزامنة المحادثات" },
@@ -402,14 +418,23 @@ const dict = {
   // Task T-i18n additions — app shell & global search
   notifications: { en: "Notifications", ar: "الإشعارات" },
   allClear: { en: "All clear", ar: "لا توجد إشعارات" },
+  // Match notifications in the bell (#36, D58)
+  newMatchNotice: { en: "New match · score {score}", ar: "مطابقة جديدة · الدرجة {score}" },
   profile: { en: "Profile", ar: "الملف الشخصي" },
   lightMode: { en: "Light mode", ar: "الوضع الفاتح" },
   darkMode: { en: "Dark mode", ar: "الوضع الداكن" },
   searchDialogDescription: {
-    en: "Search people, opportunities, deals, tasks and inbox items",
-    ar: "ابحث في الأشخاص والفرص والصفقات والمهام وعناصر صندوق الوارد",
+    en: "Search people, companies, opportunities, deals, tasks and inbox items",
+    ar: "ابحث في الأشخاص والشركات والفرص والصفقات والمهام وعناصر صندوق الوارد",
   },
   noResults: { en: "No results.", ar: "لا توجد نتائج." },
+  // #18 / #23 / #52 / #54 — global search states, mobile More nav, sign-in gate, MC entry
+  searching: { en: "Searching…", ar: "جارٍ البحث…" },
+  searchFailed: { en: "Search didn't go through. Try again.", ar: "تعذّر البحث. حاول مرة أخرى." },
+  moreViews: { en: "More", ar: "المزيد" },
+  missionControl: { en: "Mission Control", ar: "مركز التحكم" },
+  signInPartnerGroup: { en: "Partner", ar: "الشريك" },
+  signInAs: { en: "Sign in as {name}", ar: "الدخول باسم {name}" },
   quickActions: { en: "Quick actions", ar: "إجراءات سريعة" },
   tasks: { en: "Tasks", ar: "المهام" },
   deals: { en: "Deals", ar: "الصفقات" },
@@ -422,15 +447,10 @@ const dict = {
     en: "See who knows them and who can introduce you.",
     ar: "اعرف من يعرفهم ومن يستطيع تعريفك بهم.",
   },
-  networkEmptySub: {
-    en: "Add the people behind your relationships.",
-    ar: "أضف الأشخاص الذين تقوم عليهم علاقاتك.",
-  },
   introRequests: { en: "Introduction requests", ar: "طلبات التعريف" },
   viaLabel: { en: "via", ar: "عبر" },
   viaConnection: { en: "via connection", ar: "عبر وسيط" },
   moreContacts: { en: "more", ar: "آخرون" },
-  companiesEmptySub: { en: "Companies appear when you add contacts to them.", ar: "تظهر الشركات عند إضافة جهات اتصال إليها." },
   noRelationships: { en: "No recorded relationships yet.", ar: "لا توجد علاقات مسجلة بعد." },
   directConnection: { en: "Direct connection", ar: "اتصال مباشر" },
   twoHops: { en: "2 hops", ar: "عبر وسيطين" },
@@ -465,9 +485,7 @@ const dict = {
     ar: "كل الإجراءات الجوهرية (المشاركة والتوثيق والكتابة في السجل) تُسجَّل في سجل التدقيق.",
   },
   auditSub: { en: "Last 50 actions", ar: "آخر ٥٠ إجراءً" },
-  noAuditEntries: { en: "No audit entries yet.", ar: "لا توجد قيود تدقيق بعد." },
   auditFetchFailed: { en: "Could not load the audit trail. Try refreshing.", ar: "تعذّر تحميل سجل التدقيق. جرّب التحديث." },
-  clipboardUnavailable: { en: "Clipboard unavailable", ar: "الحافظة غير متاحة" },
   setupRequired: { en: "Link a channel first to get a token", ar: "اربط قناة أولاً للحصول على رمز" },
   tokenFetchFailed: { en: "Could not load the token. Try again.", ar: "تعذّر تحميل الرمز. حاول مجددًا." },
   automationNote: {
@@ -530,25 +548,6 @@ const dict = {
     ar: "تعذّر الحفظ — أُعيدت القيمة السابقة.",
   },
   // U2 — first-run onboarding checklist (supersedes the D37 setup card)
-  onboardingTitle: { en: "Get started with NEXORA", ar: "ابدأ مع نيكسورا" },
-  onboardingSub: {
-    en: "Three quick steps — the checklist keeps itself up to date.",
-    ar: "ثلاث خطوات سريعة — وتُحدَّث القائمة نفسها تلقائيًا.",
-  },
-  onboardingStep1: { en: "Connect a channel", ar: "اربط قناة" },
-  onboardingStep2: { en: "Confirm your first capture", ar: "أكِّد أول التقاط" },
-  onboardingStep3: { en: "Create your first opportunity", ar: "أنشئ فرصتك الأولى" },
-  onboardingUpNext: { en: "Up next", ar: "الخطوة التالية" },
-  onboardingProgressAria: {
-    en: "{n} of 3 steps complete",
-    ar: "أُنجزت {n} من ٣ خطوات",
-  },
-  onboardingDismiss: { en: "Dismiss the setup checklist", ar: "إخفاء قائمة الإعداد" },
-  onboardingDismissedToast: { en: "Setup checklist hidden", ar: "أُخفيت قائمة الإعداد" },
-  onboardingDismissedHint: {
-    en: "Restart it anytime from Settings — Account tab.",
-    ar: "أعِدها في أي وقت من الإعدادات — تبويب الحساب.",
-  },
 
   // Journey/core-loop remediation (T3-A)
   matchesSection: { en: "Matches", ar: "المطابقات" },
@@ -592,7 +591,6 @@ const dict = {
   draftVerified: { en: "Verified", ar: "موثّقة" },
 
   // D42 int-file-storage — original capture file download (inbox detail sheet)
-  captureFile: { en: "Original file", ar: "الملف الأصلي" },
   downloadOriginalFile: { en: "Download the original file", ar: "تنزيل الملف الأصلي" },
   fileDownloadFailed: { en: "Could not download the file", ar: "تعذّر تنزيل الملف" },
   unitBytes: { en: "B", ar: "ب" },
@@ -602,6 +600,13 @@ const dict = {
   // Bulk selection (design audit #8 — Origin-UI row-selection pattern)
   selectMode: { en: "Select", ar: "تحديد" },
   selectDone: { en: "Done", ar: "تم" },
+  // Opportunities: mobile filter sheet + form disclosure (#57, #59)
+  filtersLabel: { en: "Filters", ar: "التصفية" },
+  moreDetails: { en: "More details", ar: "المزيد من التفاصيل" },
+  fewerDetails: { en: "Fewer details", ar: "تفاصيل أقل" },
+  priorityLabelAria: { en: "Priority", ar: "الأولوية" },
+  rowActions: { en: "Actions", ar: "إجراءات" },
+  openLinkedOpportunity: { en: "Open linked opportunity", ar: "فتح الفرصة المرتبطة" },
   selectAll: { en: "Select all", ar: "تحديد الكل" },
   archiveSelected: { en: "Archive", ar: "أرشفة" },
   deleteSelected: { en: "Delete", ar: "حذف" },
@@ -931,6 +936,42 @@ const SERVER_ERRORS: Record<string, { en: string; ar: string }> = {
     ar: "نسب العمولة تتجاوز ١٠٠٪",
   },
   "Amount must be positive": { en: "Amount must be positive", ar: "يجب أن يكون المبلغ موجبًا" },
+  // Request validation (D51) — every 400 the shared body parser can answer
+  "Invalid JSON body": { en: "The request could not be read. Try again.", ar: "تعذّرت قراءة الطلب. حاول مرة أخرى." },
+  "Invalid request body": { en: "Some of the details entered are not valid", ar: "بعض البيانات المدخلة غير صالحة" },
+  "Title is required": { en: "Title is required", ar: "العنوان مطلوب" },
+  "Name is required": { en: "Name is required", ar: "الاسم مطلوب" },
+  "Invalid value": { en: "Enter a valid deal value", ar: "أدخل قيمة صحيحة للصفقة" },
+  "Invalid budget": { en: "Enter a valid budget", ar: "أدخل ميزانية صحيحة" },
+  "Invalid amount": { en: "Enter a valid amount", ar: "أدخل مبلغًا صحيحًا" },
+  "Amount required": { en: "Amount is required", ar: "المبلغ مطلوب" },
+  "Amount exceeds the maximum of 21,474,836.47": {
+    en: "Amount exceeds the maximum of 21,474,836.47",
+    ar: "المبلغ يتجاوز الحد الأقصى المسموح به: ٢١٬٤٧٤٬٨٣٦٫٤٧",
+  },
+  "Invalid ledger type": { en: "Choose a valid entry type", ar: "اختر نوع قيد صالحًا" },
+  "Ledger currency must match the deal currency": {
+    en: "Ledger entries must use the deal's currency",
+    ar: "يجب أن تكون قيود السجل بعملة الصفقة نفسها",
+  },
+  "Splits required": { en: "Add at least one partner share", ar: "أضف حصة شريك واحد على الأقل" },
+  "Invalid percent": { en: "Each share must be a whole number from 0 to 100", ar: "يجب أن تكون كل حصة عددًا صحيحًا من ٠ إلى ١٠٠" },
+  "Invalid split partner": { en: "That partner is not part of this workspace", ar: "هذا الشريك ليس ضمن مساحة العمل" },
+  "Duplicate split partner": { en: "Each partner can appear only once in the split", ar: "لا يمكن إدراج الشريك نفسه أكثر من مرة في التقسيم" },
+  "Invalid commission basis": { en: "Choose a valid commission basis", ar: "اختر أساسًا صالحًا لاحتساب العمولة" },
+  "Invalid opportunity reference": { en: "That opportunity is not available", ar: "هذه الفرصة غير متاحة" },
+  "Invalid currency": { en: "Choose a valid currency", ar: "اختر عملة صالحة" },
+  "Invalid category": { en: "Choose a valid category", ar: "اختر فئة صالحة" },
+  "Invalid priority": { en: "Choose a valid priority", ar: "اختر أولوية صالحة" },
+  "Invalid visibility": { en: "Choose who can see this record", ar: "اختر من يمكنه رؤية هذا السجل" },
+  "Invalid language": { en: "Choose a valid language", ar: "اختر لغة صالحة" },
+  "Invalid due date": { en: "Enter a valid due date", ar: "أدخل تاريخ استحقاق صحيحًا" },
+  "Invalid assignee": { en: "That person cannot be assigned tasks here", ar: "لا يمكن إسناد المهام إلى هذا الشخص هنا" },
+  // Captures, evidence notes (D59)
+  "Content is required": { en: "Write something first", ar: "اكتب المحتوى أولًا" },
+  "Invalid channel": { en: "Choose a valid channel", ar: "اختر قناة صالحة" },
+  "Invalid date": { en: "Enter a valid date", ar: "أدخل تاريخًا صحيحًا" },
+  "Invalid subject type": { en: "A note cannot be attached to this kind of record", ar: "لا يمكن إرفاق ملاحظة بهذا النوع من السجلات" },
   // Channels / connections
   "This channel is already connected": {
     en: "This channel is already connected",
@@ -983,6 +1024,10 @@ const SERVER_ERRORS: Record<string, { en: string; ar: string }> = {
   "Only the author can remove an evidence note": {
     en: "Only the author can remove an evidence note",
     ar: "كاتب الملاحظة فقط يمكنه إزالتها",
+  },
+  "Invalid related record": {
+    en: "That linked record is not available",
+    ar: "السجل المرتبط غير متاح",
   },
   // Matching / sync
   "Matched opportunities not found": {

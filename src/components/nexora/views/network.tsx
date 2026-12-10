@@ -25,6 +25,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 import {
   ArrowRight,
   Building2,
@@ -162,7 +163,7 @@ function CompanyMonogram({ name }: { name: string }) {
 }
 
 export function NetworkView() {
-  const { lang, user } = useNexora();
+  const { lang, user, focus, clearFocus } = useNexora();
   const t = makeT(lang);
   const { toast } = useToast();
   const [tab, setTab] = React.useState<"people" | "companies">("people");
@@ -181,6 +182,8 @@ export function NetworkView() {
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [followUpBusy, setFollowUpBusy] = React.useState(false);
+  /** Company card brought into view by a cross-view focus (global search, #18). */
+  const [focusedCompany, setFocusedCompany] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -213,6 +216,34 @@ export function NetworkView() {
     const timer = setInterval(() => void load(), 120_000);
     return () => clearInterval(timer);
   }, [load]);
+
+  // Cross-view focus: search can open THIS company — switch to the Companies
+  // tab, then scroll its card into view and highlight it. Unknown ids are
+  // consumed silently, as in Opportunities.
+  React.useEffect(() => {
+    if (!focus || focus.kind !== "company" || loading) return;
+    clearFocus();
+    const id = focus.id;
+    if (!(companies ?? []).some((c) => c.id === id)) return;
+    queueMicrotask(() => {
+      setTab("companies");
+      setFocusedCompany(id);
+    });
+  }, [focus, companies, loading, clearFocus]);
+
+  React.useEffect(() => {
+    if (!focusedCompany || tab !== "companies") return;
+    const frame = requestAnimationFrame(() => {
+      const card = document.getElementById(`company-${focusedCompany}`);
+      card?.scrollIntoView({ block: "center", behavior: "smooth" });
+      card?.focus({ preventScroll: true });
+    });
+    const timer = setTimeout(() => setFocusedCompany(null), 4000);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [focusedCompany, tab]);
 
   const openDetail = async (p: Person) => {
     setSelected(p);
@@ -394,8 +425,8 @@ export function NetworkView() {
                   }
                 />
               ) : (
-                <EmptyState icon={UsersIcon} title={t("emptyTitle")} sub={t("networkEmptySub")}
-                  action={<Button size="sm" variant="outline" className="press" onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" aria-hidden /> {t("addContact")}</Button>} />
+                <EmptyState icon={UsersIcon} title={t("emptyPeople")}
+                  primary={{ label: t("addContact"), icon: Plus, onClick: () => setDialogOpen(true) }} />
               )}
             </div>
           ) : (
@@ -491,7 +522,16 @@ export function NetworkView() {
         <Stagger as="div" className="mt-6 grid gap-3 sm:grid-cols-2">
           {(companies ?? []).map((co) => (
             <StaggerItem key={co.id} className="h-full">
-              <div className="relative flex h-full flex-col rounded-xl border border-border bg-card elev-1 p-4">
+              <div
+                id={`company-${co.id}`}
+                tabIndex={-1}
+                data-focused={focusedCompany === co.id ? "true" : undefined}
+                className={cn(
+                  "relative flex h-full flex-col rounded-xl border border-border bg-card elev-1 p-4",
+                  // Outline, not ring: elev-1 owns box-shadow and would hide a ring.
+                  focusedCompany === co.id ? "outline-2 outline-offset-2 outline-primary outline-solid" : "outline-none",
+                )}
+              >
                 <div className="flex items-center gap-3">
                   <CompanyMonogram name={biText(lang, co.name, co.nameAr) ?? co.name} />
                   <div className="min-w-0">
@@ -532,7 +572,8 @@ export function NetworkView() {
           ))}
           {(companies ?? []).length === 0 && (
             <div className="sm:col-span-2">
-              <EmptyState icon={Building2} title={t("emptyTitle")} sub={t("companiesEmptySub")} />
+              <EmptyState icon={Building2} title={t("emptyCompanies")}
+                primary={{ label: t("addContact"), icon: Plus, onClick: () => setDialogOpen(true) }} />
             </div>
           )}
         </Stagger>

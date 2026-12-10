@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import { Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
-import { requireUser, handleError, HttpError } from '@/lib/session'
+import { requireUser, handleError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
 import { processInBackground } from '@/lib/extract'
@@ -9,6 +10,25 @@ import { queueTriage } from '@/lib/ai/triage'
 import { reconcileChannelContact } from '@/lib/contact-sync'
 import { decodeCursor, keysetBefore, pageLimit, windowResult } from '@/lib/cursor'
 import { stripStoragePath } from '@/lib/capture-files'
+import { assertLinkable, scrubLinked, visibleRefs } from '@/lib/related'
+import { parseBody, requiredText, optionalText, optionalEnum } from '@/lib/body'
+import { CAPTURE_CHANNELS } from '@/lib/prefs'
+
+const CreateCapture = z.object({
+  content: requiredText('Content is required'),
+  channel: optionalEnum(CAPTURE_CHANNELS, 'Invalid channel'),
+  senderName: optionalText,
+  senderInfo: optionalText,
+  senderRef: z.unknown().optional(),
+  subject: optionalText,
+  originalRef: optionalText,
+  // assertLinkable answers 400 for anything that is not a visible contact id.
+  contactId: z.unknown().optional(),
+  // ISO string or epoch milliseconds; '' / 0 / null / absent = now.
+  receivedAt: z.union([z.string(), z.number()], { error: 'Invalid date' })
+    .refine(v => v === '' || !Number.isNaN(new Date(v).getTime()), { error: 'Invalid date' })
+    .nullish(),
+})
 
 /**
  * GET /api/inbox — unified inbox, cursor-paginated (register #9).
@@ -70,7 +90,8 @@ export async function GET(req: NextRequest) {
     const verifiedIds = new Set(verifiedEvidence.map(e => e.subjectId))
     // stripStoragePath: the disk pointer is server-internal; the client renders
     // fileName/fileMime/fileSizeBytes only (D42).
-    const items = page.map(r => stripStoragePath({ ...r, verified: verifiedIds.has(r.id) }))
+    const refs = await visibleRefs(user.id)
+    const items = page.map(r => stripStoragePath(scrubLinked({ ...r, verified: verifiedIds.has(r.id) }, refs)))
     return NextResponse.json({ items, pending, counts, nextCursor })
   } catch (e) { return handleError(e, req) }
 }
@@ -84,9 +105,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    const body = await req.json()
-    if (!body?.content?.trim()) throw new HttpError(400, 'Content is required')
-    const channel = ['MANUAL', 'WHATSAPP', 'TELEGRAM', 'VOICE', 'EMAIL', 'DOCUMENT'].includes(body.channel) ? body.channel : 'MANUAL'
+    const body = await parseBody(req, CreateCapture)
+    const channel = body.channel ?? 'MANUAL'
 
     if (body.originalRef) {
       const dupe = await db.inboxItem.findFirst({
@@ -98,15 +118,17 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    await assertLinkable('CONTACT', body.contactId, user.id)
+
     const item = await db.inboxItem.create({
       data: {
         channel,
         senderName: body.senderName?.trim() || 'Unknown sender',
         senderInfo: body.senderInfo?.trim() || null,
         subject: body.subject?.trim() || null,
-        content: body.content.trim(),
+        content: body.content,
         originalRef: body.originalRef?.trim() || null,
-        contactId: body.contactId || null,
+        contactId: typeof body.contactId === 'string' && body.contactId ? body.contactId : null,
         ownerId: user.id,
         receivedAt: body.receivedAt ? new Date(body.receivedAt) : new Date(),
       },

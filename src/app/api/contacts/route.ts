@@ -1,8 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireUser, canSee, orgPartnerIds, handleError, HttpError, maskForViewer } from '@/lib/session'
+import { requireUser, canSee, orgPartnerIds, handleError, maskForViewer } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
+import { assertLinkable, scrubLinked, visibleRefs } from '@/lib/related'
+import { z } from 'zod'
+import { parseBody, requiredText, optionalText, optionalId, optionalEnum, INVALID_BODY } from '@/lib/body'
+import { LANGUAGES, VISIBILITIES } from '@/lib/enums'
+
+const CreateContact = z.object({
+  name: requiredText('Name is required'),
+  title: optionalText,
+  email: optionalText,
+  phone: optionalText,
+  city: optionalText,
+  notes: optionalText,
+  companyId: optionalId(),
+  tags: z.array(z.string({ error: INVALID_BODY }), { error: INVALID_BODY }).nullish(),
+  language: optionalEnum(LANGUAGES, 'Invalid language'),
+  visibility: optionalEnum(VISIBILITIES, 'Invalid visibility'),
+})
 
 /** Aliases are stored as a JSON string array — parse defensively for search. */
 function parseAliases(raw: string | null | undefined): string[] {
@@ -34,7 +51,8 @@ export async function GET(req: NextRequest) {
       orderBy: { updatedAt: 'desc' },
     })
 
-    let visible = rows.filter(r => canSee(r, user.id, partners))
+    const refs = await visibleRefs(user.id)
+    let visible = rows.filter(r => canSee(r, user.id, partners)).map(r => scrubLinked(r, refs))
     if (q) {
       visible = visible.filter(r =>
         [r.name, r.title, r.email, r.phone, r.city, r.company?.name, ...parseAliases(r.aliases)]
@@ -105,19 +123,17 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    const body = await req.json()
-    if (!body?.name || typeof body.name !== 'string' || !body.name.trim()) {
-      throw new HttpError(400, 'Name is required')
-    }
+    const body = await parseBody(req, CreateContact)
+    await assertLinkable('COMPANY', body.companyId, user.id)
     const contact = await db.contact.create({
       data: {
-        name: body.name.trim(),
+        name: body.name,
         title: body.title?.trim() || null,
         email: body.email?.trim() || null,
         phone: body.phone?.trim() || null,
         city: body.city?.trim() || null,
         companyId: body.companyId || null,
-        tags: JSON.stringify(Array.isArray(body.tags) ? body.tags : []),
+        tags: JSON.stringify(body.tags ?? []),
         notes: body.notes?.trim() || null,
         language: body.language === 'AR' ? 'AR' : 'EN',
         ownerId: user.id,

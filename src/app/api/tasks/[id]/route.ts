@@ -4,6 +4,19 @@ import { requireUser, handleError, HttpError } from '@/lib/session'
 import { visibleRelatedId } from '@/lib/related'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
+import { z } from 'zod'
+import { parseBody, requiredText, optionalId, optionalDate, optionalEnum, strictEnum } from '@/lib/body'
+import { PRIORITIES, TASK_RELATED_TYPES, TASK_STATUSES } from '@/lib/enums'
+
+const UpdateTask = z.object({
+  status: strictEnum(TASK_STATUSES, 'Invalid status'),
+  title: requiredText('Title is required').optional(),
+  priority: strictEnum(PRIORITIES, 'Invalid priority'),
+  dueAt: optionalDate('Invalid due date'),
+  // '' and null both clear the link.
+  relatedType: optionalEnum([...TASK_RELATED_TYPES, ''], 'Invalid related record'),
+  relatedId: optionalId(),
+})
 
 async function visibleTask(id: string, userId: string) {
   const task = await db.task.findUnique({ where: { id } })
@@ -16,7 +29,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     const user = await requireUser(req)
     const { id } = await ctx.params
     const task = await visibleTask(id, user.id)
-    const body = await req.json()
+    const body = await parseBody(req, UpdateTask)
     const data: Record<string, unknown> = {}
     if (body.status === 'DONE') {
       data.status = 'DONE'
@@ -25,22 +38,22 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       data.status = 'OPEN'
       data.completedAt = null
     }
-    if (body.title?.trim()) data.title = body.title.trim()
-    if ('priority' in body && ['LOW', 'MEDIUM', 'HIGH', 'URGENT'].includes(body.priority)) data.priority = body.priority
-    if ('dueAt' in body) data.dueAt = body.dueAt ? new Date(body.dueAt) : null
+    if (body.title !== undefined) data.title = body.title
+    if (body.priority !== undefined) data.priority = body.priority
+    if (body.dueAt !== undefined) data.dueAt = body.dueAt ? new Date(body.dueAt) : null
     // Optional entity link (schema: OPPORTUNITY | CONTACT | DEAL | INBOX).
-    if ('relatedType' in body) {
+    if (body.relatedType !== undefined) {
       if (body.relatedType == null || body.relatedType === '') {
         data.relatedType = null
         data.relatedId = null
-      } else if (['OPPORTUNITY', 'CONTACT', 'DEAL', 'INBOX'].includes(body.relatedType)) {
+      } else {
         if (body.relatedId && !(await visibleRelatedId(body.relatedType, body.relatedId, user.id))) {
           throw new HttpError(400, 'Invalid related record')
         }
         data.relatedType = body.relatedType
         data.relatedId = body.relatedId || null
       }
-    } else if ('relatedId' in body) {
+    } else if (body.relatedId !== undefined) {
       if (body.relatedId && task.relatedType && !(await visibleRelatedId(task.relatedType, body.relatedId, user.id))) {
         throw new HttpError(400, 'Invalid related record')
       }

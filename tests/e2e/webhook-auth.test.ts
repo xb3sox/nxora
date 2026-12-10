@@ -26,6 +26,35 @@ describe("webhook auth transport", () => {
     expect((await hook({ authorization: "Bearer nxt_not-a-real-token" })).status).toBe(401);
   });
 
+  it("never exposes webhook tokens through the session roster", async () => {
+    // Make sure a token exists, so its absence below is meaningful.
+    const { token } = await body<{ token: string }>(await api("/api/integrations/token", { userId: IBRAHEM }));
+    const anon = await fetch(`${BASE}/api/session`);
+    const authed = await api("/api/session", { userId: IBRAHEM });
+    for (const res of [anon, authed]) {
+      const text = await res.text();
+      expect(text).not.toContain("webhookToken");
+      expect(text).not.toContain(token);
+    }
+  });
+
+  it("omits the server storage path from webhook responses, replay included", async () => {
+    const { token } = await body<{ token: string }>(await api("/api/integrations/token", { userId: IBRAHEM }));
+    const ref = unique("E2E-hook-replay");
+    const post = () =>
+      fetch(`${BASE}/api/integrations/webhook`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ content: "E2E webhook replay probe", originalRef: ref }),
+      });
+    const first = await body<{ item: Record<string, unknown> }>(await post());
+    created.push(first.item.id as string);
+    const replay = await body<{ item: Record<string, unknown>; deduplicated: boolean }>(await post());
+    expect(replay.deduplicated).toBe(true);
+    expect(first.item).not.toHaveProperty("storagePath");
+    expect(replay.item).not.toHaveProperty("storagePath");
+  });
+
   afterAll(async () => {
     for (const id of created) await api(`/api/inbox/${id}`, { method: "DELETE", userId: IBRAHEM });
   });

@@ -7,6 +7,8 @@ import { publishRefresh } from '@/lib/events-bus'
 import { processInBackground } from '@/lib/extract'
 import { queueTriage } from '@/lib/ai/triage'
 import { reconcileChannelContact } from '@/lib/contact-sync'
+import { stripStoragePath } from '@/lib/capture-files'
+import { assertLinkable } from '@/lib/related'
 
 /**
  * POST /api/integrations/webhook  (Authorization: Bearer nxt_… — header only;
@@ -66,9 +68,11 @@ export async function POST(req: NextRequest) {
         where: { ownerId: user.id, originalRef: body.originalRef },
       })
       if (dupe) {
-        return NextResponse.json({ item: dupe, deduplicated: true }, { status: 200 })
+        return NextResponse.json({ item: stripStoragePath(dupe), deduplicated: true }, { status: 200 })
       }
     }
+
+    await assertLinkable('CONTACT', body.contactId, user.id)
 
     const item = await db.inboxItem.create({
       data: {
@@ -104,6 +108,6 @@ export async function POST(req: NextRequest) {
     processInBackground(item.id, user.id)
     queueTriage(item.id, user.id)
     publishRefresh(user.id, ['inbox', 'notifications', 'contacts'])
-    return NextResponse.json({ item: contactId ? { ...item, contactId } : item, processing: true }, { status: 201 })
+    return NextResponse.json({ item: stripStoragePath(contactId ? { ...item, contactId } : item), processing: true }, { status: 201 })
   } catch (e) { return handleError(e, req) }
 }

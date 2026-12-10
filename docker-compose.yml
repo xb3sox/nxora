@@ -1,0 +1,95 @@
+# NEXORA on a single Linux server (D63). Commands: docs/RUNBOOK.md section 6.
+#
+# Values come from the git-ignored `.env` next to this file
+# (template: .env.production.example). Every value marked `:?` is required;
+# `docker compose` stops with the message when one is missing.
+
+name: nexora
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  app:
+    build:
+      context: .
+      target: runtime
+      args:
+        NEXORA_FIRST_BOOT_DATA: ${NEXORA_FIRST_BOOT_DATA:?set NEXORA_FIRST_BOOT_DATA to principals or demo in .env}
+        NEXT_PUBLIC_SITE_URL: https://${NEXORA_DOMAIN:?set NEXORA_DOMAIN in .env}
+        NEXT_PUBLIC_MISSION_CONTROL: ${NEXT_PUBLIC_MISSION_CONTROL:-}
+    image: nexora-app:local
+    restart: unless-stopped
+    environment:
+      NEXORA_SESSION_SECRET: ${NEXORA_SESSION_SECRET:?set NEXORA_SESSION_SECRET in .env}
+      NEXORA_ACCESS_CODE: ${NEXORA_ACCESS_CODE:?set NEXORA_ACCESS_CODE in .env}
+      NEXT_INTERNAL_SERVICE_TOKEN: ${NEXT_INTERNAL_SERVICE_TOKEN:?set NEXT_INTERNAL_SERVICE_TOKEN in .env}
+      # Browser mutations must come from exactly this origin (src/lib/session.ts).
+      NEXORA_ALLOWED_ORIGINS: https://${NEXORA_DOMAIN}
+    volumes:
+      - nexora-data:/data
+      # Optional AI credentials for z-ai-web-dev-sdk (docs/RUNBOOK.md 6.7):
+      # - ./.z-ai-config:/etc/.z-ai-config:ro
+    # Reachable only from the proxy on the compose network; not published on the host.
+    expose:
+      - "3000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *logging
+
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      NEXORA_DOMAIN: ${NEXORA_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging: *logging
+
+  # One-off tools (never started by `docker compose up`):
+  #   docker compose run --rm backup    online snapshot + restore drill -> /data/backups
+  #   docker compose run --rm migrate   apply prisma/schema.prisma; refuses data-losing changes
+  backup:
+    profiles: ["tools"]
+    build: &tools-build
+      context: .
+      target: tools
+      args:
+        NEXORA_FIRST_BOOT_DATA: ${NEXORA_FIRST_BOOT_DATA}
+        NEXT_PUBLIC_SITE_URL: https://${NEXORA_DOMAIN}
+        NEXT_PUBLIC_MISSION_CONTROL: ${NEXT_PUBLIC_MISSION_CONTROL:-}
+    image: nexora-tools:local
+    volumes:
+      - nexora-data:/data
+    command: ["bun", "/app/scripts/backup.ts"]
+    logging: *logging
+
+  migrate:
+    profiles: ["tools"]
+    build: *tools-build
+    image: nexora-tools:local
+    volumes:
+      - nexora-data:/data
+    command: ["node", "/app/node_modules/prisma/build/index.js", "db", "push", "--skip-generate", "--schema", "/app/prisma/schema.prisma"]
+    logging: *logging
+
+volumes:
+  # The SQLite database, capture files and local backups. Losing this volume loses the data.
+  nexora-data:
+  # TLS certificates and ACME account.
+  caddy-data:
+  caddy-config:

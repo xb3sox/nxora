@@ -22,7 +22,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const user = await requireUser(req)
     const body = await req.json().catch(() => null)
-    if (!body || typeof body !== 'object') {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json({ ok: false, error: 'Invalid body' }, { status: 400 })
     }
 

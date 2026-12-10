@@ -2,9 +2,29 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireUser, handleError, HttpError } from '@/lib/session'
 import { visibleOpportunities } from '@/lib/list-queries'
+import { assertLinkable } from '@/lib/related'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
-import { recomputeMatches } from '@/lib/match-service'
+import { refreshMatchesAfterWrite } from '@/lib/match-refresh'
+import { z } from 'zod'
+import { parseBody, requiredText, optionalText, optionalId, optionalAmount, optionalCurrency, optionalEnum, minorUnits } from '@/lib/body'
+import { OPPORTUNITY_CATEGORIES, PRIORITIES, VISIBILITIES } from '@/lib/enums'
+
+const CreateOpportunity = z.object({
+  title: requiredText('Title is required'),
+  category: optionalEnum(OPPORTUNITY_CATEGORIES, 'Invalid category'),
+  description: optionalText,
+  requirements: optionalText,
+  offer: optionalText,
+  budget: optionalAmount('Invalid budget'),
+  currency: optionalCurrency,
+  location: optionalText,
+  timeline: optionalText,
+  priority: optionalEnum(PRIORITIES, 'Invalid priority'),
+  source: optionalText,
+  contactId: optionalId(),
+  visibility: optionalEnum(VISIBILITIES, 'Invalid visibility'),
+})
 
 /** GET /api/opportunities?q=&status=&category= — permission-aware list.
  * Scoping + filters live in the shared helper (also the CSV export's source
@@ -26,14 +46,16 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    const body = await req.json()
-    if (!body?.title?.trim()) throw new HttpError(400, 'Title is required')
-    const cents = body.budget != null ? Math.round(parseFloat(body.budget) * 100) : null
-    if (cents !== null && (!Number.isFinite(cents) || cents < 0)) throw new HttpError(400, 'Invalid budget')
+    const body = await parseBody(req, CreateOpportunity)
+    // '' / null = no budget; otherwise integer minor units within the Int column (D51).
+    const cents = body.budget == null || body.budget === '' ? null : minorUnits(body.budget, 'Invalid budget')
+    if (cents !== null && cents < 0) throw new HttpError(400, 'Invalid budget')
+
+    await assertLinkable('CONTACT', body.contactId, user.id)
 
     const opportunity = await db.opportunity.create({
       data: {
-        title: body.title.trim(),
+        title: body.title,
         category: body.category ?? 'OTHER',
         description: body.description?.trim() || null,
         requirements: body.requirements?.trim() || null,
@@ -54,7 +76,7 @@ export async function POST(req: NextRequest) {
     publishRefresh('*', ['opportunities'])
     // Live matching: recompute suggestions as soon as the inputs change so
     // the match queue reflects the current pipeline, never stale rows.
-    await recomputeMatches(user.id)
+    await refreshMatchesAfterWrite(req)
     return NextResponse.json({ opportunity }, { status: 201 })
   } catch (e) { return handleError(e, req) }
 }

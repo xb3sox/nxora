@@ -21,9 +21,9 @@
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { readdirSync, rmSync } from 'node:fs'
+import { chmodSync, linkSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { Server as SocketIOServer } from 'socket.io'
 import QRCode from 'qrcode'
 import {
@@ -41,17 +41,42 @@ import { Bot, type Context } from 'grammy'
 const PORT = 3031 // hard-coded per deployment contract; never 3000
 
 /**
- * Fail closed in production: the dev fallback token is public in the repo and
- * would let anyone drive the internal API. Dev keeps the out-of-the-box
- * default; production refuses to boot without the env var.
+ * Development-only token (D50): a random per-install value shared with the
+ * web app through a git-ignored file at the repository root. Whichever
+ * process starts first creates it (owner read/write only). Same logic as
+ * src/lib/dev-token.ts — this is an independent project, keep them in step.
  */
+function devServiceToken(): string {
+  const file = join(import.meta.dir, '..', '..', '.dev-internal-token')
+  const valid = (t: string) => /^[0-9a-f]{64}$/.test(t)
+  const read = () => { try { return readFileSync(file, 'utf8').trim() } catch { return '' } }
+  const existing = read()
+  if (valid(existing)) {
+    // An existing file with wider permissions is narrowed to owner read/write (best effort).
+    try { if (statSync(file).mode & 0o077) chmodSync(file, 0o600) } catch { /* best effort */ }
+    return existing
+  }
+  // Full value to a private temp file, then hard-link into place: link() fails
+  // if the target exists, so both processes agree on one token.
+  const tmp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`
+  writeFileSync(tmp, randomBytes(32).toString('hex') + '\n', { mode: 0o600, flag: 'wx' })
+  try { linkSync(tmp, file) } catch { /* another process won, or the file is unusable (checked below) */ }
+  try { unlinkSync(tmp) } catch { /* best effort */ }
+  const token = read()
+  if (!valid(token)) {
+    throw new Error(`${file} is not a valid dev service token — delete it and restart, or set NEXT_INTERNAL_SERVICE_TOKEN.`)
+  }
+  return token
+}
+
+/** Fail closed in production: refuse to boot without the env var. */
 function internalServiceToken(): string {
   const token = process.env.NEXT_INTERNAL_SERVICE_TOKEN
   if (token) return token
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('NEXT_INTERNAL_SERVICE_TOKEN must be set in production — refusing to run with a fallback token.')
+    throw new Error('NEXT_INTERNAL_SERVICE_TOKEN must be set in production — refusing to run without a service token.')
   }
-  return 'nexora-dev-internal-token'
+  return devServiceToken()
 }
 const INTERNAL_TOKEN = internalServiceToken()
 const NEXORA_URL = process.env.NEXORA_BASE_URL ?? 'http://localhost:3000'

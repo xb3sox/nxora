@@ -11,6 +11,16 @@ import { consumeRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { audit } from '@/lib/audit'
 
 /**
+ * The only User fields that ever leave this route. An allowlist, so a new
+ * column (like the personal `webhookToken` credential) is private by default.
+ */
+const PUBLIC_USER = { id: true, email: true, name: true, nameAr: true, title: true, titleAr: true, hue: true } as const
+type PublicUser = { id: string; email: string; name: string; nameAr: string | null; title: string; titleAr: string | null; hue: number }
+function publicUser(u: PublicUser): PublicUser {
+  return { id: u.id, email: u.email, name: u.name, nameAr: u.nameAr, title: u.title, titleAr: u.titleAr, hue: u.hue }
+}
+
+/**
  * GET /api/session — current user + partner roster.
  * Anonymous callers get the roster WITHOUT emails (ids are harmless — they
  * cannot be used without the access code). Emails are only revealed to an
@@ -27,9 +37,9 @@ export async function GET(req: NextRequest) {
   // (git-ignored); the first session request provisions it before serving.
   await ensureSeeded()
   const me = await getSessionUser(req)
-  const partners = await db.user.findMany({ orderBy: { createdAt: 'asc' } })
+  const partners = await db.user.findMany({ orderBy: { createdAt: 'asc' }, select: PUBLIC_USER })
   const body = {
-    user: me,
+    user: me ? publicUser(me) : null,
     partners: partners.map(p => (me ? p : { ...p, email: null })),
     accessCodeConfigured: accessCodeConfigured(),
     // Bound to the token this request authenticated with (cookie → header,
@@ -83,7 +93,7 @@ export async function POST(req: NextRequest) {
   // The same signed token is returned in the body: clients in cookie-blocked
   // embedded contexts keep it in localStorage and send it via x-nexora-session.
   const token = await signSessionCookie(user.id, clientIp(req))
-  const res = NextResponse.json({ user, token, csrfToken: csrfTokenFor(token) })
+  const res = NextResponse.json({ user: publicUser(user), token, csrfToken: csrfTokenFor(token) })
 
   // Cookie must survive every access context. When the app is served over HTTPS
   // (including embedded preview iframes, which are cross-site third-party

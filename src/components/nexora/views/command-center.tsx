@@ -13,19 +13,20 @@ import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import {
   StatusBadge, PriorityBadge, LoadingRows, ErrorState, SectionTitle, ScoreRing, Money, EmptyState, UserAvatar,
-  InlineSpinner, ViewHeader, PageContainer, Chip, channelSpec, ChannelTile, relativeTime, StatTile, DueChip,
+  InlineSpinner, ViewHeader, PageContainer, Chip, relativeTime, StatTile, DueChip,
 } from "../shared";
 import { Stagger, StaggerItem, CountUp, Shimmer } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import {
-  ArrowRight, ArrowLeftRight, CalendarClock, Check, Handshake, Inbox, MessagesSquare, Sparkles, Target, X, Zap,
+  ArrowRight, ArrowLeftRight, CalendarClock, Check, Handshake, Inbox, MessagesSquare, Plus, Sparkles, Target, X, Zap,
 } from "lucide-react";
 
 /* =====================================================================
    Command Center — the daily front door.
-   Hierarchy follows the product promise: decide matches (intelligence),
-   work the pipeline (opportunities + follow-ups), then money (commissions,
-   deals). Every row opens the record it describes, not just its view.
+   What to do next comes first (#23): the daily brief (D54), then the match
+   queue, then follow-ups, pipeline and commissions; stats and channel health
+   come last. Captures and deals live in their own views (KPI tiles link
+   there). Every row opens the record it describes, not just its view.
    ===================================================================== */
 
 /** Category labels resolve through i18n — single source of truth. */
@@ -44,7 +45,14 @@ const GREETINGS = {
   evening: { en: "Good evening", ar: "مساء الخير" },
 } as const;
 
+type BriefItem =
+  | { kind: "match"; id: string; title: string; titleAr: string | null; otherTitle: string; otherTitleAr: string | null; score: number; matched: number; total: number }
+  | { kind: "deal"; id: string; title: string; titleAr: string | null; lastActivityAt: string }
+  | { kind: "task"; id: string; title: string; titleAr: string | null; dueAt: string };
+
 interface Dash {
+  /** D54 daily brief — at most 3 rule-based items, server-filtered by visibility. */
+  brief?: BriefItem[];
   counts: { openOpportunities: number; pendingFollowUps: number; newInbox: number; activeDeals: number; suggestedMatches: number };
   priorityOpportunities: Opportunity[];
   tasks: { overdue: TaskRow[]; dueSoon: TaskRow[]; upcoming: TaskRow[] };
@@ -93,7 +101,7 @@ function serverDismissal(): boolean {
   return true;
 }
 
-function SetupCard({ hasCaptures }: { hasCaptures: boolean }) {
+function SetupCard({ hasCaptures, serviceOnline }: { hasCaptures: boolean; serviceOnline: boolean }) {
   const { lang, setView } = useNexora();
   const t = makeT(lang);
   const storedDismissed = React.useSyncExternalStore(subscribeDismissal, readDismissal, serverDismissal);
@@ -143,7 +151,8 @@ function SetupCard({ hasCaptures }: { hasCaptures: boolean }) {
         <div className="flex shrink-0 items-center gap-1.5">
           <Button size="sm" className="press h-8 gap-1.5 text-[13px]" onClick={() => setView("channels")}>
             <MessagesSquare className="h-3.5 w-3.5" aria-hidden />
-            {t("setupCta")}
+            {/* #56: never invite "Connect" while the connector is offline. */}
+            {serviceOnline ? t("setupCta") : t("manageInChannels")}
           </Button>
           <Button variant="ghost" size="icon" className="press h-9 w-9 sm:h-8 sm:w-8" onClick={dismiss} aria-label={t("setupDismiss")}>
             <X className="h-3.5 w-3.5" aria-hidden />
@@ -260,7 +269,7 @@ function ActivityStrip({ counts }: { counts: number[] }) {
 }
 
 export function CommandCenterView() {
-  const { lang, user, setView, openRecord } = useNexora();
+  const { lang, user, setView, openRecord, startOpportunityDraft } = useNexora();
   const t = makeT(lang);
   const [data, setData] = React.useState<Dash | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -374,65 +383,8 @@ export function CommandCenterView() {
         title={`${greeting}${firstName ? (lang === "ar" ? `، ${firstName}` : `, ${firstName}`) : ""}`}
       />
 
-      {/* One-time automation onboarding — only while no channel is linked */}
-      <SetupCard hasCaptures={(data?.recentCaptures?.length ?? 0) > 0} />
-
-      {/* KPI band — the day's pulse, one number per business question.
-          Clickable affordance (cursor + hover border/bg + h/w fill) is baked
-          into StatTile's own button variant — no per-callsite wrappers. */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {kpis.map((k) => (
-          <StatTile
-            key={k.label}
-            label={k.label}
-            value={k.value}
-            icon={k.icon}
-            tone={k.tone}
-            onClick={k.onClick}
-            loading={loading}
-            sparkline={loading ? undefined : k.spark}
-          />
-        ))}
-      </div>
-
-      {/* Channel health strip — answers "is my listening working?" at a
-          glance: service dot + per-channel live/reconnect state + watched
-          count. Hidden entirely while no channel exists (SetupCard owns that
-          onboarding moment). Whole strip opens the Channels view. */}
-      {!loading && data?.channels && data.channels.connections.length > 0 && (
-        <button
-          type="button"
-          onClick={() => setView("channels")}
-          className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card elev-1 p-3 text-start transition-colors hover:border-border/80 hover:bg-muted/40"
-        >
-          <span
-            aria-hidden
-            className={cn(
-              "size-2 shrink-0 rounded-full",
-              data.channels.serviceOnline ? "bg-emerald-500" : "bg-destructive",
-            )}
-          />
-          <span className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-            <span className="font-medium text-foreground">{t("channelsSection")}</span>
-            {data.channels.connections.map((c) => {
-              const live = c.status === "CONNECTED" && data.channels!.serviceOnline;
-              return (
-                <span key={c.id} className="inline-flex items-center gap-1.5 text-muted-foreground">
-                  <span aria-hidden className="text-border">·</span>
-                  <span>{c.provider === "WHATSAPP" ? t("whatsapp") : t("telegram")}</span>
-                  <span className={live ? "font-medium text-emerald-600 dark:text-emerald-400" : "font-medium text-destructive"}>
-                    {live ? t("liveChip") : c.status === "LINKING" ? t("statusLinking") : t("reconnectNeeded")}
-                  </span>
-                  {live && c.watching > 0 && (
-                    <span className="tnum">{t("watchingChats").replace("{n}", localDigits(lang, c.watching))}</span>
-                  )}
-                </span>
-              );
-            })}
-          </span>
-          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" aria-hidden />
-        </button>
-      )}
+      {/* Daily brief (D54) — what to do next, before anything else. */}
+      <DailyBrief items={data?.brief ?? []} loading={loading} />
 
       {/* Today's focus — the match queue. The core intelligent action. */}
       <section aria-label={t("suggestedMatches")} className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4">
@@ -451,9 +403,9 @@ export function CommandCenterView() {
           {loading && <LoadingRows rows={2} />}
           {!loading && matchCount === 0 && (
             <EmptyState
-              title={t("ccMatchesEmpty")}
+              title={t("emptyCommand")}
               icon={Sparkles}
-              action={<Button size="sm" variant="outline" className="press" onClick={() => setView("inbox")}>{t("inbox")}</Button>}
+              primary={{ label: t("newOpportunity"), icon: Plus, onClick: () => startOpportunityDraft({}) }}
             />
           )}
           {!loading && focusMatches.map((m) => (
@@ -474,9 +426,28 @@ export function CommandCenterView() {
         </div>
       </section>
 
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div className="grid gap-3 lg:grid-cols-3 lg:items-start">
+        {/* Follow-ups — completable in place */}
+        <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4 lg:col-start-3 lg:row-start-1" aria-label={t("followUps")}>
+          <SectionTitle
+            title={t("followUps")}
+            action={
+              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[13px] sm:h-7 sm:text-[12px]" onClick={() => setView("actions")}>
+                {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
+              </Button>
+            }
+          />
+          <div className="mt-3 space-y-1.5">
+            {loading && <LoadingRows rows={3} />}
+            {data && followUps.length === 0 && <EmptyState title={t("noPendingFollowUps")} icon={CalendarClock} />}
+            {data && followUps.length > 0 && (
+              <FollowUpList tasks={followUps} lang={lang} t={t} onChanged={() => load(true)} />
+            )}
+          </div>
+        </section>
+
         {/* Priority pipeline */}
-        <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4 lg:col-span-2" aria-label={t("priorityOpportunities")}>
+        <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4 lg:col-span-2 lg:col-start-1 lg:row-span-2 lg:row-start-1" aria-label={t("priorityOpportunities")}>
           <SectionTitle
             title={t("priorityOpportunities")}
             action={
@@ -502,54 +473,8 @@ export function CommandCenterView() {
           </div>
         </section>
 
-        {/* Follow-ups — completable in place */}
-        <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4" aria-label={t("followUps")}>
-          <SectionTitle
-            title={t("followUps")}
-            action={
-              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[13px] sm:h-7 sm:text-[12px]" onClick={() => setView("actions")}>
-                {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
-              </Button>
-            }
-          />
-          <div className="mt-3 space-y-1.5">
-            {loading && <LoadingRows rows={3} />}
-            {data && followUps.length === 0 && <EmptyState title={t("noPendingFollowUps")} icon={CalendarClock} />}
-            {data && followUps.length > 0 && (
-              <FollowUpList tasks={followUps} lang={lang} t={t} onChanged={() => load(true)} />
-            )}
-          </div>
-        </section>
-      </div>
-
-      <div className="grid gap-3 lg:grid-cols-3">
-        {/* Recent captures — each row opens the actual capture */}
-        <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4 lg:col-span-2" aria-label={t("recentCaptures")}>
-          <SectionTitle
-            title={t("recentCaptures")}
-            action={
-              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[13px] sm:h-7 sm:text-[12px]" onClick={() => setView("inbox")}>
-                {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
-              </Button>
-            }
-          />
-          <div className="mt-3">
-            {loading && <LoadingRows rows={3} />}
-            {data && data.recentCaptures.length === 0 && <EmptyState title={t("inboxZeroHint")} icon={Inbox} />}
-            {data && data.recentCaptures.length > 0 && (
-              <Stagger as="ul" className="space-y-1.5">
-                {data.recentCaptures.map((c) => (
-                  <StaggerItem key={c.id} as="li">
-                    <CaptureRow capture={c} lang={lang} onOpen={() => openRecord("inbox", c.id)} />
-                  </StaggerItem>
-                ))}
-              </Stagger>
-            )}
-          </div>
-        </section>
-
         {/* Commissions — currency-safe totals */}
-        <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4" aria-label={t("commissionSummary")}>
+        <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4 lg:col-start-3 lg:row-start-2" aria-label={t("commissionSummary")}>
           <SectionTitle title={t("commissionSummary")} />
           <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3.5">
             <p className="text-[11.5px] font-medium text-muted-foreground">{t("ccCommissionsByCurrency")}</p>
@@ -590,26 +515,66 @@ export function CommandCenterView() {
         </section>
       </div>
 
-      {/* Active deals strip — each card opens the deal */}
-      {data && data.activeDeals.length > 0 && (
-        <section className="rounded-xl border border-border bg-card elev-1 p-4" aria-label={t("activeDeals")}>
-          <SectionTitle
-            title={t("activeDeals")}
-            action={
-              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[13px] sm:h-7 sm:text-[12px]" onClick={() => setView("deals")}>
-                {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
-              </Button>
-            }
+      {/* KPI band — stats come after the work (#23): the day's pulse, one
+          number per business question. Clickable affordance is baked into
+          StatTile's own button variant — no per-callsite wrappers. */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {kpis.map((k) => (
+          <StatTile
+            key={k.label}
+            label={k.label}
+            value={k.value}
+            icon={k.icon}
+            tone={k.tone}
+            onClick={k.onClick}
+            loading={loading}
+            sparkline={loading ? undefined : k.spark}
           />
-          <Stagger className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3" step={0.06}>
-            {data.activeDeals.slice(0, 6).map((d) => (
-              <StaggerItem key={d.id}>
-                <DealCard deal={d} lang={lang} onOpen={() => openRecord("deal", d.id)} />
-              </StaggerItem>
-            ))}
-          </Stagger>
-        </section>
+        ))}
+      </div>
+
+      {/* One-time automation onboarding — only while no channel is linked */}
+      <SetupCard hasCaptures={(data?.recentCaptures?.length ?? 0) > 0} serviceOnline={data?.channels?.serviceOnline ?? false} />
+
+      {/* Channel health strip — answers "is my listening working?" at a
+          glance: service dot + per-channel live/reconnect state + watched
+          count. Hidden entirely while no channel exists (SetupCard owns that
+          onboarding moment). Whole strip opens the Channels view. */}
+      {!loading && data?.channels && data.channels.connections.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setView("channels")}
+          className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card elev-1 p-3 text-start transition-colors hover:border-border/80 hover:bg-muted/40"
+        >
+          <span
+            aria-hidden
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              data.channels.serviceOnline ? "bg-emerald-500" : "bg-destructive",
+            )}
+          />
+          <span className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+            <span className="font-medium text-foreground">{t("channelsSection")}</span>
+            {data.channels.connections.map((c) => {
+              const live = c.status === "CONNECTED" && data.channels!.serviceOnline;
+              return (
+                <span key={c.id} className="inline-flex items-center gap-1.5 text-muted-foreground">
+                  <span aria-hidden className="text-muted-foreground">·</span>
+                  <span>{c.provider === "WHATSAPP" ? t("whatsapp") : t("telegram")}</span>
+                  <span className={live ? "font-medium text-emerald-600 dark:text-emerald-400" : "font-medium text-destructive"}>
+                    {live ? t("liveChip") : c.status === "LINKING" ? t("statusLinking") : t("reconnectNeeded")}
+                  </span>
+                  {live && c.watching > 0 && (
+                    <span className="tnum">{t("watchingChats").replace("{n}", localDigits(lang, c.watching))}</span>
+                  )}
+                </span>
+              );
+            })}
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" aria-hidden />
+        </button>
       )}
+
     </PageContainer>
   );
 }
@@ -887,50 +852,91 @@ function PriorityRow({
   );
 }
 
-/* ================= Capture row — channel tile, opens the record ================= */
+/* ================= Daily brief (D54) — at most three explainable items ================= */
 
-function CaptureRow({ capture, lang, onOpen }: { capture: InboxRow; lang: Lang; onOpen: () => void }) {
-  const t = makeT(lang);
-  const spec = channelSpec(capture.channel);
-  return (
-    <button
-      onClick={onOpen}
-      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-card elev-1 p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-    >
-      <ChannelTile channel={capture.channel} size={34} />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2">
-          <span dir="auto" className="truncate text-[13.5px] font-medium text-foreground">{biText(lang, capture.senderName, capture.senderNameAr) ?? ""}</span>
-          <span className={cn("shrink-0 text-[11px] font-medium", spec.text)}>{spec.label[lang]}</span>
-          <span className="tnum ms-auto shrink-0 text-[11px] text-muted-foreground">{relativeTime(capture.receivedAt, lang)}</span>
-        </div>
-        <p dir="auto" className="mt-0.5 truncate text-[13px] leading-relaxed text-muted-foreground">{biText(lang, capture.subject, capture.subjectAr) ?? biText(lang, capture.content, capture.contentAr)}</p>
-      </div>
-      <StatusBadge status={capture.status} />
-    </button>
-  );
+/** Fill `{name}` placeholders of a dictionary string. */
+function fill(template: string, params: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (m, k: string) => params[k] ?? m);
 }
 
-/* ================= Deal card — opens the record ================= */
+const BRIEF_ICON = { match: Sparkles, deal: Handshake, task: CalendarClock } as const;
 
-function DealCard({ deal, lang, onOpen }: { deal: DealRow; lang: Lang; onOpen: () => void }) {
+function DailyBrief({ items, loading }: { items: BriefItem[]; loading: boolean }) {
+  const { lang, openRecord } = useNexora();
   const t = makeT(lang);
+
+  if (loading) {
+    return (
+      <section aria-label={t("briefTitle")} className="rounded-xl border border-border bg-card elev-1 p-4">
+        <LoadingRows rows={2} />
+      </section>
+    );
+  }
+
+  // Nothing qualifies: one quiet line, never an empty card.
+  if (items.length === 0) {
+    return (
+      <section aria-label={t("briefTitle")}>
+        <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
+          <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+          {t("briefEmpty")}
+        </p>
+      </section>
+    );
+  }
+
   return (
-    <button
-      onClick={onOpen}
-      className="press group flex w-full flex-col gap-2 rounded-xl border border-border bg-card elev-1 p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span dir="auto" className="min-w-0 truncate text-[13.5px] font-medium text-foreground">{biText(lang, deal.title, deal.titleAr) ?? ""}</span>
-        <StatusBadge status={deal.status} />
-      </div>
-      {/* Card money anchor — hero tier per the design spec (muted symbol,
-          amount at 1.5×; base 12px keeps the amount at the previous 18px). */}
-      <Money hero cents={deal.valueCents} currency={deal.currency} className="text-[12px] text-foreground" />
-      <div className="flex items-center gap-2 text-[11.5px] text-muted-foreground">
-        {deal.counterparty && <span dir="auto" className="min-w-0 truncate">{biText(lang, deal.counterparty, deal.counterpartyAr) ?? ""}</span>}
-        <span className="tnum ms-auto shrink-0">{relativeTime(deal.createdAt, lang)}</span>
-      </div>
-    </button>
+    <section aria-label={t("briefTitle")} className="rounded-xl border border-border bg-card elev-1 p-4">
+      <SectionTitle title={t("briefTitle")} />
+      <ul className="mt-2 divide-y divide-border">
+        {items.map((item) => {
+          const Icon = BRIEF_ICON[item.kind];
+          let title: string;
+          let label: string;
+          let why: string;
+          let open: () => void;
+          if (item.kind === "match") {
+            title = `${biText(lang, item.title, item.titleAr) ?? item.title} ↔ ${biText(lang, item.otherTitle, item.otherTitleAr) ?? item.otherTitle}`;
+            label = t("briefMatchLabel");
+            why = fill(t("briefWhyMatch"), {
+              score: localDigits(lang, item.score),
+              matched: localDigits(lang, item.matched),
+              total: localDigits(lang, item.total),
+            });
+            open = () => openRecord("opportunity", item.id);
+          } else if (item.kind === "deal") {
+            title = biText(lang, item.title, item.titleAr) ?? item.title;
+            label = t("briefDealLabel");
+            why = fill(t("briefWhyDeal"), { time: relativeTime(item.lastActivityAt, lang) });
+            open = () => openRecord("deal", item.id);
+          } else {
+            title = biText(lang, item.title, item.titleAr) ?? item.title;
+            label = t("briefTaskLabel");
+            why = fill(t("briefWhyTask"), { time: relativeTime(item.dueAt, lang) });
+            open = () => openRecord("task", item.id);
+          }
+          return (
+            <li key={item.kind}>
+              <button
+                type="button"
+                onClick={open}
+                className="press group flex w-full items-center gap-3 rounded-lg px-1 py-2.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              >
+                <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+                  <Icon className="h-4 w-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span dir="auto" className="block truncate text-[13.5px] font-medium text-foreground">{title}</span>
+                  <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">
+                    <span className="font-medium">{label}</span> · <span className="tnum">{why}</span>
+                  </span>
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

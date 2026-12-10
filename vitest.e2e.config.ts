@@ -10,7 +10,13 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/e2e/**/*.test.ts"],
-    testTimeout: 30_000,
-    hookTimeout: 30_000,
+    // Generous: a request can be paced (tests/e2e/setup-pacing.ts) for up to a
+    // rate-limit window before it is sent.
+    testTimeout: 90_000,
+    hookTimeout: 90_000,
+    setupFiles: ["tests/e2e/setup-pacing.ts"],
+    // One file at a time: all suites share two partner sessions, so parallel
+    // files pool their requests into the same per-user api budget (300/min).
+    fileParallelism: false,
   },
 });

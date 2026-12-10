@@ -10,27 +10,78 @@ The single design source of truth: why the brand is what it is, how the identity
 - **Positioning vs conventional CRM**: records-to-administrate → a network that actively surfaces opportunity (deterministic, explainable matching); data entry as a tax → capture-first (Quick Capture → Inbox → AI extraction → evidence); "trust me" fields → evidence-based verification (AI facts start UNVERIFIED); opaque scores → per-criterion reasons + missing info + next action; spreadsheets → Deal Room with an append-only ledger.
 - **Personality**: intelligent, trustworthy, premium, modern, connected, human, international. Visual register: calm, precise, premium-minimal SaaS quality (Linear/Attio/Stripe as quality references — never copies).
 - **Voice**: confident and precise; never hype. Say what the system did and what a human must still confirm. Explanations over scores. Privacy spoken plainly ("Only you can see this record", "AI confidence is not verification. A human must confirm."). Bilingual by design — Arabic is first-class, never a translated afterthought.
-- **Validation status**: identity implemented and verified in the product; **domain availability + trademark search NOT performed — pending human action**. EN/AR linguistic suitability assumed by informal review (native AR review recommended).
+- **Validation status**: identity implemented and verified in the product; **partial brand research recorded below (2026-12-09); domain not secured, official register searches and attorney opinion outstanding**. EN/AR linguistic suitability assumed by informal review (native AR review recommended).
+
+### Brand validation (2026-12-09)
+
+Partial research. **Not legal advice.**
+
+**Owner decision (2026-12-09, D66):** NEXORA stays the name for the private two-partner v1 deployment. A trademark attorney's clearance opinion and the official register searches listed below (USPTO TSDR, EUIPO, WIPO, UK IPO, SAIP) are required BEFORE any public launch or marketing under the name.
+
+Method limits: domains could not be resolved directly from the research sandbox; no official trademark register (USPTO TSDR, EUIPO, WIPO, UK IPO, SAIP) could be queried. Findings come from search results and the Justia mirror of USPTO data.
+
+**Domains**
+- nexora.com — appears registered, live corporate site of a professional-technology distributor (https://www.nexora.com/). Owner not identified.
+- nexora.ai / .io / .app / .sa / .co — UNKNOWN (not checked; needs WHOIS/RDAP and a registrar; .sa via SaudiNIC).
+- Live look-alikes seen: nexoraai.co, nexoraai.agency, nexoraaitech.com (Dubai), nexoratech.info, nexoraledger.com, nexorasolution.us, nexoraautomations.com, nexora.co.ua.
+
+**Existing users of the name in business software (search-result level)**
+- Nexora AI Tech — UAE (Dubai) — AI automation, CRM integration — https://www.nexoraaitech.com/
+- Nexora Ledger — Saudi Arabia — accounting/VAT/Zakat, business software — https://nexoraledger.com/
+- Nexora (marketing automation) — Saudi / MENA — https://lucidityinsights.com/startups/nexora-17795
+- Nexora AI Solutions — Ukraine — AI bots, CRM — https://nexora.co.ua/
+- Nexora Solution — US — AI POS, CRM — https://nexorasolution.us/ai/
+- Others: Nexora Technologies Corp. (Canada), Nexora Automations, Nexora Tech, Nexora Solutions LLC (US), Nexora Technologies (Cameroon), Nexora Global Tech (India), Nexora (fintech, North Macedonia).
+
+**Trademarks**
+Read on Justia (USPTO mirror), none in classes 9/35/42:
+- NEXORA 99439627 — Twin State, Inc. — Class 1 — filed 2025-10-13
+- NEXORA 99102720 — Juhui Gu — Class 6 — filed 2025-03-25
+- NEXORA 98762332 — Guangzhou Lingshi E-commerce — Class 14 — filed 2024-09-21
+Seen only in search summaries, status UNKNOWN (must be confirmed on USPTO TSDR):
+- NEXORA 99203230 — Nexora Technologies LLC — Class 9 — filed May 2025 (one aggregator says dead)
+- NEXORA 99132320 — GrowPath LLC — Class 42 — filed 2025-04-11 (one aggregator says dead)
+- NEXORA LLC THE BUYING POINT 99156516 — Class 35 (reported active)
+- Near-marks: NXORA 99195149 (9, 42), NEXIRA 99229121 (9, 42), NOXERA UK00004361724 (42).
+EUIPO, WIPO Global Brand Database, UK IPO, SAIP (Saudi), GCC offices: NOT QUERIED.
+
+**Risk read**
+MEDIUM to HIGH conflict risk in software classes (9/35/42): exact-name commercial use for business software/CRM/AI by several firms, two in the Gulf (Dubai, Saudi); nexora.com held by an established company; two US filings in classes 9 and 42 with unconfirmed status.
+
+**Remaining owner / attorney checks**
+1. WHOIS/RDAP for candidate TLDs incl. .sa; secure a domain.
+2. Official searches: USPTO (tmsearch.uspto.gov), EUIPO eSearch, WIPO branddb, UK IPO, SAIP, UAE and other GCC offices — classes 9, 35, 42 (and 38); phonetic variants (Nexorra, Nexura, Nixora, NXORA) and Arabic نيكسورا.
+3. Confirm status of 99203230 and 99132320 on TSDR.
+4. Saudi Ministry of Commerce commercial-registration name search; check the Saudi Nexora firms' rights.
+5. Attorney clearance opinion; decide on a fallback name or distinctive modifier.
 
 ## 2. Identity
 
 ### Logo
-- **Mark**: three nodes (two left, one right) converging through connector lines into one larger node with an outgoing line — interconnected relationships converging into opportunity. Encoded in `src/components/nexora/logo.tsx` (`NexoraMark`, rounded Electric Blue square, white nodes/lines); standalone icon `public/nexora-icon.svg`.
-- Placement: sidebar brand header, sign-in screen (h-14 w-14), favicon. Sizes h-7 default, h-11/h-14 hero. Never redraw, rotate, outline or recolor outside palette tokens. One variant; wordmarks render typographically.
+- **Mark**: two nodes (left) converging through connector lines into one larger **opportunity node** (right) with an outgoing line — relationships converging into opportunity. One mark on the marketing site and in the app (`src/components/marketing/logo.tsx` re-uses `NexoraMark` from `src/components/nexora/logo.tsx`).
+- **Colour**: the square is `--primary`, nodes and lines `--primary-foreground`, the opportunity node emerald-600 (`#059669`, the light `--beam-accent` value) in both themes. The mark therefore inverts with the theme — dark square in light mode, light square with dark nodes in dark mode (never a white square with white nodes). Measured: opportunity node vs square 4.7:1 (light) / 3.0:1 (dark).
+- **Two cuts**: full (≥ 24px: sidebar h-7, sign-in h-11, loading h-12) and **compact** (`<NexoraMark compact />`, ≤ 20px: footer, favicon) with thicker lines (2.6 vs 1.8) and larger nodes so it reads at 16px.
+- **Lockups** (wordmark set in IBM Plex Sans SemiBold, tracking 0.22em; Arabic «نيكسورا» in IBM Plex Sans Arabic SemiBold, mark on the reading-start side): `public/brand/nexora-lockup-{en,ar}-{light,dark}.svg` (glyphs outlined — no font dependency). Marks: `public/brand/nexora-mark[-compact]-{light,dark}.svg`.
+- **Icons**: favicon `public/nexora-icon.svg` (compact, light) + `public/favicon.ico` (16/32/48); app icon `public/apple-touch-icon.png` (180, full-bleed square); social card `public/og.png` (1200×630, EN lockup + tagline + AR positioning line). All generated in-repo from the geometry above and the repo's own fonts (2026-12-09, #24).
+- Never redraw, rotate, outline or recolour outside these tokens.
 
 ### Palette
+The implemented palette is **monochrome stone/graphite with one emerald accent** (shadcn `radix-nova` / stone preset in `globals.css`). The earlier Electric Blue / Midnight Navy / Soft Teal palette is retired — no blue in the product (D57).
+
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| Midnight Navy (`--foreground`, `--navy`) | `#101B2D` | `#0A111E` | Primary text; brand depth; dark-mode base family (`#0C1422` bg, `#131F33` cards) |
-| Electric Blue (`--primary`, `--ring`) | `#386BFF` | `#5C86FF` | The only action color: buttons, links, active nav, focus rings, logo fill |
-| Soft Teal (`--teal`) | `#36B7A0` | `#45C7B1` | Positive states (VERIFIED, MATCHED, WON, DONE, PROCESSED); secondary accent |
-| Cloud (`--background`) | `#F4F6FA` | `#0C1422` | App canvas |
-| White (`--card`, `--popover`) | `#FFFFFF` | `#131F33` | Surfaces |
-| Slate (`--muted-foreground`) | `#64748B` | `#8FA1BB` | Secondary text |
+| `--primary` | `#1c1917` (stone-900) | `#e6e8ea` | Primary buttons, active states, logo square |
+| `--primary-foreground` | `#fafaf9` | `#16171a` | Text/icons on `--primary`; logo nodes |
+| `--foreground` | `#0c0a09` | `#f5f7f9` | Body text |
+| `--background` | `#ffffff` | `#090a0c` | App canvas |
+| `--card` / `--popover` | `#ffffff` | `#131518` / slightly lighter | Surfaces (dark: 5-step graphite elevation ramp) |
+| `--muted-foreground` | `#6e6661` | `#a0a3a8` | Secondary text |
+| `--border` | `#e7e5e4` | graphite | Hairlines |
+| `--beam-accent` | `#059669` (emerald-600) | `#34d399` (emerald-400) | The one accent: opportunity node, keyboard-selection ring, hero glow |
 
-Supporting: destructive `#D64545`/`#E26363`; amber `#F0A13C` (caution: HIGH, NEGOTIATION, SUGGESTED); violet `#8B5CF6` (AI_EXTRACTED); charts 1–5 (blue, teal, amber, violet, rose); auto-swapping tint-text tokens (`text-teal-strong` etc.); match tone vars `--match-strong/-medium/-weak`.
+Supporting: `--destructive` / `--destructive-solid` (`#c2272a` light fill; D31); match tones `--match-strong` (emerald) / `--match-medium` (amber) / `--match-weak` (muted) for ScoreRing and confidence; Tailwind emerald/amber utilities for status dots and chips.
 
-**Usage rules**: Electric Blue is the only interactive accent — no competing hues. Teal is reserved for "good/verified/settled" semantics, never decoration (and never small teal text on light surfaces — ~2.4:1 contrast; use a teal dot/border with `text-foreground`). Amber = caution; destructive red = destructive actions/errors only. **No raw hex in component code — colors enter via `globals.css` tokens** (D13).
+**Usage rules**: monochrome first — emphasis comes from weight, size and the primary fill, not hue. Emerald is rationed to "good / opportunity / verified" semantics and the brand mark; amber = caution; destructive red = destructive actions/errors only. Never small emerald text on light surfaces below AA — use a dot/border with `text-foreground`. **No raw hex in component code — colours enter via `globals.css` tokens** (D13); hex values above are the computed sRGB of the oklch tokens, for static assets only.
 
 ### Typography
 | Script | Family | Notes |
@@ -60,8 +111,8 @@ Semantic CSS custom properties in `globals.css` for `:root`/`.dark`, wired to Ta
 - **Segmented** — radiogroup semantics with RTL-aware arrow keys for binary/ternary filters; `max-w-full overflow-x-auto` safe.
 - **StatTile** — KPI tile; band standard `p-4`, `gap-3`; renders a div (not a focusable no-op) when static.
 - **Channel identity** — one icon + label + tone system per channel (`shared.tsx`); one `relativeTime` helper; one `hueFromString`.
-- **Badges** — ONE chip tier at 11px (semantic outline badges + all hand-rolled chips; `Chip` for non-semantic tags). Status (OPEN/ACTIVE/NEW blue; MATCHED/WON/SETTLED/PROCESSED/DONE/VERIFIED/ACCEPTED teal; NEGOTIATION/SUGGESTED/REQUESTED/EXPECTED amber; LOST/DISPUTED/DECLINED destructive; ARCHIVED/UNVERIFIED/OUTDATED/NOTE/ADJUSTMENT muted; ledger types via the same dictionary), priority, visibility, origin. Self-translating via the store; audit verbs tone via shared `actionTone`. Only exemption: 9.5px inside circular/stacked elements (notification badge, avatar "+N" overflow). `kbd` keys are a distinct 10px pattern.
-- **ScoreRing** — color by score (≥70 teal / ≥45 amber (caution) / else muted), tabular numeral.
+- **Badges** — ONE chip tier at 11px (semantic outline badges + all hand-rolled chips; `Chip` for non-semantic tags). Status (OPEN/ACTIVE/NEW primary; MATCHED/WON/SETTLED/PROCESSED/DONE/VERIFIED/ACCEPTED emerald; NEGOTIATION/SUGGESTED/REQUESTED/EXPECTED amber; LOST/DISPUTED/DECLINED destructive; ARCHIVED/UNVERIFIED/OUTDATED/NOTE/ADJUSTMENT muted; ledger types via the same dictionary), priority, visibility, origin. Self-translating via the store; audit verbs tone via shared `actionTone`. Only exemption: 9.5px inside circular/stacked elements (notification badge, avatar "+N" overflow). `kbd` keys are a distinct 10px pattern.
+- **ScoreRing** — color by score (≥70 emerald / ≥45 amber (caution) / else muted), tabular numeral.
 
 ### Current spec — eight active standards (in implementation)
 1. **Inner eyebrow tier**: one lang-aware recipe via shared `Eyebrow`/`eyebrowClass` — EN `text-[11px] font-medium uppercase tracking-[0.14em]`; AR `font-arabic text-[11.5px] font-semibold` (no case, no tracking). Includes `ViewHeader`, `SectionTitle.eyebrow`, `KV`, `FormSection` and every inline copy.
@@ -77,17 +128,17 @@ Semantic CSS custom properties in `globals.css` for `:root`/`.dark`, wired to Ta
 `RefreshCcw` = data refresh (sync, token re-provision); `RotateCcw` = action retry (ErrorState, regenerate). Link affordances use `Link2` (never `Link`) — matching `Unlink` for disconnects. Lucide only.
 
 ### States
-Every list implements the trio from `shared.tsx`: `LoadingRows` (skeletons), `EmptyState` (dashed-border card, icon, title/sub/action), `ErrorState` (destructive card + Retry wired to the fetch). Success feedback via toasts.
+Every list implements the trio from `shared.tsx`: `LoadingRows` (skeletons), `EmptyState` (dashed-border card, icon, title/sub/action; a view's empty state is ONE line of copy as `title` plus ONE `primary` action rendered by the component, #25), `ErrorState` (destructive card + Retry wired to the fetch). Success feedback via toasts.
 
 ### Layout
-Desktop: fixed sidebar `w-[232px]`, brand header + scrollable nav; content column with sticky topbar `h-14`. Mobile: horizontal pill nav under a border-b bar. Sticky footer `h-10` with brand caption + Arabic tagline (`dir="rtl"`) + safe-area padding — the v1.0 chip and tagline are deliberate (deployment identity). Sign-in: full-screen navy scene, mark, tagline pair, partner chooser + access code.
+Desktop: fixed sidebar `w-[232px]`, brand header + scrollable nav; content column with sticky topbar `h-14`. Mobile (<md): a four-cell nav under the topbar — Command Center, Inbox, Opportunities + one "More" menu holding the other six views (every view ≤ 2 taps, no horizontal strip). Sticky footer `h-10` with brand caption + Arabic tagline (`dir="rtl"`) + safe-area padding — the v1.0 chip and tagline are deliberate (deployment identity). Sign-in: full-screen scene, mark, tagline pair, partner chooser + access code.
 
 ### RTL rules
 Logical properties only (`ms-/me-/ps-/pe-/start-/end-`, `text-start`); directional icons flip via `rtl:-scale-x-100` (semantic icons never flip); `dir="auto"` on mixed-direction content; Arabic dates Gregorian (`calendar: "gregory"`) at EVERY `Intl` date site. **Arabic typography rule: NEVER `uppercase`, `tracking-*` or `font-mono` on Arabic** (letter-spacing breaks ligatures; Arabic has no case) — eyebrows/KV labels/nav group labels switch to clean Arabic semibold via the shared `Eyebrow` recipe (implemented, not aspirational). Toasts mirror in RTL (Sonner `dir="rtl"` + `bottom-left`); the language toggle on the sign-in gate lets partners flip BEFORE login; first visit detects the browser language (`navigator.language` → AR when `ar-*`, persisted choice always wins) — the pre-paint `langBoot` scripts on `/` and `/app` use the same rule so direction never flashes.
 
 ### Motion & accessibility checklists
 - Motion: transform/opacity only; `prefers-reduced-motion` forces near-zero durations globally (CSS clamp + framer-motion `reducedMotion="user"` + `motion-reduce:` utilities); reveals use `whileInView once: true`.
-- A11y: ≥44px interactive targets on mobile-primary actions (match Accept/Dismiss, dialog primaries); compact `h-8/h-9` actions are sanctioned inside dense desktop rows where adjacent spacing prevents mis-taps; `aria-label` on all icon-only buttons/landmarks (including the icon-only nav rail at 768–1023px); keyboard via shadcn primitives; ⌘K palette; focus-visible rings (`ring-2` everywhere — never ring-3); headings in order; AA contrast (navy-on-cloud, white-on-blue/teal); no auto-playing media.
+- A11y: ≥44px interactive targets on mobile-primary actions (match Accept/Dismiss, dialog primaries); compact `h-8/h-9` actions are sanctioned inside dense desktop rows where adjacent spacing prevents mis-taps; `aria-label` on all icon-only buttons/landmarks (including the icon-only nav rail at 768–1023px); keyboard via shadcn primitives; ⌘K palette; focus-visible rings (`ring-2` everywhere — never ring-3); headings in order; AA contrast (foreground on background, primary-foreground on primary; checked by axe in `tests/browser/a11y.spec.ts`); no auto-playing media.
 
 ### Marketing conventions (`src/components/marketing/`)
 Same tokens as the product; monochrome + one accent rationed to verified states/pipeline; pure-CSS ambience (dot grids, gradient washes, drifting orbs) — zero raster assets; every "screenshot" is a real HTML/CSS miniature of a real UI state labeled **"Illustrative"**; JSON-LD mirrors visible FAQ content; no fabricated logos/testimonials/traction/pricing; bilingual copy deck (`copy.ts`) — zero invented strings; client language store with pre-paint `<html lang/dir>` script.

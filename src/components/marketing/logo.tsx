@@ -1,40 +1,14 @@
 import { cn } from "cn";
 
+import { NexoraMark } from "@/components/nexora/logo";
+
 /**
- * NEXORA brand mark: three connected nodes forming an ascending path —
- * the conversation-to-deal pipeline, drawn as one geometric glyph.
- * Pure inline SVG, aria-hidden; the wordmark carries the accessible name.
+ * NEXORA brand mark — the SAME mark as the app (#24: one identity on the
+ * marketing site and in the product). Aria-hidden; the wordmark carries the
+ * accessible name.
  */
 export function LogoMark({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 32 32"
-      fill="none"
-      aria-hidden="true"
-      className={cn("size-7", className)}
-    >
-      <rect
-        x="1.25"
-        y="1.25"
-        width="29.5"
-        height="29.5"
-        rx="8"
-        className="fill-foreground"
-      />
-      <path
-        d="M9.5 22.5V9.5L22.5 22.5V9.5"
-        stroke="var(--primary-foreground, oklch(0.985 0.001 106.423))"
-        strokeWidth="2.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
-      <circle cx="9.5" cy="9.5" r="2.2" className="fill-background" />
-      <circle cx="22.5" cy="22.5" r="2.2" className="fill-background" />
-      <circle cx="22.5" cy="9.5" r="2.2" className="fill-background" />
-      <circle cx="16" cy="16" r="1.6" className="fill-emerald-600" />
-    </svg>
-  );
+  return <NexoraMark className={cn("size-7", className)} />;
 }
 
 interface LogoProps {
