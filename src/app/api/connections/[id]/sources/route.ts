@@ -5,6 +5,8 @@ import { connectorJson, connectorNotify } from '@/lib/connector-client'
 import { publishRefresh } from '@/lib/events-bus'
 import { getOrCreatePrefs } from '@/lib/prefs'
 import { capturePrefixFor, sourceCapturedCounts } from '@/lib/connector-state'
+import { z } from 'zod'
+import { parseBody, requiredText, strictEnum, INVALID_BODY } from '@/lib/body'
 
 /**
  * GET   /api/connections/[id]/sources — watched chats/groups for a connection.
@@ -26,6 +28,12 @@ import { capturePrefixFor, sourceCapturedCounts } from '@/lib/connector-state'
  */
 const MODES = ['ALL', 'MENTIONS', 'SUMMARY'] as const
 const AUTO_SYNC_STALE_MS = 10 * 60 * 1000
+
+const UpdateSource = z.object({
+  sourceId: requiredText('sourceId is required'),
+  enabled: z.boolean({ error: INVALID_BODY }).optional(),
+  mode: strictEnum(MODES, 'mode must be ALL, MENTIONS or SUMMARY'),
+})
 
 async function ownedConnection(userId: string, id: string) {
   const connection = await db.integrationConnection.findUnique({ where: { id } })
@@ -98,21 +106,15 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     const { id } = await ctx.params
     const connection = await ownedConnection(user.id, id)
 
-    const body = await req.json().catch(() => null)
-    if (!body?.sourceId) throw new HttpError(400, 'sourceId is required')
+    const body = await parseBody(req, UpdateSource)
     const source = await db.watchedSource.findUnique({ where: { id: body.sourceId } })
     if (!source || source.connectionId !== connection.id) throw new HttpError(404, 'Source not found')
-
-    const mode = body.mode as (typeof MODES)[number] | undefined
-    if (mode !== undefined && !MODES.includes(mode)) {
-      throw new HttpError(400, 'mode must be ALL, MENTIONS or SUMMARY')
-    }
 
     const updated = await db.watchedSource.update({
       where: { id: source.id },
       data: {
-        ...(typeof body.enabled === 'boolean' ? { enabled: body.enabled } : {}),
-        ...(mode ? { mode } : {}),
+        ...(body.enabled !== undefined ? { enabled: body.enabled } : {}),
+        ...(body.mode ? { mode: body.mode } : {}),
       },
     })
 

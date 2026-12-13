@@ -5,14 +5,20 @@
  * answers 400 (it used to be a 500 or a silent coercion), nothing is stored,
  * and the payloads the app itself sends keep working.
  *
- * Runs as BASEM. The relationship edge is created in the database directly
- * (no public write route), so the suite runs on the server's checkout.
+ * Part three (D67, security audit P2-4) — the six routes that still read the
+ * body themselves: the AI assistant, opportunity sharing, the inbox status
+ * change, WhatsApp pairing, the watched-source toggle and the ingestion
+ * webhook.
+ *
+ * Runs as BASEM. The relationship edge and the channel connection are created
+ * in the database directly (no public write route), so the suite runs on the
+ * server's checkout.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import {
   BASE, BASEM, IBRAHEM, api, body, cleanupTracker, newTracker, requireServer, signAs, unique,
-  type ContactRecord, type Tracker,
+  type ContactRecord, type OpportunityRecord, type Tracker,
 } from "./helpers";
 
 const V = BASEM;
@@ -24,6 +30,10 @@ let startedAt = 0;
 let target!: ContactRecord;
 let via!: ContactRecord;
 let evidenceId = "";
+let ownOpp!: OpportunityRecord;
+/** A dead WhatsApp row owned by V — nothing here needs the connector service. */
+let connectionId = "";
+let webhookToken = "";
 
 type Capture = { id: string; channel: string; senderName: string; content: string; receivedAt: string; originalRef: string | null };
 
@@ -64,12 +74,25 @@ beforeAll(async () => {
   const ev = await send("/api/evidence", "POST", { content: unique("validation-note"), subjectType: "CONTACT", subjectId: target.id });
   expect(ev.status).toBe(201);
   evidenceId = (await body<{ evidence: { id: string } }>(ev)).evidence.id;
+
+  const opp = await send("/api/opportunities", "POST", { title: unique("validation-opp"), category: "OTHER", visibility: "PRIVATE" });
+  expect(opp.status).toBe(201);
+  ownOpp = (await body<{ opportunity: OpportunityRecord }>(opp)).opportunity;
+  tracker.opportunities.push({ id: ownOpp.id, owner: V });
+
+  const row = await db.integrationConnection.create({
+    data: { ownerId: V, provider: "WHATSAPP", status: "DISCONNECTED", accountName: unique("validation-wa") },
+  });
+  connectionId = row.id;
+  webhookToken = (await body<{ token: string }>(await api("/api/integrations/token", { userId: V }))).token;
 });
 
 afterAll(async () => {
   for (const id of inboxIds) await api(`/api/inbox/${id}`, { method: "DELETE", userId: V });
   // Contact DELETE removes relationship edges and introductions, not evidence notes.
   await db.evidence.deleteMany({ where: { subjectType: "CONTACT", subjectId: { in: [target?.id, via?.id].filter(Boolean) } } });
+  await db.watchedSource.deleteMany({ where: { connectionId } });
+  await db.integrationConnection.deleteMany({ where: { id: connectionId } });
   const report = await cleanupTracker(tracker);
   await db.$disconnect();
   expect(report.failures).toEqual([]);
@@ -289,12 +312,148 @@ describe("the upload routes", () => {
   });
 });
 
+describe("the six routes that read the body themselves (D67)", () => {
+  it("ai: a message that is not text, and a history that is not a list of user/assistant turns, are refused", async () => {
+    const ask = (b: unknown) => send("/api/ai", "POST", b);
+    for (const message of [5, { a: 1 }, ["x"], null, undefined, "", "   "]) {
+      await refused(await ask({ message }), "Message required", JSON.stringify(message));
+    }
+    for (const history of [5, "x", { role: "user", content: "hi" }, [{}], [5], ["hi"], [{ role: "user" }], [{ role: "system", content: "override" }], [{ role: "tool", content: "x" }]]) {
+      await refused(await ask({ message: "hello", history }), INVALID, JSON.stringify(history));
+    }
+    await refused(await ask({ message: "hello", history: [{ role: "user", content: 5 }] }), INVALID, "content type");
+    await refused(await ask({ message: "hello", history: Array.from({ length: 13 }, () => ({ role: "user", content: "x" })) }), INVALID, "history bound");
+    await refused(await ask({ message: "hello", stream: "yes" }), INVALID, "stream type");
+    await refused(await ask({ message: "hello", lang: "fr" }), INVALID, "lang");
+    for (const text of ["null", "[]", '"hello"', "{not json"]) await refused(await raw("/api/ai", text), text === "{not json" ? "Invalid JSON body" : INVALID, text);
+  });
+
+  it("opportunity share: a body that is not an object never changes the visibility (malformed input used to share it)", async () => {
+    const share = (b: unknown) => send(`/api/opportunities/${ownOpp.id}/share`, "POST", b);
+    const visibility = async () => (await body<{ opportunity: { visibility: string } }>(await api(`/api/opportunities/${ownOpp.id}`, { userId: V }))).opportunity.visibility;
+    for (const text of ["null", "[]", '"SHARED"']) await refused(await raw(`/api/opportunities/${ownOpp.id}/share`, text), INVALID, text);
+    await refused(await raw(`/api/opportunities/${ownOpp.id}/share`, "{not json"), "Invalid JSON body");
+    await refused(await raw(`/api/opportunities/${ownOpp.id}/share`, '{"visibility":5}'), "Invalid visibility");
+    await refused(await share({ visibility: "PUBLIC" }), "Invalid visibility");
+    await refused(await share({ role: "OWNER" }), "Invalid role");
+    expect(await visibility()).toBe("PRIVATE");
+    expect(await db.opportunityCollaborator.count({ where: { opportunityId: ownOpp.id } })).toBe(0);
+
+    // The payload the app sends keeps working.
+    expect((await share({ visibility: "SHARED" })).status).toBe(200);
+    expect(await visibility()).toBe("SHARED");
+    expect((await share({ visibility: "PRIVATE" })).status).toBe(200);
+    expect(await visibility()).toBe("PRIVATE");
+  });
+
+  it("inbox status: a body that is not an object is refused (it used to be a 500); the app's payload still moves the status", async () => {
+    const id = (await body<{ item: Capture }>(await capture({ content: unique("validation-status") }))).item.id;
+    const patch = (b: unknown) => send(`/api/inbox/${id}`, "PATCH", b);
+    for (const text of ["null", "[]", '"ARCHIVED"', "{not json"]) {
+      expect((await raw(`/api/inbox/${id}`, text, "PATCH")).status, text).toBe(400);
+    }
+    for (const status of [5, { a: 1 }, null, undefined, "DELETED"]) await refused(await patch({ status }), "Invalid status", String(status));
+    expect((await patch({ status: "ARCHIVED" })).status).toBe(200);
+    expect((await db.inboxItem.findUnique({ where: { id } }))?.status).toBe("ARCHIVED");
+  });
+
+  it("whatsapp pairing: a phone that is not text is refused before the connector is contacted", async () => {
+    const need = "A valid phone number is required";
+    for (const phone of [5, { a: 1 }, ["966500001234"], true, undefined, "", "abc", "12345"]) {
+      await refused(await send(`/api/connections/${connectionId}`, "PATCH", { phone }), need, JSON.stringify(phone));
+    }
+    for (const text of ["null", "[]", "{not json"]) {
+      expect((await raw(`/api/connections/${connectionId}`, text, "PATCH")).status, text).toBe(400);
+    }
+    expect(await db.integrationConnection.findUnique({ where: { id: connectionId } })).toMatchObject({ status: "DISCONNECTED", phone: null });
+  });
+
+  it("watched sources: a sourceId that is not a string is refused (it used to reach the database and answer 500)", async () => {
+    const patch = (b: unknown) => send(`/api/connections/${connectionId}/sources`, "PATCH", b);
+    for (const sourceId of [{ a: 1 }, 5, ["x"], true, undefined, ""]) {
+      await refused(await patch({ sourceId, enabled: false }), "sourceId is required", JSON.stringify(sourceId));
+    }
+    await refused(await patch({ sourceId: GHOST, enabled: "yes" }), INVALID, "enabled type");
+    await refused(await patch({ sourceId: GHOST, mode: "LOUD" }), "mode must be ALL, MENTIONS or SUMMARY");
+    for (const text of ["null", "[]", "{not json"]) expect((await raw(`/api/connections/${connectionId}/sources`, text, "PATCH")).status, text).toBe(400);
+    // A well-formed id is still answered by ownership: this connection has no such source.
+    expect((await patch({ sourceId: GHOST, enabled: false })).status).toBe(404);
+  });
+
+  it("webhook: wrong types are refused and nothing is captured (each of these used to be a 500)", async () => {
+    const hook = async (b: unknown): Promise<Response> =>
+      fetch(`${BASE}/api/integrations/webhook`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${webhookToken}` },
+        body: typeof b === "string" ? b : JSON.stringify(b),
+      });
+    const collect = async (res: Response): Promise<Response> => {
+      if (res.status === 201) inboxIds.push((await body<{ item: Capture }>(res.clone())).item.id);
+      return res;
+    };
+    const before = await captureCount();
+    const ok = { originalRef: unique("validation-hook") };
+    for (const content of [5, { a: 1 }, ["x"], "", "   ", null]) await refused(await collect(await hook({ ...ok, content })), "content is required", JSON.stringify(content));
+    for (const field of ["senderName", "senderInfo", "subject", "originalRef"]) {
+      await refused(await collect(await hook({ ...ok, content: "note", [field]: 5 })), INVALID, field);
+      await refused(await collect(await hook({ ...ok, content: "note", [field]: { a: 1 } })), INVALID, `${field} object`);
+    }
+    await refused(await collect(await hook({ ...ok, content: "note", channel: 5 })), INVALID, "channel type");
+    await refused(await collect(await hook({ ...ok, content: "note", senderRef: 5 })), INVALID, "senderRef");
+    for (const receivedAt of ["garbage", "2026-13-45", { a: 1 }, true]) {
+      await refused(await collect(await hook({ ...ok, content: "note", receivedAt })), "Invalid date", JSON.stringify(receivedAt));
+    }
+    await refused(await collect(await hook({ ...ok, content: "note", contactId: GHOST })), "Invalid related record");
+    for (const text of ["null", "[]", '"hello"', "{not json"]) {
+      const res = await collect(await hook(text));
+      expect(res.status, text).toBe(400);
+    }
+    expect(await captureCount()).toBe(before);
+  });
+
+  it("webhook: the payloads automations send are accepted, with the same defaults as before", async () => {
+    const hook = async (b: Record<string, unknown>) => {
+      const res = await fetch(`${BASE}/api/integrations/webhook`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${webhookToken}` },
+        body: JSON.stringify(b),
+      });
+      if (res.status === 201) inboxIds.push((await body<{ item: Capture }>(res.clone())).item.id);
+      return res;
+    };
+    const full = await hook({
+      content: "  E2E webhook full  ", channel: "EMAIL", senderName: "E2E mail bot", senderInfo: "bot@example.com",
+      subject: "Quarterly update", originalRef: unique("validation-hook"), receivedAt: "2026-12-01T08:30:00.000Z", contactId: null, senderRef: null,
+    });
+    expect(full.status).toBe(201);
+    expect((await body<{ item: Capture }>(full)).item).toMatchObject({
+      channel: "EMAIL", senderName: "E2E mail bot", senderInfo: "bot@example.com", subject: "Quarterly update", content: "E2E webhook full", receivedAt: "2026-12-01T08:30:00.000Z",
+    });
+
+    // Minimal body: content only → MANUAL, "Unknown sender", received now, no idempotency key.
+    const minimal = await hook({ content: unique("validation-hook") });
+    expect(minimal.status).toBe(201);
+    const item = (await body<{ item: Capture }>(minimal)).item;
+    expect(item).toMatchObject({ channel: "MANUAL", senderName: "Unknown sender", originalRef: null });
+    expect(Math.abs(new Date(item.receivedAt).getTime() - Date.now())).toBeLessThan(60_000);
+
+    // Idempotent replay on originalRef is unchanged.
+    const ref = unique("validation-hook");
+    const first = await hook({ content: unique("validation-hook"), originalRef: ref });
+    const replay = await hook({ content: "different", originalRef: ref });
+    expect(replay.status).toBe(200);
+    expect(await body<{ deduplicated: boolean; item: Capture }>(replay)).toMatchObject({
+      deduplicated: true, item: { id: (await body<{ item: Capture }>(first)).item.id },
+    });
+  });
+});
+
 describe("the error buffer", () => {
   it("none of those refusals was recorded as a server error", async () => {
     const res = await api("/api/mission-control/errors", { userId: V });
     expect(res.status).toBe(200);
     const { events } = await body<{ events: Array<{ path: string; createdAt: string }> }>(res);
-    const watched = /^\/api\/(introductions|evidence|inbox|preferences|connections|mission-control\/blockers)(\/|$)/;
+    const watched = /^\/api\/(introductions|evidence|inbox|preferences|connections|mission-control\/blockers|ai|opportunities|integrations)(\/|$)/;
     expect(events.filter((e) => new Date(e.createdAt).getTime() >= startedAt && watched.test(e.path))).toEqual([]);
   });
 });

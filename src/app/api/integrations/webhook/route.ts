@@ -9,6 +9,8 @@ import { queueTriage } from '@/lib/ai/triage'
 import { reconcileChannelContact } from '@/lib/contact-sync'
 import { stripStoragePath } from '@/lib/capture-files'
 import { assertLinkable } from '@/lib/related'
+import { z } from 'zod'
+import { parseBody, requiredText, optionalText, INVALID_BODY } from '@/lib/body'
 
 /**
  * POST /api/integrations/webhook  (Authorization: Bearer nxt_… — header only;
@@ -37,6 +39,28 @@ import { assertLinkable } from '@/lib/related'
 
 const CHANNELS = ['MANUAL', 'WHATSAPP', 'TELEGRAM', 'VOICE', 'EMAIL', 'DOCUMENT'] as const
 
+/**
+ * Request body. The webhook is called by automations, so it is validated for
+ * TYPE only where the handler was lenient before: an unknown channel VALUE
+ * still stores as MANUAL (the documented default), while a field of the wrong
+ * type is the caller's mistake and answers 400 — it used to answer 500.
+ */
+const WebhookCapture = z.object({
+  content: requiredText('content is required'),
+  channel: z.string({ error: INVALID_BODY }).nullish(),
+  senderName: optionalText,
+  senderInfo: optionalText,
+  senderRef: optionalText,
+  subject: optionalText,
+  originalRef: optionalText,
+  // assertLinkable answers 400 for anything that is not a visible contact id.
+  contactId: z.unknown().optional(),
+  // ISO string or epoch milliseconds; '' / null / absent = now.
+  receivedAt: z.union([z.string(), z.number()], { error: 'Invalid date' })
+    .refine(v => v === '' || !Number.isNaN(new Date(v).getTime()), { error: 'Invalid date' })
+    .nullish(),
+})
+
 async function userFromToken(req: NextRequest) {
   // Header only (#11): a ?token= query credential leaks into access logs and proxies.
   const token = req.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]
@@ -50,6 +74,11 @@ async function userFromToken(req: NextRequest) {
   return user
 }
 
+/** The channel allowlist; anything else (absent included) stores as MANUAL. */
+function channelOf(value: string | null | undefined): (typeof CHANNELS)[number] {
+  return CHANNELS.find((c) => c === value) ?? 'MANUAL'
+}
+
 export async function POST(req: NextRequest) {
   try {
     // D20 — bounded per IP before token validation. Automation platforms
@@ -58,10 +87,9 @@ export async function POST(req: NextRequest) {
     const rl = await consumeRateLimit(`webhook:${clientIp(req)}`, RATE_LIMITS.webhook)
     if (!rl.ok) return jsonError(429, 'Too many requests — slow down.', rl.retryAfterSec)
     const user = await userFromToken(req)
-    const body = await req.json().catch(() => null)
-    if (!body?.content?.trim()) throw new HttpError(400, 'content is required')
+    const body = await parseBody(req, WebhookCapture)
 
-    const channel = CHANNELS.includes(body.channel) ? body.channel : 'MANUAL'
+    const channel = channelOf(body.channel)
 
     if (body.originalRef) {
       const dupe = await db.inboxItem.findFirst({
@@ -80,9 +108,9 @@ export async function POST(req: NextRequest) {
         senderName: body.senderName?.trim() || 'Unknown sender',
         senderInfo: body.senderInfo?.trim() || null,
         subject: body.subject?.trim() || null,
-        content: body.content.trim(),
+        content: body.content,
         originalRef: body.originalRef?.trim() || null,
-        contactId: body.contactId || null,
+        contactId: typeof body.contactId === 'string' && body.contactId ? body.contactId : null,
         ownerId: user.id,
         receivedAt: body.receivedAt ? new Date(body.receivedAt) : new Date(),
       },
