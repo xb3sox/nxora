@@ -17,7 +17,7 @@
  */
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { chromium, type Page } from "@playwright/test";
+import { chromium, type Browser, type Page } from "@playwright/test";
 
 const argv = process.argv;
 const opt = (name: string, fallback: string): string => {
@@ -99,9 +99,27 @@ async function capture(page: Page, name: string, errors: string[]): Promise<void
   }
 }
 
+/** Bundled Chromium when installed, else an installed system browser — a cold
+ *  machine may have Edge/Chrome but no `playwright install` download. */
+async function launchBrowser(): Promise<Browser> {
+  const attempts: Array<Parameters<typeof chromium.launch>[0]> = [
+    {},
+    { channel: "chrome" },
+    { channel: "msedge" },
+  ];
+  for (const options of attempts) {
+    try {
+      return await chromium.launch(options);
+    } catch {
+      // try the next browser; the last launch below surfaces the real error
+    }
+  }
+  return chromium.launch();
+}
+
 async function main(): Promise<void> {
   const token = await signIn();
-  const browser = await chromium.launch();
+  const browser = await launchBrowser();
 
   for (const lang of LANGS) {
     for (const theme of THEMES) {
