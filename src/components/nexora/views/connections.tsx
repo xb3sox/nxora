@@ -542,7 +542,7 @@ function WaLinkDialog({
       await navigator.clipboard.writeText(pairingCode);
       toast({ title: t("copied") });
     } catch {
-      toast({ title: t("errorTitle"), description: t("sourcesLoadFailed"), variant: "destructive" });
+      toast({ title: t("errorTitle"), description: t("copyFailed"), variant: "destructive" });
     }
   };
 
@@ -557,7 +557,16 @@ function WaLinkDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => (!v ? onClose() : undefined)}>
-      <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
+      <DialogContent
+        className="sm:max-w-md"
+        aria-describedby={undefined}
+        onCloseAutoFocus={(e) => {
+          // The Connect button that opened this dialog unmounts once linked — land on the channel heading instead.
+          if (!connected) return;
+          e.preventDefault();
+          document.getElementById("wa-channel-heading")?.focus();
+        }}
+      >
         {connected ? (
           <div className="flex flex-col items-center py-6 text-center" role="status">
             <span className="flex h-14 w-14 animate-scale-in items-center justify-center rounded-full bg-emerald-600/10 ring-1 ring-emerald-600/30">
@@ -710,7 +719,7 @@ function WaLinkDialog({
                     <li key={i} className="relative flex items-start gap-3 pb-3 last:pb-0">
                       {i < steps.length - 1 && <span aria-hidden className="absolute bottom-0 top-5 start-[9px] w-px bg-border" />}
                       <span className="tnum relative z-10 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border border-border bg-card elev-1 text-[10px] font-semibold text-muted-foreground">
-                        {i + 1}
+                        {localDigits(lang, i + 1)}
                       </span>
                       <span className="pt-0.5 text-[13px] leading-relaxed text-muted-foreground">{s}</span>
                     </li>
@@ -840,7 +849,16 @@ function TgLinkDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => (!v ? onClose() : undefined)}>
-      <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
+      <DialogContent
+        className="sm:max-w-md"
+        aria-describedby={undefined}
+        onCloseAutoFocus={(e) => {
+          // The Connect button that opened this dialog unmounts once linked — land on the channel heading instead.
+          if (phase !== "linked") return;
+          e.preventDefault();
+          document.getElementById("tg-channel-heading")?.focus();
+        }}
+      >
         {phase === "linked" ? (
           <div className="flex flex-col items-center py-6 text-center" role="status">
             <span className="flex h-14 w-14 animate-scale-in items-center justify-center rounded-full bg-emerald-600/10 ring-1 ring-emerald-600/30">
@@ -875,7 +893,7 @@ function TgLinkDialog({
                 <li key={i} className="relative flex items-start gap-3 pb-3 last:pb-0">
                   {i < steps.length - 1 && <span aria-hidden className="absolute bottom-0 top-5 start-[9px] w-px bg-border" />}
                   <span className="tnum relative z-10 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border border-border bg-card elev-1 text-[10px] font-semibold text-muted-foreground">
-                    {i + 1}
+                    {localDigits(lang, i + 1)}
                   </span>
                   <span className="pt-0.5 text-[13px] leading-relaxed text-muted-foreground">{s}</span>
                 </li>
@@ -907,7 +925,7 @@ function TgLinkDialog({
                   <button
                     type="button"
                     onClick={() => setShowToken((v) => !v)}
-                    className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    className="absolute end-0 top-0 flex h-full w-9 items-center justify-center rounded-e-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:w-11"
                     aria-label={showToken ? t("hide") : t("reveal")}
                   >
                     {showToken ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
@@ -1503,7 +1521,7 @@ export function ConnectionsView() {
               <ChannelTile channel="WHATSAPP" size={40} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="text-[14px] font-semibold">{t("whatsapp")}</h4>
+                  <h4 id="wa-channel-heading" tabIndex={-1} className="rounded-sm text-[14px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t("whatsapp")}</h4>
                   <StatusBadge status={wa?.status ?? "DISCONNECTED"} />
                 </div>
                 <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{t("chWhatsappDesc")}</p>
@@ -1548,18 +1566,18 @@ export function ConnectionsView() {
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {offlineBanner && (
-                <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled aria-describedby="connect-offline-hint-wa">
+                <Button size="sm" className="press h-8 gap-1.5 text-[12px] max-sm:h-11" disabled aria-describedby="connect-offline-hint-wa">
                   <Link2 className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
                 </Button>
               )}
               {!offlineBanner && (!wa || wa.status === "DISCONNECTED" || wa.status === "ERROR") && (
-                <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled={busy} onClick={() => void connectWhatsApp()}>
+                <Button size="sm" className="press h-8 gap-1.5 text-[12px] max-sm:h-11" disabled={busy} onClick={() => void connectWhatsApp()}>
                   {busy ? <InlineSpinner className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" aria-hidden />}
                   {wa?.status === "ERROR" ? t("reconnect") : t("connect")}
                 </Button>
               )}
               {!offlineBanner && wa?.status === "LINKING" && (
-                <Button size="sm" variant="outline" className="press h-8 gap-1.5 text-[12px]" onClick={() => setWaDialogFor(wa.id)}>
+                <Button size="sm" variant="outline" className="press h-8 gap-1.5 text-[12px] max-sm:h-11" onClick={() => setWaDialogFor(wa.id)}>
                   <QrCode className="h-3.5 w-3.5" aria-hidden /> {t("continueLabel")}
                 </Button>
               )}
@@ -1568,7 +1586,7 @@ export function ConnectionsView() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="press h-8 gap-1.5 text-[12px]"
+                  className="press h-8 gap-1.5 text-[12px] max-sm:h-11"
                   disabled={checkingId === wa.id}
                   onClick={() => void checkConnection(wa)}
                 >
@@ -1581,7 +1599,7 @@ export function ConnectionsView() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="press h-8 gap-1.5 text-[12px] text-destructive hover:text-destructive"
+                  className="press h-8 gap-1.5 text-[12px] max-sm:h-11 text-destructive hover:text-destructive"
                   disabled={busy}
                   onClick={() => setConfirmFor(wa)}
                 >
@@ -1593,7 +1611,7 @@ export function ConnectionsView() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="press h-8 gap-1.5 text-[12px] text-muted-foreground hover:text-destructive"
+                  className="press h-8 gap-1.5 text-[12px] max-sm:h-11 text-muted-foreground hover:text-destructive"
                   disabled={busy}
                   onClick={() => setRemoveFor(wa)}
                 >
@@ -1616,7 +1634,7 @@ export function ConnectionsView() {
               <ChannelTile channel="TELEGRAM" size={40} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="text-[14px] font-semibold">{t("telegram")}</h4>
+                  <h4 id="tg-channel-heading" tabIndex={-1} className="rounded-sm text-[14px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t("telegram")}</h4>
                   <StatusBadge status={tg?.status ?? "DISCONNECTED"} />
                 </div>
                 <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{t("chTelegramDesc")}</p>
@@ -1661,12 +1679,12 @@ export function ConnectionsView() {
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {offlineBanner && (
-                <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled aria-describedby="connect-offline-hint-tg">
+                <Button size="sm" className="press h-8 gap-1.5 text-[12px] max-sm:h-11" disabled aria-describedby="connect-offline-hint-tg">
                   <Link2 className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
                 </Button>
               )}
               {!offlineBanner && (!tg || tg.status !== "CONNECTED") && (
-                <Button size="sm" className="press h-8 gap-1.5 text-[12px]" disabled={busy} onClick={() => setTgDialogOpen(true)}>
+                <Button size="sm" className="press h-8 gap-1.5 text-[12px] max-sm:h-11" disabled={busy} onClick={() => setTgDialogOpen(true)}>
                   <Link2 className="h-3.5 w-3.5" aria-hidden /> {tg?.status === "ERROR" ? t("reconnect") : t("connect")}
                 </Button>
               )}
@@ -1675,7 +1693,7 @@ export function ConnectionsView() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="press h-8 gap-1.5 text-[12px]"
+                  className="press h-8 gap-1.5 text-[12px] max-sm:h-11"
                   disabled={checkingId === tg.id}
                   onClick={() => void checkConnection(tg)}
                 >
@@ -1688,7 +1706,7 @@ export function ConnectionsView() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="press h-8 gap-1.5 text-[12px] text-destructive hover:text-destructive"
+                  className="press h-8 gap-1.5 text-[12px] max-sm:h-11 text-destructive hover:text-destructive"
                   disabled={busy}
                   onClick={() => setConfirmFor(tg)}
                 >
@@ -1700,7 +1718,7 @@ export function ConnectionsView() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="press h-8 gap-1.5 text-[12px] text-muted-foreground hover:text-destructive"
+                  className="press h-8 gap-1.5 text-[12px] max-sm:h-11 text-muted-foreground hover:text-destructive"
                   disabled={busy}
                   onClick={() => setRemoveFor(tg)}
                 >
@@ -1735,7 +1753,7 @@ export function ConnectionsView() {
             <li key={step.num} className="relative rounded-xl border border-border bg-card elev-1 p-4">
               <div className="flex items-center justify-between">
                 <span aria-hidden className="tnum font-mono text-[11px] font-semibold text-muted-foreground">
-                  {step.num}
+                  {localDigits(lang, step.num)}
                 </span>
                 {i < PIPELINE_STEPS.length - 1 && (
                   <span aria-hidden className="hidden text-muted-foreground/40 md:block">
@@ -1770,9 +1788,11 @@ export function ConnectionsView() {
             <AlertDialogDescription>{t("disconnectConfirmBody")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogCancel className="max-sm:h-11" disabled={busy}>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive-solid"
+              className="press max-sm:h-11"
+              disabled={busy}
               onClick={(e) => {
                 e.preventDefault();
                 if (confirmFor) void disconnect(confirmFor);
@@ -1792,9 +1812,11 @@ export function ConnectionsView() {
             <AlertDialogDescription>{REMOVE_CONFIRM_BODY[lang]}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
+            <AlertDialogCancel className="max-sm:h-11" disabled={busy}>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive-solid"
+              className="press max-sm:h-11"
+              disabled={busy}
               onClick={(e) => {
                 e.preventDefault();
                 if (removeFor) void removeChannel(removeFor);
