@@ -25,10 +25,20 @@ const dbDir = path.join(cwd, "db");
 const dbFile = path.join(dbDir, "custom.db");
 const url = process.env.DATABASE_URL ?? `file:${dbFile}`;
 
-/** Count users; null = client not generated or DB structurally unreadable. */
-async function userCount(): Promise<number | null> {
+type ClientModule = typeof import("@prisma/client");
+
+/** The generated client, or null while it has not been generated yet. */
+async function loadClient(): Promise<ClientModule | null> {
   try {
-    const mod = await import("@prisma/client");
+    return await import("@prisma/client");
+  } catch {
+    return null;
+  }
+}
+
+/** Count users; null = DB missing or structurally unreadable. */
+async function userCount(mod: ClientModule): Promise<number | null> {
+  try {
     const prisma = new mod.PrismaClient({ datasourceUrl: url, log: [] });
     try {
       return await prisma.user.count();
@@ -43,7 +53,8 @@ async function userCount(): Promise<number | null> {
 async function main(): Promise<void> {
   if (!existsSync(dbDir)) mkdirSync(dbDir, { recursive: true });
 
-  const count = await userCount();
+  let mod = await loadClient();
+  const count = mod ? await userCount(mod) : null;
   if (count !== null && count > 0) {
     console.log(`[provision] database healthy (${count} users) — nothing to do`);
     return;
@@ -54,11 +65,18 @@ async function main(): Promise<void> {
   );
   // The DB was just found empty above, so the destructive-seed guard is satisfied.
   const env = { ...process.env, DATABASE_URL: url, NEXORA_SEED_FORCE: "1" };
-  execSync("bunx prisma db push --accept-data-loss", { stdio: "inherit", env });
+  // Generate only while nothing has loaded the client: Windows locks a loaded
+  // query-engine DLL, and `prisma generate` cannot swap it (EPERM on rename).
+  if (!mod) {
+    execSync("bunx prisma generate", { stdio: "inherit", env });
+    mod = await loadClient();
+    if (!mod) throw new Error("Prisma client did not load after generate");
+  }
+  execSync("bunx prisma db push --skip-generate --accept-data-loss", { stdio: "inherit", env });
   execSync("bun prisma/seed.ts", { stdio: "inherit", env });
   execSync("bun prisma/seed-mission-control.ts", { stdio: "inherit", env });
 
-  const after = await userCount();
+  const after = await userCount(mod);
   if (after === null || after === 0) {
     console.error("[provision] FAILED — database still empty after provisioning");
     process.exit(1);
