@@ -85,12 +85,14 @@ describe("no service token value in the repository", () => {
 describe("readOrCreateDevToken", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "nexora-dev-token-"));
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  // NTFS carries no POSIX mode bits: statSync always reports 0o666 there.
+  const ownerOnly = process.platform === "win32" ? 0o666 : 0o600;
 
   it("creates a random 256-bit token readable by the owner only, and reuses it", () => {
     const file = path.join(dir, "a");
     const token = readOrCreateDevToken(file);
     expect(token).toMatch(/^[0-9a-f]{64}$/);
-    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(statSync(file).mode & 0o777).toBe(ownerOnly);
     expect(readOrCreateDevToken(file)).toBe(token);
     expect(readFileSync(file, "utf8").trim()).toBe(token);
   });
@@ -105,7 +107,7 @@ describe("readOrCreateDevToken", () => {
     writeFileSync(file, token + "\n");
     chmodSync(file, 0o644);
     expect(readOrCreateDevToken(file)).toBe(token);
-    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(statSync(file).mode & 0o777).toBe(ownerOnly);
   });
 
   it("refuses a file that does not hold a valid token instead of using it", () => {
