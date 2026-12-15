@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { fitsWant, isWantedTitle, listingOpportunity, listingsFit, type Listing } from "@/lib/listings/haraj";
 import { keywords, scoreContentPair, scorePair } from "@/lib/listings/fit";
-import { harajMessage, harajOutreach } from "@/lib/listings/outreach";
+import { harajMessage, harajOutreach, whatsappDigits } from "@/lib/listings/outreach";
 import { cityKeys, harajReason, sameCity } from "@/lib/listings/rank";
 import { sanitizeTitle } from "@/lib/listings/haraj";
 import { scoreOpposites } from "@/lib/matching";
@@ -209,5 +209,16 @@ describe("6. a hostile ad title does not steer the message", () => {
     const stored = { title: "كامري 2021 bit.ly/x\u2066", category: "SELLER", budgetCents: null, currency: "SAR", location: null, source: base.url, contact: null };
     const mine = { title: "want", category: "BUYER", currency: "SAR", source: null, contact: { name: "Fahad", phone: "0501234567" } };
     expect(harajOutreach(mine, stored, "en")!.message.split("\n")[2]).toBe("كامري 2021");
+  });
+});
+
+describe("7. a phone field with two numbers is not one number", () => {
+  it.each(["+965 1234 5678 / 2222", "0501234567 / 0551234567", "0501234567, 0551234567", "0501234567; 0551234567", "0501234567 | 0551234567", "0501234567\n0551234567", "050123/4567", "+966 50 123 4567 /2"])(
+    "not usable: %j", (phone) => expect(whatsappDigits(phone)).toBeNull());
+
+  it("one number is still read, whatever stands around it", () => {
+    expect(whatsappDigits("0501234567 /")).toBe("966501234567");
+    expect(whatsappDigits("+966 50-123.4567")).toBe("966501234567");
+    expect(whatsappDigits("+965 1234 5678")).toBe("96512345678");
   });
 });

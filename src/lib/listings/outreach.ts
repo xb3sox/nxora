@@ -13,14 +13,18 @@ type Lang = 'en' | 'ar'
  * A phone number as the international digits `wa.me` expects, or null when it
  * cannot be read as one. Saudi national forms get the country code
  * (05xxxxxxxx / 5xxxxxxxx → 9665xxxxxxxx, 011xxxxxxx → 96611xxxxxxx); a
- * number written with `+`, `00` or `966` is kept. Anything else — too short,
- * too long, or a local number of an unknown country — is not guessed.
+ * number written with `+`, `00` or `966` is kept. A national form is ASSUMED
+ * to be Saudi (D69). Anything else — too short, too long, a local number of
+ * an unknown country, or a field that holds more than one number
+ * ("… / 2222") — is not guessed.
  */
 export function whatsappDigits(phone: unknown): string | null {
   if (typeof phone !== 'string') return null
   const raw = toAsciiDigits(phone).trim()
   // An extension or a second number is not part of this one.
   if (/[a-z؀-ي]/i.test(raw)) return null
+  // "0501234567 / 0551234567", "+965 1234 5678 / 2222": which one is not ours to pick.
+  if (/\d\D*[/,;|\n]\D*\d/.test(raw)) return null
   let digits = raw.replace(/\D/g, '')
   let international = raw.startsWith('+')
   if (!international && digits.startsWith('00')) { digits = digits.slice(2); international = true }
