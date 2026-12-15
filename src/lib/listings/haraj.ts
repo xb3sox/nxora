@@ -13,7 +13,7 @@
  * The decision is the existing deterministic matcher plus the content rule in
  * `fit.ts` (R7) — no AI.
  */
-import { normalizeArabic, scoreContentPair, tokens, WANTED_MARKERS } from '@/lib/listings/fit'
+import { FIRST_WORD_WANTED_MARKERS, normalizeArabic, scoreContentPair, tokens, WANTED_MARKERS } from '@/lib/listings/fit'
 import { fitsMinorUnits, toMinorUnits } from '@/lib/money'
 import { HARAJ_ORIGIN, harajListingId, hasPhoneRun, pointerHarajUrl, stripPhoneRuns, toAsciiDigits } from '@/lib/listings/haraj-url'
 
@@ -314,15 +314,18 @@ const BUYER_WORDS = new Set(['مشتري', 'مشتر', 'مشترين', 'زبون
 const ASKED_FOR_IT = new Set(['فيها', 'فيه', 'لها', 'له'])
 /** "محتاج صيانة": "needs …" describes the thing as often as it says "I need". */
 const DESCRIBING_MARKERS = new Set(['محتاج'])
+/** "ابي ابيع / اريد بيع": the seller's own verb right after the marker. */
+const SELLING_WORDS = new Set(['ابيع', 'ابيعه', 'ابيعها', 'نبيع', 'بيع', 'بيعه', 'بيعها'])
 const isNumberWord = (word: string) => /^\p{N}+$/u.test(word)
 
 /**
  * Is this ad asking for something rather than offering it? Deterministic,
  * from the title only: a wanted marker as a whole word among the first three
  * words ("المطلوب 50 الف" — an asking price — is not a marker: whole words
- * only). It is never a wanted ad when a buyer word stands among the first
- * three words ("مطلوب مشتري", "مطلوب لها مشتري") or the marker is followed by
- * "فيها / فيه / لها / له" ("مطلوب فيها 80 الف").
+ * only), or "ابي" / "اريد" as the first word. It is never a wanted ad when a
+ * buyer word stands among the first three words ("مطلوب مشتري", "مطلوب لها
+ * مشتري") or the first-word marker is followed by "فيها / فيه / لها / له"
+ * ("مطلوب فيها 80 الف") or by a selling verb ("ابي ابيع كامري").
  *
  * With a "للبيع" anywhere the ad is for sale, unless a marker is the FIRST
  * word and reads as a request: "مطلوب كامري للبيع", "ابحث عن شقة للبيع".
@@ -334,10 +337,10 @@ export function isWantedTitle(title: string): boolean {
   const words = titleWords(title).map(normalizeArabic)
   const first = words[0] ?? ''
   const next = words[1] ?? ''
-  const opens = WANTED_MARKERS.has(first)
-  if (opens && (ASKED_FOR_IT.has(next) || words.slice(0, WANTED_LEADING_WORDS).some(w => BUYER_WORDS.has(w)))) return false
+  const opens = WANTED_MARKERS.has(first) || FIRST_WORD_WANTED_MARKERS.has(first)
+  if (opens && (ASKED_FOR_IT.has(next) || SELLING_WORDS.has(next) || words.slice(0, WANTED_LEADING_WORDS).some(w => BUYER_WORDS.has(w)))) return false
   if (words.includes('للبيع')) return opens && !isNumberWord(next) && !DESCRIBING_MARKERS.has(first)
-  return words.slice(0, WANTED_LEADING_WORDS).some(w => WANTED_MARKERS.has(w))
+  return opens || words.slice(0, WANTED_LEADING_WORDS).some(w => WANTED_MARKERS.has(w))
 }
 
 /** One word that says the ad is closed: مباع / مباعة, انباع / انباعت, sold. */
@@ -368,7 +371,9 @@ export function listingSide(listing: Listing): ListingSide {
 
 /** The title without its wanted markers — what the wanted ad asks for. */
 function wantedText(title: string): string {
-  const rest = title.split(/\s+/).filter(w => !isWantedMarker(w.replace(/[^\p{L}\p{N}\p{M}]/gu, ''))).join(' ').trim()
+  const bare = (w: string) => w.replace(/[^\p{L}\p{N}\p{M}]/gu, '')
+  const isFirstWordMarker = (w: string, i: number) => i === 0 && FIRST_WORD_WANTED_MARKERS.has(normalizeArabic(bare(w)))
+  const rest = title.split(/\s+/).filter(Boolean).filter((w, i) => !isWantedMarker(bare(w)) && !isFirstWordMarker(w, i)).join(' ').trim()
   return rest || title
 }
 

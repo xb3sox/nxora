@@ -19,8 +19,9 @@
  *     title), two of its keywords must be in the offer (or the only one), and
  *     a number (a year) does not stand in for a word: with two words or more
  *     both hits must be words, with one word it is that word and one number;
- *  5. an offer that says "قطع غيار" or "تشليح" fits only a request that says
- *     the same: a want for a car is not a want for its parts.
+ *  5. an offer that says spare parts ("قطع غيار", "قطعة غيار", a bare "قطع")
+ *     or scrap ("تشليح", "تشاليح", "سكراب") fits only a request that says the
+ *     same kind: a want for a car is not a want for its parts.
  *
  * Words are compared WHOLE (`keywords`, `tokens`): "فورد" is not in
  * "اكسفورد", "2021" is not in "120213". Short words count ("BMW X5", "كيا",
@@ -66,6 +67,12 @@ export function isHarajSourced(o: Record_): boolean {
  */
 export const WANTED_MARKERS: ReadonlySet<string> = new Set(['مطلوب', 'مطلوبه', 'ابحث', 'نبحث', 'ابغي', 'ابغا', 'نبغي', 'احتاج', 'نحتاج', 'محتاج', 'ادور'])
 
+/**
+ * "ابي" and "اريد / أريد" (I want), normalised. They count only as the FIRST
+ * word: further in, "ابي" is as often "my father" or part of a name.
+ */
+export const FIRST_WORD_WANTED_MARKERS: ReadonlySet<string> = new Set(['ابي', 'اريد'])
+
 /** Particles that are never a keyword (normalised form). Deliberately short: no synonyms, no categories. */
 const PARTICLES: ReadonlySet<string> = new Set([
   'في', 'من', 'الي', 'علي', 'عن', 'مع', 'او', 'ثم',
@@ -94,12 +101,13 @@ export function tokens(raw: unknown): string[] {
 
 /**
  * The keywords of a request: its words, once each, without particles and
- * wanted markers. A word of one character counts only when it is a digit
- * ("مازدا 6"); everything from two characters up counts ("MG", "كيا").
+ * wanted markers (a first-word marker only as the first word). A word of one
+ * character counts only when it is a digit ("مازدا 6"); everything from two
+ * characters up counts ("MG", "كيا").
  */
 export function keywords(raw: unknown): string[] {
-  const isParticle = (w: string) => PARTICLES.has(w) || WANTED_MARKERS.has(w)
-  return [...new Set(tokens(raw).filter(w => (/\d/.test(w) || w.length >= 2) && !isParticle(w)))]
+  const isParticle = (w: string, i: number) => PARTICLES.has(w) || WANTED_MARKERS.has(w) || (i === 0 && FIRST_WORD_WANTED_MARKERS.has(w))
+  return [...new Set(tokens(raw).filter((w, i) => (/\d/.test(w) || w.length >= 2) && !isParticle(w, i)))]
 }
 
 /** Each word, plus each two neighbours written as one ("لاند كروزر" also gives "لاندكروزر"). */
@@ -129,16 +137,23 @@ function found(wanted: string[], offered: string[]): Set<string> {
 const isNumber = (w: string) => /^\d+$/.test(w)
 
 /**
- * Words that say an ad sells parts of the thing, not the thing: "قطع غيار"
- * (spare parts) and "تشليح" (scrap yard). Such an offer fits only a request
- * that says the same.
+ * Words that say an ad sells parts of the thing, not the thing. Such an offer
+ * fits only a request that says the same kind:
+ *  - parts: "قطع غيار" / "قطعة غيار" (spare parts), and a bare "قطع" ("قطع
+ *    كامري 2015") — but not "قطع ارض / اراضي" (plots of land), and not "قطعة"
+ *    without "غيار" ("قطعة واحدة", "قطعة ارض");
+ *  - scrap: "تشليح", "تشاليح" (scrap yard), "سكراب".
  */
 type Noise = 'parts' | 'scrap'
+const SCRAP_WORDS = new Set(['تشليح', 'تشاليح', 'سكراب'])
+const LAND_WORDS = new Set(['ارض', 'اراضي'])
 function noise(ws: string[]): Set<Noise> {
   const out = new Set<Noise>()
   ws.forEach((w, i) => {
-    if (w === 'تشليح') out.add('scrap')
-    if (w === 'قطع' && ws[i + 1] === 'غيار') out.add('parts')
+    const next = ws[i + 1] ?? ''
+    if (SCRAP_WORDS.has(w)) out.add('scrap')
+    if (w === 'قطع' && !LAND_WORDS.has(next)) out.add('parts')
+    if (w === 'قطعه' && next === 'غيار') out.add('parts')
   })
   return out
 }
