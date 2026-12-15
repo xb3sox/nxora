@@ -60,21 +60,28 @@ export interface PairScore {
 }
 
 /**
+ * The content rule itself, whatever the `source` says: used for pairs with a
+ * Haraj-sourced side and by the collector for ads it has not stored yet.
+ * `bothAds` adds rule 4 (two strangers' ads).
+ */
+export function scoreContentPair(a: Record_, b: Record_, bothAds: boolean): PairScore {
+  const fold = (o: Record_) => ({ ...o, requirements: text(o.requirements) || null, offer: text(o.offer) || null })
+  const scored = scoreOpposites(fold(a), fold(b))
+  const matched = (key: string) => scored.reasons.some(r => r.key === key && r.matched)
+  let suggest = scored.score >= SUGGESTION_THRESHOLD && matched('reqOfferFit')
+  if (suggest && a.budgetCents != null && b.budgetCents != null) suggest = matched('budgetAlign')
+  if (suggest && bothAds) suggest = strongOverlap(a.requirements, b.offer) || strongOverlap(b.requirements, a.offer)
+  return { ...scored, suggest }
+}
+
+/**
  * Score a pair for the match paths. Without a Haraj-sourced side this is
  * `scoreOpposites` and the plain threshold; with one, the content rule above.
  */
 export function scorePair(a: Record_, b: Record_): PairScore {
   const harajA = isHarajSourced(a)
   const harajB = isHarajSourced(b)
-  if (!harajA && !harajB) {
-    const scored = scoreOpposites(a, b)
-    return { ...scored, suggest: scored.score >= SUGGESTION_THRESHOLD }
-  }
-  const fold = (o: Record_) => ({ ...o, requirements: text(o.requirements) || null, offer: text(o.offer) || null })
-  const scored = scoreOpposites(fold(a), fold(b))
-  const matched = (key: string) => scored.reasons.some(r => r.key === key && r.matched)
-  let suggest = scored.score >= SUGGESTION_THRESHOLD && matched('reqOfferFit')
-  if (suggest && a.budgetCents != null && b.budgetCents != null) suggest = matched('budgetAlign')
-  if (suggest && harajA && harajB) suggest = strongOverlap(a.requirements, b.offer) || strongOverlap(b.requirements, a.offer)
-  return { ...scored, suggest }
+  if (harajA || harajB) return scoreContentPair(a, b, harajA && harajB)
+  const scored = scoreOpposites(a, b)
+  return { ...scored, suggest: scored.score >= SUGGESTION_THRESHOLD }
 }

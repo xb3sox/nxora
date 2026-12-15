@@ -7,11 +7,13 @@
  * phone are never read into the result — `parseListingPage` picks named
  * fields only, so nothing else can travel further.
  *
- * A listing is only worth storing when it fits an open want (a BUYER
- * opportunity); the decision is the existing deterministic matcher
- * (`scoreOpposites`, R7) — no AI.
+ * Haraj is a source for BOTH sides of a deal (D68): an ad is read as
+ * "wanted" or "for sale" from its title, and is only worth storing when it
+ * fits an open opportunity on the other side, or another ad of the same run.
+ * The decision is the existing deterministic matcher plus the content rule in
+ * `fit.ts` (R7) — no AI.
  */
-import { scoreOpposites, SUGGESTION_THRESHOLD } from '@/lib/matching'
+import { isHarajSourced, normalizeArabic, scoreContentPair } from '@/lib/listings/fit'
 import { fitsMinorUnits, toMinorUnits } from '@/lib/money'
 import { HARAJ_ORIGIN, harajListingId, pointerHarajUrl, stripPhoneRuns } from '@/lib/listings/haraj-url'
 
@@ -209,14 +211,72 @@ export function looksLikeChallenge(html: string): boolean {
   return /captcha|cf-chl|challenge-platform|are you (a )?human|unusual traffic/i.test(html)
 }
 
-/* ------------------------------- want filter ------------------------------- */
+/* ------------------------------ wanted / for sale -------------------------- */
 
-/** The matcher's view of a listing: a SELLER opportunity built from existing fields only. */
-export function listingOpportunity(listing: Listing) {
+/**
+ * Words that open a "wanted" ad, in normalised form (`normalizeArabic`):
+ * مطلوب / مطلوبة, ابحث عن / نبحث عن, ابغى / أبغى / ابغا / نبغى, احتاج / نحتاج /
+ * محتاج, ادور.
+ */
+const WANTED_MARKERS = new Set(['مطلوب', 'مطلوبه', 'ابحث', 'نبحث', 'ابغي', 'ابغا', 'نبغي', 'احتاج', 'نحتاج', 'محتاج', 'ادور'])
+/** A wanted marker counts only among the first words of the title. */
+const WANTED_LEADING_WORDS = 3
+
+const titleWords = (title: string) => title.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean)
+const isWantedMarker = (word: string) => WANTED_MARKERS.has(normalizeArabic(word))
+
+/**
+ * Is this ad asking for something rather than offering it? Deterministic,
+ * from the title only: a wanted marker as a whole word among the first three
+ * words, and no "للبيع" anywhere ("المطلوب 50 الف" — an asking price — is not
+ * a marker: whole words only). Everything else is read as for sale.
+ */
+export function isWantedTitle(title: string): boolean {
+  const words = titleWords(title)
+  if (words.some(w => normalizeArabic(w) === 'للبيع')) return false
+  return words.slice(0, WANTED_LEADING_WORDS).some(isWantedMarker)
+}
+
+export type ListingSide = 'BUYER' | 'SELLER'
+
+/** Which side of a deal the ad is on: a wanted ad is a BUYER, anything else a SELLER. */
+export function listingSide(listing: Listing): ListingSide {
+  return isWantedTitle(listing.title) ? 'BUYER' : 'SELLER'
+}
+
+/** The title without its wanted markers — what the wanted ad asks for. */
+function wantedText(title: string): string {
+  const rest = title.split(/\s+/).filter(w => !isWantedMarker(w.replace(/[^\p{L}\p{N}\p{M}]/gu, ''))).join(' ').trim()
+  return rest || title
+}
+
+/* ------------------------------- fit filter -------------------------------- */
+
+export type ListingOpportunity = {
+  title: string
+  category: ListingSide
+  requirements?: string
+  offer?: string
+  budgetCents: number | null
+  currency: string
+  location: string | null
+  status: string
+  priority: string
+  source: string
+  visibility: string
+}
+
+/**
+ * The matcher's view of a listing, built from existing fields only: a for-sale
+ * ad is a SELLER opportunity offering its title, a wanted ad a BUYER
+ * opportunity requiring it. Nothing but the pointer fields goes in.
+ */
+export function listingOpportunity(listing: Listing): ListingOpportunity {
+  const wanted = listingSide(listing) === 'BUYER'
   return {
     title: listing.title,
-    category: 'SELLER',
-    offer: listing.title,
+    category: wanted ? 'BUYER' : 'SELLER',
+    ...(wanted ? { requirements: wantedText(listing.title) } : { offer: listing.title }),
     budgetCents: listing.priceCents,
     currency: 'SAR',
     location: listing.city,
@@ -227,35 +287,57 @@ export function listingOpportunity(listing: Listing) {
   }
 }
 
+/** A stored opportunity a listing may fit (an open want for a for-sale ad, an open offer for a wanted ad). */
 export type Want = Record<string, unknown>
 
 /**
- * Does this listing fit this want? Decided by the existing matcher on
- * structured fields, and stricter than a suggestion: every SAR buyer/seller
- * pair reaches the suggestion threshold on category + currency + status alone,
- * so that alone must not pull a listing in. Required:
- *  1. the want is an OPEN BUYER opportunity;
- *  2. the matcher's requirements↔offer criterion matched (a word of the want's
- *     requirements appears in the listing title);
- *  3. when both carry an amount, the matcher's budget criterion matched;
- *  4. the overall score reaches the suggestion threshold.
+ * Does this listing fit this stored opportunity? The opportunity must be OPEN
+ * and on the other side (BUYER for a for-sale ad, SELLER for a wanted ad), and
+ * the pair must pass the content rule of `scoreContentPair` (fit.ts): the
+ * requirements↔offer criterion matched, the budget criterion matched when both
+ * carry an amount, the score reaches the suggestion threshold — category +
+ * currency + status alone never pull a listing in.
  */
 export function fitsWant(listing: Listing, want: Want): boolean {
-  if (want.category !== 'BUYER' || want.status !== 'OPEN') return false
-  const { score, reasons } = scoreOpposites(want, listingOpportunity(listing))
-  const matched = (key: string) => reasons.some(r => r.key === key && r.matched)
-  if (!matched('reqOfferFit')) return false
-  if (want.budgetCents != null && listing.priceCents != null && !matched('budgetAlign')) return false
-  return score >= SUGGESTION_THRESHOLD
+  const mine = listingOpportunity(listing)
+  if (want.status !== 'OPEN' || want.category !== (mine.category === 'BUYER' ? 'SELLER' : 'BUYER')) return false
+  return scoreContentPair(want, mine, isHarajSourced(want)).suggest
 }
 
-/** Listings that fit at least one want; the rest is dropped here and never stored. */
+/** Do a wanted ad and a for-sale ad of the same run fit each other (Haraj ↔ Haraj)? */
+export function listingsFit(a: Listing, b: Listing): boolean {
+  const [oa, ob] = [listingOpportunity(a), listingOpportunity(b)]
+  return oa.category !== ob.category && scoreContentPair(oa, ob, true).suggest
+}
+
+/**
+ * Listings worth storing: those that fit a stored opportunity first, then
+ * wanted/for-sale ads of this run that fit each other. The rest is dropped
+ * here and never stored.
+ */
 export function keepFitting(listings: Listing[], wants: Want[]): Listing[] {
-  return listings.filter(l => wants.some(w => fitsWant(l, w)))
+  const kept = new Set(listings.filter(l => wants.some(w => fitsWant(l, w))))
+  const buyers = listings.filter(l => listingSide(l) === 'BUYER')
+  if (buyers.length > 0) {
+    const sellers = listings.filter(l => listingSide(l) === 'SELLER')
+    for (const buyer of buyers) {
+      for (const seller of sellers) {
+        if (!listingsFit(buyer, seller)) continue
+        kept.add(buyer)
+        kept.add(seller)
+      }
+    }
+  }
+  return [...kept]
 }
 
-/** Listings not stored yet (by listing id, whatever the slug), capped per run. */
-export function newListings(listings: Listing[], storedSources: Iterable<string | null>): Listing[] {
+/**
+ * Listings not stored yet (by listing id, whatever the slug), capped per run.
+ * With `wants` given, a listing left without anything to fit — its only
+ * counterpart was already stored and closed, or fell outside the cap — is
+ * dropped too, so nothing is ever stored that fits nothing.
+ */
+export function newListings(listings: Listing[], storedSources: Iterable<string | null>, wants?: Want[]): Listing[] {
   const seen = new Set<string | null>()
   for (const source of storedSources) seen.add(harajListingId(source))
   const fresh: Listing[] = []
@@ -265,5 +347,6 @@ export function newListings(listings: Listing[], storedSources: Iterable<string 
     seen.add(id)
     fresh.push(l)
   }
-  return fresh.slice(0, MAX_NEW_PER_RUN)
+  if (!wants) return fresh.slice(0, MAX_NEW_PER_RUN)
+  return keepFitting(keepFitting(fresh, wants).slice(0, MAX_NEW_PER_RUN), wants)
 }

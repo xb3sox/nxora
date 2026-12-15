@@ -5,10 +5,11 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  fitsWant, isCollectableUrl, isPathAllowed, keepFitting, listingOpportunity, looksLikeChallenge,
+  fitsWant, isCollectableUrl, isPathAllowed, isWantedTitle, keepFitting, listingOpportunity, listingSide, listingsFit, looksLikeChallenge,
   MAX_NEW_PER_RUN, MAX_TAGS_PER_RUN, newListings, parseListingPage, parseTags, sanitizeTitle, tagPageUrl,
   type Listing,
 } from "@/lib/listings/haraj";
+import { normalizeArabic, scorePair } from "@/lib/listings/fit";
 import { harajListingId, harajListingUrl, pointerHarajUrl, stripPhoneRuns } from "@/lib/listings/haraj-url";
 import { sourceLabel } from "@/lib/i18n";
 import { HARAJ_ROBOTS_TXT, HARAJ_TAG_PAGE } from "./fixtures/haraj-tag-page";
@@ -190,6 +191,81 @@ describe("want filter", () => {
     expect(newListings([camry], ["https://haraj.com.sa/11100000001/another_slug/"])).toEqual([]);
     expect(newListings([camry], ["referral", "https://haraj.com.sa/11100000002/"])).toEqual([camry]);
     expect(newListings(many, [])).toHaveLength(MAX_NEW_PER_RUN);
+  });
+});
+
+describe("wanted or for sale (D68)", () => {
+  const ad = (title: string, priceCents: number | null = null, n = 1): Listing => ({ url: `https://haraj.com.sa/3330000000${n}/`, title, priceCents, city: null });
+
+  it("normalises alef/hamza forms, ta marbuta, alef maksura, tatweel and diacritics", () => {
+    expect(normalizeArabic("أَبْغَى")).toBe("ابغي");
+    expect(normalizeArabic("إعلان آخر ٱلسيارة")).toBe("اعلان اخر السياره");
+    expect(normalizeArabic("مـطـلـوب")).toBe("مطلوب");
+    expect(normalizeArabic("مسؤول دائم")).toBe("مسوول دايم");
+    expect(normalizeArabic("Camry GLE")).toBe("camry gle");
+  });
+
+  it.each([
+    "مطلوب كامري 2020", "مطلوبة شقة للايجار", "مـطـلـوب مولد", "ابحث عن ارض", "أبحث عن أرض", "ابغى جيب", "أبغى جيب", "ابغا جيب",
+    "احتاج مكيف", "أحتاج مكيف", "محتاج سطحه", "ادور على كامري", "نبحث عن مستودع", "للجادين مطلوب كامري", "مَطْلُوب كامري", "مطلوب: كامري",
+  ])("wanted: %s", (title) => expect(isWantedTitle(title)).toBe(true));
+
+  it.each([
+    "تويوتا كامري 2021 فل كامل", "كامري للبيع", "كامري نظيف المطلوب 50 الف", "مطلوب مشتري جاد كامري للبيع", "ابيع كامري", "ابي ابيع كامري",
+    "كامري 2020 فل كامل نظيف جدا مطلوب 50 الف", "شقة للايجار", "",
+  ])("for sale: %s", (title) => expect(isWantedTitle(title)).toBe(false));
+
+  it("a wanted ad becomes a SHARED BUYER opportunity from existing fields only", () => {
+    const wanted = ad("مطلوب تويوتا كامري 2021", 6000000);
+    expect(listingSide(wanted)).toBe("BUYER");
+    expect(listingOpportunity(wanted)).toEqual({
+      title: wanted.title, category: "BUYER", requirements: "تويوتا كامري 2021", budgetCents: 6000000, currency: "SAR",
+      location: null, status: "OPEN", priority: "MEDIUM", source: wanted.url, visibility: "SHARED",
+    });
+    expect(listingOpportunity(ad("مطلوب")).requirements).toBe("مطلوب");
+  });
+
+  const offer = (over: Record<string, unknown> = {}) => ({ id: "s1", category: "SELLER", status: "OPEN", currency: "SAR", offer: "كامري 2021 نظيف", budgetCents: 5800000, ...over });
+
+  it("a wanted ad fits an OPEN SELLER opportunity on content and budget only", () => {
+    expect(fitsWant(ad("مطلوب كامري", 6000000), offer())).toBe(true);
+    expect(fitsWant(ad("مطلوب كامري"), offer())).toBe(true);
+    expect(fitsWant(ad("مطلوب كامري", 1000000), offer())).toBe(false);
+    expect(fitsWant(ad("مطلوب شقة للايجار"), offer())).toBe(false);
+    // The marker word itself is not content.
+    expect(fitsWant(ad("مطلوب شاحنة"), offer({ offer: "مطلوب مشترين لشقق" }))).toBe(false);
+    for (const over of [{ category: "BUYER" }, { category: "INVESTOR" }, { status: "WON" }, { status: "MATCHED" }]) expect(fitsWant(ad("مطلوب كامري"), offer(over))).toBe(false);
+  });
+
+  it("word matching is Arabic-normalised for listings", () => {
+    expect(fitsWant(ad("سيارة أمريكية للبيع"), { category: "BUYER", status: "OPEN", currency: "SAR", requirements: "سياره امريكيه" })).toBe(true);
+    expect(fitsWant(ad("مطلوب شقّة مفروشة"), offer({ offer: "شقه مفروشه حي النرجس", budgetCents: null }))).toBe(true);
+  });
+
+  it("two ads fit each other only as wanted ↔ for sale, and one shared word is not enough", () => {
+    const wanted = ad("مطلوب تويوتا كامري 2021", null, 1);
+    expect(listingsFit(wanted, ad("تويوتا كامري 2021 فل كامل", 5850000, 2))).toBe(true);
+    expect(listingsFit(ad("تويوتا كامري 2021 فل كامل", 5850000, 2), wanted)).toBe(true);
+    expect(listingsFit(wanted, ad("تويوتا هايلكس 2015", null, 3))).toBe(false); // one of three words
+    expect(listingsFit(ad("مطلوب كامري", null, 4), ad("كامري نظيف", null, 5))).toBe(true); // a one-word request
+    expect(listingsFit(ad("مطلوب تويوتا كامري", 1000000, 4), ad("تويوتا كامري", 5850000, 5))).toBe(false); // budget
+    expect(listingsFit(wanted, ad("مطلوب تويوتا كامري 2021", null, 6))).toBe(false); // two wanted ads
+    expect(listingsFit(ad("تويوتا كامري 2021", null, 7), ad("تويوتا كامري 2021 فل", null, 8))).toBe(false); // two for-sale ads
+  });
+
+  it("keepFitting keeps stored fits and in-run pairs, drops the rest", () => {
+    const run = [ad("مطلوب تويوتا كامري 2021", null, 1), ad("تويوتا كامري 2021 فل كامل", null, 2), ad("مطلوب شقة للايجار", null, 3), ad("جنوط اصلية", null, 4), ad("مطلوب مولد كهرباء", null, 5)];
+    expect(keepFitting(run, []).map(l => l.url)).toEqual([run[0].url, run[1].url]);
+    expect(keepFitting(run, [offer({ offer: "مولد كهرباء ديزل", budgetCents: null })]).map(l => l.url)).toEqual([run[4].url, run[0].url, run[1].url]);
+    expect(newListings(keepFitting(run, []), [run[1].url], [])).toEqual([]); // its pair is stored: nothing left to fit
+  });
+
+  it("scorePair: stored Haraj pairs follow the same rule; other pairs are untouched", () => {
+    const stored = (l: Listing) => ({ ...listingOpportunity(l), id: l.url });
+    expect(scorePair(stored(ad("مطلوب تويوتا كامري 2021", null, 1)), stored(ad("تويوتا هايلكس 2015", null, 2))).suggest).toBe(false);
+    expect(scorePair(stored(ad("مطلوب تويوتا كامري 2021", null, 1)), stored(ad("تويوتا كامري 2021 فل", null, 2))).suggest).toBe(true);
+    const plain = { category: "BUYER", status: "OPEN", currency: "SAR" };
+    expect(scorePair(plain, { ...plain, category: "SELLER" }).suggest).toBe(true);
   });
 });
 

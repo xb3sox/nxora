@@ -1,7 +1,9 @@
 /**
- * NEXORA — Haraj listing collector (D67).
+ * NEXORA — Haraj listing collector (D67, D68).
  *
- * Run: `bun run collect:haraj`            (stores what fits an open want)
+ * Run: `bun run collect:haraj`            (stores the ads that fit: a for-sale ad an
+ *                                          open BUYER opportunity, a wanted ad an open
+ *                                          SELLER opportunity, or each other)
  *      `bun run collect:haraj --dry-run`  (fetches and prints counts, writes nothing)
  *
  * Off by default: without HARAJ_COLLECT_TAGS nothing is requested at all.
@@ -20,8 +22,8 @@
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { collectTagPages, type FetchedPage } from "@/lib/listings/collect";
-import { COLLECTOR_USER_AGENT, isCollectableUrl, keepFitting, parseTags, HARAJ_ROBOTS_URL, type Want } from "@/lib/listings/haraj";
-import { LISTING_COLLECT_ACTION, openWants, storeFittingListings } from "@/lib/listings/store";
+import { COLLECTOR_USER_AGENT, isCollectableUrl, keepFitting, listingSide, parseTags, HARAJ_ROBOTS_URL, type Want } from "@/lib/listings/haraj";
+import { LISTING_COLLECT_ACTION, openCounterparts, storeFittingListings } from "@/lib/listings/store";
 
 const log = (message: string) => console.log(`[collect:haraj] ${message}`);
 
@@ -51,14 +53,14 @@ async function main(): Promise<number> {
     return 1;
   }
 
-  let wants: Want[] | null = null;
+  // Both sides (D68): open BUYER opportunities for for-sale ads, open SELLER
+  // opportunities for wanted ads. With none, two ads of one run can still fit
+  // each other, so the run goes ahead.
+  let counterparts: Want[] | null = null;
   if (owner) {
-    wants = await openWants(owner.id);
-    log(`${wants.length} open want(s) (BUYER opportunities) to fit listings against`);
-    if (wants.length === 0 && !dryRun) {
-      log("no open wants: nothing could be kept, so nothing is requested.");
-      return 0;
-    }
+    counterparts = await openCounterparts(owner.id);
+    const buyers = counterparts.filter((c) => c.category === "BUYER").length;
+    log(`${buyers} open BUYER and ${counterparts.length - buyers} open SELLER opportunity(ies) to fit ads against`);
   }
 
   const collected = await collectTagPages(tags, {
@@ -67,22 +69,26 @@ async function main(): Promise<number> {
     log,
     delayMs: Number(process.env.HARAJ_COLLECT_DELAY_MS),
   });
+  const wanted = collected.listings.filter((l) => listingSide(l) === "BUYER").length;
   const summary = {
     source: "haraj",
     tags: tags.length,
     pages: collected.pagesFetched,
     skipped: collected.tagsSkipped,
     parsed: collected.listings.length,
+    wanted,
+    forSale: collected.listings.length - wanted,
     stopped: collected.stopped,
   };
 
   if (dryRun) {
-    const fitting = wants ? keepFitting(collected.listings, wants).length : null;
-    log(`dry run, nothing written: ${JSON.stringify({ ...summary, fitting })}`);
+    // Without an owner only the ads that fit each other can be counted.
+    const fitting = keepFitting(collected.listings, counterparts ?? []).length;
+    log(`dry run, nothing written: ${JSON.stringify({ ...summary, fitting, fittedAgainstStored: counterparts !== null })}`);
     return collected.stopped ? 1 : 0;
   }
 
-  const stored = await storeFittingListings(owner!.id, collected.listings, wants ?? []);
+  const stored = await storeFittingListings(owner!.id, collected.listings, counterparts ?? []);
   await audit(owner!.id, LISTING_COLLECT_ACTION, "Opportunity", undefined, { ...summary, ...stored });
   log(`done: ${JSON.stringify({ ...summary, ...stored })}`);
   return collected.stopped ? 1 : 0;
