@@ -15,7 +15,7 @@
  */
 import { isHarajSourced, normalizeArabic, scoreContentPair } from '@/lib/listings/fit'
 import { fitsMinorUnits, toMinorUnits } from '@/lib/money'
-import { HARAJ_ORIGIN, harajListingId, pointerHarajUrl, stripPhoneRuns } from '@/lib/listings/haraj-url'
+import { HARAJ_ORIGIN, harajListingId, hasPhoneRun, pointerHarajUrl, stripPhoneRuns, toAsciiDigits } from '@/lib/listings/haraj-url'
 
 /** Honest, generic client name — no personal details, no browser disguise. */
 export const COLLECTOR_USER_AGENT = 'nexora-listing-collector/1.0'
@@ -145,10 +145,16 @@ export interface Listing {
 
 const LD_JSON = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi
 
+/**
+ * A city is a place name, never a place for a number: a value holding a
+ * phone-like run (`stripPhoneRuns` rules) or five or more digits in all is
+ * dropped whole rather than cleaned.
+ */
 function cleanCity(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
   const city = safeDecode(raw).replace(/[<>"']/g, '').replace(/\s+/g, ' ').trim()
-  return city && city.length <= 40 && !/\d{5,}/.test(city) ? city : null
+  if (!city || city.length > 40 || hasPhoneRun(city)) return null
+  return toAsciiDigits(city).replace(/\D/g, '').length >= 5 ? null : city
 }
 
 /**

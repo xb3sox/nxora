@@ -41,6 +41,18 @@ describe("parseListingPage — pointer only", () => {
     expect(parseListingPage(page({ price: "abc" }))[0].priceCents).toBeNull();
   });
 
+  // Review finding 9: a city is a place name — one that holds a phone is dropped whole.
+  it("a city holding a phone-like run is dropped, from structured data and from the markup", () => {
+    const page = (city: unknown, card = "") => `<script type="application/ld+json">${JSON.stringify({ mainEntity: { "@type": "ItemList", itemListElement: [{ item: { name: "ارض للبيع", url: "https://haraj.com.sa/11100000007/x/", offers: { availableAtOrFrom: { name: city } } } }] } })}</script>${card}`;
+    for (const city of ["الرياض 055 123 4567", "جده 055-123-4567", "الرياض ٠٥٥ ١٢٣ ٤٥٦٧", "0551234567", "الدمام 9200 12345", "مكه +966 55 123 4567", "الرياض 5512 3456"]) {
+      expect(parseListingPage(page(city))[0].city).toBeNull();
+    }
+    expect(parseListingPage(page("الرياض"))[0].city).toBe("الرياض");
+    expect(parseListingPage(page("حي 15 الرياض"))[0].city).toBe("حي 15 الرياض");
+    const card = `<div data-testid="post-item"><a href="/11100000007/x/">x</a><a href="/city/${encodeURIComponent("جده 055 123 4567")}">c</a></div>`;
+    expect(parseListingPage(page(null, card))[0].city).toBeNull();
+  });
+
   it("malformed or empty pages yield nothing", () => {
     expect(parseListingPage("")).toEqual([]);
     expect(parseListingPage("<html><script type=\"application/ld+json\">[1,2]</script></html>")).toEqual([]);
@@ -65,6 +77,61 @@ describe("sanitizeTitle — phone-like digit runs", () => {
     expect(sanitizeTitle("شقة 3 غرف 120 متر")).toBe("شقة 3 غرف 120 متر");
   });
 
+  // Review finding 1: every separator form between the digit groups.
+  it.each([
+    ["two spaces", "كامري 055  123  4567 نظيف"],
+    ["spaced dashes", "كامري 055 - 123 - 4567 نظيف"],
+    ["slashes", "كامري 055/123/4567 نظيف"],
+    ["underscores", "كامري 055_123_4567 نظيف"],
+    ["stars", "كامري 055*123*4567 نظيف"],
+    ["commas", "كامري 055,123,4567 نظيف"],
+    ["Arabic commas", "كامري 055،123،4567 نظيف"],
+    ["en dashes, Arabic-Indic digits", "كامري ٠٥٥–١٢٣–٤٥٦٧ نظيف"],
+    ["Persian digits", "كامري ۰۵۵ ۱۲۳ ۴۵۶۷ نظيف"],
+    ["no-break spaces", "كامري 055\u00a0123\u00a04567 نظيف"],
+    ["narrow no-break and thin spaces", "كامري 055\u202f123\u20094567 نظيف"],
+    ["tatweel", "كامري 055ـ123ـ4567 نظيف"],
+    ["mixed separators", "كامري 055 .-/ 123 _*_ 4567 نظيف"],
+    ["brackets", "كامري (055)1234567 نظيف"],
+    ["brackets and a space", "كامري (055) 123 4567 نظيف"],
+    ["9200 number", "كامري 9200 12345 نظيف"],
+    ["9200 number in three groups", "كامري 9200-12-345 نظيف"],
+    ["800 number", "كامري 800 123 4567 نظيف"],
+    ["+966 grouped", "كامري +966 55 123 4567 نظيف"],
+    ["+966 with (0)", "كامري +966 (0) 55 123 4567 نظيف"],
+    ["00966 grouped", "كامري 00966 55 123 4567 نظيف"],
+    ["966 without a plus", "كامري 966-55-123-4567 نظيف"],
+    ["no leading zero", "كامري 55 123 4567 نظيف"],
+    ["landline", "كامري 011 234 5678 نظيف"],
+    ["one digit per group", "كامري 0 5 5 1 2 3 4 5 6 7 نظيف"],
+  ])("removes a phone written with %s", (_n, raw) => expect(sanitizeTitle(raw)).toBe("كامري نظيف"));
+
+  it("a letter right before or after the number does not protect it", () => {
+    expect(sanitizeTitle("كامري tel055 123 4567")).toBe("كامري tel");
+    expect(sanitizeTitle("كامري جوال055 123 4567نظيف")).toBe("كامري جوال نظيف");
+    expect(sanitizeTitle("كامري واتس0551234567")).toBe("كامري واتس");
+  });
+
+  it("a year or a price next to the number stays, the number goes", () => {
+    expect(sanitizeTitle("كامري 2015 055 123 4567")).toBe("كامري 2015");
+    expect(sanitizeTitle("كامري 055 123 4567 2015")).toBe("كامري 2015");
+    expect(sanitizeTitle("كامري 25000 ريال 055-123-4567")).toBe("كامري 25000 ريال");
+    expect(sanitizeTitle("055 123 4567 و 055/765/4321 كامري")).toBe("و كامري");
+  });
+
+  it.each([
+    "كامري 2015", "كامري 2015 نظيف", "25000 ريال", "السعر 25000 ريال", "كامري 2015 2016", "موديل 2015 - 2016",
+    "كامري 2015 السعر 25000 ريال", "كامري 2015 25000 ريال", "كامري 2015/2016", "شقة 3 غرف 2 حمام 120 متر",
+    "ارض 900 متر 450000 ريال", "جنوط 20 انش 4 حبات 1500 ريال", "اكس 5 2012 2013", "ايفون 15 برو 256", "السعر 1,500 ريال",
+    "لكزس 570 موديل 2020", "هايلكس 2019 2020 2021 غمارتين", "مولد 30 كيلو 380 فولت 2018",
+  ])("keeps %s", (title) => expect(sanitizeTitle(title)).toBe(title));
+
+  it("a wanted ad's requirements never carry a phone either", () => {
+    const [l] = parseListingPage(`<script type="application/ld+json">${JSON.stringify({ mainEntity: { "@type": "ItemList", itemListElement: [{ item: { name: "مطلوب كامري 055/123/4567 نظيف", url: "https://haraj.com.sa/11100000009/x/" } }] } })}</script>`);
+    expect(listingOpportunity(l).requirements).toBe("كامري نظيف");
+    expect(JSON.stringify(listingOpportunity(l))).not.toMatch(/055|4567/);
+  });
+
   it("returns '' when nothing usable is left, and caps the length", () => {
     expect(sanitizeTitle("0555123456")).toBe("");
     expect(sanitizeTitle(null)).toBe("");
@@ -79,6 +146,12 @@ describe("listing URL", () => {
     expect(pointerHarajUrl("https://haraj.com.sa/11100000001/للبيع_0555123456/")).toBe("https://haraj.com.sa/11100000001/");
     expect(pointerHarajUrl("https://haraj.com.sa/11100000001/للبيع_055_512_3456/")).toBe("https://haraj.com.sa/11100000001/");
     expect(pointerHarajUrl("https://haraj.com.sa/11100000001/للبيع_٠٥٥٥١٢٣٤٥٦/")).toBe("https://haraj.com.sa/11100000001/");
+    for (const slug of ["a_055__123__4567", "للبيع_055-123-4567", "للبيع_055.123.4567", "للبيع_٠٥٥–١٢٣–٤٥٦٧", "للبيع_9200_12345", "tel055_123_4567", "للبيع_(055)1234567", "للبيع_%D9%A0%D9%A5%D9%A5_123_4567", "x_+966_55_123_4567"]) {
+      expect(pointerHarajUrl(`https://haraj.com.sa/11100000001/${slug}/`)).toBe("https://haraj.com.sa/11100000001/");
+    }
+    for (const slug of ["كامري_2015_2016", "كامري_2015_25000_ريال", "شقة_3_غرف_120_متر"]) {
+      expect(pointerHarajUrl(`https://haraj.com.sa/11100000001/${slug}/`)).toBe(`https://haraj.com.sa/11100000001/${slug}/`);
+    }
     expect(pointerHarajUrl("https://haraj.com.sa/11100000001")).toBe("https://haraj.com.sa/11100000001/");
     expect(harajListingId("https://haraj.com.sa/11100000001/anything/")).toBe("11100000001");
     expect(harajListingId("referral")).toBeNull();
