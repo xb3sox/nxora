@@ -253,18 +253,18 @@ Turn on — in `/opt/nexora/.env` (passed to the `collect-haraj` tool service on
 HARAJ_COLLECT_TAGS=حراج السيارات,حراج العقار      # Haraj tag names, comma-separated, max 10; empty = off
 HARAJ_COLLECT_OWNER_EMAIL=partner@example.com     # the NEXORA user who owns what is stored
 ```
-`HARAJ_COLLECT_DELAY_MS` (optional) raises the pause between requests; values under 5000 are ignored.
+`HARAJ_COLLECT_DELAY_MS` (optional) raises the pause between requests; it is kept within 5000–600000 (5 s to 10 min) — a smaller value becomes 5000, a larger one 600000. A `Crawl-delay` in Haraj's robots.txt raises the pause the same way; if it asks for more than 10 minutes the run stops.
 
 ```bash
 sudo docker compose run --rm collect-haraj bun /app/scripts/collect-haraj.ts --dry-run   # fetch + count, writes nothing
 sudo docker compose run --rm collect-haraj                                                # one real run
 ```
-Schedule on the host (root's crontab), every 30 minutes, the same way as the backup: `17,47 * * * * cd /opt/nexora && docker compose run --rm -T collect-haraj >> /var/log/nexora-collect-haraj.log 2>&1`. One run takes about 5 s per tag plus the image start; do not schedule runs closer together than that.
+Schedule on the host (root's crontab), every 30 minutes, the same way as the backup: `17,47 * * * * cd /opt/nexora && docker compose run --rm -T collect-haraj >> /var/log/nexora-collect-haraj.log 2>&1`. One run takes about 5 s per tag plus the image start (longer with a raised pause). Runs never overlap: a run takes a lock file next to the database (`/data/db/custom.db.collect-haraj.lock`) and a second run started meanwhile — a dry run too — logs "another run is in progress" and exits 0 without requesting anything. A lock left by a killed run is taken over after 30 minutes; to run sooner, check that no `collect-haraj` container is running and delete the file.
 
-Turn off: empty `HARAJ_COLLECT_TAGS` (the script then exits before any request) or remove the crontab line. Already stored opportunities stay; archive the ones no longer wanted (a deleted one can be collected again while its listing is still on the tag page).
+Turn off: empty `HARAJ_COLLECT_TAGS` (the script then exits before any request) or remove the crontab line. Already stored opportunities stay; archive or delete the ones no longer wanted. A deleted one is not collected again: its listing id stays in the audit row of its creation. (Records collected before this was added carry no listing id there, so one of those can come back once after a delete — archive it instead.)
 
-Exit code 1 = configuration error, or the run stopped early (robots.txt unreadable, HTTP 403/429, bot challenge) — the log line says which. A stopped run is not retried; the next scheduled run starts fresh. If runs keep stopping, turn the collector off.
+Exit code 1 = configuration error, or the run stopped early (robots.txt unreadable or not a robots.txt, a `Crawl-delay` above 10 minutes, HTTP 403/429 or any 5xx, bot challenge, two failed requests in a row) — the log line says which. A stopped run is not retried; the next scheduled run starts fresh. If runs keep stopping, turn the collector off.
 
 The log line of a run reports `parsed`, `wanted`, `forSale`, `fitting`, `created` and `createdBuyers`. The run no longer exits early when there are no open opportunities to fit against, because two ads can fit each other.
 
-Status: outside Docker, `bun run collect:haraj --dry-run` was run against one live tag page (2026-12-15, twice: 21 listings parsed each time; the second run, with D68, read 0 as wanted and 21 as for sale). The wanted reading and Haraj↔Haraj storage are verified on synthetic ads only. The compose service and the crontab line are NOT VERIFIED (no Docker daemon where this was written).
+Status: outside Docker, `bun run collect:haraj --dry-run` was run against one live tag page (2026-12-15, twice: 21 listings parsed each time; the second run, with D68, read 0 as wanted and 21 as for sale). The wanted reading and Haraj↔Haraj storage are verified on synthetic ads only. The review fixes of the same day (phone forms, pause clamp, robots.txt checks, `Crawl-delay`, body cap, 5xx stop, text prices, lock, audit listing id, budget rule) are verified by unit tests only; no request was made to Haraj after them. The compose service and the crontab line are NOT VERIFIED (no Docker daemon where this was written).
