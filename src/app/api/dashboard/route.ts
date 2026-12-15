@@ -4,7 +4,8 @@ import { requireUser, canSee, orgPartnerIds, handleError } from '@/lib/session'
 import { nextAction, type Criterion, type LocalizedKey } from '@/lib/matching'
 import { connectorHealthy } from '@/lib/connector-client'
 import { scrubLinked, visibleRefs } from '@/lib/related'
-import { buildDailyBrief } from '@/lib/daily-brief'
+import { buildDailyBrief, HARAJ_NEW_HOURS } from '@/lib/daily-brief'
+import { isHarajSourced } from '@/lib/listings/fit'
 
 /** GET /api/dashboard — Command Center aggregate, personalized by ownership. */
 export async function GET(req: NextRequest) {
@@ -146,7 +147,31 @@ export async function GET(req: NextRequest) {
 
     // Daily brief (D54): rule-based, explainable, no AI. Inputs are already
     // limited to what this viewer can see (R1).
-    const brief = buildDailyBrief({ now, matches: suggestedMatches, deals, ledger, tasks: mostOverdue })
+    // New Haraj matches (D69): the same visibility and own-side rule as the
+    // list above, stored within the last day; both sides come from records
+    // this viewer already passed canSee for.
+    const visibleById = new Map(visibleForMatching.map(o => [o.id, o]))
+    const harajOppIds = visibleForMatching.filter(isHarajSourced).map(o => o.id)
+    const newHaraj = harajOppIds.length
+      ? await db.match.findMany({
+          where: {
+            status: 'SUGGESTED',
+            computedAt: { gte: new Date(now.getTime() - HARAJ_NEW_HOURS * 3600 * 1000) },
+            opportunityAId: { in: visibleOppIds },
+            opportunityBId: { in: visibleOppIds },
+            AND: [
+              { OR: [{ opportunityAId: { in: ownOppIds } }, { opportunityBId: { in: ownOppIds } }] },
+              { OR: [{ opportunityAId: { in: harajOppIds } }, { opportunityBId: { in: harajOppIds } }] },
+            ],
+          },
+          select: { opportunityAId: true, opportunityBId: true, computedAt: true },
+        })
+      : []
+    const harajMatches = newHaraj.flatMap(m => {
+      const [a, b] = [visibleById.get(m.opportunityAId), visibleById.get(m.opportunityBId)]
+      return a && b ? [{ a, b, computedAt: m.computedAt }] : []
+    })
+    const brief = buildDailyBrief({ now, matches: suggestedMatches, harajMatches, deals, ledger, tasks: mostOverdue })
 
     return NextResponse.json({
       brief,
