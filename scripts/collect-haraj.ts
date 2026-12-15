@@ -11,9 +11,9 @@
  * Config (env only):
  *   HARAJ_COLLECT_TAGS         comma list of Haraj tags, one page each, max 10
  *   HARAJ_COLLECT_OWNER_EMAIL  email of the NEXORA user who owns what is stored
- *   HARAJ_COLLECT_DELAY_MS     optional pause between requests; never below 5000
+ *   HARAJ_COLLECT_DELAY_MS     optional pause between requests, kept within 5000–600000
  *
- * The rules (pointer-only storage, robots.txt, pacing, stop on 403/429) are in
+ * The rules (pointer-only storage, robots.txt, pacing, stop on 403/429/5xx) are in
  * src/lib/listings/ and unit-tested in tests/listings-*.test.ts.
  *
  * Exit codes: 0 = finished (including "disabled" and "nothing to do"),
@@ -21,13 +21,13 @@
  */
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { collectTagPages, type FetchedPage } from "@/lib/listings/collect";
+import { clampDelayMs, collectTagPages, readBodyCapped, type FetchedPage } from "@/lib/listings/collect";
 import { COLLECTOR_USER_AGENT, isCollectableUrl, keepFitting, listingSide, parseTags, HARAJ_ROBOTS_URL, type Want } from "@/lib/listings/haraj";
 import { LISTING_COLLECT_ACTION, openCounterparts, storeFittingListings } from "@/lib/listings/store";
 
 const log = (message: string) => console.log(`[collect:haraj] ${message}`);
 
-/** One plain GET: honest User-Agent, no cookies, no redirect following. */
+/** One plain GET: honest User-Agent, no cookies, no redirect following, body capped (MAX_BODY_BYTES). */
 async function fetchText(url: string): Promise<FetchedPage> {
   if (url !== HARAJ_ROBOTS_URL && !isCollectableUrl(url)) throw new Error("refused: not robots.txt or a tag page");
   const res = await fetch(url, {
@@ -35,7 +35,11 @@ async function fetchText(url: string): Promise<FetchedPage> {
     redirect: "manual",
     signal: AbortSignal.timeout(20_000),
   });
-  return { status: res.status, body: res.status === 200 ? await res.text() : "" };
+  if (res.status !== 200) {
+    await res.body?.cancel().catch(() => {});
+    return { status: res.status, body: "" };
+  }
+  return { status: 200, body: await readBodyCapped(res) };
 }
 
 async function main(): Promise<number> {
@@ -65,9 +69,10 @@ async function main(): Promise<number> {
 
   const collected = await collectTagPages(tags, {
     fetchText,
-    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    // Clamped again here: a timer given more than 2^31 - 1 ms fires at once.
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, clampDelayMs(ms))),
     log,
-    delayMs: Number(process.env.HARAJ_COLLECT_DELAY_MS),
+    delayMs: clampDelayMs(process.env.HARAJ_COLLECT_DELAY_MS),
   });
   const wanted = collected.listings.filter((l) => listingSide(l) === "BUYER").length;
   const summary = {

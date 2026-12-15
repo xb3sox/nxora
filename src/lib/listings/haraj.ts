@@ -24,6 +24,11 @@ export const COLLECTOR_ROBOTS_TOKEN = 'nexora-listing-collector'
 export const HARAJ_ROBOTS_URL = `${HARAJ_ORIGIN}/robots.txt`
 /** Floor for the pause between two requests; configuration can only raise it. */
 export const MIN_REQUEST_DELAY_MS = 5_000
+/**
+ * Ceiling for that pause. Above 2^31 - 1 ms a timer fires at once, so an
+ * unbounded value would remove the pause instead of lengthening it.
+ */
+export const MAX_REQUEST_DELAY_MS = 600_000
 /** At most this many tag pages (one page per tag) in one run. */
 export const MAX_TAGS_PER_RUN = 10
 /** At most this many new opportunities out of one run (bell-noise guard). */
@@ -67,32 +72,70 @@ function safeDecode(s: string): string {
   try { return decodeURIComponent(s) } catch { return s }
 }
 
-/** Rules of the group for our token, else of the `*` group. */
-export function robotsRulesFor(robotsTxt: string, token = COLLECTOR_ROBOTS_TOKEN): RobotsRule[] {
-  const groups: Array<{ agents: string[]; rules: RobotsRule[] }> = []
-  let current: { agents: string[]; rules: RobotsRule[] } | null = null
+interface RobotsGroup { agents: string[]; rules: RobotsRule[]; crawlDelayMs: number | null }
+
+/** `key: value` of one robots.txt line (comment removed), or null. */
+function robotsLine(rawLine: string): { key: string; value: string } | null {
+  const line = rawLine.replace(/#.*$/, '').trim()
+  const colon = line.indexOf(':')
+  if (colon < 1) return null
+  return { key: line.slice(0, colon).trim().toLowerCase(), value: line.slice(colon + 1).trim() }
+}
+
+/**
+ * Is this body a robots.txt at all? Empty (nothing is disallowed), or at
+ * least one `User-agent:` line. Anything else — an HTML page, an error
+ * document, rules with no group — is not read as "everything is allowed":
+ * the run stops.
+ */
+export function isRobotsTxt(body: string): boolean {
+  const text = body.replace(/^\ufeff/, '').trim()
+  if (text === '') return true
+  if (text.startsWith('<')) return false
+  return text.split(/\r?\n/).some(line => robotsLine(line)?.key === 'user-agent')
+}
+
+/** The groups that apply to the collector: those naming our token, else the `*` groups. */
+function robotsGroupsFor(robotsTxt: string, token: string): RobotsGroup[] {
+  const groups: RobotsGroup[] = []
+  let current: RobotsGroup | null = null
   let lastWasAgent = false
-  for (const rawLine of robotsTxt.split(/\r?\n/)) {
-    const line = rawLine.replace(/#.*$/, '').trim()
-    const colon = line.indexOf(':')
-    if (colon < 1) continue
-    const key = line.slice(0, colon).trim().toLowerCase()
-    const value = line.slice(colon + 1).trim()
+  for (const rawLine of robotsTxt.replace(/^\ufeff/, '').split(/\r?\n/)) {
+    const parsed = robotsLine(rawLine)
+    if (!parsed) continue
+    const { key, value } = parsed
     if (key === 'user-agent') {
-      if (!current || !lastWasAgent) { current = { agents: [], rules: [] }; groups.push(current) }
+      if (!current || !lastWasAgent) { current = { agents: [], rules: [], crawlDelayMs: null }; groups.push(current) }
       current.agents.push(value.toLowerCase())
       lastWasAgent = true
-    } else if (key === 'allow' || key === 'disallow') {
-      lastWasAgent = false
+      continue
+    }
+    lastWasAgent = false
+    if (!current) continue
+    if (key === 'allow' || key === 'disallow') {
       // An empty Disallow means "nothing is disallowed" — no rule.
-      if (current && value) current.rules.push({ allow: key === 'allow', pattern: value })
-    } else {
-      lastWasAgent = false
+      if (value) current.rules.push({ allow: key === 'allow', pattern: value })
+    } else if (key === 'crawl-delay' && /^\d+(\.\d+)?$/.test(value)) {
+      const ms = Math.round(Number(value) * 1000)
+      if (Number.isFinite(ms) && ms > 0) current.crawlDelayMs = Math.max(current.crawlDelayMs ?? 0, ms)
     }
   }
   const own = groups.filter(g => g.agents.includes(token.toLowerCase()))
-  const chosen = own.length ? own : groups.filter(g => g.agents.includes('*'))
-  return chosen.flatMap(g => g.rules)
+  return own.length ? own : groups.filter(g => g.agents.includes('*'))
+}
+
+/** Rules of the group for our token, else of the `*` group. */
+export function robotsRulesFor(robotsTxt: string, token = COLLECTOR_ROBOTS_TOKEN): RobotsRule[] {
+  return robotsGroupsFor(robotsTxt, token).flatMap(g => g.rules)
+}
+
+/**
+ * `Crawl-delay` of the same group, in milliseconds (the longest when it is
+ * given more than once), or null when the group gives none.
+ */
+export function robotsCrawlDelayMs(robotsTxt: string, token = COLLECTOR_ROBOTS_TOKEN): number | null {
+  const delays = robotsGroupsFor(robotsTxt, token).flatMap(g => (g.crawlDelayMs === null ? [] : [g.crawlDelayMs]))
+  return delays.length ? Math.max(...delays) : null
 }
 
 /** A rule's pattern percent-decoded, as it is matched and ranked. */

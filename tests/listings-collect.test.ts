@@ -4,8 +4,8 @@
  * clock are fakes; nothing here talks to Haraj.
  */
 import { describe, expect, it } from "vitest";
-import { collectTagPages, type FetchedPage } from "@/lib/listings/collect";
-import { HARAJ_ROBOTS_URL, MAX_TAGS_PER_RUN, MIN_REQUEST_DELAY_MS, isCollectableUrl, tagPageUrl } from "@/lib/listings/haraj";
+import { MAX_BODY_BYTES, clampDelayMs, collectTagPages, readBodyCapped, type FetchedPage } from "@/lib/listings/collect";
+import { HARAJ_ROBOTS_URL, MAX_REQUEST_DELAY_MS, MAX_TAGS_PER_RUN, MIN_REQUEST_DELAY_MS, isCollectableUrl, isRobotsTxt, robotsCrawlDelayMs, tagPageUrl } from "@/lib/listings/haraj";
 import { HARAJ_ROBOTS_TXT, HARAJ_TAG_PAGE } from "./fixtures/haraj-tag-page";
 
 function harness(respond: (url: string) => FetchedPage | Error, delayMs?: number) {
@@ -106,11 +106,149 @@ describe("collectTagPages", () => {
     expect(h.events.filter(e => e.startsWith("GET "))).toHaveLength(2);
   });
 
-  it("a redirect, a 404 or a failed request skips that tag and continues", async () => {
+  it("a redirect, a 404 or one failed request skips that tag and continues", async () => {
     const h = harness((url) => (url === tagPageUrl("a") ? { status: 302, body: "" } : url === tagPageUrl("b") ? new Error("timeout") : ok(url)));
     const r = await h.run(["a", "b", "c"]);
     expect(r.stopped).toBeNull();
     expect(r.tagsSkipped).toBe(2);
     expect(r.pagesFetched).toBe(1);
+  });
+
+  // Review finding 10.
+  it.each([500, 502, 503, 504, 599])("stops the whole run on HTTP %i", async (status) => {
+    const h = harness((url) => (url === tagPageUrl("a") ? { status, body: "" } : ok(url)));
+    const r = await h.run(["a", "b", "c"]);
+    expect(r.stopped).toBe(`HTTP ${status} on a tag page`);
+    expect(h.events.filter(e => e.startsWith("GET "))).toHaveLength(2); // robots, a
+  });
+
+  it("stops the run after two failed requests in a row", async () => {
+    const h = harness((url) => (url === HARAJ_ROBOTS_URL ? ok(url) : new Error("timeout")));
+    const r = await h.run(["a", "b", "c", "d"]);
+    expect(r.stopped).toMatch(/2 requests in a row failed/);
+    expect(h.events.filter(e => e.startsWith("GET "))).toHaveLength(3); // robots, a, b — never c
+    expect(r.tagsSkipped).toBe(2);
+  });
+
+  it("an answered request in between resets the failure count", async () => {
+    const failing = new Set([tagPageUrl("a"), tagPageUrl("c")]);
+    const h = harness((url) => (failing.has(url) ? new Error("timeout") : url === tagPageUrl("b") ? { status: 404, body: "" } : ok(url)));
+    const r = await h.run(["a", "b", "c", "d"]);
+    expect(r.stopped).toBeNull();
+    expect(r.pagesFetched).toBe(1);
+    expect(r.tagsSkipped).toBe(3);
+  });
+});
+
+describe("pause between requests (review finding 2)", () => {
+  it("is clamped to [5 s, 10 min] whatever is configured", () => {
+    expect([MIN_REQUEST_DELAY_MS, MAX_REQUEST_DELAY_MS]).toEqual([5_000, 600_000]);
+    for (const low of [0, 10, -1, 4_999, Number.NaN, Number.NEGATIVE_INFINITY, undefined, null, "abc"]) expect(clampDelayMs(low)).toBe(5_000);
+    for (const high of [600_001, 3_000_000_000, 2 ** 31, Number.MAX_SAFE_INTEGER, Number.POSITIVE_INFINITY, 1e300]) expect(clampDelayMs(high)).toBe(600_000);
+    expect(clampDelayMs(12_000)).toBe(12_000);
+    expect(clampDelayMs(12_000.7)).toBe(12_001);
+    expect(clampDelayMs("9000")).toBe(9_000);
+  });
+
+  it("a value that overflows the timer is never handed to sleep", async () => {
+    // setTimeout fires at once for a delay above 2^31 - 1 ms.
+    for (const delayMs of [3_000_000_000, Number.POSITIVE_INFINITY]) {
+      const h = harness(ok, delayMs);
+      await h.run(["x", "y"]);
+      expect(h.events.filter(e => e.startsWith("sleep:"))).toEqual(["sleep:600000", "sleep:600000"]);
+    }
+  });
+});
+
+describe("robots.txt must be a robots.txt (review finding 3)", () => {
+  it("recognises an empty file or one with a user-agent line, nothing else", () => {
+    for (const body of ["", "  \n\n", HARAJ_ROBOTS_TXT, "User-agent: *\nDisallow:", "# note\nUSER-AGENT : x\nDisallow: /", "\ufeffUser-agent: *"]) expect(isRobotsTxt(body)).toBe(true);
+    for (const body of ["<!doctype html><html><body>Not found</body></html>", "<html><head><title>user-agent: *</title></head></html>", "{\"error\":\"x\"}", "Disallow: /tags/", "# only a comment", "garbage", "Sitemap: https://haraj.com.sa/sitemap.xml"]) expect(isRobotsTxt(body)).toBe(false);
+  });
+
+  it.each([
+    ["an HTML page", "<!doctype html><html><body>Welcome</body></html>"],
+    ["garbage", "\u0000\u0001 not a robots file"],
+    ["rules without any user-agent line", "Disallow: /tags/"],
+  ])("requests nothing else when robots.txt is %s", async (_n, body) => {
+    const h = harness((url) => (url === HARAJ_ROBOTS_URL ? { status: 200, body } : ok(url)));
+    const r = await h.run(["تويوتا"]);
+    expect(h.events).toEqual([`GET ${HARAJ_ROBOTS_URL}`]);
+    expect(r.stopped).toMatch(/robots\.txt/);
+  });
+
+  it("an empty robots.txt allows the run", async () => {
+    const h = harness((url) => (url === HARAJ_ROBOTS_URL ? { status: 200, body: "" } : ok(url)));
+    const r = await h.run(["تويوتا"]);
+    expect(r.stopped).toBeNull();
+    expect(r.pagesFetched).toBe(1);
+  });
+});
+
+describe("Crawl-delay (review finding 3)", () => {
+  it("is read from the group that applies to the collector", () => {
+    expect(robotsCrawlDelayMs("User-agent: *\nCrawl-delay: 10\nDisallow: /x")).toBe(10_000);
+    expect(robotsCrawlDelayMs("User-agent: *\ncrawl-delay : 2.5")).toBe(2_500);
+    expect(robotsCrawlDelayMs("User-agent: googlebot\nCrawl-delay: 90\n\nUser-agent: *\nDisallow:")).toBeNull();
+    expect(robotsCrawlDelayMs("User-agent: *\nCrawl-delay: 3\n\nUser-agent: nexora-listing-collector\nCrawl-delay: 40")).toBe(40_000);
+    expect(robotsCrawlDelayMs("User-agent: *\nCrawl-delay: 3\n\nUser-agent: nexora-listing-collector\nDisallow:")).toBeNull();
+    expect(robotsCrawlDelayMs("User-agent: *\nCrawl-delay: 7\nCrawl-delay: 30")).toBe(30_000);
+    for (const bad of ["abc", "-5", "", "1e999", "0"]) expect(robotsCrawlDelayMs(`User-agent: *\nCrawl-delay: ${bad}`)).toBeNull();
+    expect(robotsCrawlDelayMs(HARAJ_ROBOTS_TXT)).toBeNull();
+  });
+
+  const withDelay = (seconds: number | string) => (url: string): FetchedPage => (url === HARAJ_ROBOTS_URL ? { status: 200, body: `User-agent: *\nCrawl-delay: ${seconds}\nAllow: /` } : ok(url));
+
+  it("raises the pause, and never lowers a longer configured one", async () => {
+    const raised = harness(withDelay(30));
+    await raised.run(["x", "y"]);
+    expect(raised.events.filter(e => e.startsWith("sleep:"))).toEqual(["sleep:30000", "sleep:30000"]);
+    const configuredLonger = harness(withDelay(30), 45_000);
+    await configuredLonger.run(["x"]);
+    expect(configuredLonger.events).toContain("sleep:45000");
+    const belowFloor = harness(withDelay(1));
+    await belowFloor.run(["x"]);
+    expect(belowFloor.events).toContain(`sleep:${MIN_REQUEST_DELAY_MS}`);
+    const atCeiling = harness(withDelay(600));
+    await atCeiling.run(["x"]);
+    expect(atCeiling.events).toContain("sleep:600000");
+  });
+
+  it("a Crawl-delay beyond the 10-minute ceiling ends the run instead of being cut short", async () => {
+    const h = harness(withDelay(601));
+    const r = await h.run(["x"]);
+    expect(h.events).toEqual([`GET ${HARAJ_ROBOTS_URL}`]);
+    expect(r.stopped).toMatch(/Crawl-delay/);
+  });
+});
+
+describe("readBodyCapped (review finding 10)", () => {
+  const streamOf = (chunks: Uint8Array[]) => new Response(new ReadableStream<Uint8Array>({
+    start(controller) { for (const c of chunks) controller.enqueue(c); controller.close(); },
+  }));
+
+  it("the cap is about 2 MB", () => expect(MAX_BODY_BYTES).toBe(2 * 1024 * 1024));
+
+  it("returns a body within the cap, multi-byte text intact across chunks", async () => {
+    expect(await readBodyCapped(new Response("User-agent: *"), 100)).toBe("User-agent: *");
+    expect(await readBodyCapped(new Response(""), 100)).toBe("");
+    expect(await readBodyCapped(new Response(null), 100)).toBe("");
+    const bytes = new TextEncoder().encode("تويوتا كامري");
+    expect(await readBodyCapped(streamOf([bytes.slice(0, 3), bytes.slice(3, 4), bytes.slice(4)]), 100)).toBe("تويوتا كامري");
+    expect(await readBodyCapped(new Response("x".repeat(100)), 100)).toHaveLength(100);
+  });
+
+  it("refuses a body over the cap, declared or not, without reading it all", async () => {
+    await expect(readBodyCapped(new Response("x".repeat(101)), 100)).rejects.toThrow(/larger than/);
+    await expect(readBodyCapped(new Response("x", { headers: { "content-length": "5000" } }), 100)).rejects.toThrow(/larger than/);
+    let pulled = 0;
+    let cancelled = false;
+    const endless = new Response(new ReadableStream<Uint8Array>({
+      pull(controller) { pulled++; controller.enqueue(new Uint8Array(60)); },
+      cancel() { cancelled = true; },
+    }, { highWaterMark: 0 }));
+    await expect(readBodyCapped(endless, 100)).rejects.toThrow(/larger than/);
+    expect(pulled).toBeLessThanOrEqual(3);
+    expect(cancelled).toBe(true);
   });
 });
