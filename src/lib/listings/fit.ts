@@ -7,7 +7,11 @@
  * suggested against every visible want. So a pair with a Haraj-sourced side
  * is a suggestion only when its CONTENT fits:
  *  1. the matcher's requirements↔offer criterion matched (on Arabic-normalised text);
- *  2. when both sides carry an amount, the matcher's budget criterion matched;
+ *  2. when both sides carry an amount: the seller's price is at or under the
+ *     buyer's budget, or — above it — the matcher's budget criterion matched
+ *     (the smaller amount is at least 40% of the larger). The matcher's own
+ *     criterion is symmetric, so alone it would drop a 20,000 ad for a 60,000
+ *     budget; its score and reasons are left as the matcher gives them;
  *  3. the score reaches the suggestion threshold;
  *  4. when BOTH sides are Haraj ads (two strangers, nothing a partner wrote),
  *     one shared word is not enough: two of the wanted words must be in the
@@ -51,6 +55,17 @@ function strongOverlap(requirements: unknown, offer: unknown): boolean {
   return wanted.filter(w => offered.includes(w)).length >= Math.min(2, wanted.length)
 }
 
+/**
+ * A BUYER↔SELLER pair whose seller asks no more than the buyer's budget: the
+ * ads a buyer most wants. Integer comparison of minor units (R2).
+ */
+function withinBudget(a: Record_, b: Record_): boolean {
+  const buyer = a.category === 'BUYER' ? a : b.category === 'BUYER' ? b : null
+  const seller = a.category === 'SELLER' ? a : b.category === 'SELLER' ? b : null
+  if (!buyer || !seller) return false
+  return typeof buyer.budgetCents === 'number' && typeof seller.budgetCents === 'number' && seller.budgetCents <= buyer.budgetCents
+}
+
 export interface PairScore {
   score: number
   reasons: Criterion[]
@@ -69,7 +84,7 @@ export function scoreContentPair(a: Record_, b: Record_, bothAds: boolean): Pair
   const scored = scoreOpposites(fold(a), fold(b))
   const matched = (key: string) => scored.reasons.some(r => r.key === key && r.matched)
   let suggest = scored.score >= SUGGESTION_THRESHOLD && matched('reqOfferFit')
-  if (suggest && a.budgetCents != null && b.budgetCents != null) suggest = matched('budgetAlign')
+  if (suggest && a.budgetCents != null && b.budgetCents != null) suggest = withinBudget(a, b) || matched('budgetAlign')
   if (suggest && bothAds) suggest = strongOverlap(a.requirements, b.offer) || strongOverlap(b.requirements, a.offer)
   return { ...scored, suggest }
 }

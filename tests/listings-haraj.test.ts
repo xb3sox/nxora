@@ -11,6 +11,7 @@ import {
 } from "@/lib/listings/haraj";
 import { normalizeArabic, scorePair } from "@/lib/listings/fit";
 import { harajListingId, harajListingUrl, pointerHarajUrl, stripPhoneRuns } from "@/lib/listings/haraj-url";
+import { scoreOpposites, SUGGESTION_THRESHOLD } from "@/lib/matching";
 import { sourceLabel } from "@/lib/i18n";
 import { HARAJ_ROBOTS_TXT, HARAJ_TAG_PAGE } from "./fixtures/haraj-tag-page";
 
@@ -382,6 +383,58 @@ describe("wanted or for sale (D68)", () => {
     expect(scorePair(stored(ad("مطلوب تويوتا كامري 2021", null, 1)), stored(ad("تويوتا كامري 2021 فل", null, 2))).suggest).toBe(true);
     const plain = { category: "BUYER", status: "OPEN", currency: "SAR" };
     expect(scorePair(plain, { ...plain, category: "SELLER" }).suggest).toBe(true);
+  });
+});
+
+describe("budget rule for Haraj-sourced pairs (D68, review finding 4)", () => {
+  const SAR = (n: number) => n * 100;
+  const forSale = (priceCents: number | null, n = 1): Listing => ({ url: `https://haraj.com.sa/4440000000${n}/`, title: "تويوتا كامري 2021 نظيف", priceCents, city: null });
+  const wantedAd = (priceCents: number | null, n = 2): Listing => ({ url: `https://haraj.com.sa/4440000000${n}/`, title: "مطلوب تويوتا كامري", priceCents, city: null });
+  const want = (budgetCents: number | null) => ({ id: "w", category: "BUYER", status: "OPEN", currency: "SAR", requirements: "تويوتا كامري", budgetCents });
+  const offer = (budgetCents: number | null) => ({ id: "s", category: "SELLER", status: "OPEN", currency: "SAR", offer: "تويوتا كامري 2021", budgetCents });
+
+  it("an ad priced at or under the buyer's budget fits, however far under", () => {
+    expect(fitsWant(forSale(SAR(20_000)), want(SAR(60_000)))).toBe(true); // ratio 0.33 — was dropped
+    expect(fitsWant(forSale(SAR(500)), want(SAR(60_000)))).toBe(true);
+    expect(fitsWant(forSale(SAR(60_000)), want(SAR(60_000)))).toBe(true);
+    expect(fitsWant(forSale(1), want(SAR(60_000)))).toBe(true);
+  });
+
+  it("above the budget the old ratio is the upper bound", () => {
+    expect(fitsWant(forSale(SAR(100_000)), want(SAR(60_000)))).toBe(true); // 0.6
+    expect(fitsWant(forSale(SAR(150_000)), want(SAR(60_000)))).toBe(true); // exactly 0.4
+    expect(fitsWant(forSale(SAR(150_001)), want(SAR(60_000)))).toBe(false);
+    expect(fitsWant(forSale(SAR(600_000)), want(SAR(60_000)))).toBe(false);
+  });
+
+  it("the buyer is the BUYER side whichever way round the pair is given", () => {
+    // A wanted ad (buyer) against a partner's offer (seller).
+    expect(fitsWant(wantedAd(SAR(60_000)), offer(SAR(20_000)))).toBe(true);
+    expect(fitsWant(wantedAd(SAR(20_000)), offer(SAR(60_000)))).toBe(false);
+    expect(listingsFit(wantedAd(SAR(60_000)), forSale(SAR(20_000)))).toBe(true);
+    expect(listingsFit(forSale(SAR(20_000)), wantedAd(SAR(60_000)))).toBe(true);
+    expect(listingsFit(wantedAd(SAR(20_000)), forSale(SAR(60_000)))).toBe(false);
+    const stored = (l: Listing) => ({ ...listingOpportunity(l), id: l.url });
+    expect(scorePair(stored(forSale(SAR(20_000))), want(SAR(60_000))).suggest).toBe(true);
+    expect(scorePair(want(SAR(60_000)), stored(forSale(SAR(20_000)))).suggest).toBe(true);
+    expect(scorePair(want(SAR(20_000)), stored(forSale(SAR(60_000)))).suggest).toBe(false);
+  });
+
+  it("an unknown amount on either side still skips the gate", () => {
+    expect(fitsWant(forSale(null), want(SAR(60_000)))).toBe(true);
+    expect(fitsWant(forSale(SAR(900_000)), want(null))).toBe(true);
+  });
+
+  it("ordinary pairs are scored exactly as the engine scores them", () => {
+    const buyer = { id: "b", category: "BUYER", status: "OPEN", currency: "SAR", requirements: "تويوتا كامري", budgetCents: SAR(60_000) };
+    const seller = { id: "s", category: "SELLER", status: "OPEN", currency: "SAR", offer: "تويوتا كامري 2021", budgetCents: SAR(20_000) };
+    const pair = scorePair(buyer, seller);
+    const engine = scoreOpposites(buyer, seller);
+    expect(pair).toEqual({ ...engine, suggest: engine.score >= SUGGESTION_THRESHOLD });
+    expect(pair.reasons.find(r => r.key === "budgetAlign")?.matched).toBe(false);
+    // The score itself is the engine's for a Haraj pair too — only the gate differs.
+    const stored = { ...listingOpportunity(forSale(SAR(20_000))), id: "h" };
+    expect(scorePair(buyer, stored).score).toBe(scoreOpposites({ ...buyer, requirements: normalizeArabic(buyer.requirements) }, { ...stored, requirements: null, offer: normalizeArabic(stored.offer!) }).score);
   });
 });
 
