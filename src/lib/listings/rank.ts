@@ -27,7 +27,8 @@ type Record_ = Record<string, unknown>
  * fixed table — a city that is not here simply does not count.
  */
 const CITIES: Record<string, string[]> = {
-  riyadh: ['الرياض', 'رياض', 'riyadh'],
+  // No bare "رياض": "رياض الخبراء" is another town.
+  riyadh: ['الرياض', 'riyadh'],
   jeddah: ['جدة', 'جده', 'jeddah', 'jiddah', 'jedda'],
   makkah: ['مكة', 'مكه', 'makkah', 'mecca', 'makka'],
   // "مدينة" alone is the common noun ("مدينة الرياض"), so the article is required.
@@ -54,14 +55,31 @@ const placeWords = (text: string) => normalizeArabic(toAsciiDigits(text)).split(
 const CITY_ALIASES: Array<{ key: string; words: string[] }> = Object.entries(CITIES)
   .flatMap(([key, names]) => names.map(name => ({ key, words: placeWords(name) })))
 
-/** The known cities a free-text location names, as whole words ("Riyadh / Dammam" names two). */
+/** Before a city name these make it a road or a district ("طريق مكة", "حي الرياض"), in the normalised form. */
+const NAMED_AFTER_BEFORE = new Set(['طريق', 'شارع', 'حي', 'street', 'road', 'st'])
+/** After a city name these make it a road ("Hail Street"). */
+const NAMED_AFTER_AFTER = new Set(['street', 'road', 'st'])
+/** The parts of a location: "حي الرياض، جدة" and "King Fahd Road, Riyadh" are two parts each. */
+const placeParts = (text: string) => text.split(/[,،;|/\n]+|\s[-–—]\s/u)
+
+/**
+ * The known cities a free-text location names, as whole words ("Riyadh /
+ * Dammam" names two). A road or a district named after a city is not the
+ * city: "طريق مكة", "حي الرياض", "Hail Street" name none. The words are read
+ * inside one part of the location, so "King Fahd Road, Riyadh" is Riyadh.
+ */
 export function cityKeys(location: unknown): Set<string> {
   const keys = new Set<string>()
   if (typeof location !== 'string') return keys
-  const ws = placeWords(location)
-  for (const { key, words } of CITY_ALIASES) {
-    for (let i = 0; i + words.length <= ws.length; i++) {
-      if (words.every((w, j) => ws[i + j] === w)) { keys.add(key); break }
+  for (const part of placeParts(location)) {
+    const ws = placeWords(part)
+    for (const { key, words } of CITY_ALIASES) {
+      for (let i = 0; i + words.length <= ws.length; i++) {
+        if (!words.every((w, j) => ws[i + j] === w)) continue
+        if (NAMED_AFTER_BEFORE.has(ws[i - 1] ?? '') || NAMED_AFTER_AFTER.has(ws[i + words.length] ?? '')) continue
+        keys.add(key)
+        break
+      }
     }
   }
   return keys

@@ -13,7 +13,7 @@ const fit = (over: Partial<HarajFit> = {}): HarajFit => ({ priceCents: null, sav
 
 describe("cities", () => {
   it.each([
-    ["الرياض", "riyadh"], ["رياض", "riyadh"], ["Riyadh", "riyadh"], ["RIYADH, KSA", "riyadh"], ["حي النرجس - الرياض", "riyadh"],
+    ["الرياض", "riyadh"], ["Riyadh", "riyadh"], ["RIYADH, KSA", "riyadh"], ["حي النرجس - الرياض", "riyadh"],
     ["جدة", "jeddah"], ["جده", "jeddah"], ["Jeddah", "jeddah"], ["مكة", "makkah"], ["مكه المكرمة", "makkah"], ["Makkah", "makkah"], ["Mecca", "makkah"],
     ["المدينة", "madinah"], ["المدينة المنورة", "madinah"], ["Madinah", "madinah"], ["الدمام", "dammam"], ["Dammam", "dammam"],
     ["الخبر", "khobar"], ["Al Khobar", "khobar"], ["الطائف", "taif"], ["Taif", "taif"], ["تبوك", "tabuk"], ["Tabuk", "tabuk"],

@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { fitsWant, isWantedTitle, listingOpportunity, listingsFit, type Listing } from "@/lib/listings/haraj";
 import { keywords, scoreContentPair, scorePair } from "@/lib/listings/fit";
+import { cityKeys, sameCity } from "@/lib/listings/rank";
 import { scoreOpposites } from "@/lib/matching";
 
 const ad = (title: string, priceCents: number | null = null, n = 1): Listing => ({ url: `https://haraj.com.sa/7770000000${n}/`, title, priceCents, city: null });
@@ -126,5 +127,27 @@ describe("3. cost of scoring every pair", () => {
     forSale.source = null;
     wanted.source = null;
     expect(scorePair(wanted, forSale)).toEqual({ ...scoreOpposites(wanted, forSale), suggest: true });
+  });
+});
+
+describe("5. a street or district named after a city is not that city", () => {
+  it.each([
+    ["الرياض - طريق مكة", "مكة"], ["حي الرياض، جدة", "الرياض"], ["رياض الخبراء", "الرياض"], ["Hail Street, Jeddah", "حائل"],
+    ["شارع جدة، الدمام", "جدة"], ["Makkah Road, Riyadh", "Makkah"], ["Tabuk St, Jeddah", "تبوك"], ["طريق المدينة المنورة، جدة", "المدينة"],
+  ])("%s is not in %s", (a, b) => {
+    expect(sameCity(a, b)).toBe(false);
+    expect(sameCity(b, a)).toBe(false);
+  });
+
+  it("the city itself still counts", () => {
+    expect(sameCity("الرياض", "Riyadh")).toBe(true);
+    expect([...cityKeys("الرياض - طريق مكة")]).toEqual(["riyadh"]);
+    expect([...cityKeys("حي الرياض، جدة")]).toEqual(["jeddah"]);
+    expect([...cityKeys("Hail Street, Jeddah")]).toEqual(["jeddah"]);
+    expect([...cityKeys("King Fahd Road, Riyadh")]).toEqual(["riyadh"]);
+    expect([...cityKeys("حي النرجس - الرياض")]).toEqual(["riyadh"]);
+    expect([...cityKeys("شارع التحلية، جدة")]).toEqual(["jeddah"]);
+    expect([...cityKeys("رياض")]).toEqual([]);
+    expect([...cityKeys("طريق مكة")]).toEqual([]);
   });
 });
