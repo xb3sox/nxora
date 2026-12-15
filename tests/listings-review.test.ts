@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { fitsWant, isWantedTitle, listingOpportunity, listingsFit, type Listing } from "@/lib/listings/haraj";
-import { keywords } from "@/lib/listings/fit";
+import { keywords, scoreContentPair, scorePair } from "@/lib/listings/fit";
+import { scoreOpposites } from "@/lib/matching";
 
 const ad = (title: string, priceCents: number | null = null, n = 1): Listing => ({ url: `https://haraj.com.sa/7770000000${n}/`, title, priceCents, city: null });
 const want = (requirements: string | null, over: Record<string, unknown> = {}) => ({ id: "w", category: "BUYER", status: "OPEN", currency: "SAR", requirements, budgetCents: null, source: null, ...over });
@@ -82,5 +83,48 @@ describe("8. more spare-part and scrap wording, more ways to say wanted", () => 
     expect(listingsFit(ad("ابي كامري", null, 1), ad("كامري نظيف", null, 2))).toBe(true);
     expect(fitsWant(ad("اريد كامري"), offer("كامري 2021 نظيف"))).toBe(true);
     expect(keywords("اريد كامري")).toEqual(["كامري"]);
+  });
+});
+
+describe("3. cost of scoring every pair", () => {
+  const stored = (n: number, title: string, category: "BUYER" | "SELLER", over: Record<string, unknown> = {}): Record<string, unknown> => ({
+    id: `h${n}`, title, category, status: "OPEN", currency: "SAR", budgetCents: 5000000, location: "الرياض", visibility: "SHARED",
+    source: `https://haraj.com.sa/11${String(n).padStart(9, "0")}/x/`,
+    ...(category === "BUYER" ? { requirements: title } : { offer: title }), ...over,
+  });
+
+  it("600 Haraj ads on one side are scored against each other quickly", () => {
+    const ads = Array.from({ length: 600 }, (_, i) => stored(i, `تويوتا كامري ${2000 + (i % 25)} فل كامل نظيف جدا ماشي ${i} الف`, "SELLER"));
+    const started = performance.now();
+    let suggested = 0;
+    for (let i = 0; i < ads.length; i++) for (let j = i + 1; j < ads.length; j++) if (scorePair(ads[i], ads[j]).suggest) suggested++;
+    expect(suggested).toBe(0);
+    // 179,700 pairs. Was about 3 s before the per-record memo; the bound is loose on purpose.
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
+
+  it("a pair that is not complementary keeps the matcher's own score and reasons, and is never suggested", () => {
+    const [a, b] = [stored(1, "تويوتا كامري 2021", "SELLER"), stored(2, "تويوتا كامري 2021 فل", "SELLER")];
+    const plain = scoreOpposites({ ...a, requirements: null, offer: "[[تويوتا]] [[كامري]] [[2021]] [[تويوتاكامري]] [[كامري2021]]" }, { ...b, requirements: null, offer: "x" });
+    const scored = scoreContentPair(a, b);
+    expect(scored.suggest).toBe(false);
+    expect(scored.score).toBe(plain.score);
+    expect(scored.score).toBeLessThan(40);
+    expect(scored.reasons.map(r => [r.key, r.matched])).toEqual(plain.reasons.map(r => [r.key, r.matched]));
+    expect(scored.missing).toEqual(plain.missing);
+  });
+
+  it("scoring the same record twice reads it once, and an edited record is read again", () => {
+    const wanted = stored(1, "تويوتا كامري 2021", "BUYER");
+    const forSale = stored(2, "تويوتا كامري 2021 فل كامل", "SELLER");
+    expect(scorePair(wanted, forSale)).toEqual(scorePair(wanted, forSale));
+    expect(scorePair(wanted, forSale).suggest).toBe(true);
+    forSale.offer = "هايلكس 2015";
+    expect(scorePair(wanted, forSale).suggest).toBe(false);
+    wanted.requirements = "هايلكس 2015";
+    expect(scorePair(wanted, forSale).suggest).toBe(true);
+    forSale.source = null;
+    wanted.source = null;
+    expect(scorePair(wanted, forSale)).toEqual({ ...scoreOpposites(wanted, forSale), suggest: true });
   });
 });

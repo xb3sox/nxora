@@ -159,24 +159,59 @@ function noise(ws: string[]): Set<Noise> {
 }
 
 /**
+ * A record as the content rule reads it. Reading (normalising, splitting,
+ * de-duplicating) is the costly part and a match pass scores every record
+ * against every other, so each record object is read once (`WeakMap`) and
+ * read again only when one of the fields it was read from has changed.
+ */
+interface Reading {
+  from: unknown[]
+  haraj: boolean
+  /** Per language version of the request: its keywords and the noise it names. */
+  requests: Array<{ wanted: string[]; asked: Set<Noise> }>
+  /** The words of the offer, all versions. */
+  offered: string[]
+  offeredNoise: Set<Noise>
+  /** The request and the offer as the matcher is given them (`forMatcher`). */
+  matcherRequest: string | null
+  matcherOffer: string | null
+}
+const READINGS = new WeakMap<object, Reading>()
+
+function reading(o: Record_): Reading {
+  const from = [o.source, o.requirements, o.requirementsAr, o.offer, o.offerAr]
+  const known = READINGS.get(o)
+  if (known && known.from.every((v, i) => v === from[i])) return known
+  const requests = requestVersions(o).map(v => ({ wanted: keywords(v), asked: noise(tokens(v)) }))
+  const offers = offerVersions(o).map(v => tokens(v))
+  const offered = offers.flat()
+  const fresh: Reading = {
+    from,
+    haraj: isHarajSourced(o),
+    requests,
+    offered,
+    offeredNoise: noise(offered),
+    matcherRequest: forMatcher(requests.flatMap(r => withJoined(r.wanted))),
+    matcherOffer: forMatcher(offers.flatMap(ws => withJoined(ws))),
+  }
+  READINGS.set(o, fresh)
+  return fresh
+}
+
+/**
  * Rule 4: how many of the request's keywords must be in the offer — all of a
  * partner's, two of an ad's (the only one when it has one). For an ad, a number
  * does not stand in for a word ("تويوتا كامري 2021" does not take "تويوتا هايلكس
  * 2021"), and a single word does not make its number optional ("كامري 2021"
  * does not take "كامري 2005"); a request of numbers only is compared as it is.
  */
-function strongOverlap(request: Record_, offer: Record_): boolean {
-  const offered = offerVersions(offer).flatMap(v => tokens(v))
-  if (offered.length === 0) return false
-  const offeredNoise = noise(offered)
-  const fromAd = isHarajSourced(request)
-  return requestVersions(request).some(version => {
-    const wanted = keywords(version)
+function strongOverlap(request: Reading, offer: Reading): boolean {
+  if (offer.offered.length === 0) return false
+  return request.requests.some(({ wanted, asked }) => {
     if (wanted.length === 0) return false
-    const asked = noise(tokens(version))
-    if ([...offeredNoise].some(n => !asked.has(n))) return false
-    const hits = found(wanted, offered)
-    if (!fromAd) return hits.size >= wanted.length
+    if ([...offer.offeredNoise].some(n => !asked.has(n))) return false
+    const hits = found(wanted, offer.offered)
+    if (!request.haraj) return hits.size >= wanted.length
     const words = wanted.filter(w => !isNumber(w))
     return hits.size >= Math.min(2, wanted.length) && words.filter(w => hits.has(w)).length >= Math.min(2, words.length)
   })
@@ -231,21 +266,33 @@ export interface PairScore {
  * Haraj-sourced side and by the collector for ads it has not stored yet.
  */
 export function scoreContentPair(a: Record_, b: Record_): PairScore {
-  const fold = (o: Record_) => ({
-    ...o,
-    requirements: forMatcher(requestVersions(o).flatMap(v => withJoined(keywords(v)))),
-    offer: forMatcher(offerVersions(o).flatMap(v => withJoined(tokens(v)))),
-    budgetCents: amount(o.budgetCents),
-  })
-  const [fa, fb] = [fold(a), fold(b)]
+  const [ra, rb] = [reading(a), reading(b)]
+  const fold = (o: Record_, r: Reading) => ({ ...o, requirements: r.matcherRequest, offer: r.matcherOffer, budgetCents: amount(o.budgetCents) })
+  const [fa, fb] = [fold(a, ra), fold(b, rb)]
   const scored = scoreOpposites(fa, fb)
+  // Under the threshold — every pair the matcher caps as not complementary
+  // (two for-sale ads, two wanted ads) — nothing else is looked at.
+  if (scored.score < SUGGESTION_THRESHOLD) return { ...scored, suggest: false }
   const matched = (key: string) => scored.reasons.some(r => r.key === key && r.matched)
-  let suggest = scored.score >= SUGGESTION_THRESHOLD && matched('reqOfferFit')
+  let suggest = matched('reqOfferFit')
   // Amounts are compared only when both are known and in one currency.
   const comparable = fa.budgetCents !== null && fb.budgetCents !== null && currencyOf(a) !== '' && currencyOf(a) === currencyOf(b)
   if (suggest && comparable) suggest = withinBudget(a, b) || matched('budgetAlign')
-  if (suggest) suggest = strongOverlap(a, b) || strongOverlap(b, a)
+  if (suggest) suggest = strongOverlap(ra, rb) || strongOverlap(rb, ra)
   return { ...scored, suggest }
+}
+
+/** `isHarajSourced`, answered once per `source` text: parsing a URL for every pair of a pass adds up. */
+const HARAJ_SOURCES = new Map<string, boolean>()
+function sourcedFromHaraj(o: Record_): boolean {
+  if (typeof o.source !== 'string') return false
+  let known = HARAJ_SOURCES.get(o.source)
+  if (known === undefined) {
+    known = isHarajSourced(o)
+    if (HARAJ_SOURCES.size >= 5000) HARAJ_SOURCES.clear()
+    HARAJ_SOURCES.set(o.source, known)
+  }
+  return known
 }
 
 /**
@@ -253,9 +300,7 @@ export function scoreContentPair(a: Record_, b: Record_): PairScore {
  * `scoreOpposites` and the plain threshold; with one, the content rule above.
  */
 export function scorePair(a: Record_, b: Record_): PairScore {
-  const harajA = isHarajSourced(a)
-  const harajB = isHarajSourced(b)
-  if (harajA || harajB) return scoreContentPair(a, b)
+  if (sourcedFromHaraj(a) || sourcedFromHaraj(b)) return scoreContentPair(a, b)
   const scored = scoreOpposites(a, b)
   return { ...scored, suggest: scored.score >= SUGGESTION_THRESHOLD }
 }
