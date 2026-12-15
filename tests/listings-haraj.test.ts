@@ -41,6 +41,37 @@ describe("parseListingPage — pointer only", () => {
     expect(parseListingPage(page({ price: "abc" }))[0].priceCents).toBeNull();
   });
 
+  // Review finding 8: prices as Haraj writes them.
+  it("reads a price written with separators, Arabic digits or a currency word — integers only", () => {
+    const page = (price: unknown, priceCurrency?: string) => `<script type="application/ld+json">${JSON.stringify({ mainEntity: { "@type": "ItemList", itemListElement: [{ item: { name: "ارض للبيع", url: "https://haraj.com.sa/11100000007/x/", offers: { price, priceCurrency } } }] } })}</script>`;
+    const cents = (price: unknown, currency?: string) => parseListingPage(page(price, currency))[0].priceCents;
+    for (const price of ["25000", "25,000", "٢٥٠٠٠", "٢٥٬٠٠٠", "۲۵۰۰۰", "25000 ريال", "25,000 ريال", "٢٥٠٠٠ ريال سعودي", "25000ر.س", "25000 SAR", "25,000 SR", " 25000 ", "25000.00", "25,000.0", "٢٥٠٠٠٫٠٠", "25000 ﷼"]) {
+      expect([price, cents(price)]).toEqual([price, 2500000]);
+    }
+    expect(cents("1,250,000")).toBe(125000000);
+    expect(cents("19.99")).toBe(1999);
+    expect(cents("0.07")).toBe(7);
+    expect(cents("19.9")).toBe(1990);
+    expect(cents("1,234.56 ريال")).toBe(123456);
+    expect(cents("4.35")).toBe(435); // 4.35 * 100 is 434.99999999999994 in floats
+    expect(Number.isInteger(cents("1,234.56"))).toBe(true);
+    // Not a plain amount: refused rather than guessed.
+    for (const price of ["25 الف", "25 مليون", "25000 دولار", "25000 USD", "2,50", "25,00,000", "1.2.3", "25000-30000", "السعر 25000", "-25000", "", "ريال", "0", "0 ريال", "99,000,000", "19.999"]) {
+      expect([price, cents(price)]).toEqual([price, null]);
+    }
+    expect(cents("25,000 ريال", "USD")).toBeNull();
+    expect(cents("25,000 ريال", "SAR")).toBe(2500000);
+  });
+
+  it("a price given as a string still drives the budget gate", () => {
+    const page = `<script type="application/ld+json">${JSON.stringify({ mainEntity: { "@type": "ItemList", itemListElement: [{ item: { name: "تويوتا كامري 2021", url: "https://haraj.com.sa/11100000007/x/", offers: { price: "٥٨٬٥٠٠ ريال" } } }] } })}</script>`;
+    const [l] = parseListingPage(page);
+    expect(l.priceCents).toBe(5850000);
+    const want = { category: "BUYER", status: "OPEN", currency: "SAR", requirements: "كامري" };
+    expect(fitsWant(l, { ...want, budgetCents: 1000000 })).toBe(false);
+    expect(fitsWant(l, { ...want, budgetCents: 6000000 })).toBe(true);
+  });
+
   // Review finding 9: a city is a place name — one that holds a phone is dropped whole.
   it("a city holding a phone-like run is dropped, from structured data and from the markup", () => {
     const page = (city: unknown, card = "") => `<script type="application/ld+json">${JSON.stringify({ mainEntity: { "@type": "ItemList", itemListElement: [{ item: { name: "ارض للبيع", url: "https://haraj.com.sa/11100000007/x/", offers: { availableAtOrFrom: { name: city } } } }] } })}</script>${card}`;
@@ -216,6 +247,18 @@ describe("robots.txt", () => {
     expect(isPathAllowed("User-agent: *\nAllow: /\n\nUser-agent: nexora-listing-collector\nDisallow: /", "/tags/x/")).toBe(false);
     expect(isPathAllowed("User-agent: googlebot\nDisallow: /\n\nUser-agent: *\nDisallow:", "/tags/x/")).toBe(true);
     expect(isPathAllowed("User-agent: a\nUser-agent: *\nDisallow: /tags/ # comment", "/tags/x/")).toBe(false);
+  });
+});
+
+describe("robots.txt — precedence by decoded length (review finding 11)", () => {
+  it("a percent-encoded pattern is ranked by what it decodes to", () => {
+    // "/tags/%D8%AA" is 12 characters raw and 7 decoded; "/tags/تويو" is 10 either way.
+    expect(isPathAllowed("User-agent: *\nDisallow: /tags/%D8%AA\nAllow: /tags/تويو", "/tags/تويوتا/")).toBe(true);
+    expect(isPathAllowed("User-agent: *\nAllow: /tags/%D8%AA\nDisallow: /tags/تويو", "/tags/تويوتا/")).toBe(false);
+    // Same pattern written both ways is a tie: Allow wins.
+    expect(isPathAllowed("User-agent: *\nDisallow: /tags/%D8%AA\nAllow: /tags/ت", "/tags/تويوتا/")).toBe(true);
+    expect(isPathAllowed("User-agent: *\nAllow: /tags/ت\nDisallow: /tags/%D8%AA", "/tags/تويوتا/")).toBe(true);
+    expect(isPathAllowed("User-agent: *\nDisallow: /tags/%D8%AA%D9%88\nAllow: /tags/ت", "/tags/تويوتا/")).toBe(false);
   });
 });
 

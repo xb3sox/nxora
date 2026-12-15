@@ -95,23 +95,28 @@ export function robotsRulesFor(robotsTxt: string, token = COLLECTOR_ROBOTS_TOKEN
   return chosen.flatMap(g => g.rules)
 }
 
-function robotsPatternMatches(pattern: string, path: string): boolean {
-  const anchored = pattern.endsWith('$')
-  const body = anchored ? pattern.slice(0, -1) : pattern
-  const source = safeDecode(body).split('*').map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')
-  return new RegExp(`^${source}${anchored ? '$' : ''}`).test(path)
+/** A rule's pattern percent-decoded, as it is matched and ranked. */
+const decodedPattern = (rule: RobotsRule) => safeDecode(rule.pattern.endsWith('$') ? rule.pattern.slice(0, -1) : rule.pattern)
+
+function robotsPatternMatches(rule: RobotsRule, path: string): boolean {
+  const source = decodedPattern(rule).split('*').map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')
+  return new RegExp(`^${source}${rule.pattern.endsWith('$') ? '$' : ''}`).test(path)
 }
 
 /**
  * Standard robots evaluation: the longest matching rule decides, Allow wins a
- * tie, no matching rule means allowed. Paths are compared percent-decoded.
+ * tie, no matching rule means allowed. Paths are compared percent-decoded,
+ * and a rule's length is that of its decoded pattern — "/tags/%D8%AA" is 7
+ * characters long, not 12.
  */
 export function isPathAllowed(robotsTxt: string, path: string): boolean {
   const decoded = safeDecode(path)
   let best: RobotsRule | null = null
+  let bestLength = -1
   for (const rule of robotsRulesFor(robotsTxt)) {
-    if (!robotsPatternMatches(rule.pattern, decoded)) continue
-    if (!best || rule.pattern.length > best.pattern.length || (rule.pattern.length === best.pattern.length && rule.allow)) best = rule
+    if (!robotsPatternMatches(rule, decoded)) continue
+    const length = decodedPattern(rule).length
+    if (length > bestLength || (length === bestLength && rule.allow)) { best = rule; bestLength = length }
   }
   return best ? best.allow : true
 }
@@ -172,11 +177,30 @@ function citiesFromMarkup(html: string): Map<string, string> {
   return cities
 }
 
+/** A SAR currency word after the amount: ريال, ريال سعودي, ر.س, ﷼, SAR, SR. */
+const SAR_SUFFIX = /\s*(?:ريال(?:\s+سعودي)?|ر\.?\s?س\.?|﷼|SAR|SR)$/i
+/** A plain amount: digits, or thousands groups joined by commas, with at most two decimals. */
+const PLAIN_AMOUNT = /^(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/
+
+/**
+ * A price written as text ("25,000", "٢٥٠٠٠", "25000 ريال") in integer minor
+ * units, built from its digits with integer arithmetic only (R2). Null for
+ * anything that is not a plain amount — "25 الف", a range, another currency —
+ * which is refused rather than guessed.
+ */
+export function priceTextToMinorUnits(raw: string): number | null {
+  const text = toAsciiDigits(raw).replace(/٫/g, '.').replace(/٬/g, ',').trim().replace(SAR_SUFFIX, '')
+  const m = PLAIN_AMOUNT.exec(text)
+  if (!m) return null
+  const cents = Number(m[1].replace(/,/g, '')) * 100 + Number((m[2] ?? '').padEnd(2, '0'))
+  return Number.isSafeInteger(cents) ? cents : null
+}
+
 function priceCents(offers: unknown): number | null {
   if (!offers || typeof offers !== 'object') return null
   const o = offers as Record<string, unknown>
   if (o.priceCurrency != null && o.priceCurrency !== 'SAR') return null
-  const cents = toMinorUnits(typeof o.price === 'string' ? o.price.trim() : o.price)
+  const cents = typeof o.price === 'string' ? priceTextToMinorUnits(o.price) : toMinorUnits(o.price)
   return cents !== null && cents > 0 && fitsMinorUnits(cents) ? cents : null
 }
 
