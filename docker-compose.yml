@@ -63,6 +63,7 @@ services:
   # One-off tools (never started by `docker compose up`):
   #   docker compose run --rm backup    online snapshot + restore drill -> /data/backups
   #   docker compose run --rm migrate   apply prisma/schema.prisma; refuses data-losing changes
+  #   docker compose run --rm collect-haraj   Haraj listing collector (D67); does nothing unless HARAJ_COLLECT_TAGS is set
   backup:
     profiles: ["tools"]
     build: &tools-build
@@ -85,6 +86,20 @@ services:
     volumes:
       - nexora-data:/data
     command: ["node", "/app/node_modules/prisma/build/index.js", "db", "push", "--skip-generate", "--schema", "/app/prisma/schema.prisma"]
+    logging: *logging
+
+  collect-haraj:
+    profiles: ["tools"]
+    build: *tools-build
+    image: nexora-tools:local
+    environment:
+      # Empty = off: the script exits before any request (docs/RUNBOOK.md 6.8).
+      HARAJ_COLLECT_TAGS: ${HARAJ_COLLECT_TAGS:-}
+      HARAJ_COLLECT_OWNER_EMAIL: ${HARAJ_COLLECT_OWNER_EMAIL:-}
+      HARAJ_COLLECT_DELAY_MS: ${HARAJ_COLLECT_DELAY_MS:-}
+    volumes:
+      - nexora-data:/data
+    command: ["bun", "/app/scripts/collect-haraj.ts"]
     logging: *logging
 
 volumes:
