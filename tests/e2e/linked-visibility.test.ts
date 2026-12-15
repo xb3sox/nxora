@@ -131,6 +131,7 @@ describe.each([
 
   describe("read: a contact un-shared after it was linked", () => {
     let shared!: ContactRecord;
+    const sharedPhone = `055${String(Date.now()).slice(-7)}`;
     let viewerOpp!: OpportunityRecord;
     let captureId!: string;
 
@@ -149,7 +150,7 @@ describe.each([
       (await body<{ introductions: Array<{ via: { id: string }; target: { id: string } }> }>(await api("/api/introductions", { userId: viewer }))).introductions;
 
     beforeAll(async () => {
-      shared = await contact(owner, { visibility: "SHARED" });
+      shared = await contact(owner, { visibility: "SHARED", phone: sharedPhone });
       viewerOpp = (await body<{ opportunity: OpportunityRecord }>(await opp(viewer, { contactId: shared.id, priority: "URGENT" }))).opportunity;
       captureId = (await body<{ item: { id: string } }>(await capture(viewer, { contactId: shared.id }))).item.id;
       const target = await contact(viewer, {});
@@ -187,6 +188,7 @@ describe.each([
 
       const matches = await (await api(`/api/matches?opportunityId=${viewerOpp.id}`, { userId: viewer })).text();
       expect(matches).not.toContain(shared.name);
+      expect(matches).not.toContain(sharedPhone); // GET /api/matches sends a visible contact's phone (D69)
     });
 
     it("an unchanged link still saves, and it cannot be re-pointed at another hidden contact", async () => {

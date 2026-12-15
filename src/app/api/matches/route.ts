@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { parseBody } from '@/lib/body'
 import { nextAction, type Criterion, type LocalizedKey } from '@/lib/matching'
 import { scorePair } from '@/lib/listings/fit'
+import { harajFit, orderHarajBestFirst, type HarajFit } from '@/lib/listings/rank'
 import { scrubLinked, visibleRefs } from '@/lib/related'
 
 /**
@@ -31,7 +32,11 @@ const Decision = z.object({
  *  is created or edited (src/lib/match-service.ts).
  *  `?opportunityId=` scopes the response to that opportunity: its ACCEPTED
  *  decisions plus its current suggestions (dismissed pairs are left out) —
- *  the detail-sheet source of truth. */
+ *  the detail-sheet source of truth.
+ *  A pair with a Haraj-sourced side also carries `haraj` (D69): price against
+ *  budget, same city, the ad's date — computed here from the two visible
+ *  records, never stored. Those rows are put best first among themselves;
+ *  every other row stays where its score put it. */
 export async function GET(req: NextRequest) {
   try {
     const user = await requireUser(req)
@@ -41,7 +46,7 @@ export async function GET(req: NextRequest) {
 
     const opps = (await db.opportunity.findMany({
       where: { OR: [{ ownerId: user.id }, { visibility: 'SHARED' }] },
-      include: { owner: { select: { id: true, name: true, nameAr: true, hue: true } }, contact: { select: { id: true, name: true, nameAr: true } } },
+      include: { owner: { select: { id: true, name: true, nameAr: true, hue: true } }, contact: { select: { id: true, name: true, nameAr: true, phone: true } } },
     })).filter(o => canSee(o, user.id, partners)).map(o => scrubLinked(o, refs))
 
     if (scopedId) {
@@ -52,7 +57,7 @@ export async function GET(req: NextRequest) {
         where: { OR: [{ opportunityAId: scopedId }, { opportunityBId: scopedId }], status: { in: ['ACCEPTED', 'DISMISSED'] } },
       })
       const decisionBy = new Map(decided.map(m => [m.opportunityAId === scopedId ? m.opportunityBId : m.opportunityAId, m]))
-      const matches: Array<{ a: typeof self; b: typeof self; score: number; status: string; reasons: unknown; missing: unknown }> = []
+      const matches: Array<{ a: typeof self; b: typeof self; score: number; status: string; reasons: unknown; missing: unknown; haraj: HarajFit | null }> = []
       for (const other of opps) {
         if (other.id === scopedId) continue
         const decision = decisionBy.get(other.id)
@@ -63,15 +68,15 @@ export async function GET(req: NextRequest) {
           // An accepted pair keeps the explanation it was accepted with.
           const stored = JSON.parse(decision.reasons || '[]') as unknown[]
           matches.push(stored.length
-            ? { a, b, score: decision.score, status: 'ACCEPTED', reasons: stored, missing: JSON.parse(decision.missing || '[]') }
-            : { a, b, score, status: 'ACCEPTED', reasons, missing })
+            ? { a, b, score: decision.score, status: 'ACCEPTED', reasons: stored, missing: JSON.parse(decision.missing || '[]'), haraj: harajFit(a, b) }
+            : { a, b, score, status: 'ACCEPTED', reasons, missing, haraj: harajFit(a, b) })
           continue
         }
-        if (suggest) matches.push({ a, b, score, status: 'SUGGESTED', reasons, missing })
+        if (suggest) matches.push({ a, b, score, status: 'SUGGESTED', reasons, missing, haraj: harajFit(a, b) })
       }
       // ACCEPTED before SUGGESTED, best first.
       matches.sort((x, y) => x.status.localeCompare(y.status) || y.score - x.score)
-      return NextResponse.json({ matches })
+      return NextResponse.json({ matches: orderHarajBestFirst(matches, m => m.haraj, m => m.status) })
     }
 
     const results: Array<{
@@ -81,6 +86,7 @@ export async function GET(req: NextRequest) {
       reasons: Criterion[]
       missing: LocalizedKey[]
       action: LocalizedKey
+      haraj: HarajFit | null
     }> = []
 
     for (let i = 0; i < opps.length; i++) {
@@ -89,13 +95,13 @@ export async function GET(req: NextRequest) {
         const b = opps[j]
         const { score, reasons, missing, suggest } = scorePair(a, b)
         if (suggest) {
-          results.push({ a, b, score, reasons, missing, action: nextAction(score, missing) })
+          results.push({ a, b, score, reasons, missing, action: nextAction(score, missing), haraj: harajFit(a, b) })
         }
       }
     }
     results.sort((x, y) => y.score - x.score)
 
-    return NextResponse.json({ matches: results.slice(0, 24), engine: 'deterministic-rules-v2' })
+    return NextResponse.json({ matches: orderHarajBestFirst(results.slice(0, 24), m => m.haraj), engine: 'deterministic-rules-v2' })
   } catch (e) { return handleError(e, req) }
 }
 

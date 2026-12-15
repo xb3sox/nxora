@@ -93,6 +93,7 @@ const dict = {
   briefMatchLabel: { en: "Top new match", ar: "أفضل مطابقة جديدة" },
   briefDealLabel: { en: "Stalled open deal", ar: "صفقة مفتوحة متوقفة" },
   briefTaskLabel: { en: "Most overdue follow-up", ar: "أقدم متابعة متأخرة" },
+  briefHarajLabel: { en: "New on Haraj", ar: "جديد في حراج" },
   briefWhyMatch: { en: "score {score} · {matched} of {total} criteria met", ar: "الدرجة {score} · تحققت {matched} من {total} معايير" },
   briefWhyDeal: { en: "last activity {time}", ar: "آخر نشاط {time}" },
   briefWhyTask: { en: "was due {time}", ar: "كان موعدها {time}" },
@@ -151,6 +152,10 @@ const dict = {
   offer: { en: "Offer", ar: "العرض" },
   source: { en: "Source", ar: "المصدر" },
   openOnHaraj: { en: "Open on Haraj", ar: "فتح في حراج" },
+  // One-tap message about a Haraj ad (D69) — {name} is the linked contact.
+  harajSendWhatsApp: { en: "Send to {name} on WhatsApp", ar: "إرسال إلى {name} عبر واتساب" },
+  harajCopyMessage: { en: "Copy message for {name}", ar: "نسخ الرسالة إلى {name}" },
+  harajMessageCopied: { en: "Message copied", ar: "تم نسخ الرسالة" },
   shareWithPartner: { en: "Share with partner", ar: "المشاركة مع الشريك" },
   buyer: { en: "Buyer", ar: "مشترٍ" },
   seller: { en: "Seller", ar: "بائع" },
