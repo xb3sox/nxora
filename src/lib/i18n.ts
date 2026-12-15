@@ -71,7 +71,6 @@ const dict = {
   suggestedMatches: { en: "Suggested matches", ar: "مطابقات مقترحة" },
   priorityOpportunities: { en: "Priority opportunities", ar: "فرص ذات أولوية" },
   followUps: { en: "Follow-ups", ar: "المتابعات" },
-  recentCaptures: { en: "Recent captures", ar: "أحدث الالتقاطات" },
   commissionSummary: { en: "Commission summary", ar: "ملخص العمولات" },
   noOpenOpportunities: { en: "No open opportunities right now.", ar: "لا توجد فرص مفتوحة حاليًا." },
   noPendingFollowUps: { en: "No pending follow-ups.", ar: "لا توجد متابعات معلقة." },
@@ -191,7 +190,6 @@ const dict = {
   appendEntry: { en: "Append entry", ar: "إضافة قيد" },
   earned: { en: "Earned", ar: "مكتسبة" },
   collected: { en: "Collected", ar: "مُحصّلة" },
-  outstanding: { en: "Outstanding", ar: "متبقية" },
   immutableNote: { en: "Ledger entries are immutable and fully auditable.", ar: "قيود السجل غير قابلة للتغيير وقابلة للتدقيق بالكامل." },
   counterparty: { en: "Counterparty", ar: "الطرف المقابل" },
 
@@ -214,7 +212,6 @@ const dict = {
   },
 
   // Settings
-  session: { en: "Session", ar: "الجلسة" },
   security: { en: "Security", ar: "الأمان" },
   auditTrail: { en: "Audit trail", ar: "سجل التدقيق" },
   appearance: { en: "Appearance", ar: "المظهر" },
