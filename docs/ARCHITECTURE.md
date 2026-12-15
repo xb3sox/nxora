@@ -78,6 +78,19 @@ Invisible/inexistent records → **404** (never 403) to avoid existence leaks. O
 - Persistence caps at 40 SUGGESTED rows (`MAX_PERSISTED`); `GET /api/matches` returns the top 24; the dashboard serves 10 and Command Center renders those.
 - Every result carries per-criterion `reasons`, `missing`, and a rule-based `next action`. Semantic/AI matching deliberately deferred (D6).
 
+## 5a. Haraj listing collector (D67, optional, off by default)
+
+`scripts/collect-haraj.ts` (`bun run collect:haraj`, compose tool service `collect-haraj`, host cron) — a separate short-lived process, not part of the web server. Rules live in `src/lib/listings/` and are unit-tested (`tests/listings-*.test.ts`).
+
+- **Off unless configured**: no `HARAJ_COLLECT_TAGS` → exits before any request. No open wants → also exits before any request.
+- **What it requests**: `https://haraj.com.sa/robots.txt` first, then `https://haraj.com.sa/tags/<tag>/` — one page per configured tag, at most 10. Nothing else: no listing pages, no `/post/`, `/m/`, search, pagination or API hosts (`isCollectableUrl`). Each path is checked against the robots.txt rules for `*` (or for the collector's own token); unreadable robots.txt ends the run.
+- **How**: one request at a time, at least 5 s apart, `User-Agent: nexora-listing-collector/1.0`, no cookies, no login, redirects not followed, no retry. HTTP 403/429 or a bot-challenge page stops the whole run.
+- **What it keeps** (`parseListingPage`): the listing URL, the title with phone-like digit runs removed, the SAR price as integer halalas (R2; null when absent or beyond the Int column) and the city. Description, images, seller name and phone are never read into the result. A URL slug holding a phone-like run is dropped (`https://haraj.com.sa/<id>/`).
+- **Want filter** (`fitsWant`, R7): a listing is kept only if it fits an OPEN BUYER opportunity the collecting user can see (own or SHARED, R1) — the matcher's requirements↔offer criterion must match (a word of the want's requirements, longer than 3 characters, appears in the title), the budget criterion must match when both sides carry an amount, and the score must reach the suggestion threshold. Everything else is discarded without being stored.
+- **Storage** (`storeFittingListings`): a SHARED `SELLER` opportunity owned by `HARAJ_COLLECT_OWNER_EMAIL`, existing columns only — `title`, `offer` (= title), `budgetCents`, `currency` SAR, `location` (city), `source` (the listing URL), `createdAt` (date seen). De-duplicated by the numeric listing id in `source`, so reruns never store a listing twice; at most 25 new per run. Then `recomputeMatchesForPartners()` runs as after any opportunity write, which records the `match.notify` bell rows (D58). Each run that made requests writes one `listing.collect` AuditLog row with its counts.
+- **UI**: `sourceLabel` shows "Haraj / حراج" for such a source and the opportunity detail adds an "Open on Haraj" link (`harajListingUrl` accepts only an `https://haraj.com.sa/<id>/[<slug>/]` value as an href).
+- **Limits**: the collector is a second process, so the bell updates on its next poll or reload, not through the SSE push. The matcher suggests any active SAR BUYER↔SELLER pair at 50 points, so a stored listing is suggested against every visible BUYER opportunity, not only the want it was kept for. Word matching is literal (no Arabic normalisation, no synonyms, Arabic↔English city names do not overlap). Whether Haraj serves `https://haraj.com.sa/<id>/` without a slug is NOT VERIFIED (listing pages are never requested).
+
 ## 6. AI integration
 
 - SDK `z-ai-web-dev-sdk` — **backend only** (`/api/ai`, `/api/inbox/[id]/extract`, vision in `/api/inbox/image`, ASR in `/api/inbox/voice`); bridged through the Vercel AI SDK (D14).

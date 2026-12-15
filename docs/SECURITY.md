@@ -81,6 +81,7 @@ No secrets in code. `.env` (git-ignored) holds `DATABASE_URL`, `NEXORA_ACCESS_CO
 - Access controls: record-level visibility + owner-only private notes; shared audit trail.
 - Retention: no automated retention/deletion policy executed; product policy documented in Settings; financial records intentionally retained as immutable history.
 - Deletion: contact deletion removes the contact + relationship edges; the audit log retains the deletion event (integrity requirement). PDPL-aligned deletion workflows for all personal data remain a roadmap item.
+- Third-party listings (D67, optional, off by default): the Haraj collector keeps a pointer only — listing URL, title, price, city. It never reads the description, images, seller name or phone into NEXORA, removes phone-like digit runs from titles, and drops a URL slug that holds one. It follows robots.txt and requests public tag pages only. Haraj's terms forbid copying and republishing ads; the owner accepted that terms risk for the pointer-only design on 2026-12-15. OpenSooq is excluded: its robots.txt and terms forbid automated access.
 - Processing: AI extraction sends message content to the model provider backend; context assembly is permission-aware. Re-review before any multi-org rollout.
 
 ## 12. Known limitations (honest register)

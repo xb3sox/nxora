@@ -243,3 +243,26 @@ curl -fsS "https://$NEXORA_DOMAIN/api/health"
 - **Mission Control** inspects the repository (source files, git, docs) at runtime (`src/lib/mission-control.ts`); the image holds only the built server, so its probes have nothing to read. `NEXT_PUBLIC_MISSION_CONTROL=0` in `.env` removes it at build. Behaviour in the container is NOT VERIFIED.
 - **AI features** use `z-ai-web-dev-sdk`, which reads its credentials from a `.z-ai-config` file in the working directory, the home directory or `/etc` (the file is git-ignored and never copied into the image). `docker-compose.yml` carries a commented-out read-only mount of `./.z-ai-config` to `/etc/.z-ai-config`; the file must be readable by uid 1000. NOT VERIFIED — without it, AI extraction and chat fail while the rest of the app works (expected from the code, not exercised).
 - Off-site backups, uptime monitoring, log shipping.
+
+### 6.8 Haraj listing collector (D67) — optional, off by default
+
+Reads public `haraj.com.sa` tag pages and stores a pointer (link, title, price, city) for each listing that fits an open BUYER opportunity; the normal match recompute then raises the bell notice. Rules and limits: ARCHITECTURE.md section 5a.
+
+Turn on — in `/opt/nexora/.env` (passed to the `collect-haraj` tool service only):
+```bash
+HARAJ_COLLECT_TAGS=حراج السيارات,حراج العقار      # Haraj tag names, comma-separated, max 10; empty = off
+HARAJ_COLLECT_OWNER_EMAIL=partner@example.com     # the NEXORA user who owns what is stored
+```
+`HARAJ_COLLECT_DELAY_MS` (optional) raises the pause between requests; values under 5000 are ignored.
+
+```bash
+sudo docker compose run --rm collect-haraj bun /app/scripts/collect-haraj.ts --dry-run   # fetch + count, writes nothing
+sudo docker compose run --rm collect-haraj                                                # one real run
+```
+Schedule on the host (root's crontab), every 30 minutes, the same way as the backup: `17,47 * * * * cd /opt/nexora && docker compose run --rm -T collect-haraj >> /var/log/nexora-collect-haraj.log 2>&1`. One run takes about 5 s per tag plus the image start; do not schedule runs closer together than that.
+
+Turn off: empty `HARAJ_COLLECT_TAGS` (the script then exits before any request) or remove the crontab line. Already stored opportunities stay; archive the ones no longer wanted (a deleted one can be collected again while its listing is still on the tag page).
+
+Exit code 1 = configuration error, or the run stopped early (robots.txt unreadable, HTTP 403/429, bot challenge) — the log line says which. A stopped run is not retried; the next scheduled run starts fresh. If runs keep stopping, turn the collector off.
+
+Status: outside Docker, `bun run collect:haraj --dry-run` was run once against one live tag page (2026-12-15, 21 listings parsed). The compose service and the crontab line are NOT VERIFIED (no Docker daemon where this was written).
