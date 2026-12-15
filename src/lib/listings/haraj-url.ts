@@ -88,6 +88,33 @@ export function stripPhoneRuns(raw: string): string {
   return (out + text.slice(at)).replace(/\+?\d{7,}/g, ' ')
 }
 
+/**
+ * Control and invisible characters: C0 controls and DEL, zero-width and
+ * direction marks (U+200B–200F, U+061C), bidi embeddings, overrides and
+ * isolates (U+202A–202E, U+2066–2069). They can reorder or hide what a
+ * reader sees, and a line break would start a line of its own in a message.
+ */
+const CONTROL_CHARS = /[\u0000-\u001f\u007f\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g
+/**
+ * Anything a chat app would turn into a link: `http(s)://…`, `www.…`, a bare
+ * `domain.tld/…` ("bit.ly/x"), and a bare domain under a common ending
+ * ("shop.com"). A decimal ("2.5"), a size ("256/512") or "V.I.P" is none of these.
+ */
+const LINK_LIKE = new RegExp([
+  String.raw`(?:https?:\/\/|www\.)\S+`,
+  String.raw`(?<![\p{L}\p{N}.-])(?:[a-z0-9-]+\.)+[a-z]{2,}\/\S*`,
+  String.raw`(?<![\p{L}\p{N}.-])(?:[a-z0-9-]+\.)+(?:com|net|org|info|biz|sa|co|io|me|ly|cc|tk|xyz|app|link|site|online|shop|store|top|live|club)(?![\p{L}\p{N}-])`,
+].join('|'), 'giu')
+
+/**
+ * Text taken from an ad, safe to show and to put in a message: control and
+ * direction characters and link-like tokens become a space. The one place for
+ * this — the collector's `sanitizeTitle` and the ready message both use it.
+ */
+export function stripLinksAndControls(raw: string): string {
+  return raw.replace(CONTROL_CHARS, ' ').replace(LINK_LIKE, ' ')
+}
+
 /** True when the text holds a phone-number-like digit run (`stripPhoneRuns` would remove something). */
 export function hasPhoneRun(text: string): boolean {
   const ascii = toAsciiDigits(text)

@@ -185,9 +185,11 @@ export function harajReason(fit: HarajFit, lang: 'en' | 'ar'): string {
   const money = (cents: number) => formatMoney(cents, fit.currency, lang)
   const parts: string[] = []
   if (fit.savingCents !== null) {
-    if (fit.savingCents > 0) parts.push(TEXT.under[lang].replace('{amount}', money(fit.savingCents)))
-    else if (fit.savingCents === 0) parts.push(TEXT.at[lang])
-    else parts.push(TEXT.over[lang].replace('{amount}', money(-fit.savingCents)))
+    // The amount goes in through a function: as a replacement string, "$&" in it would be read as a pattern.
+    const { savingCents } = fit
+    if (savingCents > 0) parts.push(TEXT.under[lang].replace('{amount}', () => money(savingCents)))
+    else if (savingCents === 0) parts.push(TEXT.at[lang])
+    else parts.push(TEXT.over[lang].replace('{amount}', () => money(-savingCents)))
   } else if (fit.priceCents !== null) {
     parts.push(money(fit.priceCents))
   } else {

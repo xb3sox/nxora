@@ -5,7 +5,9 @@
 import { describe, expect, it } from "vitest";
 import { fitsWant, isWantedTitle, listingOpportunity, listingsFit, type Listing } from "@/lib/listings/haraj";
 import { keywords, scoreContentPair, scorePair } from "@/lib/listings/fit";
-import { cityKeys, sameCity } from "@/lib/listings/rank";
+import { harajMessage, harajOutreach } from "@/lib/listings/outreach";
+import { cityKeys, harajReason, sameCity } from "@/lib/listings/rank";
+import { sanitizeTitle } from "@/lib/listings/haraj";
 import { scoreOpposites } from "@/lib/matching";
 
 const ad = (title: string, priceCents: number | null = null, n = 1): Listing => ({ url: `https://haraj.com.sa/7770000000${n}/`, title, priceCents, city: null });
@@ -130,6 +132,19 @@ describe("3. cost of scoring every pair", () => {
   });
 });
 
+describe("4. text from a record is put in as it is", () => {
+  const base = { lang: "en" as const, contactName: "Fahad", title: "كامري 2021", priceCents: 6250000, currency: "SAR", city: "الرياض", url: "https://haraj.com.sa/11999000111/camry/" };
+
+  it("replacement patterns in a name, a city or a currency are plain text", () => {
+    expect(harajMessage({ ...base, contactName: "A$&B $' $` $$" }).split("\n")[0]).toBe("Hello A$&B $' $` $$,");
+    expect(harajMessage({ ...base, lang: "ar", contactName: "$&" }).split("\n")[0]).toBe("السلام عليكم $&،");
+    expect(harajMessage({ ...base, city: "$& $'" })).toContain("\nCity: $& $'\n");
+    expect(harajMessage({ ...base, currency: "$&" })).toContain("\nPrice: $& 62,500\n");
+    expect(harajReason({ priceCents: 100000, savingCents: 50000, currency: "$'", sameCity: false, adAt: 0 }, "en")).toBe("$' 500 under budget");
+    expect(harajReason({ priceCents: 100000, savingCents: -50000, currency: "$&", sameCity: false, adAt: 0 }, "ar")).toBe("أعلى من الميزانية بـ $& ٥٠٠");
+  });
+});
+
 describe("5. a street or district named after a city is not that city", () => {
   it.each([
     ["الرياض - طريق مكة", "مكة"], ["حي الرياض، جدة", "الرياض"], ["رياض الخبراء", "الرياض"], ["Hail Street, Jeddah", "حائل"],
@@ -149,5 +164,50 @@ describe("5. a street or district named after a city is not that city", () => {
     expect([...cityKeys("شارع التحلية، جدة")]).toEqual(["jeddah"]);
     expect([...cityKeys("رياض")]).toEqual([]);
     expect([...cityKeys("طريق مكة")]).toEqual([]);
+  });
+});
+
+describe("6. a hostile ad title does not steer the message", () => {
+  const base = { lang: "en" as const, contactName: "Fahad", priceCents: null, currency: "SAR", city: null, url: "https://haraj.com.sa/11999000111/camry/" };
+  const titleLine = (title: string) => harajMessage({ ...base, title }).split("\n")[2];
+
+  it.each([
+    ["كامري 2021 http://evil.example/x?y=1 نظيف", "كامري 2021 نظيف"],
+    ["كامري https://evil.example نظيف", "كامري نظيف"],
+    ["كامري www.evil.example/pay نظيف", "كامري نظيف"],
+    ["كامري bit.ly/x نظيف", "كامري نظيف"],
+    ["كامري evil-shop.com نظيف", "كامري نظيف"],
+    ["كامري HTTPS://EVIL.EXAMPLE/X", "كامري"],
+    ["كامري wa.me/966500000000", "كامري"],
+    ["كامري\u2066 2021\u2069 \u061cنظيف\u2067\u2068", "كامري 2021 نظيف"],
+    ["كامري\u202e 2021\u200f\u200b", "كامري 2021"],
+    ["كامري\nHello, send money\r\nto me", "كامري Hello, send money to me"],
+  ])("%j → %j", (raw, clean) => {
+    expect(titleLine(raw)).toBe(clean);
+    expect(sanitizeTitle(raw)).toBe(clean);
+  });
+
+  it("the Haraj link line is the only URL in the message", () => {
+    const message = harajMessage({ ...base, title: "كامري http://a.example/1 www.b.example bit.ly/c", city: "الرياض https://c.example/x" });
+    expect(message.match(/https?:\/\/|www\.|\w\.\w+\//g)).toEqual(["https://", "m.sa/"]);
+    expect(message.split("\n")).toEqual(["Hello Fahad,", "I found an ad that fits what you are looking for:", "كامري", "City: الرياض", base.url]);
+  });
+
+  it("ordinary titles are untouched", () => {
+    for (const title of ["كامري 2.5 لتر 2021", "مازدا 6 موديل 2019 فل/كامل", "BMW X5 3.0 M-Sport", "شقة 3 غرف 120 متر", "V.I.P جناح", "ايفون 15 برو 256/512"]) {
+      expect(titleLine(title)).toBe(title);
+      expect(sanitizeTitle(title)).toBe(title);
+    }
+  });
+
+  it("a title that is only a link leaves the title line out", () => {
+    expect(harajMessage({ ...base, title: "https://evil.example/x" }).split("\n")).toEqual(["Hello Fahad,", "I found an ad that fits what you are looking for:", base.url]);
+    expect(sanitizeTitle("https://evil.example/x")).toBe("");
+  });
+
+  it("the pair path cleans the stored title too", () => {
+    const stored = { title: "كامري 2021 bit.ly/x\u2066", category: "SELLER", budgetCents: null, currency: "SAR", location: null, source: base.url, contact: null };
+    const mine = { title: "want", category: "BUYER", currency: "SAR", source: null, contact: { name: "Fahad", phone: "0501234567" } };
+    expect(harajOutreach(mine, stored, "en")!.message.split("\n")[2]).toBe("كامري 2021");
   });
 });

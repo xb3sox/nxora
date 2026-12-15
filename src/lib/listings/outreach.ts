@@ -5,7 +5,7 @@
  * partner's own WhatsApp opens with the text ready, and the partner sends it.
  */
 import { formatMoney } from '@/lib/money'
-import { harajListingUrl, toAsciiDigits } from '@/lib/listings/haraj-url'
+import { harajListingUrl, stripLinksAndControls, toAsciiDigits } from '@/lib/listings/haraj-url'
 
 type Lang = 'en' | 'ar'
 
@@ -58,20 +58,30 @@ const TEXT = {
   city: { en: 'City: {v}', ar: 'المدينة: {v}' },
 } as const
 
-/** The ready message: greeting, one sentence, title, price (when known), city (when known), link. */
+/** One line of text taken from an ad: no control or direction characters, no links, single spaces. */
+const adLine = (text: string | null | undefined) => stripLinksAndControls(text ?? '').replace(/\s+/g, ' ').trim()
+/** Fill a `{slot}`. The value goes in through a function: as a replacement STRING, "$&" or "$'" in it would be read as a pattern. */
+const fill = (template: string, slot: string, value: string) => template.replace(slot, () => value)
+
+/**
+ * The ready message: greeting, one sentence, title, price (when known), city
+ * (when known), link. The title and the city come from the ad, so they are
+ * cleaned (`adLine`): the validated Haraj link is the only link in the message.
+ */
 export function harajMessage(input: HarajMessageInput): string {
   const { lang } = input
   const name = input.contactName?.trim()
   const lines = [
-    name ? TEXT.hello[lang].replace('{name}', name) : TEXT.helloPlain[lang],
+    name ? fill(TEXT.hello[lang], '{name}', name) : TEXT.helloPlain[lang],
     (input.wanted ? TEXT.wanted : TEXT.forSale)[lang],
-    input.title.trim(),
   ]
+  const title = adLine(input.title)
+  if (title) lines.push(title)
   if (typeof input.priceCents === 'number' && Number.isInteger(input.priceCents) && input.priceCents > 0) {
-    lines.push(TEXT.price[lang].replace('{v}', formatMoney(input.priceCents, input.currency, lang)))
+    lines.push(fill(TEXT.price[lang], '{v}', formatMoney(input.priceCents, input.currency, lang)))
   }
-  const city = input.city?.trim()
-  if (city) lines.push(TEXT.city[lang].replace('{v}', city))
+  const city = adLine(input.city)
+  if (city) lines.push(fill(TEXT.city[lang], '{v}', city))
   lines.push(input.url)
   return lines.join('\n')
 }

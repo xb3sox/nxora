@@ -15,7 +15,7 @@
  */
 import { FIRST_WORD_WANTED_MARKERS, normalizeArabic, scoreContentPair, tokens, WANTED_MARKERS } from '@/lib/listings/fit'
 import { fitsMinorUnits, toMinorUnits } from '@/lib/money'
-import { HARAJ_ORIGIN, harajListingId, hasPhoneRun, pointerHarajUrl, stripPhoneRuns, toAsciiDigits } from '@/lib/listings/haraj-url'
+import { HARAJ_ORIGIN, harajListingId, hasPhoneRun, pointerHarajUrl, stripLinksAndControls, stripPhoneRuns, toAsciiDigits } from '@/lib/listings/haraj-url'
 
 /** Honest, generic client name — no personal details, no browser disguise. */
 export const COLLECTOR_USER_AGENT = 'nexora-listing-collector/1.0'
@@ -167,12 +167,13 @@ export function isPathAllowed(robotsTxt: string, path: string): boolean {
 /* ------------------------------ title sanitiser ---------------------------- */
 
 /**
- * Listing title with phone-number-like digit runs removed (rules:
- * `stripPhoneRuns`). Returns '' when nothing usable is left.
+ * Listing title with control and direction characters, link-like tokens
+ * (`stripLinksAndControls`) and phone-number-like digit runs (`stripPhoneRuns`)
+ * removed. Returns '' when nothing usable is left.
  */
 export function sanitizeTitle(raw: unknown): string {
   if (typeof raw !== 'string') return ''
-  let s = stripPhoneRuns(raw.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, ' '))
+  let s = stripPhoneRuns(stripLinksAndControls(raw))
   s = s.replace(/\s+/g, ' ').trim().replace(/^[\-–—:،,.|/\\]+\s*|\s*[\-–—:،,|/\\]+$/g, '').trim()
   if (s.length > MAX_TITLE_LENGTH) s = s.slice(0, MAX_TITLE_LENGTH).trim()
   return s.length >= 3 ? s : ''

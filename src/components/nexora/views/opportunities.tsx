@@ -1143,7 +1143,7 @@ export function OpportunitiesView() {
                                   <Button asChild size="sm" variant="outline" className="press h-8 min-w-0 max-w-full gap-1.5 text-[12px]">
                                     <a data-testid="haraj-whatsapp" href={outreach.href} target="_blank" rel="noopener noreferrer">
                                       <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                                      <span dir="auto" className="truncate">{t("harajSendWhatsApp").replace("{name}", outreachName)}</span>
+                                      <span dir="auto" className="truncate">{t("harajSendWhatsApp").replace("{name}", () => outreachName)}</span>
                                     </a>
                                   </Button>
                                 )}
@@ -1156,7 +1156,7 @@ export function OpportunitiesView() {
                                     onClick={() => copyHarajMessage(outreach.message)}
                                   >
                                     <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                                    <span dir="auto" className="truncate">{t("harajCopyMessage").replace("{name}", outreachName)}</span>
+                                    <span dir="auto" className="truncate">{t("harajCopyMessage").replace("{name}", () => outreachName)}</span>
                                   </Button>
                                 )}
                                 {otherHarajUrl && (
