@@ -63,7 +63,7 @@ services:
   # One-off tools (never started by `docker compose up`):
   #   docker compose run --rm backup    online snapshot + restore drill -> /data/backups
   #   docker compose run --rm migrate   apply prisma/schema.prisma; refuses data-losing changes
-  #   docker compose run --rm collect-haraj   Haraj listing collector (D67); does nothing unless HARAJ_COLLECT_TAGS is set
+  #   docker compose run --rm collect-haraj   Haraj listing collector (D67/D68); does nothing unless HARAJ_COLLECT_TAGS is set
   backup:
     profiles: ["tools"]
     build: &tools-build

@@ -244,9 +244,9 @@ curl -fsS "https://$NEXORA_DOMAIN/api/health"
 - **AI features** use `z-ai-web-dev-sdk`, which reads its credentials from a `.z-ai-config` file in the working directory, the home directory or `/etc` (the file is git-ignored and never copied into the image). `docker-compose.yml` carries a commented-out read-only mount of `./.z-ai-config` to `/etc/.z-ai-config`; the file must be readable by uid 1000. NOT VERIFIED — without it, AI extraction and chat fail while the rest of the app works (expected from the code, not exercised).
 - Off-site backups, uptime monitoring, log shipping.
 
-### 6.8 Haraj listing collector (D67) — optional, off by default
+### 6.8 Haraj listing collector (D67/D68) — optional, off by default
 
-Reads public `haraj.com.sa` tag pages and stores a pointer (link, title, price, city) for each listing that fits an open BUYER opportunity; the normal match recompute then raises the bell notice. Rules and limits: ARCHITECTURE.md section 5a.
+Reads public `haraj.com.sa` tag pages and stores a pointer (link, title, price, city) for each ad that fits: a for-sale ad that fits an open BUYER opportunity (stored as SELLER), a wanted ad that fits an open SELLER opportunity (stored as BUYER), or a wanted ad and a for-sale ad of the same run that fit each other (both stored). The normal match recompute then raises the bell notice — only for pairs whose content fits (D68). The people behind these ads are strangers: nothing about them is stored, and the partner contacts each side through the "Open on Haraj" link. Rules and limits: ARCHITECTURE.md section 5a.
 
 Turn on — in `/opt/nexora/.env` (passed to the `collect-haraj` tool service only):
 ```bash
@@ -265,4 +265,6 @@ Turn off: empty `HARAJ_COLLECT_TAGS` (the script then exits before any request) 
 
 Exit code 1 = configuration error, or the run stopped early (robots.txt unreadable, HTTP 403/429, bot challenge) — the log line says which. A stopped run is not retried; the next scheduled run starts fresh. If runs keep stopping, turn the collector off.
 
-Status: outside Docker, `bun run collect:haraj --dry-run` was run once against one live tag page (2026-12-15, 21 listings parsed). The compose service and the crontab line are NOT VERIFIED (no Docker daemon where this was written).
+The log line of a run reports `parsed`, `wanted`, `forSale`, `fitting`, `created` and `createdBuyers`. The run no longer exits early when there are no open opportunities to fit against, because two ads can fit each other.
+
+Status: outside Docker, `bun run collect:haraj --dry-run` was run against one live tag page (2026-12-15, twice: 21 listings parsed each time; the second run, with D68, read 0 as wanted and 21 as for sale). The wanted reading and Haraj↔Haraj storage are verified on synthetic ads only. The compose service and the crontab line are NOT VERIFIED (no Docker daemon where this was written).
