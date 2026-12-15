@@ -4,7 +4,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api-client";
 import { useNexora } from "@/lib/store";
-import { langMeta, localDigits } from "@/lib/i18n";
+import { langMeta, localDigits, localPercent } from "@/lib/i18n";
 import type { Lang } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -132,12 +132,6 @@ const L = {
 
 function lt(map: (typeof L)[keyof typeof L], lang: Lang): string {
   return map[lang];
-}
-
-/** Localized percent — Arabic-Indic digits with the Arabic percent sign (٪),
- *  never a Latin % beside Arabic digits (same contract as deal-room/inbox). */
-function pct(lang: Lang, n: number | string): string {
-  return `${localDigits(lang, n)}${lang === "ar" ? "٪" : "%"}`;
 }
 
 const BLOCKER_STATUS: Record<string, { en: string; ar: string }> = {
@@ -363,10 +357,10 @@ export function MissionControlPanel({ open, onOpenChange }: { open: boolean; onO
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
                     {/* WHERE ARE WE, answered in the first line */}
                     <span className="font-medium text-foreground/80">
-                      {lt(L.verifiedWord, lang)} <span className="tabular-nums">{pct(lang, detail.dimensions.verification.percent)}</span>
+                      {lt(L.verifiedWord, lang)} <span className="tabular-nums">{localPercent(lang, detail.dimensions.verification.percent)}</span>
                     </span>
                     <span className="text-border">·</span>
-                    <span>{lt(L.deliveryWord, lang)} <span className="tabular-nums">{pct(lang, detail.dimensions.delivery.percent)}</span></span>
+                    <span>{lt(L.deliveryWord, lang)} <span className="tabular-nums">{localPercent(lang, detail.dimensions.delivery.percent)}</span></span>
                     <span className="text-border">·</span>
                     <span>{lt(L.codeWord, lang)} <code dir="ltr" className="rounded bg-muted px-1 font-mono text-[10px]">{prod.codeVersion ?? "—"}</code></span>
                     <span className="text-border">·</span>
@@ -651,8 +645,8 @@ function ProgressBar({ detail }: { detail: DetailPayload }) {
       </div>
       <Separator />
       <div className="grid grid-cols-3 gap-3">
-        <Metric label={lt(L.metricDelivery, lang)} value={pct(lang, d.delivery.percent)} hint={lt(L.hintDelivery, lang)} />
-        <Metric label={lt(L.metricVerification, lang)} value={pct(lang, d.verification.percent)} hint={lt(L.hintVerification, lang)} />
+        <Metric label={lt(L.metricDelivery, lang)} value={localPercent(lang, d.delivery.percent)} hint={lt(L.hintDelivery, lang)} />
+        <Metric label={lt(L.metricVerification, lang)} value={localPercent(lang, d.verification.percent)} hint={lt(L.hintVerification, lang)} />
         <Metric
           label={lt(L.metricReadiness, lang)}
           value={`${localDigits(lang, detail.gates.filter((g) => g.mandatory && g.status !== "NOT_APPLICABLE" && g.status === "PASS").length)}/${localDigits(lang, detail.gates.filter((g) => g.mandatory && g.status !== "NOT_APPLICABLE").length)}`}
@@ -668,7 +662,7 @@ function ProgressBar({ detail }: { detail: DetailPayload }) {
           "text-[16px] font-semibold tabular-nums",
           d.confidence.percent >= 70 ? "text-emerald-600" : d.confidence.percent >= 40 ? "text-amber-600" : "text-red-600"
         )}>
-          {pct(lang, d.confidence.percent)}
+          {localPercent(lang, d.confidence.percent)}
         </span>
       </div>
     </div>

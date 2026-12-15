@@ -669,6 +669,12 @@ export function localDigits(lang: Lang, value: number | string): string {
   return s.replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]);
 }
 
+/** Localized percent — Arabic-Indic digits with the Arabic percent sign (٪),
+ *  never a Latin % beside Arabic digits. */
+export function localPercent(lang: Lang, value: number | string): string {
+  return `${localDigits(lang, value)}${lang === "ar" ? "٪" : "%"}`;
+}
+
 export const langMeta: Record<Lang, { label: string; dir: "ltr" | "rtl" }> = {
   en: { label: "English", dir: "ltr" },
   ar: { label: "العربية", dir: "rtl" },

@@ -3,16 +3,10 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { useNexora } from "@/lib/store";
-import { localDigits, type Lang } from "@/lib/i18n";
+import { localDigits, localPercent, type Lang } from "@/lib/i18n";
 import { Radar } from "lucide-react";
 import { timeAgo, productStatusWord, arNoun } from "./shared";
 import type { OverviewPayload } from "./types";
-
-/** Localized percent — Arabic-Indic digits with the Arabic percent sign (٪),
- *  never a Latin % beside Arabic digits (panel/deal-room pattern). */
-function pct(lang: Lang, n: number | string): string {
-  return `${localDigits(lang, n)}${lang === "ar" ? "٪" : "%"}`;
-}
 
 /**
  * Mission Control launcher — a single compact round button, anchored to the
@@ -44,7 +38,7 @@ export function MissionControlWidget({
     ar ? `${product.name} — مركز التحكم` : `${product.name} — Mission Control`,
     statusWord,
     ar
-      ? `مُتحقَّق ${pct(lang, verification)}`
+      ? `مُتحقَّق ${localPercent(lang, verification)}`
       : `verified ${verification}%`,
     ar
       ? `البوابات ${localDigits(lang, gates.passed)}/${localDigits(lang, gates.mandatoryTotal)}${needsReview ? " · مراجعة" : ""}`
@@ -72,7 +66,7 @@ export function MissionControlWidget({
       title={title}
       aria-label={
         ar
-          ? `فتح مركز التحكم — ${statusWord}. مُتحقَّق ${pct(lang, verification)}، ${localDigits(lang, critical)} ${critical > 0 ? arNoun(critical, "معطّل حرج", "معطّلات حرجة", "معطّلًا حرجًا") : "معطّلات حرجة"}.`
+          ? `فتح مركز التحكم — ${statusWord}. مُتحقَّق ${localPercent(lang, verification)}، ${localDigits(lang, critical)} ${critical > 0 ? arNoun(critical, "معطّل حرج", "معطّلات حرجة", "معطّلًا حرجًا") : "معطّلات حرجة"}.`
           : `Open Mission Control — ${statusWord}. Verified ${verification}%, ${critical} critical blockers.`
       }
       data-testid="mc-widget"
