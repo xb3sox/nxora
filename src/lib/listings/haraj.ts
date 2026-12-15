@@ -374,13 +374,13 @@ export type Want = Record<string, unknown>
 export function fitsWant(listing: Listing, want: Want): boolean {
   const mine = listingOpportunity(listing)
   if (want.status !== 'OPEN' || want.category !== (mine.category === 'BUYER' ? 'SELLER' : 'BUYER')) return false
-  return scoreContentPair(want, mine, isHarajSourced(want)).suggest
+  return scoreContentPair(want, mine).suggest
 }
 
 /** Do a wanted ad and a for-sale ad of the same run fit each other (Haraj ↔ Haraj)? */
 export function listingsFit(a: Listing, b: Listing): boolean {
   const [oa, ob] = [listingOpportunity(a), listingOpportunity(b)]
-  return oa.category !== ob.category && scoreContentPair(oa, ob, true).suggest
+  return oa.category !== ob.category && scoreContentPair(oa, ob).suggest
 }
 
 /**

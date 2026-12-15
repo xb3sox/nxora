@@ -13,9 +13,10 @@
  *     criterion is symmetric, so alone it would drop a 20,000 ad for a 60,000
  *     budget; its score and reasons are left as the matcher gives them;
  *  3. the score reaches the suggestion threshold;
- *  4. when BOTH sides are Haraj ads (two strangers, nothing a partner wrote),
- *     one shared word is not enough: two of the wanted words must be in the
- *     offer (or the only one, when the request has a single word).
+ *  4. one shared word is not enough. When a partner wrote the request, ALL
+ *     its words must be in the offer ("تويوتا كامري" does not take a Corolla
+ *     ad). When the request is itself a Haraj wanted ad (a stranger's free
+ *     title), two of its words must be in the offer (or the only one).
  * Pairs with no Haraj-sourced side are scored exactly as before.
  */
 import { scoreOpposites, SUGGESTION_THRESHOLD, type Criterion, type LocalizedKey } from '@/lib/matching'
@@ -48,11 +49,13 @@ const text = (v: unknown) => (typeof v === 'string' ? normalizeArabic(v) : '')
 /** Same word rule as the matcher: split on spaces and punctuation, longer than 3 characters. */
 const words = (s: string) => [...new Set(s.split(/[\s,،.;:]+/).filter(w => w.length > 3))]
 
-function strongOverlap(requirements: unknown, offer: unknown): boolean {
-  const wanted = words(text(requirements))
+/** Rule 4: how many of the request's words must be in the offer — all of a partner's, two of an ad's. */
+function strongOverlap(request: Record_, offer: unknown): boolean {
+  const wanted = words(text(request.requirements))
   const offered = text(offer)
   if (wanted.length === 0 || !offered) return false
-  return wanted.filter(w => offered.includes(w)).length >= Math.min(2, wanted.length)
+  const need = isHarajSourced(request) ? Math.min(2, wanted.length) : wanted.length
+  return wanted.filter(w => offered.includes(w)).length >= need
 }
 
 /**
@@ -77,15 +80,14 @@ export interface PairScore {
 /**
  * The content rule itself, whatever the `source` says: used for pairs with a
  * Haraj-sourced side and by the collector for ads it has not stored yet.
- * `bothAds` adds rule 4 (two strangers' ads).
  */
-export function scoreContentPair(a: Record_, b: Record_, bothAds: boolean): PairScore {
+export function scoreContentPair(a: Record_, b: Record_): PairScore {
   const fold = (o: Record_) => ({ ...o, requirements: text(o.requirements) || null, offer: text(o.offer) || null })
   const scored = scoreOpposites(fold(a), fold(b))
   const matched = (key: string) => scored.reasons.some(r => r.key === key && r.matched)
   let suggest = scored.score >= SUGGESTION_THRESHOLD && matched('reqOfferFit')
   if (suggest && a.budgetCents != null && b.budgetCents != null) suggest = withinBudget(a, b) || matched('budgetAlign')
-  if (suggest && bothAds) suggest = strongOverlap(a.requirements, b.offer) || strongOverlap(b.requirements, a.offer)
+  if (suggest) suggest = strongOverlap(a, b.offer) || strongOverlap(b, a.offer)
   return { ...scored, suggest }
 }
 
@@ -96,7 +98,7 @@ export function scoreContentPair(a: Record_, b: Record_, bothAds: boolean): Pair
 export function scorePair(a: Record_, b: Record_): PairScore {
   const harajA = isHarajSourced(a)
   const harajB = isHarajSourced(b)
-  if (harajA || harajB) return scoreContentPair(a, b, harajA && harajB)
+  if (harajA || harajB) return scoreContentPair(a, b)
   const scored = scoreOpposites(a, b)
   return { ...scored, suggest: scored.score >= SUGGESTION_THRESHOLD }
 }

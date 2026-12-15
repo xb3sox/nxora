@@ -266,7 +266,7 @@ describe("robots.txt — precedence by decoded length (review finding 11)", () =
 describe("want filter", () => {
   const camry: Listing = { url: "https://haraj.com.sa/11100000001/", title: "تويوتا كامري 2021 فل كامل", priceCents: 5850000, city: "الرياض" };
   const want = (over: Record<string, unknown> = {}) => ({
-    id: "w1", category: "BUYER", status: "OPEN", currency: "SAR", requirements: "كامري موديل حديث", budgetCents: 6000000, location: "الرياض", ...over,
+    id: "w1", category: "BUYER", status: "OPEN", currency: "SAR", requirements: "تويوتا كامري", budgetCents: 6000000, location: "الرياض", ...over,
   });
 
   it("a listing becomes a SHARED SELLER opportunity from existing fields only", () => {
@@ -276,7 +276,7 @@ describe("want filter", () => {
     });
   });
 
-  it("fits when a word of the want's requirements is in the title", () => {
+  it("fits when every word of the want's requirements is in the title", () => {
     expect(fitsWant(camry, want())).toBe(true);
     expect(fitsWant(camry, want({ budgetCents: null, location: null }))).toBe(true);
   });
@@ -357,6 +357,13 @@ describe("wanted or for sale (D68)", () => {
   it("word matching is Arabic-normalised for listings", () => {
     expect(fitsWant(ad("سيارة أمريكية للبيع"), { category: "BUYER", status: "OPEN", currency: "SAR", requirements: "سياره امريكيه" })).toBe(true);
     expect(fitsWant(ad("مطلوب شقّة مفروشة"), offer({ offer: "شقه مفروشه حي النرجس", budgetCents: null }))).toBe(true);
+  });
+
+  it("a partner's want needs ALL its words in the ad, not just one (D68)", () => {
+    const want = { title: "مشتري كامري", category: "BUYER", requirements: "تويوتا كامري", budgetCents: null, currency: "SAR", status: "OPEN", priority: "MEDIUM", source: null, visibility: "SHARED" } as never;
+    expect(fitsWant(ad("تويوتا كورولا 2026 للبيع", null, 1), want)).toBe(false);
+    expect(fitsWant(ad("تويوتا كامري 2026 LE", null, 2), want)).toBe(true);
+    expect(fitsWant(ad("كامري 2026 جديد", null, 3), want)).toBe(false);
   });
 
   it("two ads fit each other only as wanted ↔ for sale, and one shared word is not enough", () => {

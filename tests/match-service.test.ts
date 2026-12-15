@@ -163,7 +163,7 @@ describe("Haraj-sourced opportunities match on content only (D68)", () => {
   const sar = { ownerId: "u1", visibility: "SHARED", status: "OPEN", currency: "SAR" };
   const ad = { ...sar, id: "haraj-ad", category: "SELLER", title: "تويوتا كامري 2021", offer: "تويوتا كامري 2021", budgetCents: 5_850_000, source: "https://haraj.com.sa/11100000001/x/" };
   const wants = [
-    { ...sar, id: "want-camry", ownerId: "u2", category: "BUYER", requirements: "كامري موديل حديث" },
+    { ...sar, id: "want-camry", ownerId: "u2", category: "BUYER", requirements: "تويوتا كامري" },
     { ...sar, id: "want-flat", ownerId: "u2", category: "BUYER", requirements: "شقة للايجار" },
     { ...sar, id: "want-trucks", ownerId: "u2", category: "BUYER", requirements: "reefer trucks" },
     { ...sar, id: "want-blank", ownerId: "u2", category: "BUYER" },
