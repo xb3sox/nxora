@@ -308,21 +308,35 @@ const WANTED_LEADING_WORDS = 3
 const titleWords = (title: string) => title.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean)
 const isWantedMarker = (word: string) => WANTED_MARKERS.has(normalizeArabic(word))
 
-/** After a first-word marker these mean "buyer wanted": the seller is speaking. */
-const BUYER_WORDS = new Set(['مشتري', 'مشترين', 'زبون'])
+/** Among the first three words these mean "buyer wanted": the seller is speaking ("مشتر" is the normalised "مشترٍ"). */
+const BUYER_WORDS = new Set(['مشتري', 'مشتر', 'مشترين', 'زبون'])
+/** "مطلوب فيها / لها 80 الف": the price asked FOR the thing — the seller is speaking. */
+const ASKED_FOR_IT = new Set(['فيها', 'فيه', 'لها', 'له'])
+/** "محتاج صيانة": "needs …" describes the thing as often as it says "I need". */
+const DESCRIBING_MARKERS = new Set(['محتاج'])
+const isNumberWord = (word: string) => /^\p{N}+$/u.test(word)
 
 /**
  * Is this ad asking for something rather than offering it? Deterministic,
  * from the title only: a wanted marker as a whole word among the first three
  * words ("المطلوب 50 الف" — an asking price — is not a marker: whole words
- * only). A marker as the FIRST word decides ("مطلوب كامري للبيع" is a wanted
- * ad) unless it asks for a buyer ("مطلوب مشتري"); a marker further in loses
- * to a "للبيع" anywhere. Everything else is read as for sale.
+ * only). It is never a wanted ad when a buyer word stands among the first
+ * three words ("مطلوب مشتري", "مطلوب لها مشتري") or the marker is followed by
+ * "فيها / فيه / لها / له" ("مطلوب فيها 80 الف").
+ *
+ * With a "للبيع" anywhere the ad is for sale, unless a marker is the FIRST
+ * word and reads as a request: "مطلوب كامري للبيع", "ابحث عن شقة للبيع".
+ * It does not when the next word is a number ("مطلوب 80 الف … للبيع" is an
+ * asking price) or the marker is "محتاج" ("محتاج صيانة … للبيع" describes the
+ * car). Everything else is read as for sale.
  */
 export function isWantedTitle(title: string): boolean {
   const words = titleWords(title).map(normalizeArabic)
-  if (words.length > 0 && WANTED_MARKERS.has(words[0])) return !BUYER_WORDS.has(words[1] ?? '')
-  if (words.includes('للبيع')) return false
+  const first = words[0] ?? ''
+  const next = words[1] ?? ''
+  const opens = WANTED_MARKERS.has(first)
+  if (opens && (ASKED_FOR_IT.has(next) || words.slice(0, WANTED_LEADING_WORDS).some(w => BUYER_WORDS.has(w)))) return false
+  if (words.includes('للبيع')) return opens && !isNumberWord(next) && !DESCRIBING_MARKERS.has(first)
   return words.slice(0, WANTED_LEADING_WORDS).some(w => WANTED_MARKERS.has(w))
 }
 
