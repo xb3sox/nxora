@@ -16,13 +16,18 @@
  * The rules (pointer-only storage, robots.txt, pacing, stop on 403/429/5xx) are in
  * src/lib/listings/ and unit-tested in tests/listings-*.test.ts.
  *
- * Exit codes: 0 = finished (including "disabled" and "nothing to do"),
+ * One run at a time: a lock file next to the database (src/lib/listings/lock.ts)
+ * makes a second run — a dry run too — exit without requesting anything.
+ *
+ * Exit codes: 0 = finished (including "disabled", "nothing to do" and
+ *                 "another run is in progress"),
  *             1 = configuration error or the run was stopped early.
  */
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { clampDelayMs, collectTagPages, readBodyCapped, type FetchedPage } from "@/lib/listings/collect";
 import { COLLECTOR_USER_AGENT, isCollectableUrl, keepFitting, listingSide, parseTags, HARAJ_ROBOTS_URL, type Want } from "@/lib/listings/haraj";
+import { acquireRunLock, runLockPath, type RunLock } from "@/lib/listings/lock";
 import { LISTING_COLLECT_ACTION, openCounterparts, storeFittingListings } from "@/lib/listings/store";
 
 const log = (message: string) => console.log(`[collect:haraj] ${message}`);
@@ -42,11 +47,22 @@ async function fetchText(url: string): Promise<FetchedPage> {
   return { status: 200, body: await readBodyCapped(res) };
 }
 
+/** The lock of this run; released on every way out of the process. */
+let lock: RunLock | null = null;
+process.on("exit", () => lock?.release());
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => process.exit(1));
+
 async function main(): Promise<number> {
   const dryRun = process.argv.includes("--dry-run");
   const tags = parseTags(process.env.HARAJ_COLLECT_TAGS);
   if (tags.length === 0) {
     log("disabled: HARAJ_COLLECT_TAGS is not set — nothing requested.");
+    return 0;
+  }
+
+  lock = acquireRunLock(runLockPath(process.env.DATABASE_URL, process.cwd()));
+  if (!lock) {
+    log("another run is in progress (lock file next to the database) — nothing requested.");
     return 0;
   }
 
@@ -70,7 +86,10 @@ async function main(): Promise<number> {
   const collected = await collectTagPages(tags, {
     fetchText,
     // Clamped again here: a timer given more than 2^31 - 1 ms fires at once.
-    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, clampDelayMs(ms))),
+    sleep: (ms) => {
+      lock?.touch();
+      return new Promise((resolve) => setTimeout(resolve, clampDelayMs(ms)));
+    },
     log,
     delayMs: clampDelayMs(process.env.HARAJ_COLLECT_DELAY_MS),
   });
@@ -93,6 +112,7 @@ async function main(): Promise<number> {
     return collected.stopped ? 1 : 0;
   }
 
+  lock.touch();
   const stored = await storeFittingListings(owner!.id, collected.listings, counterparts ?? []);
   await audit(owner!.id, LISTING_COLLECT_ACTION, "Opportunity", undefined, { ...summary, ...stored });
   log(`done: ${JSON.stringify({ ...summary, ...stored })}`);
