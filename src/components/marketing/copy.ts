@@ -87,16 +87,6 @@ export const copy = {
   mqLinks: { en: "Links", ar: "الروابط" },
   mqMore: { en: "More soon", ar: "المزيد قريبًا" },
 
-  // ---------- Principles strip ----------
-  principlePrivacyTitle: { en: "Private by design", ar: "خاص بطبيعته" },
-  principlePrivacyLine: { en: "Your data stays yours. Nothing leaves your system.", ar: "بياناتك تبقى لك، ولا شيء يخرج من نظامك." },
-  principleControlTitle: { en: "You stay in control", ar: "أنت من يقرر" },
-  principleControlLine: { en: "You pick the chats. You confirm the facts. Nothing moves without you.", ar: "تختار أنت المحادثات، وتؤكد أنت الحقائق، ولا شيء يتحرك دونك." },
-  principleLangTitle: { en: "Speaks Arabic & English", ar: "يتحدث العربية والإنجليزية" },
-  principleLangLine: { en: "A true right-to-left experience, built in from day one.", ar: "تجربة عربية كاملة من اليمين إلى اليسار، مبنية من الأساس." },
-  principleEasyTitle: { en: "Zero busywork", ar: "لا عمل مكرر" },
-  principleEasyLine: { en: "No copy-paste, no re-typing. Conversations organize themselves.", ar: "لا نسخ ولا لصق ولا إعادة كتابة. المحادثات تُنظَّم من تلقاء نفسها." },
-
   // ---------- Features bento ----------
   featuresEyebrow: { en: "What NEXORA does", ar: "ماذا يفعل نيكسورا" },
   featuresTitle: { en: "From a chat message to a done deal.", ar: "من رسالة عابرة إلى صفقة مكتملة." },
@@ -202,26 +192,6 @@ export const copy = {
   chCloudName: { en: "Official WhatsApp API", ar: "واتساب الرسمي للمؤسسات" },
   chCloudLine: { en: "The enterprise-grade path for larger teams.", ar: "المسار المؤسسي الرسمي للفرق الأكبر." },
 
-  // ---------- Who it's for ----------
-  operatorsEyebrow: { en: "Who it’s for", ar: "لمن صُمم" },
-  operatorsTitle: { en: "Built by a builder and a dealmaker.", ar: "صُمم على يد تقني وصانع علاقات." },
-  operatorsDesc: {
-    en: "One builds the machine. One owns the relationships. NEXORA is where they meet.",
-    ar: "أحدهما يبني النظام والآخر يملك العلاقات — ونيكسورا هو المكان الذي يلتقيان فيه.",
-  },
-  opDealmakerTitle: { en: "For the dealmaker", ar: "لصانع العلاقات" },
-  opDealmakerTagline: { en: "Your network lives on WhatsApp — keep it that way.", ar: "شبكتك تعيش على واتساب — أبقها كما هي." },
-  opDealmaker1: { en: "Your WhatsApp keeps working exactly as it does today.", ar: "واتسابك يستمر بالعمل كما هو تمامًا اليوم." },
-  opDealmaker2: { en: "Voice notes? Just send them — they become organized facts.", ar: "الرسائل الصوتية؟ أرسلها فقط، فتصير معلومات منظمة." },
-  opDealmaker3: { en: "Group noise becomes a short, useful summary.", ar: "ضجيج المجموعات يصير ملخصًا قصيرًا ومفيدًا." },
-  opDealmaker4: { en: "No forms, no data entry, nothing new to learn.", ar: "لا نماذج ولا إدخال بيانات ولا شيء جديد تتعلمه." },
-  opBuilderTitle: { en: "For the builder", ar: "للتقني" },
-  opBuilderTagline: { en: "No black boxes. Everything checkable, everything traceable.", ar: "لا صناديق سوداء. كل شيء قابل للتحقق والتتبع." },
-  opBuilder1: { en: "Every fact points to its source — check anything in one tap.", ar: "كل معلومة تشير إلى مصدرها — تحقق من أي شيء بلمسة واحدة." },
-  opBuilder2: { en: "AI suggestions stay clearly separated from confirmed facts.", ar: "اقتراحات الذكاء الاصطناعي تبقى مفصولة بوضوح عن الحقائق المؤكدة." },
-  opBuilder3: { en: "Deals carry a clean record from agreement to payment.", ar: "كل صفقة تحمل سجلًا نظيفًا من الاتفاق إلى الدفع." },
-  opBuilder4: { en: "Ask in plain language; get answers from your own data.", ar: "اسأل بلغتك اليومية، ويجيبك النظام من بياناتك أنت." },
-
   // ---------- Day flow ----------
   dayEyebrow: { en: "A day with NEXORA", ar: "يوم مع نيكسورا" },
   dayTitle: { en: "What your morning looks like.", ar: "كيف يبدو صباحك." },
@@ -231,27 +201,6 @@ export const copy = {
   day2: { en: "Understood, structured, and waiting in your inbox.", ar: "فُهمت ونُظمت، وتنتظرك في صندوق الوارد." },
   day3: { en: "A match: someone in Jeddah offers exactly that.", ar: "مطابقة: أحدهم في جدة يقدم الشيء نفسه." },
   day4: { en: "You approve. The deal — and its commission — are on record.", ar: "توافق، فتُسجَّل الصفقة وعمولتها على الفور." },
-
-  // ---------- Capability stats ----------
-  // Same facts as before, now bilingual. Every figure is verifiable in the
-  // repository (capture channels, product modules, matching criteria,
-  // introduction-path hops, release gates) — presentation only, no claims.
-  statsEyebrow: { en: "What’s inside", ar: "ما بداخل النظام" },
-  statsTitle: { en: "Capability, stated plainly.", ar: "قدرات النظام، بوضوح." },
-  statsDesc: {
-    en: "No traction numbers, no customer logos — none exist and none are claimed. These are facts of the system as it ships today.",
-    ar: "لا أرقام نموّ ولا شعارات عملاء — لا شيء منها موجود، ولا نزعم وجوده. هذه حقائق النظام كما يعمل اليوم.",
-  },
-  statChannelsLabel: { en: "Capture channels", ar: "قنوات الالتقاط" },
-  statChannelsNote: { en: "Manual, WhatsApp, voice, email, document.", ar: "يدوي، وواتساب، وصوتي، وبريد، ومستندات." },
-  statModulesLabel: { en: "Product modules", ar: "وحدات المنتج" },
-  statModulesNote: { en: "Command Center through Settings — all implemented.", ar: "من مركز القيادة إلى الإعدادات — كلها مُنفَّذة." },
-  statCriteriaLabel: { en: "Matching criteria", ar: "معايير المطابقة" },
-  statCriteriaNote: { en: "Weighted, deterministic, fully explainable.", ar: "مرجّحة، وحتمية، وقابلة للتفسير بالكامل." },
-  statHopsLabel: { en: "Hops to an introduction", ar: "خطوات حتى التعريف" },
-  statHopsNote: { en: "Who can introduce me — found, not guessed.", ar: "من يمكنه تعريفي — يُكتشف، ولا يُخمَّن." },
-  statGatesLabel: { en: "Release gates", ar: "بوابات الإصدار" },
-  statGatesNote: { en: "Mandatory, machine-run, human-approved.", ar: "إلزامية، وتُشغَّل آليًا، ويُعتمدها الإنسان." },
 
   // ---------- Pricing ----------
   pricingEyebrow: { en: "Pricing", ar: "الأسعار" },
@@ -312,8 +261,6 @@ export const copy = {
   },
   footerLegal: { en: "NEXORA · Riyadh", ar: "نيكسورا · الرياض" },
 } as const;
-
-export type CopyKey = keyof typeof copy;
 
 /** The partners’ real contact inbox — shared by pricing, final CTA and footer. */
 export const ACCESS_MAILTO =
@@ -402,33 +349,6 @@ export const INTEGRATIONS: readonly IntegrationItem[] = [
   { icon: "docs", name: copy.chDocsName, line: copy.chDocsLine, status: "ready" },
   { icon: "email", name: copy.chEmailName, line: copy.chEmailLine, status: "ready" },
   { icon: "cloud", name: copy.chCloudName, line: copy.chCloudLine, status: "soon" },
-];
-
-export interface OperatorCard {
-  icon: "dealmaker" | "builder";
-  title: Bi;
-  tagline: Bi;
-  points: readonly Bi[];
-}
-
-export const OPERATOR_CARDS: readonly OperatorCard[] = [
-  {
-    icon: "dealmaker",
-    title: copy.opDealmakerTitle,
-    tagline: copy.opDealmakerTagline,
-    points: [
-      copy.opDealmaker1,
-      copy.opDealmaker2,
-      copy.opDealmaker3,
-      copy.opDealmaker4,
-    ],
-  },
-  {
-    icon: "builder",
-    title: copy.opBuilderTitle,
-    tagline: copy.opBuilderTagline,
-    points: [copy.opBuilder1, copy.opBuilder2, copy.opBuilder3, copy.opBuilder4],
-  },
 ];
 
 export interface DayEvent {
