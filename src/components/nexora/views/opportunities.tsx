@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { useNexora, type OpportunityDraft, type DealDraft } from "@/lib/store";
-import { makeT, localDigits, biText, timelineLabel, placeListLabel, sourceLabel, TIMELINE_OPTIONS, type Lang } from "@/lib/i18n";
+import { makeT, localDigits, localPercent, biText, timelineLabel, placeListLabel, sourceLabel, TIMELINE_OPTIONS, type Lang } from "@/lib/i18n";
 import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person, type ScopedMatchRow } from "@/lib/api-client";
 import { downloadCsv } from "@/lib/download";
 import { harajListingUrl } from "@/lib/listings/haraj-url";
@@ -158,11 +158,6 @@ function mediumDate(iso: string, lang: Lang): string {
 }
 
 /* ---------- Local building blocks ---------- */
-
-/** Localized percent — Arabic-Indic digits with the Arabic percent sign (deal-room pattern). */
-function pct(lang: Lang, n: number): string {
-  return `${localDigits(lang, n)}${lang === "ar" ? "٪" : "%"}`;
-}
 
 /** updatedAt, newest first — the list's default order. */
 function byUpdatedDesc(a: Opportunity, b: Opportunity): number {
@@ -1076,7 +1071,7 @@ export function OpportunitiesView() {
                         <div className="mb-1 flex items-center gap-1.5 flex-wrap">
                           <OriginBadge origin={ev.origin} label={ev.origin === "AI_EXTRACTED" ? t("aiExtracted") : t("userProvided")} />
                           <StatusBadge status={ev.status} />
-                          {ev.confidence != null && <span className="tnum text-[11px] text-muted-foreground">{t("confidenceShort")} {pct(lang, ev.confidence)}</span>}
+                          {ev.confidence != null && <span className="tnum text-[11px] text-muted-foreground">{t("confidenceShort")} {localPercent(lang, ev.confidence)}</span>}
                         </div>
                         <p dir="auto" className="text-[13px] leading-relaxed text-foreground/90 line-clamp-3">{(biText(lang, ev.content, ev.contentAr) ?? "").slice(0, 200)}</p>
                       </div>
