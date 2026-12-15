@@ -6,7 +6,8 @@ import { publishRefresh } from '@/lib/events-bus'
 import { releaseUnmatched } from '@/lib/match-service'
 import { z } from 'zod'
 import { parseBody } from '@/lib/body'
-import { scoreOpposites, nextAction, type Criterion, type LocalizedKey } from '@/lib/matching'
+import { nextAction, type Criterion, type LocalizedKey } from '@/lib/matching'
+import { scorePair } from '@/lib/listings/fit'
 import { scrubLinked, visibleRefs } from '@/lib/related'
 
 /**
@@ -57,7 +58,7 @@ export async function GET(req: NextRequest) {
         const decision = decisionBy.get(other.id)
         if (decision?.status === 'DISMISSED') continue
         const [a, b] = self.id < other.id ? [self, other] : [other, self]
-        const { score, reasons, missing } = scoreOpposites(a, b)
+        const { score, reasons, missing, suggest } = scorePair(a, b)
         if (decision) {
           // An accepted pair keeps the explanation it was accepted with.
           const stored = JSON.parse(decision.reasons || '[]') as unknown[]
@@ -66,7 +67,7 @@ export async function GET(req: NextRequest) {
             : { a, b, score, status: 'ACCEPTED', reasons, missing })
           continue
         }
-        if (score >= 40) matches.push({ a, b, score, status: 'SUGGESTED', reasons, missing })
+        if (suggest) matches.push({ a, b, score, status: 'SUGGESTED', reasons, missing })
       }
       // ACCEPTED before SUGGESTED, best first.
       matches.sort((x, y) => x.status.localeCompare(y.status) || y.score - x.score)
@@ -86,8 +87,8 @@ export async function GET(req: NextRequest) {
       for (let j = i + 1; j < opps.length; j++) {
         const a = opps[i]
         const b = opps[j]
-        const { score, reasons, missing } = scoreOpposites(a, b)
-        if (score >= 40) {
+        const { score, reasons, missing, suggest } = scorePair(a, b)
+        if (suggest) {
           results.push({ a, b, score, reasons, missing, action: nextAction(score, missing) })
         }
       }
@@ -122,7 +123,7 @@ export async function POST(req: NextRequest) {
     })
     // Suggestions are computed on read, so a first decision may have no row
     // yet: it is created with the pair's real score and explanation (R7).
-    const scored = scoreOpposites(pair[0], pair[1])
+    const scored = scorePair(pair[0], pair[1])
     const match = await db.match.upsert({
       where: { opportunityAId_opportunityBId: { opportunityAId: aId, opportunityBId: bId } },
       create: { opportunityAId: aId, opportunityBId: bId, score: scored.score, reasons: JSON.stringify(scored.reasons), missing: JSON.stringify(scored.missing), status },

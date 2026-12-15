@@ -1,6 +1,6 @@
 import { db } from '@/lib/db'
 import { canSee, orgPartnerIds } from '@/lib/session'
-import { scoreOpposites, SUGGESTION_THRESHOLD } from '@/lib/matching'
+import { scorePair } from '@/lib/listings/fit'
 import { publishRefresh } from '@/lib/events-bus'
 
 /**
@@ -30,8 +30,9 @@ export async function recomputeMatches(userId: string, newPairs?: Set<string>): 
   const results = new Map<string, { opportunityAId: string; opportunityBId: string; score: number; reasons: string; missing: string }>()
   for (let i = 0; i < opps.length; i++) {
     for (let j = i + 1; j < opps.length; j++) {
-      const { score, reasons, missing } = scoreOpposites(opps[i], opps[j])
-      if (score >= SUGGESTION_THRESHOLD) {
+      // scorePair is the engine's score; a Haraj-sourced side also needs a content fit (D68).
+      const { score, reasons, missing, suggest } = scorePair(opps[i], opps[j])
+      if (suggest) {
         const [opportunityAId, opportunityBId] = [opps[i].id, opps[j].id].sort()
         results.set(pairKey(opportunityAId, opportunityBId), {
           opportunityAId,
