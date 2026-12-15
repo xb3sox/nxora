@@ -14,6 +14,7 @@
     "db:backup:offsite": "bun scripts/backup-offsite.ts",
     "db:restore:drill": "bun scripts/restore-drill-offsite.ts",
     "db:generate": "prisma generate",
+    "collect:haraj": "bun scripts/collect-haraj.ts",
     "db:seed:force": "NEXORA_SEED_FORCE=1 bun prisma/seed.ts && NEXORA_SEED_FORCE=1 bun prisma/seed-mission-control.ts",
     "test": "vitest run",
     "test:watch": "vitest",

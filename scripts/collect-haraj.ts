@@ -1,0 +1,96 @@
+/**
+ * NEXORA — Haraj listing collector (D67).
+ *
+ * Run: `bun run collect:haraj`            (stores what fits an open want)
+ *      `bun run collect:haraj --dry-run`  (fetches and prints counts, writes nothing)
+ *
+ * Off by default: without HARAJ_COLLECT_TAGS nothing is requested at all.
+ *
+ * Config (env only):
+ *   HARAJ_COLLECT_TAGS         comma list of Haraj tags, one page each, max 10
+ *   HARAJ_COLLECT_OWNER_EMAIL  email of the NEXORA user who owns what is stored
+ *   HARAJ_COLLECT_DELAY_MS     optional pause between requests; never below 5000
+ *
+ * The rules (pointer-only storage, robots.txt, pacing, stop on 403/429) are in
+ * src/lib/listings/ and unit-tested in tests/listings-*.test.ts.
+ *
+ * Exit codes: 0 = finished (including "disabled" and "nothing to do"),
+ *             1 = configuration error or the run was stopped early.
+ */
+import { db } from "@/lib/db";
+import { audit } from "@/lib/audit";
+import { collectTagPages, type FetchedPage } from "@/lib/listings/collect";
+import { COLLECTOR_USER_AGENT, isCollectableUrl, keepFitting, parseTags, HARAJ_ROBOTS_URL, type Want } from "@/lib/listings/haraj";
+import { LISTING_COLLECT_ACTION, openWants, storeFittingListings } from "@/lib/listings/store";
+
+const log = (message: string) => console.log(`[collect:haraj] ${message}`);
+
+/** One plain GET: honest User-Agent, no cookies, no redirect following. */
+async function fetchText(url: string): Promise<FetchedPage> {
+  if (url !== HARAJ_ROBOTS_URL && !isCollectableUrl(url)) throw new Error("refused: not robots.txt or a tag page");
+  const res = await fetch(url, {
+    headers: { "User-Agent": COLLECTOR_USER_AGENT, Accept: "text/html,text/plain" },
+    redirect: "manual",
+    signal: AbortSignal.timeout(20_000),
+  });
+  return { status: res.status, body: res.status === 200 ? await res.text() : "" };
+}
+
+async function main(): Promise<number> {
+  const dryRun = process.argv.includes("--dry-run");
+  const tags = parseTags(process.env.HARAJ_COLLECT_TAGS);
+  if (tags.length === 0) {
+    log("disabled: HARAJ_COLLECT_TAGS is not set — nothing requested.");
+    return 0;
+  }
+
+  const email = process.env.HARAJ_COLLECT_OWNER_EMAIL?.trim().toLowerCase();
+  const owner = email ? await db.user.findUnique({ where: { email }, select: { id: true } }) : null;
+  if (!owner && !dryRun) {
+    console.error("[collect:haraj] HARAJ_COLLECT_OWNER_EMAIL is missing or is not a NEXORA user — nothing requested.");
+    return 1;
+  }
+
+  let wants: Want[] | null = null;
+  if (owner) {
+    wants = await openWants(owner.id);
+    log(`${wants.length} open want(s) (BUYER opportunities) to fit listings against`);
+    if (wants.length === 0 && !dryRun) {
+      log("no open wants: nothing could be kept, so nothing is requested.");
+      return 0;
+    }
+  }
+
+  const collected = await collectTagPages(tags, {
+    fetchText,
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    log,
+    delayMs: Number(process.env.HARAJ_COLLECT_DELAY_MS),
+  });
+  const summary = {
+    source: "haraj",
+    tags: tags.length,
+    pages: collected.pagesFetched,
+    skipped: collected.tagsSkipped,
+    parsed: collected.listings.length,
+    stopped: collected.stopped,
+  };
+
+  if (dryRun) {
+    const fitting = wants ? keepFitting(collected.listings, wants).length : null;
+    log(`dry run, nothing written: ${JSON.stringify({ ...summary, fitting })}`);
+    return collected.stopped ? 1 : 0;
+  }
+
+  const stored = await storeFittingListings(owner!.id, collected.listings, wants ?? []);
+  await audit(owner!.id, LISTING_COLLECT_ACTION, "Opportunity", undefined, { ...summary, ...stored });
+  log(`done: ${JSON.stringify({ ...summary, ...stored })}`);
+  return collected.stopped ? 1 : 0;
+}
+
+main()
+  .then((code) => process.exit(code))
+  .catch((e) => {
+    console.error("[collect:haraj] failed:", e instanceof Error ? e.message : e);
+    process.exit(1);
+  });
