@@ -32,6 +32,9 @@ export const CATEGORIES: Record<string, string> = {
  */
 const DEAL_SIDE = new Set(['BUYER', 'SELLER', 'INVESTOR', 'PARTNERSHIP'])
 
+/** A pair scoring at least this is stored as a suggestion (R7). */
+export const SUGGESTION_THRESHOLD = 40
+
 /** Interpolation params for the templates in matching-i18n.ts. */
 export type MatchParams = Record<string, string | number>
 

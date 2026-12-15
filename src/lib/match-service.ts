@@ -1,6 +1,6 @@
 import { db } from '@/lib/db'
 import { canSee, orgPartnerIds } from '@/lib/session'
-import { scoreOpposites } from '@/lib/matching'
+import { scoreOpposites, SUGGESTION_THRESHOLD } from '@/lib/matching'
 import { publishRefresh } from '@/lib/events-bus'
 
 /**
@@ -14,8 +14,6 @@ import { publishRefresh } from '@/lib/events-bus'
  * share) so suggestions are always live — never stale seed data. Reading
  * matches never calls this (GET /api/matches is read-only, D51).
  */
-
-const SUGGESTION_THRESHOLD = 40
 
 const pairKey = (x: string, y: string) => [x, y].sort().join('|')
 
