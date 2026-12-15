@@ -98,9 +98,8 @@ describe("4. noise in ads", () => {
     expect(fitsWant(ad("مطلوب كامري تم البيع"), offer("كامري 2021"))).toBe(false);
   });
 
-  it("known limits: a negation or a spare-part ad still fits on its words", () => {
+  it("known limit: a negation still fits on its words", () => {
     expect(fits("ليست كامري", "كامري")).toBe(true);
-    expect(fits("قطع غيار كامري", "كامري")).toBe(true);
     expect(isWantedTitle("كامري 2020 نظيف جدا مطلوب 50 الف")).toBe(false);
     expect(isWantedTitle("كامري للبيع او البدل")).toBe(false);
   });
@@ -180,16 +179,54 @@ describe("6. budgets and prices", () => {
   });
 });
 
-describe("Haraj ↔ Haraj (known limit of the two-word rule)", () => {
-  it("a brand and a year are two words: a Hilux ad fits a wanted Camry", () => {
-    expect(listingsFit(ad("مطلوب تويوتا كامري 2021"), ad("تويوتا هايلكس 2021", null, 2))).toBe(true);
-    expect(listingsFit(ad("مطلوب تويوتا كامري 2021"), ad("تويوتا هايلكس 2015", null, 2))).toBe(false);
-  });
-});
-
 describe("7. city (known limit)", () => {
   it("the city is not part of the rule: an ad elsewhere still fits", () => {
     expect(fitsWant({ ...ad("تويوتا كامري 2021"), city: "جدة" }, want("كامري", { location: "Riyadh" }))).toBe(true);
     expect(fitsWant({ ...ad("تويوتا كامري 2021"), city: "الرياض" }, want("كامري", { location: "Riyadh" }))).toBe(true);
+  });
+});
+
+describe("9. rule fixes after the edge-case pass", () => {
+  it("Haraj ↔ Haraj: a number (a year) is not one of the two required words", () => {
+    expect(listingsFit(ad("مطلوب تويوتا كامري 2021", null, 1), ad("تويوتا هايلكس 2021", null, 2))).toBe(false);
+    expect(listingsFit(ad("مطلوب تويوتا كامري 2021", null, 1), ad("تويوتا كامري 2019", null, 2))).toBe(true);
+    // One word and a year: the word is enough, the year alone is not.
+    expect(listingsFit(ad("مطلوب كامري 2021", null, 1), ad("كامري 2019 نظيف", null, 2))).toBe(true);
+    expect(listingsFit(ad("مطلوب كامري 2021", null, 1), ad("هايلكس 2021", null, 2))).toBe(false);
+    // A want of numbers only still needs them.
+    expect(listingsFit(ad("مطلوب 2021", null, 1), ad("كامري 2021", null, 2))).toBe(true);
+  });
+
+  it("a partner's want still needs its year", () => {
+    expect(fits("تويوتا كامري 2019", "تويوتا كامري 2021")).toBe(false);
+    expect(fits("تويوتا كامري 2021", "تويوتا كامري 2021")).toBe(true);
+  });
+
+  it.each(["قطع غيار كامري", "كامري قطع غيار اصلية", "تشليح كامري", "كامري 2015 للتشليح", "كامري قطع الغيار"])(
+    "a spare-part or scrap ad does not fit a want for the thing itself: %s", (title) => {
+      expect(fits(title, "كامري")).toBe(false);
+    });
+
+  it("a want that names the term itself still takes such an ad", () => {
+    expect(fits("قطع غيار كامري", "قطع غيار كامري")).toBe(true);
+    expect(fits("تشليح كامري", "تشليح كامري")).toBe(true);
+    expect(fits("تشليح كامري", "قطع غيار كامري")).toBe(false);
+    expect(fits("كامري 2021 قطعة واحدة", "كامري")).toBe(true); // "قطعة" is not "قطع غيار"
+  });
+
+  it("the same holds for a wanted ad against an offer", () => {
+    expect(fitsWant(ad("مطلوب كامري"), offer("قطع غيار كامري"))).toBe(false);
+    expect(fitsWant(ad("مطلوب قطع غيار كامري"), offer("قطع غيار كامري اصلية"))).toBe(true);
+    expect(listingsFit(ad("مطلوب تويوتا كامري", null, 1), ad("تشليح تويوتا كامري", null, 2))).toBe(false);
+  });
+
+  it("a wanted marker as the first word wins over a later للبيع", () => {
+    expect(isWantedTitle("مطلوب كامري للبيع")).toBe(true);
+    expect(isWantedTitle("ابحث عن شقة للبيع في الرياض")).toBe(true);
+    // Not first: للبيع still decides.
+    expect(isWantedTitle("للجادين مطلوب كامري للبيع")).toBe(false);
+    // "Buyer wanted" is a seller speaking.
+    expect(isWantedTitle("مطلوب مشتري جاد كامري للبيع")).toBe(false);
+    expect(isWantedTitle("مطلوب مشتري لكامري")).toBe(false);
   });
 });

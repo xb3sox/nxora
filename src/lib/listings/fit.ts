@@ -16,7 +16,10 @@
  *  4. one shared word is not enough. When a partner wrote the request, ALL
  *     its keywords must be in the offer ("تويوتا كامري" does not take a Corolla
  *     ad). When the request is itself a Haraj wanted ad (a stranger's free
- *     title), two of its keywords must be in the offer (or the only one).
+ *     title), two of its keywords must be in the offer (or the only one);
+ *     a number (a year) is not one of the two;
+ *  5. an offer that says "قطع غيار" or "تشليح" fits only a request that says
+ *     the same: a want for a car is not a want for its parts.
  *
  * Words are compared WHOLE (`keywords`, `tokens`): "فورد" is not in
  * "اكسفورد", "2021" is not in "120213". Short words count ("BMW X5", "كيا",
@@ -107,29 +110,59 @@ function withJoined(ws: string[]): string[] {
 const requestVersions = (o: Record_) => (isHarajSourced(o) ? [o.requirements] : [o.requirements, o.requirementsAr])
 const offerVersions = (o: Record_) => (isHarajSourced(o) ? [o.offer] : [o.offer, o.offerAr])
 
-/** How many of these keywords the offer holds, as whole words. */
-function countFound(wanted: string[], offered: string[]): number {
+/** The keywords the offer holds, as whole words. */
+function found(wanted: string[], offered: string[]): Set<string> {
   const single = new Set(offered)
   const joined = new Set(withJoined(offered))
-  const found = new Set<string>()
+  const hits = new Set<string>()
   wanted.forEach((w, i) => {
-    if (joined.has(w)) found.add(w)
+    if (joined.has(w)) hits.add(w)
     const next = wanted[i + 1]
     // The request writes two words, the offer one: both are found.
-    if (next !== undefined && single.has(w + next)) { found.add(w); found.add(next) }
+    if (next !== undefined && single.has(w + next)) { hits.add(w); hits.add(next) }
   })
-  return found.size
+  return hits
 }
 
-/** Rule 4: how many of the request's keywords must be in the offer — all of a partner's, two of an ad's. */
+/** A word that is only a number (a year, a size). */
+const isNumber = (w: string) => /^\d+$/.test(w)
+
+/**
+ * Words that say an ad sells parts of the thing, not the thing: "قطع غيار"
+ * (spare parts) and "تشليح" (scrap yard). Such an offer fits only a request
+ * that says the same.
+ */
+type Noise = 'parts' | 'scrap'
+function noise(ws: string[]): Set<Noise> {
+  const out = new Set<Noise>()
+  ws.forEach((w, i) => {
+    if (w === 'تشليح') out.add('scrap')
+    if (w === 'قطع' && ws[i + 1] === 'غيار') out.add('parts')
+  })
+  return out
+}
+
+/**
+ * Rule 4: how many of the request's keywords must be in the offer — all of a
+ * partner's, two of an ad's. For an ad, a number does not count as one of the
+ * two ("تويوتا كامري 2021" does not take "تويوتا هايلكس 2021"); a request of
+ * numbers only is compared as it is.
+ */
 function strongOverlap(request: Record_, offer: Record_): boolean {
   const offered = offerVersions(offer).flatMap(v => tokens(v))
   if (offered.length === 0) return false
+  const offeredNoise = noise(offered)
   const fromAd = isHarajSourced(request)
   return requestVersions(request).some(version => {
     const wanted = keywords(version)
     if (wanted.length === 0) return false
-    return countFound(wanted, offered) >= (fromAd ? Math.min(2, wanted.length) : wanted.length)
+    const asked = noise(tokens(version))
+    if ([...offeredNoise].some(n => !asked.has(n))) return false
+    const hits = found(wanted, offered)
+    if (!fromAd) return hits.size >= wanted.length
+    const words = wanted.filter(w => !isNumber(w))
+    const counted = words.length > 0 ? words : wanted
+    return counted.filter(w => hits.has(w)).length >= Math.min(2, counted.length)
   })
 }
 

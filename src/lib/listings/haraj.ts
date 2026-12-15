@@ -308,16 +308,22 @@ const WANTED_LEADING_WORDS = 3
 const titleWords = (title: string) => title.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean)
 const isWantedMarker = (word: string) => WANTED_MARKERS.has(normalizeArabic(word))
 
+/** After a first-word marker these mean "buyer wanted": the seller is speaking. */
+const BUYER_WORDS = new Set(['مشتري', 'مشترين', 'زبون'])
+
 /**
  * Is this ad asking for something rather than offering it? Deterministic,
  * from the title only: a wanted marker as a whole word among the first three
- * words, and no "للبيع" anywhere ("المطلوب 50 الف" — an asking price — is not
- * a marker: whole words only). Everything else is read as for sale.
+ * words ("المطلوب 50 الف" — an asking price — is not a marker: whole words
+ * only). A marker as the FIRST word decides ("مطلوب كامري للبيع" is a wanted
+ * ad) unless it asks for a buyer ("مطلوب مشتري"); a marker further in loses
+ * to a "للبيع" anywhere. Everything else is read as for sale.
  */
 export function isWantedTitle(title: string): boolean {
-  const words = titleWords(title)
-  if (words.some(w => normalizeArabic(w) === 'للبيع')) return false
-  return words.slice(0, WANTED_LEADING_WORDS).some(isWantedMarker)
+  const words = titleWords(title).map(normalizeArabic)
+  if (words.length > 0 && WANTED_MARKERS.has(words[0])) return !BUYER_WORDS.has(words[1] ?? '')
+  if (words.includes('للبيع')) return false
+  return words.slice(0, WANTED_LEADING_WORDS).some(w => WANTED_MARKERS.has(w))
 }
 
 /** One word that says the ad is closed: مباع / مباعة, انباع / انباعت, sold. */
