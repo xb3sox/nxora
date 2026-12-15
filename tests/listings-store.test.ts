@@ -10,24 +10,43 @@ const state = vi.hoisted(() => ({
   created: [] as Record<string, unknown>[],
   audits: [] as unknown[][],
   recomputes: 0,
+  /** Simulates a second run: the up-front reads see nothing, the in-transaction check sees the rows. */
+  staleReads: false,
+  transactions: 0,
 }));
 
-vi.mock("@/lib/db", () => ({
-  db: {
-    opportunity: {
-      findMany: async (args: { where: { source?: { startsWith: string }; category?: { in: string[] }; status?: string } }) =>
-        args.where.source
-          ? state.opps.filter(o => typeof o.source === "string" && o.source.startsWith(args.where.source!.startsWith))
-          : state.opps.filter(o => args.where.category!.in.includes(String(o.category)) && o.status === args.where.status),
-      create: async ({ data }: { data: Record<string, unknown> }) => {
-        const row = { id: `new${state.created.length}`, ...data };
-        state.created.push(data);
-        state.opps.push(row);
-        return row;
-      },
+vi.mock("@/lib/db", () => {
+  const opportunity = {
+    findMany: async (args: { where: { source?: { startsWith: string }; category?: { in: string[] }; status?: string } }) =>
+      args.where.source
+        ? (state.staleReads ? [] : state.opps.filter(o => typeof o.source === "string" && o.source.startsWith(args.where.source!.startsWith)))
+        : state.opps.filter(o => args.where.category!.in.includes(String(o.category)) && o.status === args.where.status),
+    findFirst: async (args: { where: { source: { startsWith: string } } }) =>
+      state.opps.find(o => typeof o.source === "string" && o.source.startsWith(args.where.source.startsWith)) ?? null,
+    create: async ({ data }: { data: Record<string, unknown> }) => {
+      const row = { id: `new${state.created.length}`, ...data };
+      state.created.push(data);
+      state.opps.push(row);
+      return row;
     },
-  },
-}));
+  };
+  const auditLog = {
+    findMany: async (args: { where: { action: string; entity: string; meta: { contains: string } } }) =>
+      state.staleReads ? [] : state.audits
+        .filter(a => a[1] === args.where.action && a[2] === args.where.entity && JSON.stringify(a[4]).includes(args.where.meta.contains))
+        .map(a => ({ meta: JSON.stringify(a[4]) })),
+    create: async ({ data }: { data: { userId: string; action: string; entity: string; entityId: string | null; meta: string } }) => {
+      state.audits.push([data.userId, data.action, data.entity, data.entityId, JSON.parse(data.meta)]);
+      return data;
+    },
+  };
+  const db = {
+    opportunity,
+    auditLog,
+    $transaction: async <T>(fn: (tx: unknown) => Promise<T>) => { state.transactions++; return fn({ opportunity, auditLog }); },
+  };
+  return { db };
+});
 vi.mock("@/lib/audit", () => ({ audit: async (...args: unknown[]) => { state.audits.push(args); } }));
 vi.mock("@/lib/session", () => ({
   orgPartnerIds: async () => ["u1", "u2"],
@@ -44,7 +63,7 @@ const want = (over: Record<string, unknown> = {}) => ({
 });
 const listings = parseListingPage(HARAJ_TAG_PAGE);
 
-beforeEach(() => { state.opps = []; state.created = []; state.audits = []; state.recomputes = 0; });
+beforeEach(() => { state.opps = []; state.created = []; state.audits = []; state.recomputes = 0; state.staleReads = false; state.transactions = 0; });
 
 describe("openCounterparts", () => {
   it("returns the OPEN BUYER and SELLER opportunities the collecting user can see (R1)", async () => {
@@ -72,7 +91,7 @@ describe("storeFittingListings", () => {
     }]);
     expect(JSON.stringify(state.created)).not.toMatch(/MUST-NOT-BE-STORED/);
     expect(state.recomputes).toBe(1);
-    expect(state.audits).toEqual([["u1", "opportunity.create", "Opportunity", "new0", { auto: true, source: "haraj", visibility: "SHARED" }]]);
+    expect(state.audits).toEqual([["u1", "opportunity.create", "Opportunity", "new0", { auto: true, source: "haraj", visibility: "SHARED", listingId: "11100000001" }]]);
   });
 
   it("a rerun stores nothing twice and does not recompute", async () => {
@@ -81,6 +100,56 @@ describe("storeFittingListings", () => {
     expect(again).toEqual({ fitting: 1, created: 0, createdBuyers: 0 });
     expect(state.created).toHaveLength(1);
     expect(state.recomputes).toBe(1);
+  });
+
+  // Review finding 6: the audit row remembers the listing id (create-only, R3).
+  it("a listing a partner deleted is not created again", async () => {
+    await storeFittingListings("u1", listings, [want()]);
+    state.opps = []; // the partner deleted the opportunity; its audit row stays
+    const again = await storeFittingListings("u1", listings, [want()]);
+    expect(again).toEqual({ fitting: 1, created: 0, createdBuyers: 0 });
+    expect(state.created).toHaveLength(1);
+    expect(state.recomputes).toBe(1);
+    const renamed = listings.map(l => ({ ...l, url: l.url.replace(/\/[^/]+\/$/, "/slug_changed/") }));
+    expect((await storeFittingListings("u1", renamed, [want()])).created).toBe(0);
+  });
+
+  it("only collector audit rows count: an ordinary create with the same entity does not block a listing", async () => {
+    state.audits = [
+      ["u1", "opportunity.create", "Opportunity", "x1", { visibility: "SHARED", listingId: "11100000001" }],
+      ["u1", "opportunity.delete", "Opportunity", "x2", { source: "haraj", listingId: "11100000001" }],
+      ["u1", "opportunity.create", "Opportunity", "x3", { auto: true, source: "haraj", listingId: "not-an-id" }],
+      ["u1", "opportunity.create", "Opportunity", "x4", { auto: true, source: "haraj" }],
+    ];
+    expect((await storeFittingListings("u1", listings, [want()])).created).toBe(1);
+  });
+
+  it("every create writes its audit row with the listing id, never anything else about the ad", async () => {
+    const run = [
+      { url: "https://haraj.com.sa/22200000001/", title: "مطلوب مولد كهرباء ديزل", priceCents: null, city: "الرياض" },
+      { url: "https://haraj.com.sa/22200000002/مولد/", title: "مولد كهرباء ديزل 30 كيلو", priceCents: 1200000, city: "الرياض" },
+    ];
+    await storeFittingListings("u1", run, []);
+    expect(state.audits.map(a => a[4])).toEqual([
+      { auto: true, source: "haraj", visibility: "SHARED", listingId: "22200000001" },
+      { auto: true, source: "haraj", visibility: "SHARED", listingId: "22200000002" },
+    ]);
+  });
+
+  // Review finding 5: the read of what is stored and the creates are not one step.
+  it("a listing stored by another run after this run's read is not stored twice", async () => {
+    await storeFittingListings("u1", listings, [want()]);
+    state.staleReads = true; // this run read before the other one wrote
+    const second = await storeFittingListings("u1", listings, [want()]);
+    expect(second).toEqual({ fitting: 1, created: 0, createdBuyers: 0 });
+    expect(state.created).toHaveLength(1);
+    expect(state.audits).toHaveLength(1);
+    expect(state.recomputes).toBe(1);
+  });
+
+  it("the check and the create of one listing run inside one transaction", async () => {
+    await storeFittingListings("u1", listings, [want()]);
+    expect(state.transactions).toBe(1);
   });
 
   it("the same listing under a changed slug is still the same listing", async () => {
