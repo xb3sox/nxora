@@ -58,7 +58,7 @@ function errorResponse(status: number, message: string): Response {
  * Custom fetch: parse the OpenAI-shaped request body, call the z-ai SDK,
  * return an OpenAI-shaped response. Never throws — always resolves.
  */
-export async function zaiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+async function zaiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   try {
     let raw = ''
     if (typeof init?.body === 'string') {

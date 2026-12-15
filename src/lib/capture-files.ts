@@ -37,7 +37,7 @@ function capturesRoot(): string {
  * dot-segment, lowercased, alphanumeric only, ≤10 chars. Anything else
  * (no dot, dot at the end, unicode, separators, too long) yields ''.
  */
-export function safeExtension(originalName: string): string {
+function safeExtension(originalName: string): string {
   const i = originalName.lastIndexOf('.')
   if (i === -1 || i === originalName.length - 1) return ''
   const raw = originalName.slice(i + 1).toLowerCase()

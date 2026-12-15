@@ -15,7 +15,7 @@ import { zaiModel } from './provider'
  * still lands in the inbox, just without triage metadata.
  */
 
-export const triageSchema = z.object({
+const triageSchema = z.object({
   kind: z.enum(['inquiry', 'opportunity', 'intro', 'fyi', 'other']),
   urgency: z.enum(['low', 'medium', 'high']),
   summary: z.string().min(1).max(500),
@@ -23,7 +23,7 @@ export const triageSchema = z.object({
   suggestedActions: z.array(z.string().min(1).max(200)).max(6),
 })
 
-export type TriageResult = z.infer<typeof triageSchema>
+type TriageResult = z.infer<typeof triageSchema>
 
 const SYSTEM_PROMPT =
   'You are the NEXORA triage agent. Classify one incoming business message for a Gulf-based ' +
@@ -52,7 +52,7 @@ function buildUserPrompt(content: string, langHint?: string | null): string {
  * Triage a single message. Returns null on ANY failure (model error, invalid
  * JSON, validation) — callers must treat triage as best-effort metadata.
  */
-export async function triageMessage(content: string, langHint?: string | null): Promise<TriageResult | null> {
+async function triageMessage(content: string, langHint?: string | null): Promise<TriageResult | null> {
   if (!content.trim()) return null
   try {
     const result = await generateText({
@@ -80,7 +80,7 @@ export async function triageMessage(content: string, langHint?: string | null): 
  * queue. Never throws, never changes any other pipeline behavior
  * (CAPTURE -> EXTRACT -> EVIDENCE remains untouched).
  */
-export async function triageInBackground(itemId: string, userId: string): Promise<void> {
+async function triageInBackground(itemId: string, userId: string): Promise<void> {
   try {
     const item = await db.inboxItem.findUnique({
       where: { id: itemId },

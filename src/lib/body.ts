@@ -13,9 +13,9 @@ import { MAX_MAJOR_LABEL, fitsMinorUnits, toMinorUnits } from '@/lib/money'
  * buffer, which only records 500s.
  */
 
-export const INVALID_JSON = 'Invalid JSON body'
+const INVALID_JSON = 'Invalid JSON body'
 export const INVALID_BODY = 'Invalid request body'
-export const AMOUNT_TOO_LARGE = `Amount exceeds the maximum of ${MAX_MAJOR_LABEL}`
+const AMOUNT_TOO_LARGE = `Amount exceeds the maximum of ${MAX_MAJOR_LABEL}`
 
 /** Parse and validate a JSON body; throws HttpError(400) on any mismatch. */
 export async function parseBody<S extends z.ZodType>(req: NextRequest, schema: S): Promise<z.infer<S>> {

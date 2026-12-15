@@ -33,7 +33,7 @@ import { DISTANCES, DURATIONS_S, EASINGS, useMotionSafe } from "@/lib/motion";
  * @/lib/motion (DURATIONS_S, EASINGS).
  */
 
-export type RevealTag = "div" | "li" | "section" | "span";
+type RevealTag = "div" | "li" | "section" | "span";
 
 const REVEAL_TAGS = {
   div: motion.div,

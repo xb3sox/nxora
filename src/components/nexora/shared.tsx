@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
    status. No arbitrary per-channel hues.
    ===================================================================== */
 
-export type ChannelKey = "MANUAL" | "WHATSAPP" | "TELEGRAM" | "VOICE" | "EMAIL" | "DOCUMENT";
+type ChannelKey = "MANUAL" | "WHATSAPP" | "TELEGRAM" | "VOICE" | "EMAIL" | "DOCUMENT";
 
 interface ChannelSpec {
   icon: React.ComponentType<{ className?: string }>;

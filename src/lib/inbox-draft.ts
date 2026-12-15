@@ -24,7 +24,7 @@ export interface DraftOpportunity {
   offer: string | null;
 }
 
-export interface DraftPerson {
+interface DraftPerson {
   name: string | null;
   company: string | null;
   role: string | null;

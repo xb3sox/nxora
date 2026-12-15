@@ -14,7 +14,7 @@ import path from 'node:path'
  * mini-services/connector-service/index.ts carries the same few lines (it is
  * an independent project and cannot import from src/) — keep them in step.
  */
-export const DEV_TOKEN_FILE = '.dev-internal-token'
+const DEV_TOKEN_FILE = '.dev-internal-token'
 
 const valid = (t: string) => /^[0-9a-f]{64}$/.test(t)
 

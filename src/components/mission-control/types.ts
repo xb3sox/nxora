@@ -13,7 +13,7 @@ export type GateStatus = "PASS" | "FAIL" | "PARTIAL" | "UNVERIFIED" | "NOT_APPLI
 export type Criticality = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
 export type ProductStatus = "IN_DEVELOPMENT" | "AWAITING_APPROVAL" | "PRODUCTION_READY";
 
-export interface Dimension {
+interface Dimension {
   percent: number;
   label: string;
   detail: string;
@@ -53,7 +53,7 @@ export interface OverviewPayload {
   needsReview: boolean;
 }
 
-export interface NextAction {
+interface NextAction {
   key: string;
   title: string;
   criticality: string;
@@ -66,7 +66,7 @@ export interface NextAction {
   whyNow: string;
 }
 
-export interface ActivityItem {
+interface ActivityItem {
   kind: string;
   title: string;
   detail: string | null;
@@ -121,7 +121,7 @@ export interface AreaDetail {
   milestones: MilestoneDetail[];
 }
 
-export interface GateDetail {
+interface GateDetail {
   key: string;
   name: string;
   description: string;

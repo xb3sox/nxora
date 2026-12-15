@@ -15,7 +15,7 @@ export type ViewKey =
   | "ai"
   | "settings";
 
-export interface SessionUser {
+interface SessionUser {
   id: string;
   email: string | null;
   name: string;
@@ -27,8 +27,8 @@ export interface SessionUser {
 }
 
 /** Cross-view record focus: "open THIS capture/deal/opportunity", not just its view. */
-export type FocusKind = "inbox" | "opportunity" | "deal" | "task" | "contact" | "company";
-export interface RecordFocus {
+type FocusKind = "inbox" | "opportunity" | "deal" | "task" | "contact" | "company";
+interface RecordFocus {
   kind: FocusKind;
   id: string;
 }

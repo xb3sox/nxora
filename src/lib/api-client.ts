@@ -300,10 +300,10 @@ export interface TaskRow {
 
 /** A localizable string from the matching engine: structured key + params,
  *  or the legacy pre-rendered English string (pre-structure persisted rows). */
-export type MatchText = string | { key: string; params?: Record<string, string | number> }
+type MatchText = string | { key: string; params?: Record<string, string | number> }
 
 /** Match criterion: structured (key + detail template) or legacy English shape. */
-export interface MatchCriterion {
+interface MatchCriterion {
   key?: string
   name?: string
   weight: number

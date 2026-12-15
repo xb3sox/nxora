@@ -142,7 +142,7 @@ export function useMissionControlDetail(open: boolean) {
   return { detail, loading, error, refresh };
 }
 
-export type McErrorEventRow = {
+type McErrorEventRow = {
   id: string;
   kind: string;
   method: string | null;

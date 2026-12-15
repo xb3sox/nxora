@@ -49,7 +49,7 @@ const MOTION_CONFLICT_KEYS = [
 /*                                   Reveal                                   */
 /* -------------------------------------------------------------------------- */
 
-export type RevealTag = "div" | "li" | "section" | "span";
+type RevealTag = "div" | "li" | "section" | "span";
 
 const REVEAL_TAGS = {
   div: motion.div,

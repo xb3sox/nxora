@@ -8,7 +8,7 @@ import { HttpError, internalServiceToken } from '@/lib/session'
  * before .env is populated.
  */
 
-export const CONNECTOR_URL = process.env.CONNECTOR_SERVICE_URL ?? 'http://localhost:3031'
+const CONNECTOR_URL = process.env.CONNECTOR_SERVICE_URL ?? 'http://localhost:3031'
 // Token: shared fail-closed source (session.ts) — env var, else the per-install dev token file (D50); production refuses to run without NEXT_INTERNAL_SERVICE_TOKEN.
 // Read at each use, never at module load: `next build` imports this module to collect route config and must not need the secret (D62).
 

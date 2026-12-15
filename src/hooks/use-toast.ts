@@ -23,7 +23,7 @@
  */
 import { toast as sonnerToast } from "sonner"
 
-export interface ToastOptions {
+interface ToastOptions {
   title?: React.ReactNode
   description?: React.ReactNode
   variant?: "default" | "info" | "destructive"
@@ -47,9 +47,6 @@ function toast({ title, description, variant, action, duration }: ToastOptions =
   }
   sonnerToast.success(title ?? "", common)
 }
-
-/** Back-compat alias: some views import the bare `toast` function. */
-export { toast }
 
 /** Hook API kept identical to the previous implementation. */
 export function useToast() {
