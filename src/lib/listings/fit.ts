@@ -14,20 +14,29 @@
  *     budget; its score and reasons are left as the matcher gives them;
  *  3. the score reaches the suggestion threshold;
  *  4. one shared word is not enough. When a partner wrote the request, ALL
- *     its words must be in the offer ("تويوتا كامري" does not take a Corolla
+ *     its keywords must be in the offer ("تويوتا كامري" does not take a Corolla
  *     ad). When the request is itself a Haraj wanted ad (a stranger's free
- *     title), two of its words must be in the offer (or the only one).
+ *     title), two of its keywords must be in the offer (or the only one).
+ *
+ * Words are compared WHOLE (`keywords`, `tokens`): "فورد" is not in
+ * "اكسفورد", "2021" is not in "120213". Short words count ("BMW X5", "كيا",
+ * "MG"); a short list of particles and wanted markers does not. A partner's
+ * request and offer are read in both language versions (`requirements` /
+ * `requirementsAr`, `offer` / `offerAr`); a request fits when either version
+ * fits whole. No synonyms, no fuzzy matching: "هايلكس" is not "هايلوكس" and
+ * "Camry" is not "كامري".
  * Pairs with no Haraj-sourced side are scored exactly as before.
  */
 import { scoreOpposites, SUGGESTION_THRESHOLD, type Criterion, type LocalizedKey } from '@/lib/matching'
-import { harajListingUrl } from '@/lib/listings/haraj-url'
+import { harajListingUrl, toAsciiDigits } from '@/lib/listings/haraj-url'
 
 type Record_ = Record<string, unknown>
 
 /**
  * Basic Arabic normalisation for word comparison only (never stored):
  * diacritics and tatweel removed, alef/hamza forms folded (أ إ آ ٱ → ا,
- * ؤ → و, ئ → ي), ta marbuta → ه, alef maksura → ي, lower-cased.
+ * ؤ → و, ئ → ي), ta marbuta → ه, alef maksura → ي, the Persian keyboard
+ * forms ک → ك and ی → ي, lower-cased.
  */
 export function normalizeArabic(text: string): string {
   return text
@@ -36,7 +45,8 @@ export function normalizeArabic(text: string): string {
     .replace(/ؤ/g, 'و')
     .replace(/ئ/g, 'ي')
     .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
+    .replace(/[ىی]/g, 'ي')
+    .replace(/ک/g, 'ك')
     .toLowerCase()
 }
 
@@ -45,18 +55,107 @@ export function isHarajSourced(o: Record_): boolean {
   return typeof o.source === 'string' && harajListingUrl(o.source) !== null
 }
 
-const text = (v: unknown) => (typeof v === 'string' ? normalizeArabic(v) : '')
-/** Same word rule as the matcher: split on spaces and punctuation, longer than 3 characters. */
-const words = (s: string) => [...new Set(s.split(/[\s,،.;:]+/).filter(w => w.length > 3))]
+/**
+ * Words that open a "wanted" ad, in normalised form (`normalizeArabic`):
+ * مطلوب / مطلوبة, ابحث عن / نبحث عن, ابغى / أبغى / ابغا / نبغى, احتاج / نحتاج /
+ * محتاج, ادور. They say that something is wanted, not what.
+ */
+export const WANTED_MARKERS: ReadonlySet<string> = new Set(['مطلوب', 'مطلوبه', 'ابحث', 'نبحث', 'ابغي', 'ابغا', 'نبغي', 'احتاج', 'نحتاج', 'محتاج', 'ادور'])
 
-/** Rule 4: how many of the request's words must be in the offer — all of a partner's, two of an ad's. */
-function strongOverlap(request: Record_, offer: unknown): boolean {
-  const wanted = words(text(request.requirements))
-  const offered = text(offer)
-  if (wanted.length === 0 || !offered) return false
-  const need = isHarajSourced(request) ? Math.min(2, wanted.length) : wanted.length
-  return wanted.filter(w => offered.includes(w)).length >= need
+/** Particles that are never a keyword (normalised form). Deliberately short: no synonyms, no categories. */
+const PARTICLES: ReadonlySet<string> = new Set([
+  'في', 'من', 'الي', 'علي', 'عن', 'مع', 'او', 'ثم',
+  'an', 'the', 'of', 'in', 'on', 'at', 'for', 'to', 'and', 'or', 'with', 'wanted', 'looking', 'need',
+])
+
+/** The definite article and its joined forms (ال، لل، وال، بال), removed only when three letters or more remain. */
+const ARTICLE = /^(?:وال|بال|ال|لل)(?=.{3,}$)/u
+/** An Arabic word and a number written together ("كامري2021") are two words; a Latin model code ("X5") is one. */
+const ARABIC_DIGIT_SEAM = /(?<=\p{Script=Arabic})(?=\d)|(?<=\d)(?=\p{Script=Arabic})/gu
+
+/**
+ * The words of a text as they are compared: Arabic-normalised, Arabic-Indic
+ * digits as ASCII, split on everything that is not a letter or a digit
+ * (spaces, punctuation, `_`, `-`, emoji), the article removed. In order,
+ * repeats kept.
+ */
+export function tokens(raw: unknown): string[] {
+  if (typeof raw !== 'string') return []
+  return normalizeArabic(toAsciiDigits(raw))
+    .replace(ARABIC_DIGIT_SEAM, ' ')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .map(w => w.replace(ARTICLE, ''))
 }
+
+/**
+ * The keywords of a request: its words, once each, without particles and
+ * wanted markers. A word of one character counts only when it is a digit
+ * ("مازدا 6"); everything from two characters up counts ("MG", "كيا").
+ */
+export function keywords(raw: unknown): string[] {
+  const isParticle = (w: string) => PARTICLES.has(w) || WANTED_MARKERS.has(w)
+  return [...new Set(tokens(raw).filter(w => (/\d/.test(w) || w.length >= 2) && !isParticle(w)))]
+}
+
+/** Each word, plus each two neighbours written as one ("لاند كروزر" also gives "لاندكروزر"). */
+function withJoined(ws: string[]): string[] {
+  return [...ws, ...ws.slice(1).map((w, i) => ws[i] + w)]
+}
+
+/** The language versions of a request / an offer: a partner's record has an Arabic mirror, a collected ad does not. */
+const requestVersions = (o: Record_) => (isHarajSourced(o) ? [o.requirements] : [o.requirements, o.requirementsAr])
+const offerVersions = (o: Record_) => (isHarajSourced(o) ? [o.offer] : [o.offer, o.offerAr])
+
+/** How many of these keywords the offer holds, as whole words. */
+function countFound(wanted: string[], offered: string[]): number {
+  const single = new Set(offered)
+  const joined = new Set(withJoined(offered))
+  const found = new Set<string>()
+  wanted.forEach((w, i) => {
+    if (joined.has(w)) found.add(w)
+    const next = wanted[i + 1]
+    // The request writes two words, the offer one: both are found.
+    if (next !== undefined && single.has(w + next)) { found.add(w); found.add(next) }
+  })
+  return found.size
+}
+
+/** Rule 4: how many of the request's keywords must be in the offer — all of a partner's, two of an ad's. */
+function strongOverlap(request: Record_, offer: Record_): boolean {
+  const offered = offerVersions(offer).flatMap(v => tokens(v))
+  if (offered.length === 0) return false
+  const fromAd = isHarajSourced(request)
+  return requestVersions(request).some(version => {
+    const wanted = keywords(version)
+    if (wanted.length === 0) return false
+    return countFound(wanted, offered) >= (fromAd ? Math.min(2, wanted.length) : wanted.length)
+  })
+}
+
+/**
+ * True when an OPEN counterpart can never fit an ad under the content rule:
+ * a BUYER whose request has no keyword in either version, a SELLER whose
+ * offer has no word. The collector reports the count instead of leaving such
+ * a record silently without results.
+ */
+export function unmatchable(o: Record_): boolean {
+  if (o.category === 'SELLER') return offerVersions(o).every(v => tokens(v).length === 0)
+  return requestVersions(o).every(v => keywords(v).length === 0)
+}
+
+/**
+ * The matcher sees a pair's words as this rule reads them: every keyword as
+ * `[[word]]`, so that its own criterion (a request word longer than three
+ * characters found inside the offer text) is true exactly when one keyword
+ * is in the offer as a whole word. Only the comparison text is built here;
+ * nothing of it is stored or shown.
+ */
+const forMatcher = (ws: string[]) => [...new Set(ws)].map(w => `[[${w}]]`).join(' ') || null
+
+/** A known amount is a positive number of minor units; 0 or less is "not given". */
+const amount = (v: unknown) => (typeof v === 'number' && v > 0 ? v : null)
+const currencyOf = (o: Record_) => (typeof o.currency === 'string' ? o.currency.trim() : '')
 
 /**
  * A BUYER↔SELLER pair whose seller asks no more than the buyer's budget: the
@@ -66,7 +165,8 @@ function withinBudget(a: Record_, b: Record_): boolean {
   const buyer = a.category === 'BUYER' ? a : b.category === 'BUYER' ? b : null
   const seller = a.category === 'SELLER' ? a : b.category === 'SELLER' ? b : null
   if (!buyer || !seller) return false
-  return typeof buyer.budgetCents === 'number' && typeof seller.budgetCents === 'number' && seller.budgetCents <= buyer.budgetCents
+  const [budget, price] = [amount(buyer.budgetCents), amount(seller.budgetCents)]
+  return budget !== null && price !== null && price <= budget
 }
 
 export interface PairScore {
@@ -82,12 +182,20 @@ export interface PairScore {
  * Haraj-sourced side and by the collector for ads it has not stored yet.
  */
 export function scoreContentPair(a: Record_, b: Record_): PairScore {
-  const fold = (o: Record_) => ({ ...o, requirements: text(o.requirements) || null, offer: text(o.offer) || null })
-  const scored = scoreOpposites(fold(a), fold(b))
+  const fold = (o: Record_) => ({
+    ...o,
+    requirements: forMatcher(requestVersions(o).flatMap(v => withJoined(keywords(v)))),
+    offer: forMatcher(offerVersions(o).flatMap(v => withJoined(tokens(v)))),
+    budgetCents: amount(o.budgetCents),
+  })
+  const [fa, fb] = [fold(a), fold(b)]
+  const scored = scoreOpposites(fa, fb)
   const matched = (key: string) => scored.reasons.some(r => r.key === key && r.matched)
   let suggest = scored.score >= SUGGESTION_THRESHOLD && matched('reqOfferFit')
-  if (suggest && a.budgetCents != null && b.budgetCents != null) suggest = withinBudget(a, b) || matched('budgetAlign')
-  if (suggest) suggest = strongOverlap(a, b.offer) || strongOverlap(b, a.offer)
+  // Amounts are compared only when both are known and in one currency.
+  const comparable = fa.budgetCents !== null && fb.budgetCents !== null && currencyOf(a) !== '' && currencyOf(a) === currencyOf(b)
+  if (suggest && comparable) suggest = withinBudget(a, b) || matched('budgetAlign')
+  if (suggest) suggest = strongOverlap(a, b) || strongOverlap(b, a)
   return { ...scored, suggest }
 }
 

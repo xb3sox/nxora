@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   fitsWant, isCollectableUrl, isPathAllowed, isWantedTitle, keepFitting, listingOpportunity, listingSide, listingsFit, looksLikeChallenge,
-  MAX_NEW_PER_RUN, MAX_TAGS_PER_RUN, newListings, parseListingPage, parseTags, sanitizeTitle, tagPageUrl,
+  MAX_NEW_PER_RUN, MAX_TAGS_PER_RUN, newListings, parseListingPage, parseTags, priceTextToMinorUnits, sanitizeTitle, tagPageUrl,
   type Listing,
 } from "@/lib/listings/haraj";
 import { normalizeArabic, scorePair } from "@/lib/listings/fit";
@@ -51,10 +51,12 @@ describe("parseListingPage — pointer only", () => {
     }
     expect(cents("1,250,000")).toBe(125000000);
     expect(cents("19.99")).toBe(1999);
-    expect(cents("0.07")).toBe(7);
+    expect(priceTextToMinorUnits("0.07")).toBe(7);
+    expect(cents("0.07")).toBeNull(); // under 10 SAR: a filler, not a price (listings-edge.test.ts)
     expect(cents("19.9")).toBe(1990);
     expect(cents("1,234.56 ريال")).toBe(123456);
-    expect(cents("4.35")).toBe(435); // 4.35 * 100 is 434.99999999999994 in floats
+    expect(priceTextToMinorUnits("4.35")).toBe(435); // 4.35 * 100 is 434.99999999999994 in floats
+    expect(cents("14.35")).toBe(1435);
     expect(Number.isInteger(cents("1,234.56"))).toBe(true);
     // Not a plain amount: refused rather than guessed.
     for (const price of ["25 الف", "25 مليون", "25000 دولار", "25000 USD", "2,50", "25,00,000", "1.2.3", "25000-30000", "السعر 25000", "-25000", "", "ريال", "0", "0 ريال", "99,000,000", "19.999"]) {

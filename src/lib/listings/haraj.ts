@@ -13,7 +13,7 @@
  * The decision is the existing deterministic matcher plus the content rule in
  * `fit.ts` (R7) — no AI.
  */
-import { isHarajSourced, normalizeArabic, scoreContentPair } from '@/lib/listings/fit'
+import { normalizeArabic, scoreContentPair, tokens, WANTED_MARKERS } from '@/lib/listings/fit'
 import { fitsMinorUnits, toMinorUnits } from '@/lib/money'
 import { HARAJ_ORIGIN, harajListingId, hasPhoneRun, pointerHarajUrl, stripPhoneRuns, toAsciiDigits } from '@/lib/listings/haraj-url'
 
@@ -239,12 +239,28 @@ export function priceTextToMinorUnits(raw: string): number | null {
   return Number.isSafeInteger(cents) ? cents : null
 }
 
+/** Whole amounts below this many SAR are a filler, not a price ("1 ريال"). */
+const MIN_REAL_PRICE_SAR = 10
+
+/**
+ * A price typed only to fill the field, read as "no price": a whole amount
+ * under 10 SAR, one digit repeated three times or more (111, 9999, 111111),
+ * or the run 123… (123, 1234, 123456). Amounts with halalas are left alone
+ * from 10 SAR up.
+ */
+export function isPlaceholderPrice(cents: number): boolean {
+  if (cents < MIN_REAL_PRICE_SAR * 100) return true
+  if (cents % 100 !== 0) return false
+  const sar = String(cents / 100)
+  return sar.length >= 3 && (/^(\d)\1+$/.test(sar) || '123456789'.startsWith(sar))
+}
+
 function priceCents(offers: unknown): number | null {
   if (!offers || typeof offers !== 'object') return null
   const o = offers as Record<string, unknown>
   if (o.priceCurrency != null && o.priceCurrency !== 'SAR') return null
   const cents = typeof o.price === 'string' ? priceTextToMinorUnits(o.price) : toMinorUnits(o.price)
-  return cents !== null && cents > 0 && fitsMinorUnits(cents) ? cents : null
+  return cents !== null && cents > 0 && fitsMinorUnits(cents) && !isPlaceholderPrice(cents) ? cents : null
 }
 
 /**
@@ -286,12 +302,6 @@ export function looksLikeChallenge(html: string): boolean {
 
 /* ------------------------------ wanted / for sale -------------------------- */
 
-/**
- * Words that open a "wanted" ad, in normalised form (`normalizeArabic`):
- * مطلوب / مطلوبة, ابحث عن / نبحث عن, ابغى / أبغى / ابغا / نبغى, احتاج / نحتاج /
- * محتاج, ادور.
- */
-const WANTED_MARKERS = new Set(['مطلوب', 'مطلوبه', 'ابحث', 'نبحث', 'ابغي', 'ابغا', 'نبغي', 'احتاج', 'نحتاج', 'محتاج', 'ادور'])
 /** A wanted marker counts only among the first words of the title. */
 const WANTED_LEADING_WORDS = 3
 
@@ -308,6 +318,25 @@ export function isWantedTitle(title: string): boolean {
   const words = titleWords(title)
   if (words.some(w => normalizeArabic(w) === 'للبيع')) return false
   return words.slice(0, WANTED_LEADING_WORDS).some(isWantedMarker)
+}
+
+/** One word that says the ad is closed: مباع / مباعة, انباع / انباعت, sold. */
+const SOLD_WORDS = new Set(['مباع', 'مباعه', 'انباع', 'انباعت', 'sold'])
+/** "تم" directly before one of these: تم البيع, تم بيعه, تم بيعها. */
+const SOLD_AFTER_TAMM = new Set(['بيع', 'بيعه', 'بيعها'])
+const NEGATIONS = new Set(['لم', 'ما', 'لا'])
+
+/**
+ * Does the title say the ad is closed ("تم البيع", "مباع", "انباع", "sold")?
+ * Whole words only, and not after a negation ("ما تم البيع", "لم يتم البيع").
+ * Such an ad is never kept: there is nothing left to deal on.
+ */
+export function isSoldTitle(title: string): boolean {
+  const ws = tokens(title)
+  return ws.some((w, i) => {
+    const sold = SOLD_WORDS.has(w) || (w === 'تم' && SOLD_AFTER_TAMM.has(ws[i + 1] ?? ''))
+    return sold && !NEGATIONS.has(ws[i - 1] ?? '')
+  })
 }
 
 export type ListingSide = 'BUYER' | 'SELLER'
@@ -372,6 +401,7 @@ export type Want = Record<string, unknown>
  * currency + status alone never pull a listing in.
  */
 export function fitsWant(listing: Listing, want: Want): boolean {
+  if (isSoldTitle(listing.title)) return false
   const mine = listingOpportunity(listing)
   if (want.status !== 'OPEN' || want.category !== (mine.category === 'BUYER' ? 'SELLER' : 'BUYER')) return false
   return scoreContentPair(want, mine).suggest
@@ -379,6 +409,7 @@ export function fitsWant(listing: Listing, want: Want): boolean {
 
 /** Do a wanted ad and a for-sale ad of the same run fit each other (Haraj ↔ Haraj)? */
 export function listingsFit(a: Listing, b: Listing): boolean {
+  if (isSoldTitle(a.title) || isSoldTitle(b.title)) return false
   const [oa, ob] = [listingOpportunity(a), listingOpportunity(b)]
   return oa.category !== ob.category && scoreContentPair(oa, ob).suggest
 }
