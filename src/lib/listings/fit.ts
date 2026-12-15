@@ -16,8 +16,9 @@
  *  4. one shared word is not enough. When a partner wrote the request, ALL
  *     its keywords must be in the offer ("تويوتا كامري" does not take a Corolla
  *     ad). When the request is itself a Haraj wanted ad (a stranger's free
- *     title), two of its keywords must be in the offer (or the only one);
- *     a number (a year) is not one of the two;
+ *     title), two of its keywords must be in the offer (or the only one), and
+ *     a number (a year) does not stand in for a word: with two words or more
+ *     both hits must be words, with one word it is that word and one number;
  *  5. an offer that says "قطع غيار" or "تشليح" fits only a request that says
  *     the same: a want for a car is not a want for its parts.
  *
@@ -144,9 +145,10 @@ function noise(ws: string[]): Set<Noise> {
 
 /**
  * Rule 4: how many of the request's keywords must be in the offer — all of a
- * partner's, two of an ad's. For an ad, a number does not count as one of the
- * two ("تويوتا كامري 2021" does not take "تويوتا هايلكس 2021"); a request of
- * numbers only is compared as it is.
+ * partner's, two of an ad's (the only one when it has one). For an ad, a number
+ * does not stand in for a word ("تويوتا كامري 2021" does not take "تويوتا هايلكس
+ * 2021"), and a single word does not make its number optional ("كامري 2021"
+ * does not take "كامري 2005"); a request of numbers only is compared as it is.
  */
 function strongOverlap(request: Record_, offer: Record_): boolean {
   const offered = offerVersions(offer).flatMap(v => tokens(v))
@@ -161,8 +163,7 @@ function strongOverlap(request: Record_, offer: Record_): boolean {
     const hits = found(wanted, offered)
     if (!fromAd) return hits.size >= wanted.length
     const words = wanted.filter(w => !isNumber(w))
-    const counted = words.length > 0 ? words : wanted
-    return counted.filter(w => hits.has(w)).length >= Math.min(2, counted.length)
+    return hits.size >= Math.min(2, wanted.length) && words.filter(w => hits.has(w)).length >= Math.min(2, words.length)
   })
 }
 

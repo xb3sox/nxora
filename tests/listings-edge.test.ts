@@ -190,8 +190,9 @@ describe("9. rule fixes after the edge-case pass", () => {
   it("Haraj ↔ Haraj: a number (a year) is not one of the two required words", () => {
     expect(listingsFit(ad("مطلوب تويوتا كامري 2021", null, 1), ad("تويوتا هايلكس 2021", null, 2))).toBe(false);
     expect(listingsFit(ad("مطلوب تويوتا كامري 2021", null, 1), ad("تويوتا كامري 2019", null, 2))).toBe(true);
-    // One word and a year: the word is enough, the year alone is not.
-    expect(listingsFit(ad("مطلوب كامري 2021", null, 1), ad("كامري 2019 نظيف", null, 2))).toBe(true);
+    // One word and a year: both are needed, the year alone is not enough.
+    expect(listingsFit(ad("مطلوب كامري 2021", null, 1), ad("كامري 2019 نظيف", null, 2))).toBe(false);
+    expect(listingsFit(ad("مطلوب كامري 2021", null, 1), ad("كامري 2021 نظيف", null, 2))).toBe(true);
     expect(listingsFit(ad("مطلوب كامري 2021", null, 1), ad("هايلكس 2021", null, 2))).toBe(false);
     // A want of numbers only still needs them.
     expect(listingsFit(ad("مطلوب 2021", null, 1), ad("كامري 2021", null, 2))).toBe(true);
