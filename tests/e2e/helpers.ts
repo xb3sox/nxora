@@ -227,7 +227,7 @@ export interface LedgerEntryRecord {
   [k: string]: unknown;
 }
 
-export interface DealParticipantRecord {
+interface DealParticipantRecord {
   id: string;
   dealId: string;
   userId: string;
@@ -236,7 +236,7 @@ export interface DealParticipantRecord {
   [k: string]: unknown;
 }
 
-export interface CommissionAgreementRecord {
+interface CommissionAgreementRecord {
   id: string;
   dealId: string;
   userId: string;
@@ -275,7 +275,7 @@ export interface CommissionState {
 // Cleanup: delete everything the suite created, via the public DELETE routes.
 // ---------------------------------------------------------------------------
 
-export interface TrackedRecord {
+interface TrackedRecord {
   id: string;
   /** Owner — DELETE routes are owner-only, so we must delete as the creator. */
   owner: string;
