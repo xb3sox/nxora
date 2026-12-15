@@ -1,4 +1,6 @@
 /** NEXORA i18n — English (LTR) and Arabic (RTL), native support, not superficial. */
+import { harajListingUrl } from "@/lib/listings/haraj-url";
+
 export type Lang = "en" | "ar";
 
 const dict = {
@@ -148,6 +150,7 @@ const dict = {
   requirements: { en: "Requirements", ar: "المتطلبات" },
   offer: { en: "Offer", ar: "العرض" },
   source: { en: "Source", ar: "المصدر" },
+  openOnHaraj: { en: "Open on Haraj", ar: "فتح في حراج" },
   shareWithPartner: { en: "Share with partner", ar: "المشاركة مع الشريك" },
   buyer: { en: "Buyer", ar: "مشترٍ" },
   seller: { en: "Seller", ar: "بائع" },
@@ -806,6 +809,8 @@ const SOURCE_VOCAB: Record<string, { en: string; ar: string }> = {
 /** Source cell — "—" for absent, bilingual label for known keys, verbatim otherwise. */
 export function sourceLabel(value: string | null | undefined, lang: Lang): string {
   if (!value) return "—";
+  // A collected Haraj listing stores its pointer URL as the source (D67).
+  if (harajListingUrl(value)) return lang === "ar" ? "حراج" : "Haraj";
   const known = SOURCE_VOCAB[value.trim().toLowerCase()];
   return known ? known[lang] : value;
 }

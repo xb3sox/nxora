@@ -6,6 +6,7 @@ import { useNexora, type OpportunityDraft, type DealDraft } from "@/lib/store";
 import { makeT, localDigits, biText, timelineLabel, placeListLabel, sourceLabel, TIMELINE_OPTIONS, type Lang } from "@/lib/i18n";
 import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person, type ScopedMatchRow } from "@/lib/api-client";
 import { downloadCsv } from "@/lib/download";
+import { harajListingUrl } from "@/lib/listings/haraj-url";
 import { currencyLabel } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { Reveal, Stagger, StaggerItem } from "../motion-primitives";
@@ -55,6 +56,7 @@ import {
   CalendarClock,
   Check,
   Download,
+  ExternalLink,
   Flag,
   Handshake,
   History,
@@ -960,7 +962,21 @@ export function OpportunitiesView() {
               <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
                 <KV label={t("location")}><span dir="auto">{selected.location ? placeListLabel(selected.location, lang) : "—"}</span></KV>
                 <KV label={t("timeline")}><span dir="auto">{selected.timeline ? timelineLabel(selected.timeline, lang) : "—"}</span></KV>
-                <KV label={t("source")} className="col-span-2"><span dir="auto">{sourceLabel(selected.source, lang)}</span></KV>
+                <KV label={t("source")} className="col-span-2">
+                  <span dir="auto">{sourceLabel(selected.source, lang)}</span>
+                  {/* Collected listing (D67): NEXORA keeps a pointer only — the listing itself is read on Haraj. */}
+                  {harajListingUrl(selected.source) && (
+                    <a
+                      href={harajListingUrl(selected.source) ?? undefined}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="ms-2 inline-flex items-center gap-1 text-[13px] font-medium text-primary underline-offset-2 hover:underline"
+                    >
+                      {t("openOnHaraj")}
+                      <ExternalLink className="size-3.5" aria-hidden />
+                    </a>
+                  )}
+                </KV>
               </div>
 
               {selected.description && (
