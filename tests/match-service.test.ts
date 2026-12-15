@@ -159,6 +159,49 @@ describe("recomputeMatches", () => {
   });
 });
 
+describe("Haraj-sourced opportunities match on content only (D68)", () => {
+  const sar = { ownerId: "u1", visibility: "SHARED", status: "OPEN", currency: "SAR" };
+  const ad = { ...sar, id: "haraj-ad", category: "SELLER", title: "تويوتا كامري 2021", offer: "تويوتا كامري 2021", budgetCents: 5_850_000, source: "https://haraj.com.sa/11100000001/x/" };
+  const wants = [
+    { ...sar, id: "want-camry", ownerId: "u2", category: "BUYER", requirements: "كامري موديل حديث" },
+    { ...sar, id: "want-flat", ownerId: "u2", category: "BUYER", requirements: "شقة للايجار" },
+    { ...sar, id: "want-trucks", ownerId: "u2", category: "BUYER", requirements: "reefer trucks" },
+    { ...sar, id: "want-blank", ownerId: "u2", category: "BUYER" },
+    { ...sar, id: "want-cheap", ownerId: "u2", category: "BUYER", requirements: "كامري", budgetCents: 1_000_000 },
+  ];
+  const pairs = () => state.created.filter((r) => r.opportunityAId).map((r) => `${r.opportunityAId}|${r.opportunityBId}`);
+
+  it("one collected ad is suggested only to the want whose content fits — not to every SAR want", async () => {
+    state.opps = [ad, ...wants];
+    // The engine alone would suggest all five (category + currency + status = 50).
+    expect(wants.every((w) => scoreOpposites(ad, w).score >= 40)).toBe(true);
+    await recomputeMatches("u1");
+    expect(pairs()).toEqual(["haraj-ad|want-camry"]);
+  });
+
+  it("one bell notice per partner for that one pair", async () => {
+    state.opps = [ad, ...wants];
+    await recomputeMatchesForPartners();
+    const notices = state.created.filter((r) => r.action === "match.notify");
+    expect(notices.map((r) => `${r.userId}#${r.entityId}`).sort()).toEqual(["u1#haraj-ad|want-camry", "u2#haraj-ad|want-camry"]);
+  });
+
+  it("the read paths apply the same rule", async () => {
+    state.opps = [ad, ...wants];
+    const queue = await (await GET(new NextRequest("http://localhost/api/matches"))).json();
+    expect(queue.matches.map((m: { a: { id: string }; b: { id: string } }) => `${m.a.id}|${m.b.id}`)).toEqual(["haraj-ad|want-camry"]);
+    const scoped = await (await GET(new NextRequest("http://localhost/api/matches?opportunityId=haraj-ad"))).json();
+    expect(scoped.matches).toHaveLength(1);
+    expect((await (await GET(new NextRequest("http://localhost/api/matches?opportunityId=want-flat"))).json()).matches).toEqual([]);
+  });
+
+  it("the same opportunity without a Haraj source is scored exactly as before", async () => {
+    state.opps = [{ ...ad, source: "referral" }, ...wants];
+    await recomputeMatches("u1");
+    expect(pairs()).toHaveLength(5);
+  });
+});
+
 describe("match notifications (issue #36, D58)", () => {
   const notices = () => state.created.filter((r) => r.action === "match.notify");
 

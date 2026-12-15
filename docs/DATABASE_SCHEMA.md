@@ -39,7 +39,7 @@ Match (opportunityAId, opportunityBId unique)
 
 **Relationship** — `fromContactId`, `toContactId`, `kind` (colleague|client|supplier|investor|friend|partner|other), `strength` (1..5), `ownerUserId`, `note?`. Edges are only traversed by path/introduction endpoints when BOTH endpoint contacts are visible to the requester.
 
-**Opportunity** — `title`, `category` (BUYER|SELLER|INVESTOR|PARTNERSHIP|INTERMEDIARY|OTHER), `description?`, `requirements?/offer?` (matching-engine inputs), `budgetCents?`, `currency` (SAR), `location?/timeline?/source?`, `status` (OPEN|MATCHED|NEGOTIATION|WON|LOST|ARCHIVED), `priority` (LOW|MEDIUM|HIGH|URGENT), `ownerId`, `visibility`, `contactId?`, timestamps. Indexes `ownerId`, `status`.
+**Opportunity** — `title`, `category` (BUYER|SELLER|INVESTOR|PARTNERSHIP|INTERMEDIARY|OTHER), `description?`, `requirements?/offer?` (matching-engine inputs), `budgetCents?`, `currency` (SAR), `location?/timeline?/source?`, `status` (OPEN|MATCHED|NEGOTIATION|WON|LOST|ARCHIVED), `priority` (LOW|MEDIUM|HIGH|URGENT), `ownerId`, `visibility`, `contactId?`, timestamps. Indexes `ownerId`, `status`. `source` is free text: a capture channel key (`whatsapp`, `email`…), a user's own wording, or — for an ad stored by the Haraj collector (D67/D68: a for-sale ad as SELLER, a wanted ad as BUYER) — the listing URL `https://haraj.com.sa/<id>/[<slug>/]`, which is also its de-duplication key.
 
 **OpportunityCollaborator** — `opportunityId`, `userId`, `role` (COLLABORATOR | OBSERVER); unique `(opportunityId, userId)`; maintained by the share endpoint.
 

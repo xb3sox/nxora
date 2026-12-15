@@ -110,6 +110,7 @@ bun run db:seed        # seed the demo dataset + Mission Control baseline; exits
 bun run db:seed:force  # wipe + reseed anyway (NEXORA_SEED_FORCE=1) — destroys ledger/audit rows
 bun run db:generate    # prisma generate
 bun run db:backup      # online SQLite snapshot (scripts/backup.ts)
+bun run collect:haraj  # Haraj listing collector (D67/D68); does nothing unless HARAJ_COLLECT_TAGS is set; --dry-run writes nothing
 bun run test           # vitest unit suite (tests/*.test.ts)
 bun run test:e2e       # API suite against a running server (E2E_BASE=http://localhost:3000; tests/e2e/)
 bun run test:e2e:clean # remove records the E2E suites created
@@ -141,7 +142,7 @@ One authority per topic — no append-only session logs (history lives in git). 
 | [docs/SECURITY.md](docs/SECURITY.md) | Controls, threats, limitations, PDPL notes |
 | [docs/DESIGN.md](docs/DESIGN.md) | Brand + identity + design system (single design source of truth) |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phases, current verified state, QA verdict, prioritized next-steps register |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (ADR-style, decisions numbered D1–D66; D30–D32, D36–D38 and D40–D44 have no entry) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (ADR-style, decisions numbered D1–D68; D30–D32, D36–D38 and D40–D44 have no entry) |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | Operational runbook: deploy path, backup/restore |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Performance baseline and scale ceilings |
 | [docs/PRODUCT-PLAN.md](docs/PRODUCT-PLAN.md) | v1.0 launch plan |
