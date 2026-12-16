@@ -1,6 +1,14 @@
 import { db } from '@/lib/db'
 import { deleteCaptureFile } from '@/lib/capture-files'
 
+/** Mirror DELETE /api/contacts/[id]: relationships and introductions (FK RESTRICT) go before the contact. */
+async function deleteContacts(prefixes: string[]) {
+  const ids = (await db.contact.findMany({ where: { OR: prefixes.map(p => ({ name: { startsWith: p } })) }, select: { id: true } })).map(c => c.id)
+  await db.relationship.deleteMany({ where: { OR: [{ fromContactId: { in: ids } }, { toContactId: { in: ids } }] } })
+  await db.introduction.deleteMany({ where: { OR: [{ targetContactId: { in: ids } }, { viaContactId: { in: ids } }] } })
+  return db.contact.deleteMany({ where: { id: { in: ids } } })
+}
+
 async function main() {
   const deals = await db.deal.findMany({ where: { OR: [{ title: { startsWith: 'E2E-' } }, { title: { startsWith: 'e2e-' } }] }, select: { id: true, title: true } })
   console.log('E2E deals found:', deals.length)
@@ -12,7 +20,7 @@ async function main() {
     console.log('deleted', d.title)
   }
   const opps = await db.opportunity.deleteMany({ where: { OR: [{ title: { startsWith: 'E2E-' } }, { title: { startsWith: 'e2e-' } }] } })
-  const contacts = await db.contact.deleteMany({ where: { OR: [{ name: { startsWith: 'E2E-' } }, { name: { startsWith: 'e2e-' } }] } })
+  const contacts = await deleteContacts(['E2E-', 'e2e-'])
   console.log('opps deleted:', opps.count, 'contacts deleted:', contacts.count)
   const remaining = await db.deal.count()
   console.log('deals remaining:', remaining)
@@ -63,7 +71,7 @@ async function main() {
   const pwTasks = await db.task.deleteMany({ where: { OR: [{ title: { startsWith: 'PW-' } }, { title: { startsWith: 'pw-' } }] } })
   console.log('PW- tasks deleted:', pwTasks.count)
 
-  const pwContacts = await db.contact.deleteMany({ where: { OR: [{ name: { startsWith: 'PW-' } }, { name: { startsWith: 'pw-' } }] } })
+  const pwContacts = await deleteContacts(['PW-', 'pw-'])
   console.log('PW- contacts deleted:', pwContacts.count)
 }
 main().then(() => process.exit(0)).catch(e => { console.error(e); process.exit(1) })

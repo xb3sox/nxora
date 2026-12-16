@@ -238,6 +238,27 @@ function PreferencesSection({ className }: { className?: string }) {
   const { toast } = useToast();
   const [status, setStatus] = React.useState<PrefStatus>("idle");
   const fadeTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  // prefs === null means "still loading" OR "the shell's load failed" — the
+  // skeleton cannot tell them apart, so this section retries on its own.
+  const [prefsFailed, setPrefsFailed] = React.useState(false);
+  const missing = prefs === null;
+
+  /** Fetch only — every setState lands in a promise continuation (react-hooks
+   *  v7 set-state-in-effect), so this is safe to call from an effect body. */
+  const fetchPrefs = React.useCallback(() => {
+    api<{ prefs: UserPrefs }>("/api/preferences")
+      .then((d) => setPrefs(d.prefs))
+      .catch(() => setPrefsFailed(true));
+  }, [setPrefs]);
+
+  const retryPrefs = React.useCallback(() => {
+    setPrefsFailed(false);
+    fetchPrefs();
+  }, [fetchPrefs]);
+
+  React.useEffect(() => {
+    if (missing) fetchPrefs();
+  }, [missing, fetchPrefs]);
 
   React.useEffect(() => {
     return () => {
@@ -267,9 +288,15 @@ function PreferencesSection({ className }: { className?: string }) {
     <section aria-label={t("prefsSection")} className={className ?? "rounded-xl border border-border bg-card elev-1 p-4"}>
       <SectionTitle title={t("prefsSection")} sub={t("prefsSub")} action={<SaveIndicator status={status} t={t} />} />
       {prefs === null ? (
-        <div className="mt-4">
-          <LoadingRows rows={3} />
-        </div>
+        prefsFailed ? (
+          <div className="mt-4">
+            <ErrorState message={t("prefLoadFailed")} onRetry={retryPrefs} retryLabel={t("retry")} title={t("errorTitle")} />
+          </div>
+        ) : (
+          <div className="mt-4">
+            <LoadingRows rows={3} />
+          </div>
+        )
       ) : (
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <PrefRow
@@ -483,8 +510,15 @@ function SecuritySection({ className }: { className?: string }) {
                   <AlertDialogDescription className="text-[13px]">{lt(L.revokeAllBody, lang)}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel className="text-[13px]">{t("cancel")}</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => void revokeOthers()} className="text-[13px]">{lt(L.revokeAll, lang)}</AlertDialogAction>
+                  <AlertDialogCancel className="press max-sm:h-11 text-[13px]" disabled={revokingAll}>{t("cancel")}</AlertDialogCancel>
+                  <AlertDialogAction
+                    variant="destructive-solid"
+                    className="press max-sm:h-11 text-[13px]"
+                    disabled={revokingAll}
+                    onClick={(e) => { e.preventDefault(); void revokeOthers(); }}
+                  >
+                    {revokingAll ? <InlineSpinner className="h-3.5 w-3.5" /> : null} {lt(L.revokeAll, lang)}
+                  </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
@@ -556,18 +590,34 @@ function IntegrationsSection({ className }: { className?: string }) {
   const [revealed, setRevealed] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [rotating, setRotating] = React.useState(false);
+  const [rotateOpen, setRotateOpen] = React.useState(false);
   const [channelState, setChannelState] = React.useState<Record<string, string> | null>(null);
   const [connectorOnline, setConnectorOnline] = React.useState<boolean | null>(null);
 
-  React.useEffect(() => {
+  /** Fetch only — every setState lands in a promise continuation, so this is
+   *  safe to call from an effect body (react-hooks v7 set-state-in-effect). */
+  const fetchToken = React.useCallback(() => {
     api<{ token: string }>("/api/integrations/token")
-      .then((d) => setToken(d.token))
+      .then((d) => {
+        setToken(d.token);
+        setTokenError(false);
+      })
       .catch(() => {
         setToken(null);
         setTokenError(true);
       })
       .finally(() => setLoading(false));
   }, []);
+
+  const retryToken = React.useCallback(() => {
+    setLoading(true);
+    setTokenError(false);
+    fetchToken();
+  }, [fetchToken]);
+
+  React.useEffect(() => {
+    fetchToken();
+  }, [fetchToken]);
 
   React.useEffect(() => {
     api<{ connections: Array<{ provider: string; status: string }>; serviceOnline?: boolean }>("/api/connections")
@@ -591,7 +641,8 @@ function IntegrationsSection({ className }: { className?: string }) {
       const d = await api<{ token: string }>("/api/integrations/token", { method: "POST" });
       setToken(d.token);
       setRevealed(false);
-      toast({ title: t("rotate"), description: t("rotateConfirmBody") });
+      setRotateOpen(false);
+      toast({ title: t("rotateDone"), description: t("rotateDoneBody") });
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     } finally {
@@ -700,19 +751,20 @@ function IntegrationsSection({ className }: { className?: string }) {
               <code className="min-w-0 flex-1 truncate rounded-md border border-border bg-muted/70 px-2.5 py-1.5 font-mono text-[11.5px]" dir="ltr">
                 POST /api/integrations/webhook
               </code>
-              <CopyMorphButton value={`${baseUrl}/api/integrations/webhook`} label={t("copyEndpoint")} className="h-8 w-8" />
+              <CopyMorphButton value={`${baseUrl}/api/integrations/webhook`} label={t("copyEndpoint")} className="h-8 w-8 max-sm:h-11 max-sm:w-11" />
             </div>
             <div className="mt-2.5 flex items-center gap-2">
               <code className="min-w-0 flex-1 truncate rounded-md border border-border bg-muted/70 px-2.5 py-1.5 font-mono text-[11.5px]" dir="ltr">
                 Authorization: Bearer {revealed ? token : "•".repeat(24)}
               </code>
-              <CopyMorphButton value={`Bearer ${token}`} label={t("copyHeader")} className="h-8 w-8" />
-              <Button variant="ghost" size="icon" className="press h-8 w-8 shrink-0" onClick={() => setRevealed((r) => !r)} aria-label={revealed ? t("hide") : t("reveal")}>
+              <CopyMorphButton value={`Bearer ${token}`} label={t("copyHeader")} className="h-8 w-8 max-sm:h-11 max-sm:w-11" />
+              <Button variant="ghost" size="icon" className="press h-8 w-8 shrink-0 max-sm:h-11 max-sm:w-11" onClick={() => setRevealed((r) => !r)} aria-label={revealed ? t("hide") : t("reveal")}>
                 {revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               </Button>
-              <AlertDialog>
+              {/* Controlled: stays open while the request runs or after a failure, closes on success. */}
+              <AlertDialog open={rotateOpen} onOpenChange={(v) => { if (!rotating) setRotateOpen(v); }}>
                 <AlertDialogTrigger asChild>
-                  <Button variant="outline" size="sm" className="press h-8 shrink-0 gap-1.5 text-[12px]" disabled={rotating}>
+                  <Button variant="outline" size="sm" className="press h-8 shrink-0 gap-1.5 text-[12px] max-sm:h-11" disabled={rotating}>
                     {rotating ? <InlineSpinner className="h-3.5 w-3.5" /> : <RefreshCcw className="h-3.5 w-3.5" />}
                     {t("rotate")}
                   </Button>
@@ -723,8 +775,15 @@ function IntegrationsSection({ className }: { className?: string }) {
                     <AlertDialogDescription className="text-[13px]">{t("rotateConfirmBody")}</AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel className="text-[13px]">{t("cancel")}</AlertDialogCancel>
-                    <AlertDialogAction onClick={rotate} className="text-[13px]">{t("rotate")}</AlertDialogAction>
+                    <AlertDialogCancel className="press max-sm:h-11 text-[13px]" disabled={rotating}>{t("cancel")}</AlertDialogCancel>
+                    <AlertDialogAction
+                      variant="destructive-solid"
+                      className="press max-sm:h-11 text-[13px]"
+                      disabled={rotating}
+                      onClick={(e) => { e.preventDefault(); void rotate(); }}
+                    >
+                      {rotating ? <InlineSpinner className="h-3.5 w-3.5" /> : null} {t("rotate")}
+                    </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
@@ -742,8 +801,12 @@ function IntegrationsSection({ className }: { className?: string }) {
               </p>
             </details>
           </>
+        ) : tokenError ? (
+          <div className="mt-3">
+            <ErrorState message={t("tokenFetchFailed")} onRetry={retryToken} retryLabel={t("retry")} title={t("errorTitle")} />
+          </div>
         ) : (
-          <p className="mt-3 text-[13px] text-muted-foreground">{tokenError ? t("tokenFetchFailed") : t("setupRequired")}</p>
+          <p className="mt-3 text-[13px] text-muted-foreground">{t("setupRequired")}</p>
         )}
       </div>
     </section>
@@ -843,6 +906,7 @@ function HarajStatusSection() {
 export function SettingsView() {
   const { lang, setLang, user } = useNexora();
   const t = makeT(lang);
+  const { toast } = useToast();
   const { theme, setTheme } = useTheme();
   const [tab, setTab] = React.useState<SettingsTab>("account");
   const [entries, setEntries] = React.useState<AuditEntry[] | null>(null);
@@ -884,9 +948,9 @@ export function SettingsView() {
         setEntries((prev) => [...(prev ?? []), ...d.entries]);
         setNextCursor(d.nextCursor);
       })
-      .catch(() => { /* best-effort — the retry path is the initial load */ })
+      .catch(() => toast({ title: t("errorTitle"), description: t("auditLoadMoreFailed"), variant: "destructive" }))
       .finally(() => setLoadingMore(false));
-  }, [nextCursor, loadingMore]);
+  }, [nextCursor, loadingMore, toast, t]);
 
   React.useEffect(() => {
     // Mount-only fetch — `loading` starts true and `auditError` starts false,

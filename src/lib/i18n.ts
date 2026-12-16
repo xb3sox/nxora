@@ -321,9 +321,12 @@ const dict = {
   copyHeader: { en: "Copy header", ar: "نسخ الترويسة" },
   copy: { en: "Copy", ar: "نسخ" },
   copied: { en: "Copied to clipboard", ar: "تم النسخ إلى الحافظة" },
+  copyFailed: { en: "Could not copy. Select the code and copy it manually.", ar: "تعذّر النسخ. حدّد الرمز وانسخه يدويًا." },
   rotate: { en: "Rotate", ar: "تجديد الرمز" },
   rotateConfirmTitle: { en: "Rotate token?", ar: "تجديد الرمز؟" },
   rotateConfirmBody: { en: "The current token stops working immediately and every automation using it must be updated.", ar: "يتوقف الرمز الحالي فورًا، ويجب تحديث كل الأتمتة التي تستخدمه." },
+  rotateDone: { en: "Token rotated", ar: "تم تجديد الرمز" },
+  rotateDoneBody: { en: "Copy the new Bearer header — automations on the old token stay signed out until updated.", ar: "انسخ ترويسة Bearer الجديدة — تبقى الأتمتة على الرمز القديم خارج الخدمة حتى يتم تحديثها." },
   reveal: { en: "Reveal", ar: "إظهار" },
   hide: { en: "Hide", ar: "إخفاء" },
   uploading: { en: "Uploading", ar: "جارٍ الرفع" },
@@ -539,6 +542,7 @@ const dict = {
   },
   auditSub: { en: "Last 50 actions", ar: "آخر ٥٠ إجراءً" },
   auditFetchFailed: { en: "Could not load the audit trail. Try refreshing.", ar: "تعذّر تحميل سجل التدقيق. جرّب التحديث." },
+  auditLoadMoreFailed: { en: "Could not load older actions. Try again.", ar: "تعذّر تحميل الإجراءات الأقدم. حاول مجددًا." },
   setupRequired: { en: "Link a channel first to get a token", ar: "اربط قناة أولاً للحصول على رمز" },
   tokenFetchFailed: { en: "Could not load the token. Try again.", ar: "تعذّر تحميل الرمز. حاول مجددًا." },
   automationNote: {
@@ -600,6 +604,7 @@ const dict = {
     en: "Couldn't save — the previous value was restored.",
     ar: "تعذّر الحفظ — أُعيدت القيمة السابقة.",
   },
+  prefLoadFailed: { en: "Could not load your preferences.", ar: "تعذّر تحميل تفضيلاتك." },
   // U2 — first-run onboarding checklist (supersedes the D37 setup card)
 
   // Journey/core-loop remediation (T3-A)
