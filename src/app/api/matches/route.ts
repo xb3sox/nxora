@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { parseBody } from '@/lib/body'
 import { nextAction, type Criterion, type LocalizedKey } from '@/lib/matching'
 import { scorePair } from '@/lib/listings/fit'
+import { suggestPair } from '@/lib/match-rule'
 import { harajFit, orderHarajBestFirst, type HarajFit } from '@/lib/listings/rank'
 import { scrubLinked, visibleRefs } from '@/lib/related'
 
@@ -63,7 +64,7 @@ export async function GET(req: NextRequest) {
         const decision = decisionBy.get(other.id)
         if (decision?.status === 'DISMISSED') continue
         const [a, b] = self.id < other.id ? [self, other] : [other, self]
-        const { score, reasons, missing, suggest } = scorePair(a, b)
+        const { score, reasons, missing, suggest } = suggestPair(a, b)
         if (decision) {
           // An accepted pair keeps the explanation it was accepted with.
           const stored = JSON.parse(decision.reasons || '[]') as unknown[]
@@ -93,7 +94,7 @@ export async function GET(req: NextRequest) {
       for (let j = i + 1; j < opps.length; j++) {
         const a = opps[i]
         const b = opps[j]
-        const { score, reasons, missing, suggest } = scorePair(a, b)
+        const { score, reasons, missing, suggest } = suggestPair(a, b)
         if (suggest) {
           results.push({ a, b, score, reasons, missing, action: nextAction(score, missing), haraj: harajFit(a, b) })
         }

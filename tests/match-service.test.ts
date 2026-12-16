@@ -195,10 +195,13 @@ describe("Haraj-sourced opportunities match on content only (D68)", () => {
     expect((await (await GET(new NextRequest("http://localhost/api/matches?opportunityId=want-flat"))).json()).matches).toEqual([]);
   });
 
-  it("the same opportunity without a Haraj source is scored exactly as before", async () => {
+  it("the same opportunity without a Haraj source needs the request↔offer criterion, nothing more (D72)", async () => {
     state.opps = [{ ...ad, source: "referral" }, ...wants];
     await recomputeMatches("u1");
-    expect(pairs()).toHaveLength(5);
+    // Not the flat, the trucks or the blank want. The Haraj budget rule does not apply: the cheap want stays.
+    expect(pairs().sort()).toEqual(["haraj-ad|want-camry", "haraj-ad|want-cheap"]);
+    const queue = await (await GET(new NextRequest("http://localhost/api/matches"))).json();
+    expect(queue.matches.map((m: { a: { id: string }; b: { id: string } }) => `${m.a.id}|${m.b.id}`).sort()).toEqual(["haraj-ad|want-camry", "haraj-ad|want-cheap"]);
   });
 });
 
