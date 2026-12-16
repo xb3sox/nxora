@@ -21,7 +21,11 @@ import { CommandGroup, CommandInput, CommandItem, CommandList, Command as Comman
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { CheckCircle2, Keyboard, MoreHorizontal, Radar } from "lucide-react";
+import {
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader, SidebarMenu,
+  SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, useSidebar,
+} from "@/components/ui/sidebar";
+import { CheckCircle2, Keyboard, MoreHorizontal, PanelLeft, Radar } from "lucide-react";
 import {
   Inbox, Target, Users, Handshake, CheckSquare, Sparkles, Settings,
   Search, Plus, Bell, Languages, Moon, Sun, LogOut, Zap, Building2,
@@ -211,8 +215,12 @@ export function NexoraApp() {
   return (
     <TooltipProvider delayDuration={300}>
       <div className="flex h-dvh flex-col overflow-hidden bg-background">
-        <div className="flex min-h-0 flex-1">
-          <Sidebar />
+        <SidebarProvider
+          defaultOpen={sidebarDefaultOpen()}
+          className="relative min-h-0! flex-1"
+          style={{ "--sidebar-width": "232px" } as React.CSSProperties}
+        >
+          <AppSidebar />
           <MainColumn>
             {view === "command" && <CommandCenterView />}
             {view === "inbox" && <InboxView />}
@@ -224,7 +232,7 @@ export function NexoraApp() {
             {view === "ai" && (lazyViews.ai ? <lazyViews.ai /> : <AiSkeleton />)}
             {view === "settings" && <SettingsView />}
           </MainColumn>
-        </div>
+        </SidebarProvider>
         <GlobalSearch />
         <QuickCaptureDialog />
         {/* App-wide keyboard shortcuts (U1): j/k roving, / search, g+digit
@@ -266,107 +274,101 @@ function MissionControlPanelHost() {
   return <MissionControlPanel open={open} onOpenChange={setOpen} />;
 }
 
-/* ================= Sidebar — grouped rail with sliding active pill ================= */
+/* ================= Sidebar — shadcn sidebar-07: grouped, collapses to icons (D74) =================
+   Open by default from lg up; an icon rail below that. The partner's own
+   choice (trigger, rail edge or Ctrl/⌘+B) is kept in the `sidebar_state`
+   cookie the component writes. Phones keep MobileNav — the sheet variant
+   is never opened because its trigger is hidden below md. */
 
-function Sidebar() {
+function sidebarDefaultOpen(): boolean {
+  if (typeof document === "undefined") return true;
+  const saved = /(?:^|; )sidebar_state=(true|false)/.exec(document.cookie);
+  return saved ? saved[1] === "true" : window.innerWidth >= 1024;
+}
+
+function AppSidebar() {
   const { lang, view, setView, user } = useNexora();
   const t = makeT(lang);
+  const name = user ? biText(lang, user.name, user.nameAr) ?? user.name : "";
   return (
-    <aside
+    <Sidebar
       data-testid="sidebar"
-      className="relative hidden md:flex md:w-[64px] lg:w-[232px] shrink-0 flex-col border-e border-sidebar-border bg-sidebar text-sidebar-foreground"
+      collapsible="icon"
+      side={langMeta[lang].dir === "rtl" ? "right" : "left"}
+      className="absolute! h-full! border-sidebar-border"
     >
-      <div className="flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4 lg:px-5">
+      <SidebarHeader className="h-14 flex-row items-center gap-2.5 border-b border-sidebar-border px-4 py-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
         <NexoraMark className="h-7 w-7 shrink-0" />
-        <span className="hidden lg:block font-semibold tracking-[0.22em] text-[13.5px] text-sidebar-accent-foreground">
+        <span dir="ltr" className="font-semibold tracking-[0.22em] text-[13.5px] text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden">
           NEXORA
         </span>
-      </div>
-      <nav className="flex-1 overflow-y-auto nexora-scroll px-2 py-3 lg:px-2.5" aria-label={t("mainNav")}>
-        {NAV_GROUPS.map((group, gi) => (
-          <div key={group.id}>
-            {/* Rail mode: quiet divider instead of the eyebrow */}
-            {gi > 0 && <div aria-hidden className="mx-auto my-2.5 h-px w-6 bg-sidebar-border lg:hidden" />}
-            {/* Eyebrow sizes come from eyebrowClass (11px EN / 11.5px AR — the
-                type floor); no smaller per-group override. */}
-            <p className={cn("hidden lg:block px-2.5 pb-1.5 pt-4", eyebrowClass(lang), "font-semibold text-muted-foreground")}>
-              {group.label[lang]}
-            </p>
-            <div className="space-y-0.5">
-              {group.items.map((item) => (
-                <NavButton
-                  key={item.key}
-                  item={item}
-                  active={view === item.key}
-                  lang={lang}
-                  onSelect={() => setView(item.key)}
-                />
-              ))}
-            </div>
+      </SidebarHeader>
+      <SidebarContent className="nexora-scroll gap-0 py-1">
+        <nav aria-label={t("mainNav")}>
+          {NAV_GROUPS.map((group) => (
+            <SidebarGroup key={group.id} className="py-1">
+              <SidebarGroupLabel className={cn(eyebrowClass(lang), "font-semibold text-muted-foreground")}>
+                {group.label[lang]}
+              </SidebarGroupLabel>
+              <SidebarMenu>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = view === item.key;
+                  return (
+                    <SidebarMenuItem key={item.key}>
+                      <SidebarMenuButton
+                        isActive={active}
+                        aria-current={active ? "page" : undefined}
+                        aria-label={item.label[lang]}
+                        tooltip={item.label[lang]}
+                        onClick={() => setView(item.key)}
+                        className={cn(
+                          "h-9 gap-2.5 text-[13.5px] font-medium text-sidebar-foreground/75 data-active:ring-1 data-active:ring-sidebar-border",
+                          lang === "ar" && "font-arabic"
+                        )}
+                      >
+                        <Icon className={active ? "text-primary" : "text-sidebar-foreground/70"} aria-hidden />
+                        <span>{item.label[lang]}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroup>
+          ))}
+        </nav>
+      </SidebarContent>
+      {user && (
+        <SidebarFooter className="flex-row items-center gap-2.5 border-t border-sidebar-border px-4 py-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+          <UserAvatar name={name} hue={user.hue} size={30} />
+          <div className="min-w-0 group-data-[collapsible=icon]:hidden">
+            <p dir="auto" className="truncate text-[13px] font-medium text-sidebar-accent-foreground">{name}</p>
+            <p dir="auto" className="truncate text-[11px] text-sidebar-foreground/70">{biText(lang, user.title, user.titleAr) ?? ""}</p>
           </div>
-        ))}
-      </nav>
-      <div className="border-t border-sidebar-border px-4 py-3 lg:px-5">
-        {user && (
-          <div className="flex items-center justify-center gap-2.5 lg:justify-start">
-            <UserAvatar name={biText(lang, user.name, user.nameAr) ?? user.name} hue={user.hue} size={30} />
-            <div className="hidden min-w-0 lg:block">
-              <p dir="auto" className="truncate text-[13px] font-medium text-sidebar-accent-foreground">{biText(lang, user.name, user.nameAr) ?? ""}</p>
-              <p dir="auto" className="truncate text-[11px] text-sidebar-foreground/70">{biText(lang, user.title, user.titleAr) ?? ""}</p>
-            </div>
-          </div>
-        )}
-      </div>
-    </aside>
+        </SidebarFooter>
+      )}
+      <SidebarRail aria-label={t("toggleSidebar")} title={t("toggleSidebar")} />
+    </Sidebar>
   );
 }
 
-function NavButton({
-  item,
-  active,
-  lang,
-  onSelect,
-}: {
-  item: NavItem;
-  active: boolean;
-  lang: "en" | "ar";
-  onSelect: () => void;
-}) {
-  const safe = useMotionSafe();
-  const Icon = item.icon;
+/** Topbar button that opens/collapses the sidebar (md and up only). */
+function SidebarToggle() {
+  const { lang } = useNexora();
+  const { toggleSidebar, state } = useSidebar();
+  const label = makeT(lang)("toggleSidebar");
   return (
-    <button
-      onClick={onSelect}
-      aria-current={active ? "page" : undefined}
-      // Accessible name survives icon-only rail mode (md–lg, where the label
-      // span is display:none and contributes nothing to the accessible name).
-      aria-label={item.label[lang]}
-      title={item.label[lang]}
-      className={cn(
-        "group relative flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-        active
-          ? "text-sidebar-accent-foreground"
-          : "text-sidebar-foreground/75 hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground"
-      )}
+    <Button
+      variant="ghost"
+      size="icon"
+      className="hidden size-8 shrink-0 text-muted-foreground md:inline-flex"
+      aria-label={label}
+      aria-expanded={state === "expanded"}
+      title={label}
+      onClick={toggleSidebar}
     >
-      {/* Sliding pill — one shared layout element glides behind the active row */}
-      {active &&
-        (safe ? (
-          <motion.span
-            layoutId="nav-active"
-            className="absolute inset-0 rounded-lg bg-sidebar-accent ring-1 ring-sidebar-border"
-            transition={springTransition(SPRINGS.soft)}
-          />
-        ) : (
-          <span className="absolute inset-0 rounded-lg bg-sidebar-accent ring-1 ring-sidebar-border" />
-        ))}
-      <span className="relative z-10 grid size-7 shrink-0 place-items-center">
-        <Icon className={cn("h-4 w-4", active ? "text-primary" : "text-sidebar-foreground/70 group-hover:text-sidebar-accent-foreground")} aria-hidden />
-      </span>
-      <span className={cn("relative z-10 hidden truncate lg:block", lang === "ar" && "font-arabic")}>
-        {item.label[lang]}
-      </span>
-    </button>
+      <PanelLeft className="h-4 w-4 rtl:rotate-180" aria-hidden />
+    </Button>
   );
 }
 
@@ -614,6 +616,7 @@ function TopBar() {
 
   return (
     <header className="glass sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 px-3 md:px-5">
+      <SidebarToggle />
       {/* Current view title — the one view-context label left after eyebrows
           were retired (D24). Hidden below md: there the MobileNav active pill
           already names the view and the topbar is icon-dense; from md up the

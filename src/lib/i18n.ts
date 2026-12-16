@@ -14,6 +14,7 @@ const dict = {
   nexoraAI: { en: "Nexora AI", ar: "نيكسورا الذكي" },
   settings: { en: "Settings", ar: "الإعدادات" },
   mainNav: { en: "Main navigation", ar: "التنقل الرئيسي" },
+  toggleSidebar: { en: "Toggle sidebar", ar: "إظهار أو طيّ القائمة" },
 
   // Common
   search: { en: "Search", ar: "بحث" },
