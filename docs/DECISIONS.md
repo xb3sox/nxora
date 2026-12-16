@@ -382,6 +382,14 @@ Numbered, ADR-style. Statuses: ACCEPTED (in force), SUPERSEDED (replaced by a la
 - **Decision**: (1) First-boot data is `principals` (the two partner accounts only, no demo data); `NEXORA_FIRST_BOOT_DATA` stays required with no default in compose (D63 open point closed). (2) The WhatsApp/Telegram connector service is not part of the v1 production deployment (testing-grade per its README); Channels shows it offline in production; manual capture, paste, upload and the generic webhook remain. (3) #32 WhatsApp Business Cloud API credentials: deferred, review 2027-03-01 (register #5). (4) #33 Arabic speech-to-text provider credentials: deferred, review 2027-03-01 (register #6). (5) Brand: NEXORA stays the name for the private two-partner v1; an attorney's clearance opinion and the official register searches (DESIGN.md "Brand validation") are required before any public launch or marketing under the name (register #15 stays open).
 - **Consequences**: Docs only (`.env.production.example`, RUNBOOK 6.2/6.7, ROADMAP #5/#6/#15, DESIGN.md); no code change. Registers #2, #15 and #17 are unchanged and still open.
 
+## D70 — Payouts are capped at the earned pool; ledger entries for one deal are written one at a time
+
+- **Status**: ACCEPTED (owner approval given 2026-12-16 — a Section 6 financial-logic change)
+- **Context**: `POST /api/deals/[id]/ledger` refused a PAYMENT that would take collections above the earned pool, but accepted any PAYOUT — a payout of 1,000 was recorded on a deal that had earned nothing. The collection limit itself read the ledger and then wrote to it without holding anything, so two requests sent together could both pass it.
+- **Decision**: (1) A PAYOUT is refused with 409 `Payout would exceed the earned commission pool` when the deal's payouts plus the new amount exceed its EARNED total — the same pool `outstandingCents` (earned − paid out) is measured against. (2) The read, the limits and the write of one ledger POST run one at a time per deal (an in-process queue; NEXORA is one server process on one SQLite file).
+- **Consequences**: No schema change; no entry is updated or deleted (R3); amounts stay integer minor units (R2). A deal whose stored payouts already exceed its earned pool keeps its rows and simply accepts no further payout until more is earned. The request body is now validated before the deal is looked up, so a malformed body on an unknown deal answers 400 instead of 404. `tests/e2e/deal-flow.test.ts` covers the refusal.
+- **When to revisit**: NEXORA runs as more than one server process (the queue would have to move into the database); the owner wants payouts measured against money collected instead of money earned.
+
 ## D69 — Haraj matches: best first with a plain reason, one tap to tell the contact, in the daily brief
 
 - **Status**: ACCEPTED (asked for by the owner 2026-12-15: make the Haraj deal flow smarter and simpler)

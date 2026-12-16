@@ -40,55 +40,62 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   try {
     const user = await requireUser(req)
     const { id } = await ctx.params
-    const deal = await db.deal.findUnique({
-      where: { id },
-      include: { participants: true, agreements: true, ledger: true },
-    })
-    if (!deal) throw new HttpError(404, 'Not found')
-    const participates = deal.ownerId === user.id || deal.participants.some(p => p.userId === user.id)
-    if (!participates) throw new HttpError(404, 'Not found')
-
     const body = await parseBody(req, AppendEntry)
-    const type = body.type
-    // One currency per deal: mixed-currency entries would be summed as if equal.
-    if (body.currency && body.currency !== deal.currency) {
-      throw new HttpError(400, 'Ledger currency must match the deal currency')
-    }
-    const amountCents = body.amount == null || body.amount === '' ? 0 : minorUnits(body.amount, 'Invalid amount')
-    if (type !== 'NOTE' && amountCents === 0) throw new HttpError(400, 'Amount required')
-    // Direction rule: money-flow types are strictly positive — a negative
-    // PAYMENT/PAYOUT would silently un-collect/un-settle a deal. Only
-    // ADJUSTMENT may be negative (that is its purpose as a correction type).
-    if (type !== 'ADJUSTMENT' && amountCents < 0) {
-      throw new HttpError(400, 'Amount must be positive')
-    }
+    // One deal at a time: the limits below read the ledger and then write to
+    // it, so two entries for the same deal must not interleave.
+    const { entry, type, amountCents } = await oneAtATime(id, async () => {
+      const deal = await db.deal.findUnique({
+        where: { id },
+        include: { participants: true, agreements: true, ledger: true },
+      })
+      if (!deal) throw new HttpError(404, 'Not found')
+      const participates = deal.ownerId === user.id || deal.participants.some(p => p.userId === user.id)
+      if (!participates) throw new HttpError(404, 'Not found')
 
-    // Commission agreement required before EARNED entries (explicit split).
-    if (type === 'EARNED' && deal.agreements.length === 0) {
-      throw new HttpError(409, 'Define a commission agreement before recording earned commissions')
-    }
+      const type = body.type
+      // One currency per deal: mixed-currency entries would be summed as if equal.
+      if (body.currency && body.currency !== deal.currency) {
+        throw new HttpError(400, 'Ledger currency must match the deal currency')
+      }
+      const amountCents = body.amount == null || body.amount === '' ? 0 : minorUnits(body.amount, 'Invalid amount')
+      if (type !== 'NOTE' && amountCents === 0) throw new HttpError(400, 'Amount required')
+      // Direction rule: money-flow types are strictly positive — a negative
+      // PAYMENT/PAYOUT would silently un-collect/un-settle a deal. Only
+      // ADJUSTMENT may be negative (that is its purpose as a correction type).
+      if (type !== 'ADJUSTMENT' && amountCents < 0) {
+        throw new HttpError(400, 'Amount must be positive')
+      }
 
-    // Collection invariant (mirrors the MC ledger-integrity probe): total
-    // payments may never exceed the earned commission pool. Collecting money
-    // that was never earned is economically meaningless and would break the
-    // commission basis math.
-    if (type === 'PAYMENT') {
-      const earned = deal.ledger.filter(e => e.type === 'EARNED').reduce((s, e) => s + e.amountCents, 0)
-      const paid = deal.ledger.filter(e => e.type === 'PAYMENT').reduce((s, e) => s + e.amountCents, 0)
-      if (paid + amountCents > earned) {
+      // Commission agreement required before EARNED entries (explicit split).
+      if (type === 'EARNED' && deal.agreements.length === 0) {
+        throw new HttpError(409, 'Define a commission agreement before recording earned commissions')
+      }
+
+      const sum = (t: string) => deal.ledger.filter(e => e.type === t).reduce((s, e) => s + e.amountCents, 0)
+      // Collection invariant (mirrors the MC ledger-integrity probe): total
+      // payments may never exceed the earned commission pool. Collecting money
+      // that was never earned is economically meaningless and would break the
+      // commission basis math.
+      if (type === 'PAYMENT' && sum('PAYMENT') + amountCents > sum('EARNED')) {
         throw new HttpError(409, 'Collection would exceed the earned commission pool')
       }
-    }
+      // Payout invariant (D70): partners are never paid more than the deal
+      // earned — the same pool `outstandingCents` is measured against.
+      if (type === 'PAYOUT' && sum('PAYOUT') + amountCents > sum('EARNED')) {
+        throw new HttpError(409, 'Payout would exceed the earned commission pool')
+      }
 
-    const entry = await db.ledgerEntry.create({
-      data: {
-        dealId: id,
-        type,
-        amountCents: type === 'NOTE' ? 0 : amountCents,
-        currency: deal.currency,
-        note: body.note?.trim() || null,
-        actorId: user.id,
-      },
+      const entry = await db.ledgerEntry.create({
+        data: {
+          dealId: id,
+          type,
+          amountCents: type === 'NOTE' ? 0 : amountCents,
+          currency: deal.currency,
+          note: body.note?.trim() || null,
+          actorId: user.id,
+        },
+      })
+      return { entry, type, amountCents }
     })
     await audit(user.id, 'ledger.append', 'LedgerEntry', entry.id, { dealId: id, type, amountCents })
     publishRefresh('*', ['deals'])
@@ -154,6 +161,17 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
     publishRefresh('*', ['deals'])
     return NextResponse.json({ ok: true })
   } catch (e) { return handleError(e, req) }
+}
+
+/** Runs `work` after any earlier call for the same key has finished (one
+ *  server process, one SQLite file: an in-process queue is enough). */
+const queues = new Map<string, Promise<unknown>>()
+function oneAtATime<T>(key: string, work: () => Promise<T>): Promise<T> {
+  const run = (queues.get(key) ?? Promise.resolve()).then(work, work)
+  const tail = run.catch(() => {})
+  queues.set(key, tail)
+  void tail.then(() => { if (queues.get(key) === tail) queues.delete(key) })
+  return run
 }
 
 function percentLabel(p: number, name: string | undefined) {

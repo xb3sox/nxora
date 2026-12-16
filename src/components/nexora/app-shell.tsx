@@ -489,6 +489,16 @@ const isApple =
   typeof navigator !== "undefined" &&
   /Mac|iPhone|iPad/.test(navigator.userAgent || navigator.platform || "");
 
+/** The eight lines the bell shows. Matches are listed last, so a long list of
+ *  captures and tasks used to hide every new match: up to three places are
+ *  kept for them, and whatever one kind leaves free the other may use. */
+function bellItems<T extends { kind: string }>(all: T[]): T[] {
+  const matches = all.filter((n) => n.kind === "match");
+  const rest = all.filter((n) => n.kind !== "match");
+  const kept = Math.min(matches.length, Math.max(3, 8 - rest.length));
+  return [...rest.slice(0, 8 - kept), ...matches.slice(0, kept)];
+}
+
 function TopBar() {
   const { user, lang, view, setLang, setCmdk, setCapture, setSession, setView, openRecord, prefs } = useNexora();
   const current = NAV_FLAT.find((n) => n.key === view);
@@ -677,7 +687,7 @@ function TopBar() {
           {notifications.length === 0 && (
             <p className="px-3 py-6 text-center text-[13px] text-muted-foreground">{t("allClear")}</p>
           )}
-          {notifications.slice(0, 8).map((n, i) => (
+          {bellItems(notifications).map((n, i) => (
             <DropdownMenuItem
               key={i}
               className="flex-col items-start gap-0.5 py-2.5"

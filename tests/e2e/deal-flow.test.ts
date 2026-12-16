@@ -325,6 +325,31 @@ describe("deal flow: commercial loop with exact integer commission math", () => 
     );
   });
 
+  it("over-payout is refused (409): payouts can never exceed the earned pool (D70)", async () => {
+    const { commission } = await getDeal();
+    const headroomCents = commission.earnedPoolCents - commission.paidOutCents;
+    expect(headroomCents).toBeGreaterThanOrEqual(0);
+    const res = await appendLedger({ type: "PAYOUT", amount: ((headroomCents + 1) / 100).toFixed(2) });
+    expect(res.status).toBe(409);
+    expect(await body<{ error?: string }>(res)).toMatchObject({
+      error: expect.stringMatching(/payout would exceed the earned commission pool/i),
+    });
+    expect((await getDeal()).commission.paidOutCents).toBe(commission.paidOutCents);
+  });
+
+  it("two payouts sent together cannot both take the last of the pool (D70)", async () => {
+    const before = (await getDeal()).commission;
+    const headroomCents = before.earnedPoolCents - before.paidOutCents;
+    expect(headroomCents).toBeGreaterThan(0);
+    const amount = (headroomCents / 100).toFixed(2);
+    const [x, y] = await Promise.all([
+      appendLedger({ type: "PAYOUT", amount }),
+      appendLedger({ type: "PAYOUT", amount }),
+    ]);
+    expect([x.status, y.status].sort()).toEqual([201, 409]);
+    expect((await getDeal()).commission.paidOutCents).toBe(before.earnedPoolCents);
+  });
+
   it("over-collection is refused (409): payments can never exceed the earned pool", async () => {
     // The ledger enforces the MC ledger-integrity invariant at write time.
     const earnedNow = (await getDeal()).commission.earnedPoolCents;

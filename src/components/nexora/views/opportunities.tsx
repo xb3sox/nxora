@@ -391,21 +391,29 @@ export function OpportunitiesView() {
   };
 
   /** The accepted-match bridge: hand a prefilled deal to the Deal Room.
-   *  Title pairs both sides; value/currency come from THIS opportunity's budget. */
+   *  Title pairs both sides. With a Haraj ad on one side the value is the ad's
+   *  asking price (what the deal would close at), not the buyer's budget, and
+   *  the counterparty is never the partner who keeps the ad's record: the
+   *  seller's name is not stored. Otherwise value/currency come from THIS
+   *  opportunity's budget. */
+  const isHarajSourced = (o: Opportunity) => typeof o.source === "string" && harajListingUrl(o.source) !== null;
   const createDealFromMatch = (m: ScopedMatchRow) => {
     if (!selected) return;
     const other = m.a.id === selected.id ? m.b : m.a;
+    const otherIsAd = isHarajSourced(other);
+    const ad = otherIsAd ? other : isHarajSourced(selected) ? selected : null;
+    const priced = ad?.budgetCents != null && ad.budgetCents > 0 ? ad : selected;
     const draft: DealDraft = {
       opportunityId: selected.id,
       // Base title from the EN sides; AR mirror authored from the AR sides —
       // the mirror column convention (base=EN, Ar=mirror), never a runtime swap.
       title: `${selected.title} × ${other.title}`,
       titleAr: `${selected.titleAr ?? selected.title} × ${other.titleAr ?? other.title}`,
-      counterparty: other.contact?.name ?? other.owner?.name ?? "",
+      counterparty: other.contact?.name ?? (otherIsAd ? "" : other.owner?.name ?? ""),
       // AR mirror authored from the other side's AR name columns (D23).
-      counterpartyAr: other.contact?.nameAr ?? other.owner?.nameAr ?? "",
-      value: selected.budgetCents != null ? String(selected.budgetCents / 100) : "",
-      currency: selected.currency || "SAR",
+      counterpartyAr: other.contact?.nameAr ?? (otherIsAd ? "" : other.owner?.nameAr ?? ""),
+      value: priced.budgetCents != null ? String(priced.budgetCents / 100) : "",
+      currency: priced.currency || "SAR",
     };
     startDealDraft(draft);
   };
