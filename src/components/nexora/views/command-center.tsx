@@ -16,6 +16,7 @@ import {
   StatusBadge, PriorityBadge, LoadingRows, ErrorState, SectionTitle, ScoreRing, Money, EmptyState, UserAvatar,
   InlineSpinner, ViewHeader, PageContainer, Chip, relativeTime, StatTile, DueChip,
 } from "../shared";
+import { NewRequestSheet } from "../new-request-sheet";
 import { Stagger, StaggerItem, CountUp, Shimmer } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import {
@@ -317,6 +318,7 @@ export function CommandCenterView() {
   const hour = new Date().getHours();
   // Today's focus expand state — declared before any early return (hooks order).
   const [showAllMatches, setShowAllMatches] = React.useState(false);
+  const [requestOpen, setRequestOpen] = React.useState(false);
   const greeting = hour < 12 ? GREETINGS.morning[lang] : hour < 18 ? GREETINGS.afternoon[lang] : GREETINGS.evening[lang];
   const firstName = user ? (biText(lang, user.name, user.nameAr) ?? user.name).split(" ")[0] : null;
 
@@ -383,6 +385,19 @@ export function CommandCenterView() {
       <ViewHeader
         eyebrow={dateLine}
         title={`${greeting}${firstName ? (lang === "ar" ? `، ${firstName}` : `, ${firstName}`) : ""}`}
+        action={
+          <Button size="sm" data-testid="new-request" className="press h-8 max-sm:h-11 gap-1.5 text-[13px]" onClick={() => setRequestOpen(true)}>
+            <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newRequest")}
+          </Button>
+        }
+      />
+
+      {/* New request (D71) — record what a contact wants in one form, then
+          open the stored record so its matches are on screen. */}
+      <NewRequestSheet
+        open={requestOpen}
+        onOpenChange={setRequestOpen}
+        onCreated={(o) => openRecord("opportunity", o.id)}
       />
 
       {/* Daily brief (D54) — what to do next, before anything else. */}

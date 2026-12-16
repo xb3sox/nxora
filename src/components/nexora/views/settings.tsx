@@ -754,6 +754,92 @@ function IntegrationsSection({ className }: { className?: string }) {
  *  same sections, short scannable panels instead of one 7-viewport scroll. */
 type SettingsTab = "account" | "appearance" | "automation" | "integrations" | "data";
 
+/* ---------------- Haraj collector status (D71) — read-only ---------------- */
+
+interface HarajStatus {
+  enabled: boolean;
+  lastRunAt: string | null;
+  lastRunCreated: number | null;
+  lastStoppedAt: string | null;
+}
+
+/** Full date and time for a status row — Gregorian in both languages, as everywhere else. */
+function statusDateTime(iso: string, lang: Lang): string {
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar-SA" : "en", { dateStyle: "medium", timeStyle: "short", calendar: "gregory" }).format(new Date(iso));
+}
+
+/** Is the Haraj collector on, when did it last run, what did it store, did it
+ *  stop on an error. Nothing can be changed here: the collector is configured
+ *  on the server (RUNBOOK 6.8), and the card says so. */
+function HarajStatusSection() {
+  const { lang } = useNexora();
+  const t = makeT(lang);
+  const [status, setStatus] = React.useState<HarajStatus | null>(null);
+  const [failed, setFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    api<HarajStatus>("/api/listings/status").then(setStatus).catch(() => setFailed(true));
+  }, []);
+
+  const when = (iso: string) => (
+    <span title={statusDateTime(iso, lang)}>
+      {relativeTime(iso, lang)} <span className="text-muted-foreground">· {statusDateTime(iso, lang)}</span>
+    </span>
+  );
+
+  return (
+    <section data-testid="haraj-status" aria-label={t("harajStatusTitle")} className="rounded-xl border border-border bg-card elev-1 p-4">
+      <SectionTitle
+        title={t("harajStatusTitle")}
+        sub={t("harajStatusSub")}
+        action={status ? (
+          <Badge
+            data-testid="haraj-status-state"
+            variant="outline"
+            className={cn("gap-1.5 text-[11.5px]", status.enabled
+              ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
+              : "text-muted-foreground")}
+          >
+            <span aria-hidden className={cn("size-1.5 rounded-full", status.enabled ? "bg-emerald-600" : "bg-muted-foreground/60")} />
+            {status.enabled ? t("harajStatusOn") : t("harajStatusOff")}
+          </Badge>
+        ) : undefined}
+      />
+      {!status && !failed && <div className="mt-4"><LoadingRows rows={2} /></div>}
+      {failed && <p role="alert" className="mt-4 text-[13px] text-muted-foreground">{t("harajStatusFailed")}</p>}
+      {status && (
+        <>
+          <dl className="mt-4 divide-y divide-border text-[13px]">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2.5 first:pt-1">
+              <dt className="text-muted-foreground">{t("harajStatusLastRun")}</dt>
+              <dd data-testid="haraj-status-last-run" className="tnum font-medium">{status.lastRunAt ? when(status.lastRunAt) : t("harajStatusNoRun")}</dd>
+            </div>
+            {status.lastRunAt && status.lastRunCreated !== null && (
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2.5">
+                <dt className="text-muted-foreground">{t("harajStatusCreated")}</dt>
+                <dd data-testid="haraj-status-created" className="tnum font-medium">{localDigits(lang, status.lastRunCreated)}</dd>
+              </div>
+            )}
+            {status.lastStoppedAt && (
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2.5 last:pb-0">
+                <dt className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
+                  <CircleAlert className="size-3.5 shrink-0" aria-hidden /> {t("harajStatusStopped")}
+                </dt>
+                <dd data-testid="haraj-status-stopped" className="tnum font-medium">{when(status.lastStoppedAt)}</dd>
+              </div>
+            )}
+          </dl>
+          {(!status.enabled || !status.lastRunAt) && (
+            <p data-testid="haraj-status-hint" className="mt-3 rounded-lg border border-dashed border-border bg-muted/40 px-3 py-2 text-[12px] leading-relaxed text-muted-foreground">
+              {t("harajStatusServerHint")}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 export function SettingsView() {
   const { lang, setLang, user } = useNexora();
   const t = makeT(lang);
@@ -924,7 +1010,10 @@ export function SettingsView() {
       )}
 
       {tab === "integrations" && (
-      <div key={tab} className="mt-5 animate-fade-in">
+      <div key={tab} className="mt-5 animate-fade-in space-y-4">
+
+      {/* Haraj collector status (D71) — read-only */}
+      <HarajStatusSection />
 
       {/* Integrations — feed the pipeline from anywhere */}
       <IntegrationsSection />

@@ -36,6 +36,7 @@ import {
   statusDots,
   priorityLabels,
 } from "../shared";
+import { NewRequestSheet } from "../new-request-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -171,7 +172,7 @@ function CategoryChip({ label }: { label: string }) {
 }
 
 export function OpportunitiesView() {
-  const { lang, user, focus, clearFocus, oppDraft, clearOppDraft, startDealDraft } = useNexora();
+  const { lang, user, focus, clearFocus, oppDraft, clearOppDraft, startDealDraft, openRecord } = useNexora();
   const t = makeT(lang);
   const { toast } = useToast();
   const [opps, setOpps] = React.useState<Opportunity[] | null>(null);
@@ -199,6 +200,10 @@ export function OpportunitiesView() {
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
   const [bulkBusy, setBulkBusy] = React.useState<"archive" | "delete" | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = React.useState(false);
+  /** "New request" sheet (D71) — the one-form capture of what a contact wants. */
+  const [requestOpen, setRequestOpen] = React.useState(false);
+  /** Pair key of the match decision in flight — its buttons are disabled meanwhile. */
+  const [decidingKey, setDecidingKey] = React.useState<string | null>(null);
   /** Monotonic token so a stale detail fetch can never paint the wrong sheet. */
   const detailReq = React.useRef(0);
   /** Scroll target for the match-summary chip — jumps the sheet to MATCHES. */
@@ -380,6 +385,33 @@ export function OpportunitiesView() {
     load();
   };
 
+  /** Accept / dismiss a suggested pair from the sheet (D71) — the same call
+   *  and the same toasts as the Command Center match card (POST /api/matches).
+   *  The sheet's matches are then read again: an accepted pair stays, now with
+   *  "Create deal"; a dismissed one leaves the list. */
+  const decideMatch = async (m: ScopedMatchRow, status: "ACCEPTED" | "DISMISSED") => {
+    if (!selected || decidingKey) return;
+    const scopedId = selected.id;
+    const req = detailReq.current;
+    setDecidingKey(`${m.a.id}|${m.b.id}`);
+    try {
+      await api("/api/matches", { method: "POST", json: { opportunityAId: m.a.id, opportunityBId: m.b.id, status } });
+      toast({ title: status === "ACCEPTED" ? t("ccMatchAccepted") : t("ccMatchDismissed") });
+      const fresh = await api<{ matches: ScopedMatchRow[] }>(`/api/matches?opportunityId=${scopedId}`).catch(() => null);
+      // A newer open superseded this sheet: its own fetch owns the list.
+      if (fresh && detailReq.current === req) setDetail((d) => (d ? { ...d, matches: fresh.matches } : d));
+      if (status === "ACCEPTED") {
+        // Accepting moves an OPEN side to MATCHED on the server — mirror it on the open sheet.
+        setSelected((s) => (s && s.id === scopedId && s.status === "OPEN" ? { ...s, status: "MATCHED" } : s));
+      }
+      void load();
+    } catch (e) {
+      toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setDecidingKey(null);
+    }
+  };
+
   /** No usable phone on the contact: the ready message goes to the clipboard instead (D69). */
   const copyHarajMessage = async (message: string) => {
     try {
@@ -524,8 +556,11 @@ export function OpportunitiesView() {
               {exporting ? <InlineSpinner className="h-4 w-4" /> : <Download className="size-4" aria-hidden />}{" "}
               {EXPORT_CSV[lang]}
             </Button>
-            <Button size="sm" className="press h-8 max-sm:h-11 gap-1.5 text-[13px]" onClick={openCreate}>
+            <Button size="sm" variant="outline" className="press h-8 max-sm:h-11 gap-1.5 text-[13px]" onClick={openCreate}>
               <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOpportunity")}
+            </Button>
+            <Button size="sm" data-testid="new-request" className="press h-8 max-sm:h-11 gap-1.5 text-[13px]" onClick={() => setRequestOpen(true)}>
+              <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newRequest")}
             </Button>
           </>
         }
@@ -1119,8 +1154,14 @@ export function OpportunitiesView() {
                         const outreach = harajOutreach(m.a, m.b, lang);
                         const outreachContact = (harajListingUrl(m.a.source) ? m.b : m.a).contact;
                         const outreachName = biText(lang, outreachContact?.name, outreachContact?.nameAr) ?? "";
+                        const pairKey = `${m.a.id}|${m.b.id}`;
+                        // Only a partner who owns one side may decide a pair (the route's rule, D49).
+                        const canDecide = m.status === "SUGGESTED" && !!user && (m.a.ownerId === user.id || m.b.ownerId === user.id);
                         return (
-                          <div key={`${m.a.id}-${m.b.id}`} className="rounded-xl border border-border p-3">
+                          /* One card, everything about the pair (D71): what it is,
+                             why it fits, and every action — look at the ad, tell the
+                             contact, accept or dismiss, then create the deal. */
+                          <div key={`${m.a.id}-${m.b.id}`} data-testid="match-card" className="rounded-xl border border-border p-3">
                             <div className="flex items-center gap-3">
                               <ScoreRing score={m.score} size={40} />
                               <div className="min-w-0 flex-1">
@@ -1141,9 +1182,17 @@ export function OpportunitiesView() {
                               </div>
                             </div>
                             {(outreach || otherHarajUrl) && (
-                              <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+                              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                                {otherHarajUrl && (
+                                  <Button asChild size="sm" variant="outline" className="press h-8 max-sm:h-11 min-w-0 max-w-full gap-1.5 text-[12px]">
+                                    <a data-testid="haraj-open" href={otherHarajUrl} target="_blank" rel="noopener noreferrer nofollow">
+                                      <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                                      {t("openOnHaraj")}
+                                    </a>
+                                  </Button>
+                                )}
                                 {outreach?.href && (
-                                  <Button asChild size="sm" variant="outline" className="press h-8 min-w-0 max-w-full gap-1.5 text-[12px]">
+                                  <Button asChild size="sm" variant="outline" className="press h-8 max-sm:h-11 min-w-0 max-w-full gap-1.5 text-[12px]">
                                     <a data-testid="haraj-whatsapp" href={outreach.href} target="_blank" rel="noopener noreferrer">
                                       <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
                                       <span dir="auto" className="truncate">{t("harajSendWhatsApp").replace("{name}", () => outreachName)}</span>
@@ -1155,30 +1204,44 @@ export function OpportunitiesView() {
                                     data-testid="haraj-copy"
                                     size="sm"
                                     variant="outline"
-                                    className="press h-8 min-w-0 max-w-full gap-1.5 text-[12px]"
+                                    className="press h-8 max-sm:h-11 min-w-0 max-w-full gap-1.5 text-[12px]"
                                     onClick={() => copyHarajMessage(outreach.message)}
                                   >
                                     <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden />
                                     <span dir="auto" className="truncate">{t("harajCopyMessage").replace("{name}", () => outreachName)}</span>
                                   </Button>
                                 )}
-                                {otherHarajUrl && (
-                                  <a
-                                    href={otherHarajUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer nofollow"
-                                    className="inline-flex items-center gap-1 text-[12px] font-medium text-primary underline-offset-2 hover:underline"
-                                  >
-                                    {t("openOnHaraj")}
-                                    <ExternalLink className="size-3.5" aria-hidden />
-                                  </a>
-                                )}
+                              </div>
+                            )}
+                            {canDecide && (
+                              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                                <Button
+                                  data-testid="match-accept"
+                                  size="sm"
+                                  className="press h-8 max-sm:h-11 gap-1.5 text-[12px]"
+                                  disabled={decidingKey !== null}
+                                  onClick={() => void decideMatch(m, "ACCEPTED")}
+                                >
+                                  {decidingKey === pairKey ? <InlineSpinner className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" aria-hidden />}
+                                  {t("acceptMatch")}
+                                </Button>
+                                <Button
+                                  data-testid="match-dismiss"
+                                  size="sm"
+                                  variant="outline"
+                                  className="press h-8 max-sm:h-11 gap-1.5 text-[12px]"
+                                  disabled={decidingKey !== null}
+                                  onClick={() => void decideMatch(m, "DISMISSED")}
+                                >
+                                  <X className="h-3.5 w-3.5" aria-hidden /> {t("dismiss")}
+                                </Button>
                               </div>
                             )}
                             {m.status === "ACCEPTED" && (
                               <Button
+                                data-testid="match-create-deal"
                                 size="sm"
-                                className="press mt-2.5 h-8 w-full gap-1.5 text-[12px]"
+                                className="press mt-2.5 h-8 max-sm:h-11 w-full gap-1.5 text-[12px]"
                                 onClick={() => createDealFromMatch(m)}
                               >
                                 <Handshake className="h-3.5 w-3.5" aria-hidden /> {t("createDealFromMatch")}
@@ -1195,6 +1258,14 @@ export function OpportunitiesView() {
           )}
         </SheetContent>
       </Sheet>
+
+      {/* New request (D71): after the save the list is read again and the new
+          record's sheet opens, so its matches are on screen without a search. */}
+      <NewRequestSheet
+        open={requestOpen}
+        onOpenChange={setRequestOpen}
+        onCreated={(o) => { void load().then(() => openRecord("opportunity", o.id)); }}
+      />
 
       <OpportunityFormDialog
         open={dialogOpen}
