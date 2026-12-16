@@ -10,6 +10,7 @@ import type { CreateChatCompletionVisionBody, VisionMessage } from 'z-ai-web-dev
 import { assertLinkable } from '@/lib/related'
 import { z } from 'zod'
 import { parseBody, optionalText } from '@/lib/body'
+import { base64BodyLimit } from '@/lib/body-limit'
 
 /**
  * POST /api/inbox/image — image ingestion with AI vision description.
@@ -39,6 +40,8 @@ const ImageCapture = z.object({
 })
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024 // 10 MB
+/** The same image as base64 JSON — the body is refused (413) beyond this, before it is buffered (D68). */
+const MAX_BODY_BYTES = base64BodyLimit(MAX_IMAGE_BYTES)
 const MIME_ALLOW = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const
 
 function stripDataUrl(b64: string): { base64: string; mime: string | null } {
@@ -56,7 +59,7 @@ const VISION_PROMPT =
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    const body = await parseBody(req, ImageCapture)
+    const body = await parseBody(req, ImageCapture, { maxBytes: MAX_BODY_BYTES })
     const imageBase64 = body.imageBase64
 
     const { base64, mime } = stripDataUrl(imageBase64)

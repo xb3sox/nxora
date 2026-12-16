@@ -10,7 +10,7 @@ import { reconcileChannelContact } from '@/lib/contact-sync'
 import { stripStoragePath } from '@/lib/capture-files'
 import { assertLinkable } from '@/lib/related'
 import { z } from 'zod'
-import { parseBody, requiredText, optionalText, INVALID_BODY } from '@/lib/body'
+import { parseBody, requiredText, INVALID_BODY } from '@/lib/body'
 
 /**
  * POST /api/integrations/webhook  (Authorization: Bearer nxt_… — header only;
@@ -39,20 +39,34 @@ import { parseBody, requiredText, optionalText, INVALID_BODY } from '@/lib/body'
 
 const CHANNELS = ['MANUAL', 'WHATSAPP', 'TELEGRAM', 'VOICE', 'EMAIL', 'DOCUMENT'] as const
 
+/** The same ceiling a document upload keeps as capture text (api/inbox/document). */
+const MAX_CONTENT_CHARS = 40_000
+/** Label fields (sender, subject, idempotency key): far above any real value. */
+const MAX_LABEL_CHARS = 500
+/** Room for a 40,000-character content in any script plus the label fields (D68). */
+const MAX_WEBHOOK_BYTES = 256 * 1024
+
+const label = () => z.string({ error: INVALID_BODY }).max(MAX_LABEL_CHARS, { error: INVALID_BODY }).nullish()
+
 /**
  * Request body. The webhook is called by automations, so it is validated for
  * TYPE only where the handler was lenient before: an unknown channel VALUE
  * still stores as MANUAL (the documented default), while a field of the wrong
  * type is the caller's mistake and answers 400 — it used to answer 500.
+ *
+ * D68: `content` is capped — it used to be unbounded and was stored whole,
+ * then sent to the model by the extraction pipeline.
  */
 const WebhookCapture = z.object({
-  content: requiredText('content is required'),
+  content: requiredText('content is required').max(MAX_CONTENT_CHARS, {
+    error: `content is too large (max ${MAX_CONTENT_CHARS} characters)`,
+  }),
   channel: z.string({ error: INVALID_BODY }).nullish(),
-  senderName: optionalText,
-  senderInfo: optionalText,
-  senderRef: optionalText,
-  subject: optionalText,
-  originalRef: optionalText,
+  senderName: label(),
+  senderInfo: label(),
+  senderRef: label(),
+  subject: label(),
+  originalRef: label(),
   // assertLinkable answers 400 for anything that is not a visible contact id.
   contactId: z.unknown().optional(),
   // ISO string or epoch milliseconds; '' / null / absent = now.
@@ -87,7 +101,7 @@ export async function POST(req: NextRequest) {
     const rl = await consumeRateLimit(`webhook:${clientIp(req)}`, RATE_LIMITS.webhook)
     if (!rl.ok) return jsonError(429, 'Too many requests — slow down.', rl.retryAfterSec)
     const user = await userFromToken(req)
-    const body = await parseBody(req, WebhookCapture)
+    const body = await parseBody(req, WebhookCapture, { maxBytes: MAX_WEBHOOK_BYTES })
 
     const channel = channelOf(body.channel)
 

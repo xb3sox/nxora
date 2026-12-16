@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { HttpError } from '@/lib/session'
+import { MAX_JSON_BYTES, PAYLOAD_TOO_LARGE, declaredTooLarge } from '@/lib/body-limit'
 import { MAX_MAJOR_LABEL, fitsMinorUnits, toMinorUnits } from '@/lib/money'
 
 /**
@@ -11,20 +12,79 @@ import { MAX_MAJOR_LABEL, fitsMinorUnits, toMinorUnits } from '@/lib/money'
  * 400 with a short, stable message (translated client-side through
  * SERVER_ERRORS in src/lib/i18n.ts) and never reach the Mission Control error
  * buffer, which only records 500s.
+ *
+ * Every body read here is bounded (D68): a declared Content-Length above the
+ * route's ceiling is refused with 413 before the body is read, and a body
+ * without one is cut off at the same ceiling while it is read. The default is
+ * MAX_JSON_BYTES; a route with a larger legitimate payload passes `maxBytes`.
  */
 
 export const INVALID_JSON = 'Invalid JSON body'
 export const INVALID_BODY = 'Invalid request body'
 export const AMOUNT_TOO_LARGE = `Amount exceeds the maximum of ${MAX_MAJOR_LABEL}`
 
-/** Parse and validate a JSON body; throws HttpError(400) on any mismatch. */
-export async function parseBody<S extends z.ZodType>(req: NextRequest, schema: S): Promise<z.infer<S>> {
-  let raw: unknown
+export interface BodyLimit {
+  /** Ceiling in bytes; defaults to MAX_JSON_BYTES. */
+  maxBytes?: number
+}
+
+/**
+ * Read at most `maxBytes` of the request body. Throws HttpError(413) as soon
+ * as there is more, cancelling the stream so the rest is never received.
+ */
+export async function readBodyBytes(req: NextRequest, maxBytes: number): Promise<Uint8Array<ArrayBuffer>> {
+  if (!req.body) return new Uint8Array()
+  const reader = req.body.getReader()
+  const chunks: Uint8Array[] = []
+  let received = 0
   try {
-    raw = await req.json()
-  } catch {
-    throw new HttpError(400, INVALID_JSON)
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      received += value.byteLength
+      if (received > maxBytes) {
+        await reader.cancel().catch(() => {})
+        throw new HttpError(413, PAYLOAD_TOO_LARGE)
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
   }
+  const out = new Uint8Array(received)
+  let at = 0
+  for (const chunk of chunks) {
+    out.set(chunk, at)
+    at += chunk.byteLength
+  }
+  return out
+}
+
+/**
+ * The request's JSON body, or undefined when it is empty, not JSON, or the
+ * stream broke off. Throws HttpError(413) when the body exceeds `maxBytes`.
+ */
+export async function readJsonBody(req: NextRequest, maxBytes = MAX_JSON_BYTES): Promise<unknown> {
+  if (declaredTooLarge(req.headers.get('content-length'), maxBytes)) throw new HttpError(413, PAYLOAD_TOO_LARGE)
+  let text: string
+  try {
+    text = new TextDecoder().decode(await readBodyBytes(req, maxBytes))
+  } catch (e) {
+    if (e instanceof HttpError) throw e
+    return undefined
+  }
+  try {
+    // Valid JSON never parses to undefined, so undefined means "not JSON".
+    return JSON.parse(text) as unknown
+  } catch {
+    return undefined
+  }
+}
+
+/** Parse and validate a JSON body; throws HttpError(400) on any mismatch, HttpError(413) when it exceeds `maxBytes`. */
+export async function parseBody<S extends z.ZodType>(req: NextRequest, schema: S, { maxBytes = MAX_JSON_BYTES }: BodyLimit = {}): Promise<z.infer<S>> {
+  const raw = await readJsonBody(req, maxBytes)
+  if (raw === undefined) throw new HttpError(400, INVALID_JSON)
   const parsed = schema.safeParse(raw)
   if (parsed.success) return parsed.data
   const issue = parsed.error.issues[0]
