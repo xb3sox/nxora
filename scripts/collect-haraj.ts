@@ -27,6 +27,7 @@ import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { clampDelayMs, collectTagPages, readBodyCapped, type FetchedPage } from "@/lib/listings/collect";
 import { COLLECTOR_USER_AGENT, isCollectableUrl, keepFitting, listingSide, parseTags, HARAJ_ROBOTS_URL, type Want } from "@/lib/listings/haraj";
+import { unmatchable } from "@/lib/listings/fit";
 import { acquireRunLock, runLockPath, type RunLock } from "@/lib/listings/lock";
 import { LISTING_COLLECT_ACTION, openCounterparts, storeFittingListings } from "@/lib/listings/store";
 
@@ -81,6 +82,9 @@ async function main(): Promise<number> {
     counterparts = await openCounterparts(owner.id);
     const buyers = counterparts.filter((c) => c.category === "BUYER").length;
     log(`${buyers} open BUYER and ${counterparts.length - buyers} open SELLER opportunity(ies) to fit ads against`);
+    // A want with no keyword (empty, or particles only) can never fit an ad: say so rather than stay silent.
+    const dead = counterparts.filter(unmatchable).length;
+    if (dead > 0) log(`${dead} of them cannot match any ad: no keywords in requirements (BUYER) or offer (SELLER)`);
   }
 
   const collected = await collectTagPages(tags, {

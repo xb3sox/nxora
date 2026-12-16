@@ -31,6 +31,7 @@ import {
 
 type BriefItem =
   | { kind: "match"; id: string; title: string; otherTitle: string; score: number; matched: number; total: number }
+  | { kind: "haraj"; id: string; title: string; otherTitle: string; fit: { priceCents: number | null; savingCents: number | null; sameCity: boolean } }
   | { kind: "deal"; id: string; title: string; lastActivityAt: string }
   | { kind: "task"; id: string; title: string; dueAt: string };
 
@@ -150,17 +151,21 @@ afterAll(async () => {
 }, 120_000);
 
 describe("GET /api/dashboard — daily brief (#37)", () => {
-  it("lists at most three items, each with the data that explains it", async () => {
+  it("lists at most one match, deal and task and three new Haraj matches (D69), each with the data that explains it", async () => {
     for (const userId of [IBRAHEM, BASEM]) {
       const d = await dashboard(userId);
       expect(Array.isArray(d.brief)).toBe(true);
-      expect(d.brief.length).toBeLessThanOrEqual(3);
-      expect(new Set(d.brief.map((i) => i.kind)).size).toBe(d.brief.length);
+      const haraj = d.brief.filter((i) => i.kind === "haraj");
+      const rest = d.brief.filter((i) => i.kind !== "haraj");
+      expect(haraj.length).toBeLessThanOrEqual(3);
+      expect(rest.length).toBeLessThanOrEqual(3);
+      expect(new Set(rest.map((i) => i.kind)).size).toBe(rest.length);
       for (const item of d.brief) {
         if (item.kind === "match") {
           expect(item.score).toBeGreaterThanOrEqual(40);
           expect(item.matched).toBeLessThanOrEqual(item.total);
         }
+        if (item.kind === "haraj") expect(typeof item.fit.sameCity).toBe("boolean");
         if (item.kind === "deal") expect(Date.parse(item.lastActivityAt)).not.toBeNaN();
         if (item.kind === "task") expect(Date.parse(item.dueAt)).toBeLessThan(Date.now());
       }

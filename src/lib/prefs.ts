@@ -18,7 +18,7 @@ export function safeWatchMode(value: string): WatchMode {
 }
 
 /** Validated capture channel for a prefs row (unknown values fall back to MANUAL). */
-export function safeCaptureChannel(value: string): CaptureChannel {
+function safeCaptureChannel(value: string): CaptureChannel {
   return (CAPTURE_CHANNELS as readonly string[]).includes(value) ? (value as CaptureChannel) : 'MANUAL'
 }
 

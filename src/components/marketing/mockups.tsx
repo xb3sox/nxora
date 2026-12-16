@@ -1,7 +1,6 @@
 "use client";
 
 import { Mic, ShieldCheck, Sparkles } from "lucide-react";
-import type { ReactNode } from "react";
 
 import { cn } from "cn";
 
@@ -33,7 +32,7 @@ export function IllustrativeTag({ className }: { className?: string }) {
 }
 
 /** "Understood automatically" — AI processed this, human hasn't confirmed. */
-export function AiChip({ className }: { className?: string }) {
+function AiChip({ className }: { className?: string }) {
   const { isAr } = useLang();
   return (
     <span
@@ -66,41 +65,8 @@ export function ConfirmedChip({ className }: { className?: string }) {
   );
 }
 
-/** Small window chrome for mockup cards — bilingual title. */
-export function MockupHeader({
-  title,
-  children,
-}: {
-  title: string;
-  children?: ReactNode;
-}) {
-  const { isAr } = useLang();
-  return (
-    <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-      <div className="flex items-center gap-3">
-        <span className="flex items-center gap-1.5" aria-hidden="true">
-          <span className="size-2 rounded-full bg-border" />
-          <span className="size-2 rounded-full bg-border" />
-          <span className="size-2 rounded-full bg-emerald-600/50" />
-        </span>
-        <span
-          className={cn(
-            "text-[11px] font-medium text-muted-foreground",
-            isAr
-              ? "font-arabic"
-              : "font-mono uppercase tracking-[0.14em]"
-          )}
-        >
-          {title}
-        </span>
-      </div>
-      {children}
-    </div>
-  );
-}
-
 /** Static voice-note waveform — plain CSS bars, no animation. */
-export function VoiceWaveform({ className }: { className?: string }) {
+function VoiceWaveform({ className }: { className?: string }) {
   const bars = [10, 16, 7, 13, 18, 9, 15, 11, 6, 14, 17, 8, 12, 16, 9, 13];
   return (
     <span aria-hidden="true" className={cn("flex items-center gap-[3px]", className)}>
@@ -155,35 +121,6 @@ export function VoiceNoteBubble({ className }: { className?: string }) {
         {transcript}
       </p>
       <AiChip />
-    </div>
-  );
-}
-
-/** Tiny stat tile used inside mockups (bilingual label). */
-export function StatTile({
-  label,
-  value,
-  icon,
-}: {
-  label: string;
-  value: string;
-  icon: ReactNode;
-}) {
-  const { isAr } = useLang();
-  return (
-    <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-background p-3">
-      <span
-        className={cn(
-          "flex items-center gap-1.5 text-muted-foreground [&_svg]:size-3",
-          isAr ? "font-arabic" : "uppercase tracking-[0.12em]"
-        )}
-      >
-        {icon}
-        <span className="text-[10px] font-medium">{label}</span>
-      </span>
-      <span className="tnum text-xl font-semibold text-foreground">
-        {value}
-      </span>
     </div>
   );
 }

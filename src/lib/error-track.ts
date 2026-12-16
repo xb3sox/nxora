@@ -25,7 +25,7 @@ const RETENTION_DAYS = 7;
 /** Prune on ~10% of inserts (error volume is low; keeps write path cheap). */
 const PRUNE_PROBABILITY = 0.1;
 
-export type McErrorKind = "API" | "CLIENT";
+type McErrorKind = "API" | "CLIENT";
 
 export type McErrorInput = {
   kind: McErrorKind;

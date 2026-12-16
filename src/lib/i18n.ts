@@ -71,7 +71,6 @@ const dict = {
   suggestedMatches: { en: "Suggested matches", ar: "مطابقات مقترحة" },
   priorityOpportunities: { en: "Priority opportunities", ar: "فرص ذات أولوية" },
   followUps: { en: "Follow-ups", ar: "المتابعات" },
-  recentCaptures: { en: "Recent captures", ar: "أحدث الالتقاطات" },
   commissionSummary: { en: "Commission summary", ar: "ملخص العمولات" },
   noOpenOpportunities: { en: "No open opportunities right now.", ar: "لا توجد فرص مفتوحة حاليًا." },
   noPendingFollowUps: { en: "No pending follow-ups.", ar: "لا توجد متابعات معلقة." },
@@ -93,6 +92,7 @@ const dict = {
   briefMatchLabel: { en: "Top new match", ar: "أفضل مطابقة جديدة" },
   briefDealLabel: { en: "Stalled open deal", ar: "صفقة مفتوحة متوقفة" },
   briefTaskLabel: { en: "Most overdue follow-up", ar: "أقدم متابعة متأخرة" },
+  briefHarajLabel: { en: "New on Haraj", ar: "جديد في حراج" },
   briefWhyMatch: { en: "score {score} · {matched} of {total} criteria met", ar: "الدرجة {score} · تحققت {matched} من {total} معايير" },
   briefWhyDeal: { en: "last activity {time}", ar: "آخر نشاط {time}" },
   briefWhyTask: { en: "was due {time}", ar: "كان موعدها {time}" },
@@ -151,6 +151,10 @@ const dict = {
   offer: { en: "Offer", ar: "العرض" },
   source: { en: "Source", ar: "المصدر" },
   openOnHaraj: { en: "Open on Haraj", ar: "فتح في حراج" },
+  // One-tap message about a Haraj ad (D69) — {name} is the linked contact.
+  harajSendWhatsApp: { en: "Send to {name} on WhatsApp", ar: "إرسال إلى {name} عبر واتساب" },
+  harajCopyMessage: { en: "Copy message for {name}", ar: "نسخ الرسالة إلى {name}" },
+  harajMessageCopied: { en: "Message copied", ar: "تم نسخ الرسالة" },
   shareWithPartner: { en: "Share with partner", ar: "المشاركة مع الشريك" },
   buyer: { en: "Buyer", ar: "مشترٍ" },
   seller: { en: "Seller", ar: "بائع" },
@@ -186,7 +190,6 @@ const dict = {
   appendEntry: { en: "Append entry", ar: "إضافة قيد" },
   earned: { en: "Earned", ar: "مكتسبة" },
   collected: { en: "Collected", ar: "مُحصّلة" },
-  outstanding: { en: "Outstanding", ar: "متبقية" },
   immutableNote: { en: "Ledger entries are immutable and fully auditable.", ar: "قيود السجل غير قابلة للتغيير وقابلة للتدقيق بالكامل." },
   counterparty: { en: "Counterparty", ar: "الطرف المقابل" },
 
@@ -209,7 +212,6 @@ const dict = {
   },
 
   // Settings
-  session: { en: "Session", ar: "الجلسة" },
   security: { en: "Security", ar: "الأمان" },
   auditTrail: { en: "Audit trail", ar: "سجل التدقيق" },
   appearance: { en: "Appearance", ar: "المظهر" },
@@ -665,6 +667,12 @@ export function localDigits(lang: Lang, value: number | string): string {
   const s = String(value);
   if (lang !== "ar") return s;
   return s.replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]);
+}
+
+/** Localized percent — Arabic-Indic digits with the Arabic percent sign (٪),
+ *  never a Latin % beside Arabic digits. */
+export function localPercent(lang: Lang, value: number | string): string {
+  return `${localDigits(lang, value)}${lang === "ar" ? "٪" : "%"}`;
 }
 
 export const langMeta: Record<Lang, { label: string; dir: "ltr" | "rtl" }> = {

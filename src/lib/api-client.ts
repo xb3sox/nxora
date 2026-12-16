@@ -2,6 +2,7 @@
 
 import { serverMessage, CSRF_ERROR, type Lang } from "@/lib/i18n";
 import { useNexora } from "@/lib/store";
+import type { HarajFit } from "@/lib/listings/rank";
 
 /**
  * Typed fetch wrapper. Cookie-based session with a localStorage-token fallback
@@ -227,7 +228,8 @@ export interface Opportunity {
   owner?: { id: string; name: string; nameAr?: string | null; hue: number }
   visibility: "PRIVATE" | "SHARED"
   contactId?: string | null
-  contact?: { id: string; name: string; nameAr?: string | null } | null
+  /** `phone` is sent by GET /api/matches only (the one-tap message, D69). */
+  contact?: { id: string; name: string; nameAr?: string | null; phone?: string | null } | null
   collaborators?: Array<{ userId: string; role: string }>
   updatedAt: string
   createdAt: string
@@ -298,10 +300,10 @@ export interface TaskRow {
 
 /** A localizable string from the matching engine: structured key + params,
  *  or the legacy pre-rendered English string (pre-structure persisted rows). */
-export type MatchText = string | { key: string; params?: Record<string, string | number> }
+type MatchText = string | { key: string; params?: Record<string, string | number> }
 
 /** Match criterion: structured (key + detail template) or legacy English shape. */
-export interface MatchCriterion {
+interface MatchCriterion {
   key?: string
   name?: string
   weight: number
@@ -316,6 +318,7 @@ export interface MatchRow {
   reasons: MatchCriterion[]
   missing: MatchText[]
   action: MatchText
+  haraj?: HarajFit | null
 }
 
 /** A persisted match row for ONE opportunity (GET /api/matches?opportunityId=) —
@@ -327,6 +330,8 @@ export interface ScopedMatchRow {
   status: "SUGGESTED" | "ACCEPTED"
   reasons: MatchCriterion[]
   missing: MatchText[]
+  /** Set when one side is a Haraj ad (D69): what the best-first order and the reason line are made of. */
+  haraj?: HarajFit | null
 }
 
 export interface LedgerRow {

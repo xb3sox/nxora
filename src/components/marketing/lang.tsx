@@ -16,7 +16,7 @@ import { useEffect, useSyncExternalStore } from "react";
  */
 
 export type Lang = "en" | "ar";
-export type Dir = "ltr" | "rtl";
+type Dir = "ltr" | "rtl";
 
 const STORAGE_KEY = "nexora-lang";
 

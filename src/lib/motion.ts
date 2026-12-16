@@ -2,28 +2,28 @@
  * NEXORA Motion Language — "Midnight Majlis".
  *
  * Single source of truth for motion engineering: durations, easings, spring
- * presets, travel distances, stagger math and reusable framer-motion variants.
+ * presets, travel distances and stagger math.
  *
  * Conventions:
  * - DURATIONS are milliseconds and mirror the `--motion-*` custom properties
- *   in globals.css. framer-motion expects seconds — use `sec()` or DURATIONS_S.
+ *   in globals.css. framer-motion expects seconds — use DURATIONS_S.
  * - Animate transform/opacity only. No layout properties.
  * - Every animated surface must degrade under prefers-reduced-motion:
  *   components gate with `useMotionSafe()`; CSS keyframes are neutered
  *   globally in globals.css.
  *
- * NOTE: `useMotionSafe` is a client hook. The plain token/variant exports can
+ * NOTE: `useMotionSafe` is a client hook. The plain token exports can
  * be imported anywhere, but anything *rendering* them must be a client
  * component ("use client").
  */
 
 import { useReducedMotion } from "framer-motion";
-import type { Transition, Variants } from "framer-motion";
+import type { Transition } from "framer-motion";
 
 /* ---------------------------------- time ---------------------------------- */
 
 /** Motion durations in milliseconds — mirrors `--motion-*` in globals.css. */
-export const DURATIONS = {
+const DURATIONS = {
   instant: 120,
   fast: 180,
   base: 240,
@@ -32,7 +32,7 @@ export const DURATIONS = {
 } as const;
 
 /** Milliseconds to seconds (framer-motion transition unit). */
-export function sec(ms: number): number {
+function sec(ms: number): number {
   return Math.max(ms, 1) / 1000;
 }
 
@@ -106,46 +106,6 @@ export function staggerCards(index: number, step: number = STAGGER.cards, cap: n
   return staggerItems(index, step, cap);
 }
 
-/* --------------------------------- variants ------------------------------- */
-
-export const fadeIn: Variants = {
-  hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { duration: DURATIONS_S.base, ease: EASINGS.entrance } },
-};
-
-export function fadeInUp(distance: number = DISTANCES.enter2): Variants {
-  return {
-    hidden: { opacity: 0, y: distance },
-    show: { opacity: 1, y: 0, transition: { duration: DURATIONS_S.base, ease: EASINGS.entrance } },
-  };
-}
-
-export const staggerContainer: Variants = {
-  hidden: {},
-  show: { transition: { delayChildren: 0.02, staggerChildren: STAGGER.items } },
-};
-
-export const staggerItem: Variants = {
-  hidden: { opacity: 0, y: DISTANCES.enter1 },
-  show: { opacity: 1, y: 0, transition: { duration: DURATIONS_S.base, ease: EASINGS.entrance } },
-};
-
-export const pageEnter: Variants = {
-  hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0, transition: { duration: DURATIONS_S.base, ease: EASINGS.entrance } },
-};
-
-export const pageExit: Variants = {
-  hidden: { opacity: 0, y: -8 },
-  show: { opacity: 1, y: 0, transition: { duration: DURATIONS_S.base, ease: EASINGS.entrance } },
-  exit: { opacity: 0, y: -8, transition: { duration: DURATIONS_S.fast, ease: EASINGS.exit } },
-};
-
-export const scaleIn: Variants = {
-  hidden: { opacity: 0, scale: 0.97 },
-  show: { opacity: 1, scale: 1, transition: { duration: DURATIONS_S.fast, ease: EASINGS.entrance } },
-};
-
 /* ------------------------------ RTL awareness ----------------------------- */
 
 export type Dir = "ltr" | "rtl";
@@ -157,26 +117,6 @@ export type Dir = "ltr" | "rtl";
  */
 export function rtlX(dir: Dir = "ltr"): number {
   return dir === "rtl" ? -24 : 24;
-}
-
-/** Drawer docked at the inline END (right in LTR / left in RTL). */
-export function drawerRight(dir: Dir = "ltr"): Variants {
-  const x = rtlX(dir);
-  return {
-    hidden: { opacity: 0, x },
-    show: { opacity: 1, x: 0, transition: { duration: DURATIONS_S.base, ease: EASINGS.entrance } },
-    exit: { opacity: 0, x, transition: { duration: DURATIONS_S.fast, ease: EASINGS.exit } },
-  };
-}
-
-/** Drawer docked at the inline START (left in LTR / right in RTL). */
-export function drawerStart(dir: Dir = "ltr"): Variants {
-  const x = -rtlX(dir);
-  return {
-    hidden: { opacity: 0, x },
-    show: { opacity: 1, x: 0, transition: { duration: DURATIONS_S.base, ease: EASINGS.entrance } },
-    exit: { opacity: 0, x, transition: { duration: DURATIONS_S.fast, ease: EASINGS.exit } },
-  };
 }
 
 /* ------------------------------ reduced motion ---------------------------- */

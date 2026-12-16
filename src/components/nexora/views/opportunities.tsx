@@ -3,10 +3,12 @@
 import * as React from "react";
 import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { useNexora, type OpportunityDraft, type DealDraft } from "@/lib/store";
-import { makeT, localDigits, biText, timelineLabel, placeListLabel, sourceLabel, TIMELINE_OPTIONS, type Lang } from "@/lib/i18n";
+import { makeT, localDigits, localPercent, biText, timelineLabel, placeListLabel, sourceLabel, TIMELINE_OPTIONS, type Lang } from "@/lib/i18n";
 import { api, type Opportunity, type EvidenceRow, type TaskRow, type Person, type ScopedMatchRow } from "@/lib/api-client";
 import { downloadCsv } from "@/lib/download";
 import { harajListingUrl } from "@/lib/listings/haraj-url";
+import { harajOutreach } from "@/lib/listings/outreach";
+import { harajReason } from "@/lib/listings/rank";
 import { currencyLabel } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { Reveal, Stagger, StaggerItem } from "../motion-primitives";
@@ -55,6 +57,7 @@ import {
   Banknote,
   CalendarClock,
   Check,
+  Copy,
   Download,
   ExternalLink,
   Flag,
@@ -62,6 +65,7 @@ import {
   History,
   ListChecks,
   MapPin,
+  MessageCircle,
   ChevronDown,
   Pencil,
   Plus,
@@ -154,11 +158,6 @@ function mediumDate(iso: string, lang: Lang): string {
 }
 
 /* ---------- Local building blocks ---------- */
-
-/** Localized percent — Arabic-Indic digits with the Arabic percent sign (deal-room pattern). */
-function pct(lang: Lang, n: number): string {
-  return `${localDigits(lang, n)}${lang === "ar" ? "٪" : "%"}`;
-}
 
 /** updatedAt, newest first — the list's default order. */
 function byUpdatedDesc(a: Opportunity, b: Opportunity): number {
@@ -381,22 +380,40 @@ export function OpportunitiesView() {
     load();
   };
 
+  /** No usable phone on the contact: the ready message goes to the clipboard instead (D69). */
+  const copyHarajMessage = async (message: string) => {
+    try {
+      await navigator.clipboard.writeText(message);
+      toast({ title: t("harajMessageCopied") });
+    } catch (e) {
+      toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    }
+  };
+
   /** The accepted-match bridge: hand a prefilled deal to the Deal Room.
-   *  Title pairs both sides; value/currency come from THIS opportunity's budget. */
+   *  Title pairs both sides. With a Haraj ad on one side the value is the ad's
+   *  asking price (what the deal would close at), not the buyer's budget, and
+   *  the counterparty is never the partner who keeps the ad's record: the
+   *  seller's name is not stored. Otherwise value/currency come from THIS
+   *  opportunity's budget. */
+  const isHarajSourced = (o: Opportunity) => typeof o.source === "string" && harajListingUrl(o.source) !== null;
   const createDealFromMatch = (m: ScopedMatchRow) => {
     if (!selected) return;
     const other = m.a.id === selected.id ? m.b : m.a;
+    const otherIsAd = isHarajSourced(other);
+    const ad = otherIsAd ? other : isHarajSourced(selected) ? selected : null;
+    const priced = ad?.budgetCents != null && ad.budgetCents > 0 ? ad : selected;
     const draft: DealDraft = {
       opportunityId: selected.id,
       // Base title from the EN sides; AR mirror authored from the AR sides —
       // the mirror column convention (base=EN, Ar=mirror), never a runtime swap.
       title: `${selected.title} × ${other.title}`,
       titleAr: `${selected.titleAr ?? selected.title} × ${other.titleAr ?? other.title}`,
-      counterparty: other.contact?.name ?? other.owner?.name ?? "",
+      counterparty: other.contact?.name ?? (otherIsAd ? "" : other.owner?.name ?? ""),
       // AR mirror authored from the other side's AR name columns (D23).
-      counterpartyAr: other.contact?.nameAr ?? other.owner?.nameAr ?? "",
-      value: selected.budgetCents != null ? String(selected.budgetCents / 100) : "",
-      currency: selected.currency || "SAR",
+      counterpartyAr: other.contact?.nameAr ?? (otherIsAd ? "" : other.owner?.nameAr ?? ""),
+      value: priced.budgetCents != null ? String(priced.budgetCents / 100) : "",
+      currency: priced.currency || "SAR",
     };
     startDealDraft(draft);
   };
@@ -1062,7 +1079,7 @@ export function OpportunitiesView() {
                         <div className="mb-1 flex items-center gap-1.5 flex-wrap">
                           <OriginBadge origin={ev.origin} label={ev.origin === "AI_EXTRACTED" ? t("aiExtracted") : t("userProvided")} />
                           <StatusBadge status={ev.status} />
-                          {ev.confidence != null && <span className="tnum text-[11px] text-muted-foreground">{t("confidenceShort")} {pct(lang, ev.confidence)}</span>}
+                          {ev.confidence != null && <span className="tnum text-[11px] text-muted-foreground">{t("confidenceShort")} {localPercent(lang, ev.confidence)}</span>}
                         </div>
                         <p dir="auto" className="text-[13px] leading-relaxed text-foreground/90 line-clamp-3">{(biText(lang, ev.content, ev.contentAr) ?? "").slice(0, 200)}</p>
                       </div>
@@ -1097,6 +1114,11 @@ export function OpportunitiesView() {
                     <div className="space-y-2">
                       {detail.matches.map((m) => {
                         const other = m.a.id === selected.id ? m.b : m.a;
+                        // Haraj pairs (D69): one plain reason line, and one tap to tell the linked contact.
+                        const otherHarajUrl = harajListingUrl(other.source);
+                        const outreach = harajOutreach(m.a, m.b, lang);
+                        const outreachContact = (harajListingUrl(m.a.source) ? m.b : m.a).contact;
+                        const outreachName = biText(lang, outreachContact?.name, outreachContact?.nameAr) ?? "";
                         return (
                           <div key={`${m.a.id}-${m.b.id}`} className="rounded-xl border border-border p-3">
                             <div className="flex items-center gap-3">
@@ -1113,8 +1135,46 @@ export function OpportunitiesView() {
                                   <span aria-hidden className="text-muted-foreground">·</span>
                                   <StatusBadge status={m.status} className="shrink-0" />
                                 </p>
+                                {m.haraj && (
+                                  <p data-testid="haraj-reason" className="tnum mt-1 text-[12px] font-medium leading-snug text-foreground/80">{harajReason(m.haraj, lang)}</p>
+                                )}
                               </div>
                             </div>
+                            {(outreach || otherHarajUrl) && (
+                              <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+                                {outreach?.href && (
+                                  <Button asChild size="sm" variant="outline" className="press h-8 min-w-0 max-w-full gap-1.5 text-[12px]">
+                                    <a data-testid="haraj-whatsapp" href={outreach.href} target="_blank" rel="noopener noreferrer">
+                                      <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                                      <span dir="auto" className="truncate">{t("harajSendWhatsApp").replace("{name}", () => outreachName)}</span>
+                                    </a>
+                                  </Button>
+                                )}
+                                {outreach && !outreach.href && (
+                                  <Button
+                                    data-testid="haraj-copy"
+                                    size="sm"
+                                    variant="outline"
+                                    className="press h-8 min-w-0 max-w-full gap-1.5 text-[12px]"
+                                    onClick={() => copyHarajMessage(outreach.message)}
+                                  >
+                                    <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                                    <span dir="auto" className="truncate">{t("harajCopyMessage").replace("{name}", () => outreachName)}</span>
+                                  </Button>
+                                )}
+                                {otherHarajUrl && (
+                                  <a
+                                    href={otherHarajUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer nofollow"
+                                    className="inline-flex items-center gap-1 text-[12px] font-medium text-primary underline-offset-2 hover:underline"
+                                  >
+                                    {t("openOnHaraj")}
+                                    <ExternalLink className="size-3.5" aria-hidden />
+                                  </a>
+                                )}
+                              </div>
+                            )}
                             {m.status === "ACCEPTED" && (
                               <Button
                                 size="sm"

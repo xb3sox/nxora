@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { useNexora } from "@/lib/store";
-import { makeT, localDigits, biText } from "@/lib/i18n";
+import { makeT, localDigits, localPercent, biText } from "@/lib/i18n";
 import { api, type TaskRow, type Opportunity } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { DURATIONS_S, EASINGS, useMotionSafe } from "@/lib/motion";
@@ -47,11 +47,6 @@ const L = {
 
 function lt(map: (typeof L)[keyof typeof L], lang: "en" | "ar"): string {
   return map[lang];
-}
-
-/** Localized percent — Arabic-Indic digits with the Arabic percent sign (deal-room pattern). */
-function pct(lang: "en" | "ar", n: number): string {
-  return `${localDigits(lang, n)}${lang === "ar" ? "٪" : "%"}`;
 }
 
 /** Bilingual labels for related-entity types (TaskRow.relatedType). */
@@ -320,9 +315,9 @@ export function ActionCenterView() {
               size={42}
               strokeWidth={4}
               color={overdueAll.length > 0 ? "var(--match-medium)" : "var(--match-strong)"}
-              label={`${localDigits(lang, doneAll)} ${lang === "ar" ? "من" : "of"} ${localDigits(lang, all.length)} — ${pct(lang, ratio)}`}
+              label={`${localDigits(lang, doneAll)} ${lang === "ar" ? "من" : "of"} ${localDigits(lang, all.length)} — ${localPercent(lang, ratio)}`}
             >
-              <CountUp value={ratio} format={(n) => pct(lang, Math.round(n))} className="text-[11px] font-semibold" />
+              <CountUp value={ratio} format={(n) => localPercent(lang, Math.round(n))} className="text-[11px] font-semibold" />
             </ProgressRing>
             <div className="min-w-0">
               <Eyebrow>{lt(L.completedRatio, lang)}</Eyebrow>

@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 /** Sources whose change invalidates Mission Control evidence. */
-export const MC_WATCHED_FILES: string[] = [
+const MC_WATCHED_FILES: string[] = [
   "src/lib/session.ts",
   "src/lib/money.ts",
   "src/lib/i18n.ts",

@@ -21,7 +21,7 @@ import { useEffect, useRef } from "react";
  * permanently dead stream degrades to the pre-D34 polling behavior.
  */
 
-export const REFRESH_EVENT = "nexora:refresh";
+const REFRESH_EVENT = "nexora:refresh";
 
 /** All resources the server can name — keep in sync with events-bus.ts. */
 const ALL_RESOURCES = [
@@ -36,11 +36,11 @@ const ALL_RESOURCES = [
 
 const BACKOFF_MS = [1_000, 2_000, 5_000, 10_000];
 
-export interface RefreshDetail {
+interface RefreshDetail {
   resources: string[];
 }
 
-export function dispatchRefresh(resources: string[]): void {
+function dispatchRefresh(resources: string[]): void {
   window.dispatchEvent(new CustomEvent<RefreshDetail>(REFRESH_EVENT, { detail: { resources } }));
 }
 

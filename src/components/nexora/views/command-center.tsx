@@ -7,6 +7,7 @@ import { makeT, localDigits, biText, placeListLabel, type Lang, type DictKey } f
 import { api, type Opportunity, type TaskRow, type InboxRow, type DealRow, type MatchRow } from "@/lib/api-client";
 import { matchCriterionLabel, matchDetailText, matchActionText } from "@/lib/matching-i18n";
 import { formatMoney } from "@/lib/money";
+import { harajReason, type HarajFit } from "@/lib/listings/rank";
 import { cn } from "@/lib/utils";
 import { DURATIONS_S, EASINGS, staggerItems, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
@@ -18,7 +19,7 @@ import {
 import { Stagger, StaggerItem, CountUp, Shimmer } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import {
-  ArrowRight, ArrowLeftRight, CalendarClock, Check, Handshake, Inbox, MessagesSquare, Plus, Sparkles, Target, X, Zap,
+  ArrowRight, ArrowLeftRight, CalendarClock, Check, Handshake, Inbox, MessagesSquare, Plus, Sparkles, Tag, Target, X, Zap,
 } from "lucide-react";
 
 /* =====================================================================
@@ -47,11 +48,12 @@ const GREETINGS = {
 
 type BriefItem =
   | { kind: "match"; id: string; title: string; titleAr: string | null; otherTitle: string; otherTitleAr: string | null; score: number; matched: number; total: number }
+  | { kind: "haraj"; id: string; title: string; titleAr: string | null; otherTitle: string; otherTitleAr: string | null; fit: HarajFit }
   | { kind: "deal"; id: string; title: string; titleAr: string | null; lastActivityAt: string }
   | { kind: "task"; id: string; title: string; titleAr: string | null; dueAt: string };
 
 interface Dash {
-  /** D54 daily brief — at most 3 rule-based items, server-filtered by visibility. */
+  /** D54 daily brief — a few rule-based items, server-filtered by visibility. */
   brief?: BriefItem[];
   counts: { openOpportunities: number; pendingFollowUps: number; newInbox: number; activeDeals: number; suggestedMatches: number };
   priorityOpportunities: Opportunity[];
@@ -852,14 +854,14 @@ function PriorityRow({
   );
 }
 
-/* ================= Daily brief (D54) — at most three explainable items ================= */
+/* ================= Daily brief (D54, D69) — a few explainable items ================= */
 
 /** Fill `{name}` placeholders of a dictionary string. */
 function fill(template: string, params: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (m, k: string) => params[k] ?? m);
 }
 
-const BRIEF_ICON = { match: Sparkles, deal: Handshake, task: CalendarClock } as const;
+const BRIEF_ICON = { match: Sparkles, haraj: Tag, deal: Handshake, task: CalendarClock } as const;
 
 function DailyBrief({ items, loading }: { items: BriefItem[]; loading: boolean }) {
   const { lang, openRecord } = useNexora();
@@ -889,7 +891,7 @@ function DailyBrief({ items, loading }: { items: BriefItem[]; loading: boolean }
     <section aria-label={t("briefTitle")} className="rounded-xl border border-border bg-card elev-1 p-4">
       <SectionTitle title={t("briefTitle")} />
       <ul className="mt-2 divide-y divide-border">
-        {items.map((item) => {
+        {items.map((item, i) => {
           const Icon = BRIEF_ICON[item.kind];
           let title: string;
           let label: string;
@@ -904,6 +906,12 @@ function DailyBrief({ items, loading }: { items: BriefItem[]; loading: boolean }
               total: localDigits(lang, item.total),
             });
             open = () => openRecord("opportunity", item.id);
+          } else if (item.kind === "haraj") {
+            // A new Haraj ad for a want (D69): same plain reason line as the opportunity detail.
+            title = `${biText(lang, item.title, item.titleAr) ?? item.title} ↔ ${biText(lang, item.otherTitle, item.otherTitleAr) ?? item.otherTitle}`;
+            label = t("briefHarajLabel");
+            why = harajReason(item.fit, lang);
+            open = () => openRecord("opportunity", item.id);
           } else if (item.kind === "deal") {
             title = biText(lang, item.title, item.titleAr) ?? item.title;
             label = t("briefDealLabel");
@@ -916,7 +924,7 @@ function DailyBrief({ items, loading }: { items: BriefItem[]; loading: boolean }
             open = () => openRecord("task", item.id);
           }
           return (
-            <li key={item.kind}>
+            <li key={`${item.kind}-${i}`} data-brief={item.kind}>
               <button
                 type="button"
                 onClick={open}

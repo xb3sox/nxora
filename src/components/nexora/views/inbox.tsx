@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useNexora } from "@/lib/store";
-import { makeT, localDigits, biText, timelineLabel, placeListLabel, serverMessage, type Lang } from "@/lib/i18n";
+import { makeT, localDigits, localPercent, biText, timelineLabel, placeListLabel, serverMessage, type Lang } from "@/lib/i18n";
 import { categoryLabel } from "@/lib/matching-i18n";
 import { api, fetchWithSession, getSessionToken, type InboxRow, type EvidenceRow, type Person } from "@/lib/api-client";
 import { parseDraftJson, type NormalizedDraft } from "@/lib/inbox-draft";
@@ -47,10 +47,6 @@ const EMPTY_FILTER_TITLE: { en: string; ar: string } = { en: "Nothing under this
 function emptyFilterSub(total: number, lang: Lang): string {
   if (lang === "ar") return `جميع الالتقاطات (${localDigits("ar", total)}) خارج هذا التصنيف.`;
   return `All ${total} ${total === 1 ? "capture is" : "captures are"} outside this filter.`;
-}
-/** Localized percent — Arabic-Indic digits with the Arabic percent sign (deal-room pattern). */
-function pct(lang: Lang, n: number): string {
-  return `${localDigits(lang, n)}${lang === "ar" ? "٪" : "%"}`;
 }
 
 /** Human file size for the stored-original row — Arabic-Indic digits and
@@ -882,7 +878,7 @@ function DraftPanel({
         <p className="text-[13px] font-semibold">{t("inboxExtractedDraft")}</p>
         <StatusBadge status={evidence.status} className="shrink-0" />
         {evidence.confidence != null && (
-          <Badge variant="outline" className="tnum ms-auto shrink-0 text-[11px]">{t("confidenceShort")} {pct(lang, evidence.confidence)}</Badge>
+          <Badge variant="outline" className="tnum ms-auto shrink-0 text-[11px]">{t("confidenceShort")} {localPercent(lang, evidence.confidence)}</Badge>
         )}
       </div>
 

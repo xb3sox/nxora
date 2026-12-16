@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { useNexora, type DealDraft } from "@/lib/store";
-import { makeT, localDigits, biText } from "@/lib/i18n";
+import { makeT, localDigits, localPercent, biText } from "@/lib/i18n";
 import { api, type DealRow, type LedgerRow, type Opportunity } from "@/lib/api-client";
 import { downloadCsv } from "@/lib/download";
 import { currencyLabel, percentOf } from "@/lib/money";
@@ -54,11 +54,6 @@ function arCount(n: number, one: string, two: string, few: string, many: string)
   if (n === 1) return one;
   if (n === 2) return two;
   return `${localDigits("ar", n)} ${n >= 3 && n <= 10 ? few : many}`;
-}
-
-/** Localized percent — Arabic-Indic digits with the Arabic percent sign. */
-function pct(lang: "en" | "ar", n: number): string {
-  return `${localDigits(lang, n)}${lang === "ar" ? "٪" : "%"}`;
 }
 
 /** "1 agreement / 3 agreements" in EN; natural Arabic plurals via arCount. */
@@ -732,7 +727,7 @@ export function DealRoomView() {
                               <li key={pu.userId} className="flex items-center gap-2.5 py-2 text-[13px] text-foreground/90">
                                 <UserAvatar name={biText(lang, pu.user.name, pu.user.nameAr) ?? pu.user.name} hue={pu.user.hue} size={22} />
                                 <span dir="auto" className="min-w-0 flex-1 truncate">{biText(lang, pu.user.name, pu.user.nameAr) ?? ""}</span>
-                                <span className="tnum shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{pct(lang, pu.percent)}</span>
+                                <span className="tnum shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{localPercent(lang, pu.percent)}</span>
                                 <span className="max-w-[144px] shrink-0 truncate text-end tracking-tight">
                                   <Money cents={pu.entitledCents} currency={selected.currency} className="text-[13px]" />
                                 </span>
@@ -770,7 +765,7 @@ export function DealRoomView() {
                       >
                         <UserAvatar name={biText(lang, a.user.name, a.user.nameAr) ?? a.user.name} hue={a.user.hue} size={16} />
                         <span dir="auto" className="max-w-[140px] truncate">{biText(lang, a.user.name, a.user.nameAr) ?? ""}</span>
-                        <span className="tnum font-semibold">{pct(lang, a.percent)}</span>
+                        <span className="tnum font-semibold">{localPercent(lang, a.percent)}</span>
                         <span className="text-emerald-700/70 dark:text-emerald-400/70">· {basisLabel(a.basis, lang)}</span>
                       </li>
                     ))}
@@ -1239,8 +1234,8 @@ function SplitDialog({ open, onOpenChange, deal, onDone }: { open: boolean; onOp
         title: t("commissionAgreements"),
         description:
           total < 100
-            ? `${t("splitSaved")} (${pct(lang, total)} · ${lt(L.unassigned, lang)} ${pct(lang, unassigned)})`
-            : `${t("splitSaved")} (${pct(lang, total)})`,
+            ? `${t("splitSaved")} (${localPercent(lang, total)} · ${lt(L.unassigned, lang)} ${localPercent(lang, unassigned)})`
+            : `${t("splitSaved")} (${localPercent(lang, total)})`,
       });
       onOpenChange(false);
       onDone();
@@ -1284,18 +1279,18 @@ function SplitDialog({ open, onOpenChange, deal, onDone }: { open: boolean; onOp
             );
           })}
           <p className="tnum text-[12px] text-muted-foreground">
-            {t("total")}: <span className="font-semibold">{pct(lang, total)}</span>
+            {t("total")}: <span className="font-semibold">{localPercent(lang, total)}</span>
           </p>
           {/* One coherent state at a time — never contradictory strings. This
               line is also WHY Save is disabled; it sits right beside the button. */}
           {total < 100 && (
             <p className="tnum text-[12px] text-amber-700 dark:text-amber-400" aria-live="polite">
-              {lt(L.unassigned, lang)}: <span className="font-semibold">{pct(lang, unassigned)}</span>
+              {lt(L.unassigned, lang)}: <span className="font-semibold">{localPercent(lang, unassigned)}</span>
             </p>
           )}
           {total > 100 && (
             <p role="alert" className="tnum text-[12px] text-destructive">
-              {lt(L.overBy, lang)}: <span className="font-semibold">{pct(lang, over)}</span>
+              {lt(L.overBy, lang)}: <span className="font-semibold">{localPercent(lang, over)}</span>
             </p>
           )}
           {total === 100 && (

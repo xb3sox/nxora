@@ -13,9 +13,9 @@
  * The decision is the existing deterministic matcher plus the content rule in
  * `fit.ts` (R7) — no AI.
  */
-import { isHarajSourced, normalizeArabic, scoreContentPair } from '@/lib/listings/fit'
+import { FIRST_WORD_WANTED_MARKERS, normalizeArabic, scoreContentPair, tokens, WANTED_MARKERS } from '@/lib/listings/fit'
 import { fitsMinorUnits, toMinorUnits } from '@/lib/money'
-import { HARAJ_ORIGIN, harajListingId, hasPhoneRun, pointerHarajUrl, stripPhoneRuns, toAsciiDigits } from '@/lib/listings/haraj-url'
+import { HARAJ_ORIGIN, harajListingId, hasPhoneRun, pointerHarajUrl, stripLinksAndControls, stripPhoneRuns, toAsciiDigits } from '@/lib/listings/haraj-url'
 
 /** Honest, generic client name — no personal details, no browser disguise. */
 export const COLLECTOR_USER_AGENT = 'nexora-listing-collector/1.0'
@@ -167,12 +167,13 @@ export function isPathAllowed(robotsTxt: string, path: string): boolean {
 /* ------------------------------ title sanitiser ---------------------------- */
 
 /**
- * Listing title with phone-number-like digit runs removed (rules:
- * `stripPhoneRuns`). Returns '' when nothing usable is left.
+ * Listing title with control and direction characters, link-like tokens
+ * (`stripLinksAndControls`) and phone-number-like digit runs (`stripPhoneRuns`)
+ * removed. Returns '' when nothing usable is left.
  */
 export function sanitizeTitle(raw: unknown): string {
   if (typeof raw !== 'string') return ''
-  let s = stripPhoneRuns(raw.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, ' '))
+  let s = stripPhoneRuns(stripLinksAndControls(raw))
   s = s.replace(/\s+/g, ' ').trim().replace(/^[\-–—:،,.|/\\]+\s*|\s*[\-–—:،,|/\\]+$/g, '').trim()
   if (s.length > MAX_TITLE_LENGTH) s = s.slice(0, MAX_TITLE_LENGTH).trim()
   return s.length >= 3 ? s : ''
@@ -239,12 +240,28 @@ export function priceTextToMinorUnits(raw: string): number | null {
   return Number.isSafeInteger(cents) ? cents : null
 }
 
+/** Whole amounts below this many SAR are a filler, not a price ("1 ريال"). */
+const MIN_REAL_PRICE_SAR = 10
+
+/**
+ * A price typed only to fill the field, read as "no price": a whole amount
+ * under 10 SAR, one digit repeated three times or more (111, 9999, 111111),
+ * or the run 123… (123, 1234, 123456). Amounts with halalas are left alone
+ * from 10 SAR up.
+ */
+export function isPlaceholderPrice(cents: number): boolean {
+  if (cents < MIN_REAL_PRICE_SAR * 100) return true
+  if (cents % 100 !== 0) return false
+  const sar = String(cents / 100)
+  return sar.length >= 3 && (/^(\d)\1+$/.test(sar) || '123456789'.startsWith(sar))
+}
+
 function priceCents(offers: unknown): number | null {
   if (!offers || typeof offers !== 'object') return null
   const o = offers as Record<string, unknown>
   if (o.priceCurrency != null && o.priceCurrency !== 'SAR') return null
   const cents = typeof o.price === 'string' ? priceTextToMinorUnits(o.price) : toMinorUnits(o.price)
-  return cents !== null && cents > 0 && fitsMinorUnits(cents) ? cents : null
+  return cents !== null && cents > 0 && fitsMinorUnits(cents) && !isPlaceholderPrice(cents) ? cents : null
 }
 
 /**
@@ -286,28 +303,64 @@ export function looksLikeChallenge(html: string): boolean {
 
 /* ------------------------------ wanted / for sale -------------------------- */
 
-/**
- * Words that open a "wanted" ad, in normalised form (`normalizeArabic`):
- * مطلوب / مطلوبة, ابحث عن / نبحث عن, ابغى / أبغى / ابغا / نبغى, احتاج / نحتاج /
- * محتاج, ادور.
- */
-const WANTED_MARKERS = new Set(['مطلوب', 'مطلوبه', 'ابحث', 'نبحث', 'ابغي', 'ابغا', 'نبغي', 'احتاج', 'نحتاج', 'محتاج', 'ادور'])
 /** A wanted marker counts only among the first words of the title. */
 const WANTED_LEADING_WORDS = 3
 
 const titleWords = (title: string) => title.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean)
 const isWantedMarker = (word: string) => WANTED_MARKERS.has(normalizeArabic(word))
 
+/** Among the first three words these mean "buyer wanted": the seller is speaking ("مشتر" is the normalised "مشترٍ"). */
+const BUYER_WORDS = new Set(['مشتري', 'مشتر', 'مشترين', 'زبون'])
+/** "مطلوب فيها / لها 80 الف": the price asked FOR the thing — the seller is speaking. */
+const ASKED_FOR_IT = new Set(['فيها', 'فيه', 'لها', 'له'])
+/** "محتاج صيانة": "needs …" describes the thing as often as it says "I need". */
+const DESCRIBING_MARKERS = new Set(['محتاج'])
+/** "ابي ابيع / اريد بيع": the seller's own verb right after the marker. */
+const SELLING_WORDS = new Set(['ابيع', 'ابيعه', 'ابيعها', 'نبيع', 'بيع', 'بيعه', 'بيعها'])
+const isNumberWord = (word: string) => /^\p{N}+$/u.test(word)
+
 /**
  * Is this ad asking for something rather than offering it? Deterministic,
  * from the title only: a wanted marker as a whole word among the first three
- * words, and no "للبيع" anywhere ("المطلوب 50 الف" — an asking price — is not
- * a marker: whole words only). Everything else is read as for sale.
+ * words ("المطلوب 50 الف" — an asking price — is not a marker: whole words
+ * only), or "ابي" / "اريد" as the first word. It is never a wanted ad when a
+ * buyer word stands among the first three words ("مطلوب مشتري", "مطلوب لها
+ * مشتري") or the first-word marker is followed by "فيها / فيه / لها / له"
+ * ("مطلوب فيها 80 الف") or by a selling verb ("ابي ابيع كامري").
+ *
+ * With a "للبيع" anywhere the ad is for sale, unless a marker is the FIRST
+ * word and reads as a request: "مطلوب كامري للبيع", "ابحث عن شقة للبيع".
+ * It does not when the next word is a number ("مطلوب 80 الف … للبيع" is an
+ * asking price) or the marker is "محتاج" ("محتاج صيانة … للبيع" describes the
+ * car). Everything else is read as for sale.
  */
 export function isWantedTitle(title: string): boolean {
-  const words = titleWords(title)
-  if (words.some(w => normalizeArabic(w) === 'للبيع')) return false
-  return words.slice(0, WANTED_LEADING_WORDS).some(isWantedMarker)
+  const words = titleWords(title).map(normalizeArabic)
+  const first = words[0] ?? ''
+  const next = words[1] ?? ''
+  const opens = WANTED_MARKERS.has(first) || FIRST_WORD_WANTED_MARKERS.has(first)
+  if (opens && (ASKED_FOR_IT.has(next) || SELLING_WORDS.has(next) || words.slice(0, WANTED_LEADING_WORDS).some(w => BUYER_WORDS.has(w)))) return false
+  if (words.includes('للبيع')) return opens && !isNumberWord(next) && !DESCRIBING_MARKERS.has(first)
+  return opens || words.slice(0, WANTED_LEADING_WORDS).some(w => WANTED_MARKERS.has(w))
+}
+
+/** One word that says the ad is closed: مباع / مباعة, انباع / انباعت, sold. */
+const SOLD_WORDS = new Set(['مباع', 'مباعه', 'انباع', 'انباعت', 'sold'])
+/** "تم" directly before one of these: تم البيع, تم بيعه, تم بيعها. */
+const SOLD_AFTER_TAMM = new Set(['بيع', 'بيعه', 'بيعها'])
+const NEGATIONS = new Set(['لم', 'ما', 'لا'])
+
+/**
+ * Does the title say the ad is closed ("تم البيع", "مباع", "انباع", "sold")?
+ * Whole words only, and not after a negation ("ما تم البيع", "لم يتم البيع").
+ * Such an ad is never kept: there is nothing left to deal on.
+ */
+export function isSoldTitle(title: string): boolean {
+  const ws = tokens(title)
+  return ws.some((w, i) => {
+    const sold = SOLD_WORDS.has(w) || (w === 'تم' && SOLD_AFTER_TAMM.has(ws[i + 1] ?? ''))
+    return sold && !NEGATIONS.has(ws[i - 1] ?? '')
+  })
 }
 
 export type ListingSide = 'BUYER' | 'SELLER'
@@ -319,7 +372,9 @@ export function listingSide(listing: Listing): ListingSide {
 
 /** The title without its wanted markers — what the wanted ad asks for. */
 function wantedText(title: string): string {
-  const rest = title.split(/\s+/).filter(w => !isWantedMarker(w.replace(/[^\p{L}\p{N}\p{M}]/gu, ''))).join(' ').trim()
+  const bare = (w: string) => w.replace(/[^\p{L}\p{N}\p{M}]/gu, '')
+  const isFirstWordMarker = (w: string, i: number) => i === 0 && FIRST_WORD_WANTED_MARKERS.has(normalizeArabic(bare(w)))
+  const rest = title.split(/\s+/).filter(Boolean).filter((w, i) => !isWantedMarker(bare(w)) && !isFirstWordMarker(w, i)).join(' ').trim()
   return rest || title
 }
 
@@ -372,15 +427,17 @@ export type Want = Record<string, unknown>
  * currency + status alone never pull a listing in.
  */
 export function fitsWant(listing: Listing, want: Want): boolean {
+  if (isSoldTitle(listing.title)) return false
   const mine = listingOpportunity(listing)
   if (want.status !== 'OPEN' || want.category !== (mine.category === 'BUYER' ? 'SELLER' : 'BUYER')) return false
-  return scoreContentPair(want, mine, isHarajSourced(want)).suggest
+  return scoreContentPair(want, mine).suggest
 }
 
 /** Do a wanted ad and a for-sale ad of the same run fit each other (Haraj ↔ Haraj)? */
 export function listingsFit(a: Listing, b: Listing): boolean {
+  if (isSoldTitle(a.title) || isSoldTitle(b.title)) return false
   const [oa, ob] = [listingOpportunity(a), listingOpportunity(b)]
-  return oa.category !== ob.category && scoreContentPair(oa, ob, true).suggest
+  return oa.category !== ob.category && scoreContentPair(oa, ob).suggest
 }
 
 /**

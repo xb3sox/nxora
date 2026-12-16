@@ -30,7 +30,7 @@ export const SESSION_COOKIE = 'nexora_uid'
 export const SESSION_HEADER = 'x-nexora-session'
 
 /** D45 — header the client uses to submit the CSRF token on mutations. */
-export const CSRF_HEADER = 'x-csrf-token'
+const CSRF_HEADER = 'x-csrf-token'
 
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000 // 30 days
 const SESSION_VERSION = 'v2'
@@ -276,7 +276,7 @@ export function accessCodeConfigured(): boolean {
   return Boolean(process.env.NEXORA_ACCESS_CODE?.trim())
 }
 
-export const DEFAULT_ACCESS_CODE = 'nexora'
+const DEFAULT_ACCESS_CODE = 'nexora'
 
 function expectedAccessCode(): string {
   // Trim: a whitespace-padded env value would otherwise be permanently
@@ -343,10 +343,6 @@ export async function orgPartnerIds(): Promise<string[]> {
   const users = await db.user.findMany({ select: { id: true } })
   return users.map(u => u.id)
 }
-
-export type Access =
-  | { allowed: true; record: Record<string, unknown> }
-  | { allowed: false }
 
 /**
  * Visibility rule for the two-partner org:

@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   fitsWant, isCollectableUrl, isPathAllowed, isWantedTitle, keepFitting, listingOpportunity, listingSide, listingsFit, looksLikeChallenge,
-  MAX_NEW_PER_RUN, MAX_TAGS_PER_RUN, newListings, parseListingPage, parseTags, sanitizeTitle, tagPageUrl,
+  MAX_NEW_PER_RUN, MAX_TAGS_PER_RUN, newListings, parseListingPage, parseTags, priceTextToMinorUnits, sanitizeTitle, tagPageUrl,
   type Listing,
 } from "@/lib/listings/haraj";
 import { normalizeArabic, scorePair } from "@/lib/listings/fit";
@@ -51,10 +51,12 @@ describe("parseListingPage — pointer only", () => {
     }
     expect(cents("1,250,000")).toBe(125000000);
     expect(cents("19.99")).toBe(1999);
-    expect(cents("0.07")).toBe(7);
+    expect(priceTextToMinorUnits("0.07")).toBe(7);
+    expect(cents("0.07")).toBeNull(); // under 10 SAR: a filler, not a price (listings-edge.test.ts)
     expect(cents("19.9")).toBe(1990);
     expect(cents("1,234.56 ريال")).toBe(123456);
-    expect(cents("4.35")).toBe(435); // 4.35 * 100 is 434.99999999999994 in floats
+    expect(priceTextToMinorUnits("4.35")).toBe(435); // 4.35 * 100 is 434.99999999999994 in floats
+    expect(cents("14.35")).toBe(1435);
     expect(Number.isInteger(cents("1,234.56"))).toBe(true);
     // Not a plain amount: refused rather than guessed.
     for (const price of ["25 الف", "25 مليون", "25000 دولار", "25000 USD", "2,50", "25,00,000", "1.2.3", "25000-30000", "السعر 25000", "-25000", "", "ريال", "0", "0 ريال", "99,000,000", "19.999"]) {
@@ -266,7 +268,7 @@ describe("robots.txt — precedence by decoded length (review finding 11)", () =
 describe("want filter", () => {
   const camry: Listing = { url: "https://haraj.com.sa/11100000001/", title: "تويوتا كامري 2021 فل كامل", priceCents: 5850000, city: "الرياض" };
   const want = (over: Record<string, unknown> = {}) => ({
-    id: "w1", category: "BUYER", status: "OPEN", currency: "SAR", requirements: "كامري موديل حديث", budgetCents: 6000000, location: "الرياض", ...over,
+    id: "w1", category: "BUYER", status: "OPEN", currency: "SAR", requirements: "تويوتا كامري", budgetCents: 6000000, location: "الرياض", ...over,
   });
 
   it("a listing becomes a SHARED SELLER opportunity from existing fields only", () => {
@@ -276,7 +278,7 @@ describe("want filter", () => {
     });
   });
 
-  it("fits when a word of the want's requirements is in the title", () => {
+  it("fits when every word of the want's requirements is in the title", () => {
     expect(fitsWant(camry, want())).toBe(true);
     expect(fitsWant(camry, want({ budgetCents: null, location: null }))).toBe(true);
   });
@@ -357,6 +359,13 @@ describe("wanted or for sale (D68)", () => {
   it("word matching is Arabic-normalised for listings", () => {
     expect(fitsWant(ad("سيارة أمريكية للبيع"), { category: "BUYER", status: "OPEN", currency: "SAR", requirements: "سياره امريكيه" })).toBe(true);
     expect(fitsWant(ad("مطلوب شقّة مفروشة"), offer({ offer: "شقه مفروشه حي النرجس", budgetCents: null }))).toBe(true);
+  });
+
+  it("a partner's want needs ALL its words in the ad, not just one (D68)", () => {
+    const want = { title: "مشتري كامري", category: "BUYER", requirements: "تويوتا كامري", budgetCents: null, currency: "SAR", status: "OPEN", priority: "MEDIUM", source: null, visibility: "SHARED" } as never;
+    expect(fitsWant(ad("تويوتا كورولا 2026 للبيع", null, 1), want)).toBe(false);
+    expect(fitsWant(ad("تويوتا كامري 2026 LE", null, 2), want)).toBe(true);
+    expect(fitsWant(ad("كامري 2026 جديد", null, 3), want)).toBe(false);
   });
 
   it("two ads fit each other only as wanted ↔ for sale, and one shared word is not enough", () => {

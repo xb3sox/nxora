@@ -25,9 +25,9 @@ import {
 
 /* ============================ constants ============================ */
 
-export const MC_PRODUCT_KEY = "nexora";
+const MC_PRODUCT_KEY = "nexora";
 
-export const MILESTONE_STATUSES = [
+const MILESTONE_STATUSES = [
   "COMPLETE_VERIFIED",
   "IMPLEMENTED_UNVERIFIED",
   "IN_PROGRESS",
@@ -36,13 +36,13 @@ export const MILESTONE_STATUSES = [
   "UNKNOWN",
   "NOT_APPLICABLE",
 ] as const;
-export type McMilestoneStatus = (typeof MILESTONE_STATUSES)[number];
+type McMilestoneStatus = (typeof MILESTONE_STATUSES)[number];
 
 const COMPLETE_LIKE: McMilestoneStatus[] = ["COMPLETE_VERIFIED", "IMPLEMENTED_UNVERIFIED"];
 
 /* ============================ probes ============================ */
 
-export type ProbeResult = {
+type ProbeResult = {
   result: "PASS" | "FAIL" | "SKIP" | "ERROR";
   detail?: string;
   reference?: string;
@@ -497,7 +497,7 @@ function pct(part: number, total: number): number {
   return Math.round((part / total) * 100);
 }
 
-export function computeDimensions(
+function computeDimensions(
   milestones: MilestoneRow[],
   gates: { mandatory: boolean; status: string }[],
   verifiedEvidence: { recordedAt: Date; status: string }[]
@@ -572,7 +572,7 @@ export function deriveProductStatus(
 
 /* ============================ next best action ============================ */
 
-export async function computeNextBestAction(productId: string) {
+async function computeNextBestAction(productId: string) {
   const blockers = await db.mcBlocker.findMany({
     where: { productId, status: { in: ["OPEN", "IN_PROGRESS"] } },
     orderBy: { impactScore: "desc" },
@@ -1030,8 +1030,6 @@ export async function getMissionControlOverview() {
   };
 }
 
-export type MissionControlOverview = NonNullable<Awaited<ReturnType<typeof getMissionControlOverview>>>;
-
 /* ============================ detail ============================ */
 
 export async function getMissionControlDetail() {
@@ -1169,8 +1167,6 @@ export async function getMissionControlDetail() {
     needsReview: auditDrift > 0,
   };
 }
-
-export type MissionControlDetail = NonNullable<Awaited<ReturnType<typeof getMissionControlDetail>>>;
 
 function safeParseArray(json: string): string[] {
   try {

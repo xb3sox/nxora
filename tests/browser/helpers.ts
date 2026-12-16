@@ -26,7 +26,7 @@ import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 
-export const BASE = process.env.E2E_BASE ?? "http://localhost:3000";
+const BASE = process.env.E2E_BASE ?? "http://localhost:3000";
 /** Dev access code for POST /api/session (verified against the live gate). */
 const ACCESS_CODE = "nexora";
 const SESSION_HEADER = "x-nexora-session";
@@ -94,7 +94,7 @@ export async function primaryPartner(): Promise<Partner> {
  * suite runs twice back-to-back; the UI sign-in journeys stay on the primary
  * partner (the gate's own default).
  */
-export async function journeyPartner(): Promise<Partner> {
+async function journeyPartner(): Promise<Partner> {
   const partners = await roster();
   return partners[1] ?? partners[0];
 }
@@ -137,7 +137,7 @@ async function tokenWorks(token: string, userId: string): Promise<boolean> {
 }
 
 /** API session token for a partner — at most one POST per partner per process. */
-export async function apiToken(userId?: string): Promise<string> {
+async function apiToken(userId?: string): Promise<string> {
   const id = userId ?? (await journeyPartner()).id;
   const memo = tokenMemo.get(id);
   if (memo) return memo;
@@ -213,7 +213,7 @@ export const SIDEBAR = `[data-testid="sidebar"]`;
  * signal is the view <main aria-label> — the sign-in gate's own <main>
  * landmark (#52) carries no aria-label, so it never satisfies this.
  */
-export async function expectShell(page: Page): Promise<void> {
+async function expectShell(page: Page): Promise<void> {
   await expect(page.locator("main[aria-label]")).toBeVisible();
   await expect(page.locator("main")).toHaveAttribute("aria-label", /\S+/);
 }

@@ -49,7 +49,7 @@ const MOTION_CONFLICT_KEYS = [
 /*                                   Reveal                                   */
 /* -------------------------------------------------------------------------- */
 
-export type RevealTag = "div" | "li" | "section" | "span";
+type RevealTag = "div" | "li" | "section" | "span";
 
 const REVEAL_TAGS = {
   div: motion.div,
@@ -233,8 +233,8 @@ export interface PageFadeProps extends HTMLMotionProps<"div"> {
 }
 
 /**
- * Wraps view content on mount switch (key-based): exits with pageExit,
- * enters with pageEnter. First mount does NOT animate (no double-fade with
+ * Wraps view content on mount switch (key-based): exits with a fade,
+ * enters with a short rise. First mount does NOT animate (no double-fade with
  * the app shell). Static swap when motion is unsafe.
  */
 export function PageFade({ viewKey, children, className, ...rest }: PageFadeProps) {
