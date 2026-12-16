@@ -9,6 +9,7 @@ import { parseBody } from '@/lib/body'
 import { nextAction, type Criterion, type LocalizedKey } from '@/lib/matching'
 import { scorePair } from '@/lib/listings/fit'
 import { suggestPair } from '@/lib/match-rule'
+import { OUTREACH_STATES } from '@/lib/match-outreach'
 import { harajFit, orderHarajBestFirst, type HarajFit } from '@/lib/listings/rank'
 import { scrubLinked, visibleRefs } from '@/lib/related'
 
@@ -27,13 +28,20 @@ const Decision = z.object({
   status: z.enum(['ACCEPTED', 'DISMISSED', 'SUGGESTED'], { error: 'Invalid status' }),
 })
 
+const Outreach = z.object({
+  opportunityAId: z.string({ error: 'Match not found' }).min(1, { error: 'Match not found' }),
+  opportunityBId: z.string({ error: 'Match not found' }).min(1, { error: 'Match not found' }),
+  outreach: z.enum(OUTREACH_STATES, { error: 'Invalid outreach status' }),
+})
+
 /** GET /api/matches — explainable matches across the caller's visible opportunities.
  *  Strictly read-only (D51): scores are computed in memory on every call and
  *  nothing is written; persisted rows are refreshed only when an opportunity
  *  is created or edited (src/lib/match-service.ts).
  *  `?opportunityId=` scopes the response to that opportunity: its ACCEPTED
  *  decisions plus its current suggestions (dismissed pairs are left out) —
- *  the detail-sheet source of truth.
+ *  the detail-sheet source of truth. Each row carries `outreach` /
+ *  `outreachAt` (D72) from the stored match, null when nothing was recorded.
  *  A pair with a Haraj-sourced side also carries `haraj` (D69): price against
  *  budget, same city, the ad's date — computed here from the two visible
  *  records, never stored. Those rows are put best first among themselves;
@@ -54,26 +62,30 @@ export async function GET(req: NextRequest) {
       const self = opps.find(o => o.id === scopedId)
       // Not visible (or gone): nothing to show — same answer either way.
       if (!self) return NextResponse.json({ matches: [] })
-      const decided = await db.match.findMany({
-        where: { OR: [{ opportunityAId: scopedId }, { opportunityBId: scopedId }], status: { in: ['ACCEPTED', 'DISMISSED'] } },
+      // Every stored row of this opportunity: the decisions, and what a
+      // partner recorded about the outreach (D72) on any of them.
+      const storedRows = await db.match.findMany({
+        where: { OR: [{ opportunityAId: scopedId }, { opportunityBId: scopedId }] },
       })
-      const decisionBy = new Map(decided.map(m => [m.opportunityAId === scopedId ? m.opportunityBId : m.opportunityAId, m]))
-      const matches: Array<{ a: typeof self; b: typeof self; score: number; status: string; reasons: unknown; missing: unknown; haraj: HarajFit | null }> = []
+      const storedBy = new Map(storedRows.map(m => [m.opportunityAId === scopedId ? m.opportunityBId : m.opportunityAId, m]))
+      const matches: Array<{ a: typeof self; b: typeof self; score: number; status: string; reasons: unknown; missing: unknown; haraj: HarajFit | null; outreach: string | null; outreachAt: Date | null }> = []
       for (const other of opps) {
         if (other.id === scopedId) continue
-        const decision = decisionBy.get(other.id)
-        if (decision?.status === 'DISMISSED') continue
+        const row = storedBy.get(other.id)
+        if (row?.status === 'DISMISSED') continue
+        const decision = row?.status === 'ACCEPTED' ? row : undefined
         const [a, b] = self.id < other.id ? [self, other] : [other, self]
         const { score, reasons, missing, suggest } = suggestPair(a, b)
+        const extra = { haraj: harajFit(a, b), outreach: row?.outreach ?? null, outreachAt: row?.outreachAt ?? null }
         if (decision) {
           // An accepted pair keeps the explanation it was accepted with.
           const stored = JSON.parse(decision.reasons || '[]') as unknown[]
           matches.push(stored.length
-            ? { a, b, score: decision.score, status: 'ACCEPTED', reasons: stored, missing: JSON.parse(decision.missing || '[]'), haraj: harajFit(a, b) }
-            : { a, b, score, status: 'ACCEPTED', reasons, missing, haraj: harajFit(a, b) })
+            ? { a, b, score: decision.score, status: 'ACCEPTED', reasons: stored, missing: JSON.parse(decision.missing || '[]'), ...extra }
+            : { a, b, score, status: 'ACCEPTED', reasons, missing, ...extra })
           continue
         }
-        if (suggest) matches.push({ a, b, score, status: 'SUGGESTED', reasons, missing, haraj: harajFit(a, b) })
+        if (suggest) matches.push({ a, b, score, status: 'SUGGESTED', reasons, missing, ...extra })
       }
       // ACCEPTED before SUGGESTED, best first.
       matches.sort((x, y) => x.status.localeCompare(y.status) || y.score - x.score)
@@ -147,6 +159,44 @@ export async function POST(req: NextRequest) {
       }
     }
     await audit(user.id, `match.${status.toLowerCase()}`, 'Match', match.id, { a: aId, b: bId })
+    publishRefresh('*', ['opportunities'])
+    return NextResponse.json({ match })
+  } catch (e) { return handleError(e, req) }
+}
+
+/**
+ * PATCH /api/matches — record the outreach status of a match (D72): the
+ * message was SENT to the linked contact, they are INTERESTED or
+ * NOT_INTERESTED. Same boundary as a decision (R1): both opportunities must be
+ * visible to the caller and one of them must be the caller's own — anything
+ * else is 404. A dismissed pair is not a match any more (404). A suggestion
+ * that is computed but not stored yet gets its row here, with the pair's real
+ * score, exactly as a first decision does. The decision status is not touched.
+ */
+export async function PATCH(req: NextRequest) {
+  try {
+    const user = await requireUser(req)
+    const partners = await orgPartnerIds()
+    const { opportunityAId, opportunityBId, outreach } = await parseBody(req, Outreach)
+    const pair = await db.opportunity.findMany({ where: { id: { in: [opportunityAId, opportunityBId] } } })
+    const visible = pair.filter(o => canSee(o, user.id, partners))
+    if (pair.length !== 2 || visible.length !== 2) throw new HttpError(404, 'Match not found')
+    if (!pair.some(o => o.ownerId === user.id)) throw new HttpError(404, 'Match not found')
+
+    const [aId, bId] = [opportunityAId, opportunityBId].sort()
+    const where = { opportunityAId_opportunityBId: { opportunityAId: aId, opportunityBId: bId } }
+    const stored = await db.match.findUnique({ where, select: { status: true } })
+    if (stored?.status === 'DISMISSED') throw new HttpError(404, 'Match not found')
+    const scored = suggestPair(pair[0], pair[1])
+    // No row and not a current suggestion: there is no match to record anything on.
+    if (!stored && !scored.suggest) throw new HttpError(404, 'Match not found')
+    const outreachAt = new Date()
+    const match = await db.match.upsert({
+      where,
+      create: { opportunityAId: aId, opportunityBId: bId, score: scored.score, reasons: JSON.stringify(scored.reasons), missing: JSON.stringify(scored.missing), status: 'SUGGESTED', outreach, outreachAt },
+      update: { outreach, outreachAt },
+    })
+    await audit(user.id, 'match.outreach', 'Match', match.id, { a: aId, b: bId, outreach })
     publishRefresh('*', ['opportunities'])
     return NextResponse.json({ match })
   } catch (e) { return handleError(e, req) }
