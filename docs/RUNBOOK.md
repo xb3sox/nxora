@@ -16,6 +16,7 @@ Command-first operational notes for the two-partner deployment. Everything here 
 - **DB location** (`src/lib/db.ts` fallback chain): `DATABASE_URL` env → `db/custom.db` at CWD → `.next/standalone/db/custom.db`. Here: `file:/home/z/my-project/db/custom.db`.
 - **Prod secrets fail closed**: `NODE_ENV=production` without `NEXORA_SESSION_SECRET`, `NEXORA_ACCESS_CODE`, `NEXT_INTERNAL_SERVICE_TOKEN` → hard error (never run on defaults; SECURITY.md §1). The refusal is **lazy**, not a boot failure: `src/lib/session.ts` throws when the secret is first needed, so the server boots and serves pages and `/api/health`, but `POST /api/session` answers 500 and issues no session. The `production-build` CI job asserts this for each secret.
 - The connector is an independent Bun project (`mini-services/connector-service`, port 3031) with its own package.json — start it with `bun run dev` in its directory.
+- **Publishing on Z.ai for real use (D73)**: follow [ZAI-DEPLOY.md](ZAI-DEPLOY.md) — the packaged preview database must not be the production database. NOT VERIFIED on Z.ai.
 - `.zscripts/` holds the platform's own harness (`dev.sh`, `start.sh`, build scripts) — environment infrastructure, not project commands.
 
 ## 2. Backup — VERIFIED
