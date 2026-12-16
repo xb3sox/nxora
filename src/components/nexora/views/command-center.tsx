@@ -9,12 +9,10 @@ import { matchCriterionLabel, matchDetailText, matchActionText } from "@/lib/mat
 import { formatMoney } from "@/lib/money";
 import { harajReason, type HarajFit } from "@/lib/listings/rank";
 import { cn } from "@/lib/utils";
-import { DURATIONS_S, EASINGS, staggerItems, useMotionSafe } from "@/lib/motion";
-import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import {
   StatusBadge, PriorityBadge, LoadingRows, ErrorState, SectionTitle, ScoreRing, Money, EmptyState, UserAvatar,
-  InlineSpinner, ViewHeader, PageContainer, Chip, relativeTime, StatTile, DueChip,
+  InlineSpinner, Eyebrow, PageContainer, Chip, relativeTime, StatTile, DueChip,
 } from "../shared";
 import { NewRequestSheet } from "../new-request-sheet";
 import { Stagger, StaggerItem, CountUp, Shimmer } from "../motion-primitives";
@@ -184,93 +182,6 @@ function SetupCard({ hasCaptures, serviceOnline }: { hasCaptures: boolean; servi
   );
 }
 
-/* =====================================================================
-   KPI activity strips — Origin-UI-style mini bar charts (P1-a).
-   Each stat tile carries its last 14 days as ~14 thin bars (pure divs +
-   flex, zero chart libraries), bucketed client-side from rows the view
-   ALREADY loaded — no extra fetches. Decorative by design: aria-hidden,
-   the tile's number/label stay the accessible truth, and the tile keeps
-   its button semantics untouched.
-   ===================================================================== */
-
-const SPARK_DAYS = 14;
-/** Strip canvas = h-7 (28px); the StatTile slot adds mt-2, so a tile never
- *  grows by more than ~36px. Filled bars scale 6→28px; zero days keep a
- *  3px baseline stub so the rhythm reads as one continuous strip. */
-const SPARK_BAR_MAX = 28;
-const SPARK_BAR_MIN = 6;
-const SPARK_STUB = 3;
-
-/** Local-midnight key for an ISO timestamp — buckets by the user's own
- *  calendar day (not UTC); Date-constructor day arithmetic absorbs DST. */
-function localDayKey(iso: string): number {
-  const d = new Date(iso);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-}
-
-/** Trailing `days` local day-keys ending today, oldest first. */
-function trailingDayKeys(days: number): number[] {
-  const now = new Date();
-  return Array.from({ length: days }, (_, i) =>
-    new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1 - i)).getTime(),
-  );
-}
-
-/** Count timestamps per day across the window (misses stay 0 → stubs). */
-function bucketDaily(stamps: Array<string | null | undefined>, window: number[]): number[] {
-  const slot = new Map(window.map((key, i) => [key, i]));
-  const counts: number[] = new Array(window.length).fill(0);
-  for (const stamp of stamps) {
-    if (!stamp) continue;
-    const i = slot.get(localDayKey(stamp));
-    if (i !== undefined) counts[i] += 1;
-  }
-  return counts;
-}
-
-/** Follow-up day source: the day a task BITES (dueAt already past or today)
- *  reads as overdue pressure on that day; future dues are not activity yet,
- *  so those tasks fall back to the day they entered the queue (createdAt). */
-function followUpStamp(task: TaskRow, todayKey: number): string {
-  return task.dueAt && localDayKey(task.dueAt) <= todayKey ? task.dueAt : task.createdAt;
-}
-
-/** The strip itself. dir="ltr" pins chronology left→right — a fixed-direction
- *  chart island — while positioning stays plain block flow inside the tile,
- * so RTL alignment is inherited logically (no physical offsets anywhere).
-  Bars rise with a subtle stagger on first paint; motion-safe guard matches
-  the pattern used across the other views. */
-function ActivityStrip({ counts }: { counts: number[] }) {
-  const safe = useMotionSafe();
-  const max = Math.max(1, ...counts);
-  return (
-    <div dir="ltr" aria-hidden className="flex h-7 items-end gap-[2px]">
-      {counts.map((n, i) => {
-        const filled = n > 0;
-        // Subtle "now" cue: today's bar is a step brighter.
-        const isToday = i === counts.length - 1;
-        const height = filled ? Math.max(SPARK_BAR_MIN, Math.round((n / max) * SPARK_BAR_MAX)) : SPARK_STUB;
-        const className = cn(
-          "min-w-[2px] flex-1 rounded-t-[2px]",
-          filled ? (isToday ? "bg-emerald-500" : "bg-emerald-600/80") : "bg-muted",
-        );
-        return safe ? (
-          <motion.div
-            key={i}
-            className={className}
-            style={{ height, transformOrigin: "bottom" }}
-            initial={{ scaleY: 0 }}
-            animate={{ scaleY: 1 }}
-            transition={{ duration: DURATIONS_S.fast, delay: staggerItems(i, 0.02), ease: EASINGS.entrance }}
-          />
-        ) : (
-          <div key={i} className={className} style={{ height }} />
-        );
-      })}
-    </div>
-  );
-}
-
 export function CommandCenterView() {
   const { lang, user, setView, openRecord, startOpportunityDraft } = useNexora();
   const t = makeT(lang);
@@ -338,34 +249,12 @@ export function CommandCenterView() {
     );
   }
 
-  /* KPI activity strips — the last 14 days of each metric, bucketed from
-     rows already in `data` (zero extra fetches):
-     · opportunities → priorityOpportunities[].createdAt
-     · follow-ups    → tasks[].dueAt once bitten, else createdAt
-     · captures      → recentCaptures[].receivedAt
-     · deals         → activeDeals[].createdAt
-     A tile with no rows yet simply omits its strip. */
-  const sparkWindow = trailingDayKeys(SPARK_DAYS);
-  const todayKey = sparkWindow[sparkWindow.length - 1];
-  const sparks = data
-    ? {
-        opportunities: data.priorityOpportunities.map((o) => o.createdAt),
-        followUps: [...data.tasks.overdue, ...data.tasks.dueSoon, ...data.tasks.upcoming].map((tk) =>
-          followUpStamp(tk, todayKey),
-        ),
-        captures: data.recentCaptures.map((c) => c.receivedAt),
-        deals: data.activeDeals.map((d) => d.createdAt),
-      }
-    : null;
-  const stripFor = (stamps: string[] | undefined) =>
-    stamps && stamps.length > 0 ? <ActivityStrip counts={bucketDaily(stamps, sparkWindow)} /> : undefined;
-
   /* KPI band — the day's pulse, one number per business question. */
   const kpis = [
-    { label: t("openOpportunities"), value: data?.counts.openOpportunities ?? 0, icon: Target, tone: "neutral" as const, onClick: () => setView("opportunities"), spark: stripFor(sparks?.opportunities) },
-    { label: t("pendingFollowUps"), value: data?.counts.pendingFollowUps ?? 0, icon: CalendarClock, tone: "attention" as const, onClick: () => setView("actions"), spark: stripFor(sparks?.followUps) },
-    { label: t("newInbox"), value: data?.counts.newInbox ?? 0, icon: Inbox, tone: "positive" as const, onClick: () => setView("inbox"), spark: stripFor(sparks?.captures) },
-    { label: t("activeDeals"), value: data?.counts.activeDeals ?? 0, icon: Handshake, tone: "neutral" as const, onClick: () => setView("deals"), spark: stripFor(sparks?.deals) },
+    { label: t("openOpportunities"), value: data?.counts.openOpportunities ?? 0, onClick: () => setView("opportunities") },
+    { label: t("pendingFollowUps"), value: data?.counts.pendingFollowUps ?? 0, onClick: () => setView("actions") },
+    { label: t("newInbox"), value: data?.counts.newInbox ?? 0, onClick: () => setView("inbox") },
+    { label: t("activeDeals"), value: data?.counts.activeDeals ?? 0, onClick: () => setView("deals") },
   ];
 
   // Follow-ups flattened: overdue first, then due soon, then upcoming. Max 6.
@@ -373,24 +262,38 @@ export function CommandCenterView() {
     ? [...data.tasks.overdue, ...data.tasks.dueSoon, ...data.tasks.upcoming].slice(0, 6)
     : [];
 
-  const matchCount = data?.suggestedMatches.length ?? 0;
+  // "More matches" never repeats the match already shown as a "Do next" row.
+  const briefMatchIds = new Set(
+    (data?.brief ?? []).slice(0, BRIEF_CAP).filter((b) => b.kind === "match").map((b) => b.id),
+  );
+  const queue = data ? data.suggestedMatches.filter((m) => !briefMatchIds.has(m.a.id) && !briefMatchIds.has(m.b.id)) : [];
+  const hasAnyMatch = (data?.suggestedMatches.length ?? 0) > 0;
+  const matchCount = queue.length;
+  const briefCount = Math.min(data?.brief?.length ?? 0, BRIEF_CAP);
 
   // Today's focus shows the top 3 matches — the day's decisions, not the whole
   // queue. The rest stay one "View all" tap away (expand-in-place).
   const FOCUS_CAP = 3;
-  const focusMatches = data ? (showAllMatches ? data.suggestedMatches : data.suggestedMatches.slice(0, FOCUS_CAP)) : [];
+  const focusMatches = showAllMatches ? queue : queue.slice(0, FOCUS_CAP);
 
   return (
     <PageContainer className="space-y-5">
-      <ViewHeader
-        eyebrow={dateLine}
-        title={`${greeting}${firstName ? (lang === "ar" ? `، ${firstName}` : `, ${firstName}`) : ""}`}
-        action={
-          <Button size="sm" data-testid="new-request" className="press h-8 max-sm:h-11 gap-1.5 text-[13px]" onClick={() => setRequestOpen(true)}>
-            <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newRequest")}
-          </Button>
-        }
-      />
+      <header className="animate-fade-in flex items-end justify-between gap-3 pt-2">
+        <div className="min-w-0">
+          <Eyebrow className="mb-1.5">{dateLine}</Eyebrow>
+          <h1 className="text-[28px] font-semibold leading-tight tracking-tight rtl:leading-snug">
+            {greeting}{firstName ? (lang === "ar" ? `، ${firstName}` : `, ${firstName}`) : ""}
+          </h1>
+          {briefCount > 0 && (
+            <p className="mt-1 text-[15px] text-muted-foreground">
+              {briefCount === 1 ? t("ccSummaryOne") : t("ccSummaryMany").replace("{n}", localDigits(lang, briefCount))}
+            </p>
+          )}
+        </div>
+        <Button size="sm" data-testid="new-request" className="press h-8 max-sm:h-11 shrink-0 gap-1.5 text-[13px]" onClick={() => setRequestOpen(true)}>
+          <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newRequest")}
+        </Button>
+      </header>
 
       {/* New request (D71) — record what a contact wants in one form, then
           open the stored record so its matches are on screen. */}
@@ -400,154 +303,167 @@ export function CommandCenterView() {
         onCreated={(o) => openRecord("opportunity", o.id)}
       />
 
-      {/* Daily brief (D54) — what to do next, before anything else. */}
-      <DailyBrief items={data?.brief ?? []} loading={loading} />
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-8">
+        <div className="min-w-0 space-y-5">
+        {/* Daily brief (D54) — what to do next, before anything else. */}
+        <DailyBrief items={data?.brief ?? []} loading={loading} />
 
-      {/* Today's focus — the match queue. The core intelligent action. */}
-      <section aria-label={t("suggestedMatches")} className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4">
-        <SectionTitle
-          title={t("ccFocus")}
-          sub={matchCount > 0 ? t("ccMatchesSub") : undefined}
-          action={
-            matchCount > 0 ? (
-              <Chip className="tnum border-primary/20 bg-primary/10 font-semibold text-primary">
-                {localDigits(lang, matchCount)}
-              </Chip>
-            ) : undefined
-          }
-        />
-        <div className="mt-3 space-y-2.5">
-          {loading && <LoadingRows rows={2} />}
-          {!loading && matchCount === 0 && (
-            <EmptyState
-              title={t("emptyCommand")}
-              icon={Sparkles}
-              primary={{ label: t("newOpportunity"), icon: Plus, onClick: () => startOpportunityDraft({}) }}
-            />
-          )}
-          {!loading && focusMatches.map((m) => (
-            <MatchCard key={`${m.a.id}-${m.b.id}`} match={m} onDecided={() => load(true)} />
-          ))}
-          {!loading && matchCount > FOCUS_CAP && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="press h-9 w-full text-[13px] text-muted-foreground sm:h-8"
-              onClick={() => setShowAllMatches((v) => !v)}
-            >
-              {showAllMatches
-                ? t("showLess")
-                : `${t("viewAll")} ${localDigits(lang, matchCount)}`}
-            </Button>
-          )}
-        </div>
-      </section>
-
-      <div className="grid gap-3 lg:grid-cols-3 lg:items-start">
-        {/* Follow-ups — completable in place */}
-        <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4 lg:col-start-3 lg:row-start-1" aria-label={t("followUps")}>
+        {/* Today's focus — the match queue. The core intelligent action. */}
+        {(loading || !hasAnyMatch || matchCount > 0) && (
+        <section aria-label={t("suggestedMatches")} className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4">
           <SectionTitle
-            title={t("followUps")}
+            title={t("ccMoreMatches")}
             action={
-              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[13px] sm:h-7 sm:text-[12px]" onClick={() => setView("actions")}>
-                {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
-              </Button>
-            }
-          />
-          <div className="mt-3 space-y-1.5">
-            {loading && <LoadingRows rows={3} />}
-            {data && followUps.length === 0 && <EmptyState title={t("noPendingFollowUps")} icon={CalendarClock} />}
-            {data && followUps.length > 0 && (
-              <FollowUpList tasks={followUps} lang={lang} t={t} onChanged={() => load(true)} />
-            )}
-          </div>
-        </section>
-
-        {/* Priority pipeline */}
-        <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4 lg:col-span-2 lg:col-start-1 lg:row-span-2 lg:row-start-1" aria-label={t("priorityOpportunities")}>
-          <SectionTitle
-            title={t("priorityOpportunities")}
-            action={
-              <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[13px] sm:h-7 sm:text-[12px]" onClick={() => setView("opportunities")}>
-                {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
-              </Button>
+              matchCount > 0 ? (
+                <Chip className="tnum border-primary/20 bg-primary/10 font-semibold text-primary">
+                  {localDigits(lang, matchCount)}
+                </Chip>
+              ) : undefined
             }
           />
           <div className="mt-3">
-            {loading && <LoadingRows rows={3} />}
-            {data && data.priorityOpportunities.length === 0 && (
-              <EmptyState title={t("noOpenOpportunities")} icon={Target} />
+            {loading && <LoadingRows rows={2} />}
+            {!loading && !hasAnyMatch && (
+              <EmptyState
+                title={t("emptyCommand")}
+                icon={Sparkles}
+                primary={{ label: t("newOpportunity"), icon: Plus, onClick: () => startOpportunityDraft({}) }}
+              />
             )}
-            {data && data.priorityOpportunities.length > 0 && (
-              <Stagger as="ul" step={0.06} className="space-y-2">
-                {data.priorityOpportunities.map((o) => (
-                  <StaggerItem key={o.id} as="li">
-                    <PriorityRow opp={o} lang={lang} t={t} onOpen={() => openRecord("opportunity", o.id)} />
-                  </StaggerItem>
-                ))}
-              </Stagger>
+            {!loading && focusMatches.map((m) => (
+              <MatchCard key={`${m.a.id}-${m.b.id}`} match={m} onDecided={() => load(true)} />
+            ))}
+            {!loading && matchCount > FOCUS_CAP && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="press mt-2 h-11 w-full text-[13px] text-muted-foreground sm:h-8"
+                onClick={() => setShowAllMatches((v) => !v)}
+              >
+                {showAllMatches
+                  ? t("showLess")
+                  : `${t("viewAll")} ${localDigits(lang, matchCount)}`}
+              </Button>
             )}
           </div>
         </section>
+        )}
 
-        {/* Commissions — currency-safe totals */}
-        <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4 lg:col-start-3 lg:row-start-2" aria-label={t("commissionSummary")}>
-          <SectionTitle title={t("commissionSummary")} />
-          <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3.5">
-            <p className="text-[11.5px] font-medium text-muted-foreground">{t("ccCommissionsByCurrency")}</p>
-            {loading ? (
-              <Shimmer className="mt-2 h-8 w-32 rounded-md" />
-            ) : data && data.commissionSummary.byCurrency.length > 0 ? (
-              data.commissionSummary.byCurrency.map((c) => (
-                <p key={c.currency} className="tnum mt-1 text-[22px] font-semibold leading-tight text-foreground first:mt-0">
-                  {/* Money is never animated — the exact total renders at once. */}
-                  <CountUp
-                    value={c.totalCents}
-                    immediate
-                    format={(n) => formatMoney(Math.round(n), c.currency, lang)}
-                  />
-                </p>
-              ))
-            ) : (
-              <div className="mt-2">
-                <EmptyState compact icon={Handshake} title={t("noCommissionEntries")} />
+          {/* Priority pipeline */}
+          <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4" aria-label={t("priorityOpportunities")}>
+            <SectionTitle
+              title={t("priorityOpportunities")}
+              action={
+                <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[13px] sm:h-7 sm:text-[12px]" onClick={() => setView("opportunities")}>
+                  {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
+                </Button>
+              }
+            />
+            <div className="mt-3">
+              {loading && <LoadingRows rows={3} />}
+              {data && data.priorityOpportunities.length === 0 && (
+                <EmptyState title={t("noOpenOpportunities")} icon={Target} />
+              )}
+              {data && data.priorityOpportunities.length > 0 && (
+                <Stagger as="ul" step={0.06} className="space-y-2">
+                  {data.priorityOpportunities.map((o) => (
+                    <StaggerItem key={o.id} as="li">
+                      <PriorityRow opp={o} lang={lang} t={t} onOpen={() => openRecord("opportunity", o.id)} />
+                    </StaggerItem>
+                  ))}
+                </Stagger>
+              )}
+            </div>
+          </section>
+
+        </div>
+        <aside className="min-w-0 space-y-5">
+        {/* At a glance — the day's pulse, one number per business question.
+            Clickable affordance is baked into StatTile's own button variant. */}
+        <section aria-label={t("ccAtGlance")} className="min-w-0">
+          <SectionTitle title={t("ccAtGlance")} />
+          <div className="mt-3 grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card">
+            {kpis.map((k, i) => (
+              <button
+                key={k.label}
+                type="button"
+                onClick={k.onClick}
+                className={cn(
+                  "press min-h-[76px] px-4 py-3.5 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
+                  i % 2 === 0 && "border-e border-border",
+                  i < 2 && "border-b border-border",
+                )}
+              >
+                {loading ? (
+                  <Shimmer className="h-7 w-10 rounded-md" />
+                ) : (
+                  <span className="tnum block text-[24px] font-semibold leading-tight tracking-tight">{localDigits(lang, k.value)}</span>
+                )}
+                <span className="mt-0.5 block text-[12.5px] leading-snug text-muted-foreground">{k.label}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+          {/* Commissions — currency-safe totals */}
+          <section className="min-w-0 rounded-xl border border-border bg-card p-4" aria-label={t("commissionSummary")}>
+            <div>
+              <p className="text-[12.5px] text-muted-foreground">{t("ccCommissionsByCurrency")}</p>
+              {loading ? (
+                <Shimmer className="mt-2 h-8 w-32 rounded-md" />
+              ) : data && data.commissionSummary.byCurrency.length > 0 ? (
+                data.commissionSummary.byCurrency.map((c) => (
+                  <p key={c.currency} className="font-tnum tnum mt-1 text-[26px] font-semibold leading-tight tracking-tight text-foreground first:mt-0">
+                    {/* Money is never animated — the exact total renders at once. */}
+                    <CountUp
+                      value={c.totalCents}
+                      immediate
+                      format={(n) => formatMoney(Math.round(n), c.currency, lang)}
+                    />
+                  </p>
+                ))
+              ) : (
+                <div className="mt-2">
+                  <EmptyState compact icon={Handshake} title={t("noCommissionEntries")} />
+                </div>
+              )}
+            </div>
+            {data && data.commissionSummary.items.length > 0 && (
+              <div className="mt-3 divide-y divide-border border-t border-border">
+                {data.commissionSummary.items.map((c) => (
+                  <button
+                    key={c.dealId}
+                    onClick={() => openRecord("deal", c.dealId)}
+                    className="flex min-h-9 w-full items-center gap-2 py-1.5 text-[13px] transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    <StatusBadge status={c.status} />
+                    <span dir="auto" className="min-w-0 flex-1 truncate text-start">{biText(lang, c.title, c.titleAr) ?? ""}</span>
+                    <span className="tnum ms-2 shrink-0 font-medium"><Money cents={c.myEarnedCents} currency={c.currency} /></span>
+                  </button>
+                ))}
               </div>
             )}
-          </div>
-          {data && data.commissionSummary.items.length > 0 && (
-            <div className="mt-3 space-y-1">
-              {data.commissionSummary.items.map((c) => (
-                <button
-                  key={c.dealId}
-                  onClick={() => openRecord("deal", c.dealId)}
-                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                >
-                  <StatusBadge status={c.status} />
-                  <span dir="auto" className="min-w-0 flex-1 truncate text-start">{biText(lang, c.title, c.titleAr) ?? ""}</span>
-                  <span className="tnum ms-2 shrink-0 font-medium"><Money cents={c.myEarnedCents} currency={c.currency} /></span>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+          </section>
 
-      {/* KPI band — stats come after the work (#23): the day's pulse, one
-          number per business question. Clickable affordance is baked into
-          StatTile's own button variant — no per-callsite wrappers. */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {kpis.map((k) => (
-          <StatTile
-            key={k.label}
-            label={k.label}
-            value={k.value}
-            icon={k.icon}
-            tone={k.tone}
-            onClick={k.onClick}
-            loading={loading}
-            sparkline={loading ? undefined : k.spark}
-          />
-        ))}
+          {/* Follow-ups — completable in place */}
+          <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4" aria-label={t("followUps")}>
+            <SectionTitle
+              title={t("followUps")}
+              action={
+                <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[13px] sm:h-7 sm:text-[12px]" onClick={() => setView("actions")}>
+                  {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
+                </Button>
+              }
+            />
+            <div className="mt-3 space-y-1.5">
+              {loading && <LoadingRows rows={3} />}
+              {data && followUps.length === 0 && <EmptyState title={t("noPendingFollowUps")} icon={CalendarClock} />}
+              {data && followUps.length > 0 && (
+                <FollowUpList tasks={followUps} lang={lang} t={t} onChanged={() => load(true)} />
+              )}
+            </div>
+          </section>
+        </aside>
       </div>
 
       {/* One-time automation onboarding — only while no channel is linked */}
@@ -650,67 +566,57 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
   const missingReasons = match.reasons.filter((r) => !r.matched);
 
   return (
-    <article className="animate-fade-in rounded-xl border border-border bg-card elev-1 p-3">
-      <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
-        {/* Scale context is screen-reader-only: ScoreRing's ProgressRing
-            already carries role="img" with a localized aria-label
-            ("Match score N of 100"), so the bare number needs no visible
-            caption. */}
+    <article className="animate-fade-in border-t border-border py-4 first:border-t-0 first:pt-0 last:pb-0">
+      <div className="flex items-center gap-3.5">
+        {/* ScoreRing's ProgressRing carries role="img" with a localized label. */}
         <ScoreRing score={match.score} size={46} />
-        <div className="min-w-0 flex-1">
+        <div className="grid min-w-0 flex-1 gap-0.5">
           <MatchSide opp={match.a} />
-          <div className="my-1 flex items-center gap-2" aria-hidden>
-            <span className="h-px flex-1 bg-border" />
-            <ArrowLeftRight className="h-3 w-3 text-muted-foreground rtl:-scale-x-100" />
-            <span className="h-px flex-1 bg-border" />
-          </div>
           <MatchSide opp={match.b} />
-        </div>
-        <div className="flex w-full shrink-0 gap-2 sm:w-auto sm:flex-col">
-          <Button
-            size="sm"
-            className="press h-8 max-sm:h-11 flex-1 gap-1.5 text-[12px] sm:w-[104px]"
-            disabled={busy}
-            onClick={() => decide("ACCEPTED")}
-          >
-            <Check className="h-3.5 w-3.5" aria-hidden />
-            {t("acceptMatch")}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="press h-8 max-sm:h-11 flex-1 text-[12px] sm:w-[104px]"
-            disabled={busy}
-            onClick={() => decide("DISMISSED")}
-          >
-            {t("dismiss")}
-          </Button>
         </div>
       </div>
 
-      {/* Matched criteria — at most three chips + overflow count; the full
-          breakdown lives in the expandable details. */}
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        {matchedReasons.slice(0, 3).map((r) => (
-          <Chip key={r.key ?? r.name} className="border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400">
-            {matchCriterionLabel(r.key, lang, r.name)}
-          </Chip>
-        ))}
-        {matchedReasons.length > 3 && (
-          <Chip
-            className="tnum border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
-            title={lang === "ar" ? `${localDigits(lang, matchedReasons.length - 3)} أسباب تطابق إضافية` : `${matchedReasons.length - 3} more matching reasons`}
+      <div className="mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-2.5 sm:ps-[60px]">
+        {/* Matched criteria — quiet dot + text, at most three + overflow count. */}
+        <ul className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-1 text-[12px] text-muted-foreground">
+          {matchedReasons.slice(0, 3).map((r) => (
+            <li key={r.key ?? r.name} className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="size-1.5 rounded-full bg-emerald-600 dark:bg-emerald-500" />
+              {matchCriterionLabel(r.key, lang, r.name)}
+            </li>
+          ))}
+          {matchedReasons.length > 3 && (
+            <li className="tnum">{t("ccMoreReasons").replace("{n}", localDigits(lang, matchedReasons.length - 3))}</li>
+          )}
+          {missingReasons.length > 0 && (
+            <li className="tnum">
+              {localDigits(lang, missingReasons.length)} {lang === "ar" ? "غير متطابقة" : "not matched"}
+            </li>
+          )}
+        </ul>
+        <div className="flex w-full shrink-0 items-center gap-2 sm:ms-auto sm:w-auto">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="press h-8 max-sm:h-11 flex-1 text-[12.5px] text-muted-foreground sm:flex-none"
+            disabled={busy}
+            onClick={() => decide("DISMISSED")}
           >
-            +{localDigits(lang, matchedReasons.length - 3)}
-          </Chip>
-        )}
-        {missingReasons.length > 0 && (
-          <Chip className="tnum">
-            {localDigits(lang, missingReasons.length)} {lang === "ar" ? "غير متطابقة" : "not matched"}
-          </Chip>
-        )}
+            {t("ccNotNow")}
+          </Button>
+          <Button
+            size="sm"
+            className="press h-8 max-sm:h-11 flex-1 gap-1.5 text-[12.5px] sm:flex-none"
+            disabled={busy}
+            aria-label={t("acceptMatch")}
+            onClick={() => decide("ACCEPTED")}
+          >
+            <Check className="h-3.5 w-3.5" aria-hidden />
+            {t("ccAccept")}
+          </Button>
+        </div>
       </div>
-      <details className="group mt-2">
+      <details className="group mt-2 sm:ps-[60px]">
         <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[11.5px] font-medium text-muted-foreground transition-colors hover:text-foreground">
           <ArrowRight className="h-3 w-3 transition-transform group-open:rotate-90 rtl:rotate-180 rtl:group-open:-rotate-90" aria-hidden />
           {t("whyMatch")}
@@ -755,11 +661,11 @@ function MatchSide({ opp }: { opp: Opportunity }) {
       <button
         onClick={() => openRecord("opportunity", opp.id)}
         dir="auto"
-        className="inline-flex min-w-0 flex-1 text-start text-[13px] font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-[4px]"
+        className="inline-flex min-w-0 text-start text-[13px] font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-[4px]"
       >
-        <span dir="auto" className="min-w-0 flex-1 truncate">{biText(lang, opp.title, opp.titleAr) ?? ""}</span>
+        <span dir="auto" className="min-w-0 truncate">{biText(lang, opp.title, opp.titleAr) ?? ""}</span>
       </button>
-      <Chip>{t(CATEGORY_I18N[opp.category] ?? "other")}</Chip>
+      <span className="shrink-0 text-[12px] text-muted-foreground">{t(CATEGORY_I18N[opp.category] ?? "other")}</span>
     </div>
   );
 }
@@ -876,6 +782,7 @@ function fill(template: string, params: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (m, k: string) => params[k] ?? m);
 }
 
+const BRIEF_CAP = 3;
 const BRIEF_ICON = { match: Sparkles, haraj: Tag, deal: Handshake, task: CalendarClock } as const;
 
 function DailyBrief({ items, loading }: { items: BriefItem[]; loading: boolean }) {
@@ -902,16 +809,19 @@ function DailyBrief({ items, loading }: { items: BriefItem[]; loading: boolean }
     );
   }
 
+  const shown = items.slice(0, BRIEF_CAP);
+
   return (
-    <section aria-label={t("briefTitle")} className="rounded-xl border border-border bg-card elev-1 p-4">
-      <SectionTitle title={t("briefTitle")} />
-      <ul className="mt-2 divide-y divide-border">
-        {items.map((item, i) => {
+    <section aria-label={t("briefTitle")} className="min-w-0">
+      <SectionTitle title={t("ccDoNext")} action={<Chip className="tnum">{localDigits(lang, shown.length)}</Chip>} />
+      <ul className="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border">
+        {shown.map((item, i) => {
           const Icon = BRIEF_ICON[item.kind];
           let title: string;
           let label: string;
           let why: string;
           let open: () => void;
+          let act: string;
           if (item.kind === "match") {
             title = `${biText(lang, item.title, item.titleAr) ?? item.title} ↔ ${biText(lang, item.otherTitle, item.otherTitleAr) ?? item.otherTitle}`;
             label = t("briefMatchLabel");
@@ -921,41 +831,47 @@ function DailyBrief({ items, loading }: { items: BriefItem[]; loading: boolean }
               total: localDigits(lang, item.total),
             });
             open = () => openRecord("opportunity", item.id);
+            act = t("briefActReview");
           } else if (item.kind === "haraj") {
             // A new Haraj ad for a want (D69): same plain reason line as the opportunity detail.
             title = `${biText(lang, item.title, item.titleAr) ?? item.title} ↔ ${biText(lang, item.otherTitle, item.otherTitleAr) ?? item.otherTitle}`;
             label = t("briefHarajLabel");
             why = harajReason(item.fit, lang);
             open = () => openRecord("opportunity", item.id);
+            act = t("briefActReview");
           } else if (item.kind === "deal") {
             title = biText(lang, item.title, item.titleAr) ?? item.title;
             label = t("briefDealLabel");
             why = fill(t("briefWhyDeal"), { time: relativeTime(item.lastActivityAt, lang) });
             open = () => openRecord("deal", item.id);
+            act = t("briefActOpenDeal");
           } else {
             title = biText(lang, item.title, item.titleAr) ?? item.title;
             label = t("briefTaskLabel");
             why = fill(t("briefWhyTask"), { time: relativeTime(item.dueAt, lang) });
             open = () => openRecord("task", item.id);
+            act = t("briefActOpen");
           }
           return (
-            <li key={`${item.kind}-${i}`} data-brief={item.kind}>
+            <li key={`${item.kind}-${i}`} data-brief={item.kind} className="flex items-center gap-3 bg-card px-3.5 py-3 transition-colors hover:bg-accent/30">
               <button
                 type="button"
                 onClick={open}
-                className="press group flex w-full items-center gap-3 rounded-lg px-1 py-2.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                className="press flex min-w-0 flex-1 items-center gap-3 rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
               >
-                <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+                <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground">
                   <Icon className="h-4 w-4" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span dir="auto" className="block truncate text-[13.5px] font-medium text-foreground">{title}</span>
-                  <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">
+                  <span dir="auto" className="line-clamp-2 text-[13.5px] font-medium leading-snug text-foreground">{title}</span>
+                  <span className="mt-0.5 block truncate text-[12px] leading-snug text-muted-foreground">
                     <span className="font-medium">{label}</span> · <span className="tnum">{why}</span>
                   </span>
                 </span>
-                <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
               </button>
+              <Button type="button" variant="outline" size="sm" className="press h-8 shrink-0 text-[12.5px] max-sm:h-11" onClick={open}>
+                {act}
+              </Button>
             </li>
           );
         })}

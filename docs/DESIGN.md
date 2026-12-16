@@ -90,7 +90,7 @@ Supporting: `--destructive` / `--destructive-solid` (`#c2272a` light fill; D31);
 | Arabic | **IBM Plex Sans Arabic** (`--font-arabic`, 400–700) | Auto-applied for `html[dir="rtl"]` |
 | Mono | **Geist Mono** (`--font-mono`) | Data/code contexts, refs, mono microcopy |
 
-**No Inter anywhere** (the original Inter plan was replaced). `.font-tnum` (tabular numerals) is mandatory for money, counts, scores (`Money`, `StatTile`, `ScoreRing`). Sizes: view titles 15px semibold; body 13–13.5px; captions 11–12.5px; stat numerals 26–30px; eyebrows 11px (see system).
+**No Inter anywhere** (the original Inter plan was replaced). `.font-tnum` (tabular numerals) is mandatory for money, counts, scores (`Money`, `StatTile`, `ScoreRing`). Sizes: view titles 15px semibold (Home is the one exception: its greeting is 28px semibold, owner-approved redesign); body 13–13.5px; captions 11–12.5px; stat numerals 26–30px; eyebrows 11px (see system).
 
 ### Do / Don't
 **Do**: minimal layouts, generous whitespace, subtle 1px borders, small shadows; semantic badges consistently; show explanations wherever the system suggests; realistic Gulf business content in demos; check AR rendering + RTL for every new UI; Lucide icons only; 4px spacing rhythm.
