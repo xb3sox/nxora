@@ -9,6 +9,7 @@ import { downloadCsv } from "@/lib/download";
 import { harajListingUrl } from "@/lib/listings/haraj-url";
 import { harajOutreach } from "@/lib/listings/outreach";
 import { harajReason } from "@/lib/listings/rank";
+import { isOutreachState, notInterestedLast, outreachAfterSend, type OutreachState } from "@/lib/match-outreach";
 import { currencyLabel } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { Reveal, Stagger, StaggerItem } from "../motion-primitives";
@@ -37,7 +38,9 @@ import {
   priorityLabels,
 } from "../shared";
 import { NewRequestSheet } from "../new-request-sheet";
+import { DealDoneSheet } from "../deal-done-sheet";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -153,6 +156,9 @@ function dupTitleWarning(dateLabel: string, lang: Lang): string {
     : `An opportunity with this title already exists — created ${dateLabel}. Continue only if this is intentional.`;
 }
 const DUP_ACK_LABEL: { en: string; ar: string } = { en: "Continue anyway", ar: "المتابعة على أي حال" };
+/** Outreach state → dictionary key (D72). */
+const OUTREACH_LABEL = { SENT: "outreachSent", INTERESTED: "outreachInterested", NOT_INTERESTED: "outreachNotInterested" } as const;
+
 /** Medium Gregorian date — the app's standard date treatment (ar-SA stays Gregorian). */
 function mediumDate(iso: string, lang: Lang): string {
   return new Date(iso).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "medium" });
@@ -206,6 +212,9 @@ export function OpportunitiesView() {
   const [decidingKey, setDecidingKey] = React.useState<string | null>(null);
   /** Monotonic token so a stale detail fetch can never paint the wrong sheet. */
   const detailReq = React.useRef(0);
+  /** "Deal done" sheet (D72) — the draft of the accepted match it was opened from. */
+  const [dealDoneDraft, setDealDoneDraft] = React.useState<DealDraft | null>(null);
+  const [dealDoneOpen, setDealDoneOpen] = React.useState(false);
   /** Scroll target for the match-summary chip — jumps the sheet to MATCHES. */
   const matchesRef = React.useRef<HTMLDivElement>(null);
 
@@ -412,11 +421,39 @@ export function OpportunitiesView() {
     }
   };
 
+  /** Record the outreach status of a pair (D72) — PATCH /api/matches. The
+   *  card shows what the server stored; a failure is said, nothing is assumed. */
+  const markOutreach = async (m: ScopedMatchRow, outreach: OutreachState) => {
+    const req = detailReq.current;
+    try {
+      const d = await api<{ match: { outreach: string | null; outreachAt: string | null } }>("/api/matches", {
+        method: "PATCH",
+        json: { opportunityAId: m.a.id, opportunityBId: m.b.id, outreach },
+      });
+      if (detailReq.current !== req) return;
+      setDetail((cur) => (cur ? {
+        ...cur,
+        matches: cur.matches.map((x) => (x.a.id === m.a.id && x.b.id === m.b.id ? { ...x, outreach: d.match.outreach, outreachAt: d.match.outreachAt } : x)),
+      } : cur));
+    } catch (e) {
+      toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    }
+  };
+
+  /** A tap on "Send on WhatsApp" / "Copy message" marks the pair SENT — once,
+   *  and only for a partner who owns a side (the route's rule). */
+  const markSent = (m: ScopedMatchRow) => {
+    if (!user || (m.a.ownerId !== user.id && m.b.ownerId !== user.id)) return;
+    const next = outreachAfterSend(m.outreach);
+    if (next) void markOutreach(m, next);
+  };
+
   /** No usable phone on the contact: the ready message goes to the clipboard instead (D69). */
-  const copyHarajMessage = async (message: string) => {
+  const copyHarajMessage = async (m: ScopedMatchRow, message: string) => {
     try {
       await navigator.clipboard.writeText(message);
       toast({ title: t("harajMessageCopied") });
+      markSent(m);
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
     }
@@ -447,7 +484,10 @@ export function OpportunitiesView() {
       value: priced.budgetCents != null ? String(priced.budgetCents / 100) : "",
       currency: priced.currency || "SAR",
     };
-    startDealDraft(draft);
+    // D72: the short "Deal done" sheet first; its "Details" hands the same
+    // draft to the Deal Room's New-deal dialog, as this button did before.
+    setDealDoneDraft(draft);
+    setDealDoneOpen(true);
   };
 
   const visible = (opps ?? []).filter((o) => {
@@ -1147,7 +1187,7 @@ export function OpportunitiesView() {
                     <EmptyState compact icon={Sparkles} title={t("matchesEmptySheet")} />
                   ) : (
                     <div className="space-y-2">
-                      {detail.matches.map((m) => {
+                      {notInterestedLast(detail.matches).map((m) => {
                         const other = m.a.id === selected.id ? m.b : m.a;
                         // Haraj pairs (D69): one plain reason line, and one tap to tell the linked contact.
                         const otherHarajUrl = harajListingUrl(other.source);
@@ -1156,13 +1196,22 @@ export function OpportunitiesView() {
                         const outreachName = biText(lang, outreachContact?.name, outreachContact?.nameAr) ?? "";
                         const pairKey = `${m.a.id}|${m.b.id}`;
                         // Only a partner who owns one side may decide a pair (the route's rule, D49).
-                        const canDecide = m.status === "SUGGESTED" && !!user && (m.a.ownerId === user.id || m.b.ownerId === user.id);
+                        const ownsSide = !!user && (m.a.ownerId === user.id || m.b.ownerId === user.id);
+                        const canDecide = m.status === "SUGGESTED" && ownsSide;
+                        // Outreach (D72): what a partner recorded — Sent, then the contact's answer.
+                        const outreachState = isOutreachState(m.outreach) ? m.outreach : null;
+                        const notInterested = outreachState === "NOT_INTERESTED";
                         return (
                           /* One card, everything about the pair (D71): what it is,
                              why it fits, and every action — look at the ad, tell the
                              contact, accept or dismiss, then create the deal. */
-                          <div key={`${m.a.id}-${m.b.id}`} data-testid="match-card" className="rounded-xl border border-border p-3">
-                            <div className="flex items-center gap-3">
+                          <div
+                            key={`${m.a.id}-${m.b.id}`}
+                            data-testid="match-card"
+                            data-outreach={outreachState ?? undefined}
+                            className={cn("rounded-xl border border-border p-3", notInterested && "bg-muted/50")}
+                          >
+                            <div className={cn("flex items-center gap-3", notInterested && "opacity-60")}>
                               <ScoreRing score={m.score} size={40} />
                               <div className="min-w-0 flex-1">
                                 {/* The section is already titled "Matches" —
@@ -1193,7 +1242,7 @@ export function OpportunitiesView() {
                                 )}
                                 {outreach?.href && (
                                   <Button asChild size="sm" variant="outline" className="press h-8 max-sm:h-11 min-w-0 max-w-full gap-1.5 text-[12px]">
-                                    <a data-testid="haraj-whatsapp" href={outreach.href} target="_blank" rel="noopener noreferrer">
+                                    <a data-testid="haraj-whatsapp" href={outreach.href} target="_blank" rel="noopener noreferrer" onClick={() => markSent(m)}>
                                       <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
                                       <span dir="auto" className="truncate">{t("harajSendWhatsApp").replace("{name}", () => outreachName)}</span>
                                     </a>
@@ -1205,11 +1254,37 @@ export function OpportunitiesView() {
                                     size="sm"
                                     variant="outline"
                                     className="press h-8 max-sm:h-11 min-w-0 max-w-full gap-1.5 text-[12px]"
-                                    onClick={() => copyHarajMessage(outreach.message)}
+                                    onClick={() => copyHarajMessage(m, outreach.message)}
                                   >
                                     <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden />
                                     <span dir="auto" className="truncate">{t("harajCopyMessage").replace("{name}", () => outreachName)}</span>
                                   </Button>
+                                )}
+                              </div>
+                            )}
+                            {outreachState && (
+                              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                                <Badge data-testid="match-outreach" variant="outline" className="tnum h-6 shrink-0 gap-1.5 text-[11.5px] font-medium">
+                                  {t(OUTREACH_LABEL[outreachState])}
+                                  {m.outreachAt && <><span aria-hidden>·</span><span>{mediumDate(m.outreachAt, lang)}</span></>}
+                                </Badge>
+                                {ownsSide && (
+                                  <div role="group" aria-label={t("outreachAnswer")} className="flex flex-wrap gap-2">
+                                    {(["INTERESTED", "NOT_INTERESTED"] as const).map((answer) => (
+                                      <Button
+                                        key={answer}
+                                        data-testid={answer === "INTERESTED" ? "outreach-interested" : "outreach-not-interested"}
+                                        size="sm"
+                                        variant={outreachState === answer ? "secondary" : "outline"}
+                                        aria-pressed={outreachState === answer}
+                                        disabled={outreachState === answer}
+                                        className="press h-8 max-sm:h-11 text-[12px]"
+                                        onClick={() => void markOutreach(m, answer)}
+                                      >
+                                        {t(OUTREACH_LABEL[answer])}
+                                      </Button>
+                                    ))}
+                                  </div>
                                 )}
                               </div>
                             )}
@@ -1258,6 +1333,21 @@ export function OpportunitiesView() {
           )}
         </SheetContent>
       </Sheet>
+
+      {/* Deal done (D72): one short sheet from an accepted match. Saved, or
+          stopped midway with a deal already created: the deal opens in the
+          Deal Room. "Details" before anything is saved: the New-deal dialog. */}
+      <DealDoneSheet
+        open={dealDoneOpen}
+        onOpenChange={setDealDoneOpen}
+        draft={dealDoneDraft}
+        deal={null}
+        onSaved={(dealId) => openRecord("deal", dealId)}
+        onDetails={(dealId) => {
+          if (dealId) openRecord("deal", dealId);
+          else if (dealDoneDraft) startDealDraft(dealDoneDraft);
+        }}
+      />
 
       {/* New request (D71): after the save the list is read again and the new
           record's sheet opens, so its matches are on screen without a search. */}

@@ -12,6 +12,7 @@ import { SPRINGS, staggerItems, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
 import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, Eyebrow, UserAvatar, ViewHeader, StatTile, PageContainer, hueFromString, relativeTime, statusLabels, statusDots, InlineSpinner } from "../shared";
 import { Reveal, Stagger, StaggerItem } from "../motion-primitives";
+import { DealDoneSheet } from "../deal-done-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -202,6 +203,8 @@ export function DealRoomView() {
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [entryOpen, setEntryOpen] = React.useState(false);
   const [splitOpen, setSplitOpen] = React.useState(false);
+  /** "Deal done" sheet (D72) for the open deal. */
+  const [doneOpen, setDoneOpen] = React.useState(false);
   /** One-shot New-deal prefill (accepted-match bridge / opportunities view). */
   const [dealPrefill, setDealPrefill] = React.useState<DealDraft | null>(null);
   /** In-flight CSV export (B2) — drives the button's spinner + disabled state. */
@@ -629,6 +632,13 @@ export function DealRoomView() {
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={selected.status} />
                 {selected.owner && <span className="text-[12px] text-muted-foreground">{t("owner")}: <span dir="auto">{biText(lang, selected.owner.name, selected.owner.nameAr) ?? ""}</span></span>}
+                {/* Deal done (D72): the short sheet, for the owner of a deal still in progress.
+                    Everything below stays the detailed view. */}
+                {selected.status === "ACTIVE" && selected.ownerId === user?.id && (
+                  <Button data-testid="deal-done-open" size="sm" className="press ms-auto h-8 max-sm:h-11 gap-1.5 text-[12px]" onClick={() => setDoneOpen(true)}>
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> {t("dealDone")}
+                  </Button>
+                )}
               </div>
 
               {/* Source opportunity — provenance chip; opens the record it came from. */}
@@ -849,6 +859,16 @@ export function DealRoomView() {
         prefill={dealPrefill}
         onCreated={load}
       />
+      {selected && (
+        <DealDoneSheet
+          open={doneOpen}
+          onOpenChange={setDoneOpen}
+          draft={null}
+          deal={selected}
+          onSaved={() => { openDeal(selected); load(); }}
+          onDetails={() => { openDeal(selected); load(); }}
+        />
+      )}
       {selected && <LedgerEntryDialog open={entryOpen} onOpenChange={setEntryOpen} dealId={selected.id} currency={selected.currency} onDone={() => { openDeal(selected); load(); }} />}
       {selected && <SplitDialog key={selected.id} open={splitOpen} onOpenChange={setSplitOpen} deal={selected} onDone={() => { openDeal(selected); load(); }} />}
     </PageContainer>
