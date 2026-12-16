@@ -590,6 +590,7 @@ function IntegrationsSection({ className }: { className?: string }) {
   const [revealed, setRevealed] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [rotating, setRotating] = React.useState(false);
+  const [rotateOpen, setRotateOpen] = React.useState(false);
   const [channelState, setChannelState] = React.useState<Record<string, string> | null>(null);
   const [connectorOnline, setConnectorOnline] = React.useState<boolean | null>(null);
 
@@ -640,6 +641,7 @@ function IntegrationsSection({ className }: { className?: string }) {
       const d = await api<{ token: string }>("/api/integrations/token", { method: "POST" });
       setToken(d.token);
       setRevealed(false);
+      setRotateOpen(false);
       toast({ title: t("rotateDone"), description: t("rotateDoneBody") });
     } catch (e) {
       toast({ title: t("errorTitle"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
@@ -759,7 +761,8 @@ function IntegrationsSection({ className }: { className?: string }) {
               <Button variant="ghost" size="icon" className="press h-8 w-8 shrink-0 max-sm:h-11 max-sm:w-11" onClick={() => setRevealed((r) => !r)} aria-label={revealed ? t("hide") : t("reveal")}>
                 {revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               </Button>
-              <AlertDialog>
+              {/* Controlled: stays open while the request runs or after a failure, closes on success. */}
+              <AlertDialog open={rotateOpen} onOpenChange={(v) => { if (!rotating) setRotateOpen(v); }}>
                 <AlertDialogTrigger asChild>
                   <Button variant="outline" size="sm" className="press h-8 shrink-0 gap-1.5 text-[12px] max-sm:h-11" disabled={rotating}>
                     {rotating ? <InlineSpinner className="h-3.5 w-3.5" /> : <RefreshCcw className="h-3.5 w-3.5" />}

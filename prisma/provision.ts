@@ -27,8 +27,17 @@ const url = process.env.DATABASE_URL ?? `file:${dbFile}`;
 
 type ClientModule = typeof import("@prisma/client");
 
+/**
+ * `prisma generate` writes the schema next to the client it emits; the
+ * placeholder that ships with @prisma/client has none. That placeholder still
+ * imports cleanly (only its constructor throws), so import success alone does
+ * not prove the client is usable.
+ */
+const generatedMarker = path.join(cwd, "node_modules", ".prisma", "client", "schema.prisma");
+
 /** The generated client, or null while it has not been generated yet. */
 async function loadClient(): Promise<ClientModule | null> {
+  if (!existsSync(generatedMarker)) return null;
   try {
     return await import("@prisma/client");
   } catch {
