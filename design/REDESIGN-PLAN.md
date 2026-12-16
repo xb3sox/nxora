@@ -13,6 +13,20 @@ Use ready shadcn-compatible blocks for layout and structure (speed, proven patte
 - `docs/DESIGN.md`: stone/graphite + one emerald accent, IBM Plex Sans / IBM Plex Sans Arabic, flat (no gradients or glow), Lucide icons only, no raw hex in components, no copying other products' identities.
 - No feature, permission or money-logic change (R1–R3, R7). Agents never run `bun install`; any block that needs a new npm package is stopped and raised with the owner first.
 
+## Where the v2 sample differs from `docs/DESIGN.md` (owner must decide each)
+
+The sample is a style proposal. It does **not** match the current spec in these places, so "keeps the design spec" is only true for brand (colour, type family, flatness, icons). Each row is either approved as a replacement and written into `docs/DESIGN.md`, or the sample is changed to match.
+
+| Topic | `docs/DESIGN.md` today | v2 sample | Proposed |
+|---|---|---|---|
+| Content width | one tier, `max-w-[1280px]` (D26) | 1200px frame | **Keep 1280** — the sample frame is only a mock-up frame |
+| View title | 15px semibold | 28px greeting on Home | Owner decides: larger title on Home only, 15px elsewhere |
+| Desktop nav | fixed sidebar `w-[232px]`, all 9 views | 84px icon+label rail, 6 views shown | Owner decides rail vs sidebar; **all 9 views stay reachable either way** |
+| Phone nav | 3 views + "More" holding the other six | 4 tabs, no "More" | **Keep "More"** — the sample is wrong here; no view may become unreachable |
+| Buttons / radius | `--radius` 0.625rem | same | No change |
+
+Until the owner decides, the existing conventions hold.
+
 ## Libraries (checked 2026-12-16 on each project's GitHub page)
 
 | Library | Use for | Licence shown | Notes from the check |
@@ -37,8 +51,8 @@ Use ready shadcn-compatible blocks for layout and structure (speed, proven patte
 
 ## Order (one small PR each)
 
-1. Decision entry + tokens (no visual library yet).
-2. App frame: shadcn sidebar block replaces the hand-made shell in `src/components/nexora/app-shell.tsx`.
+1. Decision entry in `docs/DECISIONS.md` **and** the approved rows above written into `docs/DESIGN.md` (the acceptance standard for every later PR), plus tokens. No visual library yet.
+2. App frame: shadcn sidebar block replaces the hand-made shell in `src/components/nexora/app-shell.tsx`. All 9 views stay reachable on desktop and phone.
 3. Home (`views/command-center.tsx`) to the v2 sample layout.
 4. Requests → match card → Deals → People → Inbox → Settings.
 5. Landing page (`src/components/marketing/`): Tailark sections + our feature visuals.
