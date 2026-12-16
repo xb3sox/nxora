@@ -94,9 +94,9 @@ test("correct code signs in and renders the app shell", async ({ page }) => {
 
   // App shell: sidebar nav + the Command Center main region.
   await expect(page.locator(SIDEBAR)).toBeVisible();
-  await expect(page.locator("main")).toHaveAttribute("aria-label", "Command Center");
+  await expect(page.locator("main")).toHaveAttribute("aria-label", "Home");
   const active = page
     .locator(SIDEBAR)
-    .getByRole("button", { name: "Command Center", exact: true });
+    .getByRole("button", { name: "Home", exact: true });
   await expect(active).toHaveAttribute("aria-current", "page");
 });

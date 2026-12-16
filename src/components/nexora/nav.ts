@@ -35,7 +35,7 @@ export const NAV_GROUPS: Array<{ id: string; label: { en: string; ar: string }; 
     id: "workspace",
     label: { en: "Workspace", ar: "مساحة العمل" },
     items: [
-      { key: "command", icon: LayoutDashboard, label: { en: "Command Center", ar: "مركز القيادة" } },
+      { key: "command", icon: LayoutDashboard, label: { en: "Home", ar: "الرئيسية" } },
       { key: "inbox", icon: Inbox, label: { en: "Inbox", ar: "صندوق الوارد" }, selfTitled: true },
       { key: "opportunities", icon: Target, label: { en: "Opportunities", ar: "الفرص" } },
       { key: "deals", icon: Handshake, label: { en: "Deals", ar: "الصفقات" } },

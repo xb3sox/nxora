@@ -506,7 +506,6 @@ function TopBar() {
   const current = NAV_FLAT.find((n) => n.key === view);
   const { theme, setTheme } = useTheme();
   const t = makeT(lang);
-  const safe = useMotionSafe();
   const [notifOpen, setNotifOpen] = React.useState(false);
   const [notifications, setNotifications] = React.useState<Array<{ kind: string; id?: string; label: string; label2?: string; sub?: string }>>([]);
   // Refresh orchestrator (D34, register #10): the bell recomputes the moment
@@ -624,7 +623,7 @@ function TopBar() {
           label. Visual only — <main> keeps the aria-label (no duplication).
           D6: self-titled views (Settings) omit it — their in-body h1 already
           carries the same word, so the topbar never stacks the title twice. */}
-      {current && !current.selfTitled && (
+      {current && !current.selfTitled && view !== "command" && (
         <p
           className={cn(
             "hidden min-w-0 truncate text-[13px] font-medium text-foreground md:block",
@@ -662,8 +661,9 @@ function TopBar() {
 
       <Button
         size="sm"
+        variant="outline"
         onClick={() => setCapture(true)}
-        className="press h-9 gap-1.5 bg-primary text-[13px] text-primary-foreground hover:bg-primary/90"
+        className="press h-9 gap-1.5 text-[13px]"
         aria-label={t("quickCapture")}
       >
         <Zap className="h-3.5 w-3.5" aria-hidden />
@@ -724,52 +724,6 @@ function TopBar() {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            onClick={() => setLang(lang === "en" ? "ar" : "en")}
-            aria-label={t("language")}
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background/60 px-2.5 text-[11.5px] font-semibold text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
-          >
-            <Languages className="h-3.5 w-3.5" aria-hidden />
-            <span>{lang === "en" ? "AR" : "EN"}</span>
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">{lang === "en" ? "Switch to Arabic" : "التبديل إلى الإنجليزية"}</TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="relative h-9 w-9 overflow-hidden"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            aria-label={theme === "dark" ? t("lightMode") : t("darkMode")}
-          >
-            {safe ? (
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span
-                  key={theme}
-                  className="grid place-items-center"
-                  initial={{ rotate: -90, opacity: 0, scale: 0.7 }}
-                  animate={{ rotate: 0, opacity: 1, scale: 1 }}
-                  exit={{ rotate: 90, opacity: 0, scale: 0.7 }}
-                  transition={{ duration: DURATIONS_S.fast, ease: EASINGS.standard }}
-                >
-                  {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
-                </motion.span>
-              </AnimatePresence>
-            ) : theme === "dark" ? (
-              <Sun className="h-4 w-4" aria-hidden />
-            ) : (
-              <Moon className="h-4 w-4" aria-hidden />
-            )}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">{theme === "dark" ? t("lightMode") : t("darkMode")}</TooltipContent>
-      </Tooltip>
-
       {user && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -785,6 +739,14 @@ function TopBar() {
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setView("settings")}>
               <Settings className="h-3.5 w-3.5" /> {t("settings")}
+            </DropdownMenuItem>
+            {/* Language + theme live here (not in the bar): the label names the target. */}
+            <DropdownMenuItem onClick={() => setLang(lang === "en" ? "ar" : "en")} data-testid="menu-language">
+              <Languages className="h-3.5 w-3.5" /> {lang === "en" ? "العربية" : "English"}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setTheme(theme === "dark" ? "light" : "dark")} data-testid="menu-theme">
+              {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              {theme === "dark" ? t("lightMode") : t("darkMode")}
             </DropdownMenuItem>
             {/* Discoverability for the shortcut layer (U1) — the ? key opens
                 the same sheet, the menu row reaches mouse-first users. */}

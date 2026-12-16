@@ -6,6 +6,7 @@ import { useNexora } from "@/lib/store";
 import { makeT, localDigits, biText, placeListLabel, type Lang, type DictKey } from "@/lib/i18n";
 import { api, type Opportunity, type TaskRow, type InboxRow, type DealRow, type MatchRow } from "@/lib/api-client";
 import { matchCriterionLabel, matchDetailText, matchActionText } from "@/lib/matching-i18n";
+import { excludeBriefPairs } from "@/lib/brief-pairs";
 import { formatMoney } from "@/lib/money";
 import { harajReason, type HarajFit } from "@/lib/listings/rank";
 import { cn } from "@/lib/utils";
@@ -46,8 +47,8 @@ const GREETINGS = {
 } as const;
 
 type BriefItem =
-  | { kind: "match"; id: string; title: string; titleAr: string | null; otherTitle: string; otherTitleAr: string | null; score: number; matched: number; total: number }
-  | { kind: "haraj"; id: string; title: string; titleAr: string | null; otherTitle: string; otherTitleAr: string | null; fit: HarajFit }
+  | { kind: "match"; id: string; otherId: string; title: string; titleAr: string | null; otherTitle: string; otherTitleAr: string | null; score: number; matched: number; total: number }
+  | { kind: "haraj"; id: string; otherId: string; title: string; titleAr: string | null; otherTitle: string; otherTitleAr: string | null; fit: HarajFit }
   | { kind: "deal"; id: string; title: string; titleAr: string | null; lastActivityAt: string }
   | { kind: "task"; id: string; title: string; titleAr: string | null; dueAt: string };
 
@@ -101,19 +102,19 @@ function serverDismissal(): boolean {
   return true;
 }
 
-function SetupCard({ hasCaptures, serviceOnline }: { hasCaptures: boolean; serviceOnline: boolean }) {
+function SetupCard({ serviceOnline }: { serviceOnline: boolean }) {
   const { lang, setView } = useNexora();
   const t = makeT(lang);
   const storedDismissed = React.useSyncExternalStore(subscribeDismissal, readDismissal, serverDismissal);
   /** In-session dismissal (the X button) — overlays the stored value. */
   const [locallyDismissed, setLocallyDismissed] = React.useState(false);
   const dismissed = locallyDismissed || storedDismissed;
-  const [stats, setStats] = React.useState<{ connections: number; watched: number } | null>(null);
+  const [stats, setStats] = React.useState<{ connections: number } | null>(null);
 
   React.useEffect(() => {
     api<{ stats: { connections: number; watchedSources: number } }>("/api/connections")
-      .then((d) => setStats({ connections: d.stats.connections, watched: d.stats.watchedSources }))
-      .catch(() => setStats({ connections: 0, watched: 0 }));
+      .then((d) => setStats({ connections: d.stats.connections }))
+      .catch(() => setStats({ connections: 0 }));
   }, []);
 
   const dismiss = () => {
@@ -129,54 +130,18 @@ function SetupCard({ hasCaptures, serviceOnline }: { hasCaptures: boolean; servi
   // automated and the card's job is done.
   if (dismissed || !stats || stats.connections > 0) return null;
 
-  const steps = [
-    { label: t("setupStep1"), done: false }, // this card only exists while 0 channels are linked
-    { label: t("setupStep2"), done: stats.watched > 0 },
-    { label: t("setupStep3"), done: hasCaptures },
-  ];
-
   return (
-    <section aria-label={t("setupCardTitle")} className="rounded-xl border border-primary/25 bg-primary/[0.04] p-4">
-      {/* Header row carries the primary CTA — the strip stays two rows tall
-          (header + steps) instead of three; the CTA sits next to what it
-          starts (step 1), not parked in its own row below. */}
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2.5">
-        <div className="min-w-0 flex-1 sm:min-w-[280px]">
-          <h2 className="flex items-center gap-2 text-[14px] font-semibold">
-            <Zap className="h-4 w-4 text-primary" aria-hidden />
-            {t("setupCardTitle")}
-          </h2>
-          <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{t("setupCardSub")}</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button size="sm" className="press h-8 gap-1.5 text-[13px]" onClick={() => setView("channels")}>
-            <MessagesSquare className="h-3.5 w-3.5" aria-hidden />
-            {/* #56: never invite "Connect" while the connector is offline. */}
-            {serviceOnline ? t("setupCta") : t("manageInChannels")}
-          </Button>
-          <Button variant="ghost" size="icon" className="press h-9 w-9 sm:h-8 sm:w-8" onClick={dismiss} aria-label={t("setupDismiss")}>
-            <X className="h-3.5 w-3.5" aria-hidden />
-          </Button>
-        </div>
-      </div>
-      <ol className="mt-3 grid gap-2 sm:grid-cols-3">
-        {steps.map((s, i) => (
-          <li key={s.label} className="flex items-center gap-2.5 rounded-lg border border-border bg-card elev-1 px-3 py-2.5">
-            <span
-              aria-hidden
-              className={cn(
-                "grid size-5 shrink-0 place-items-center rounded-full border text-[10.5px] font-semibold",
-                s.done
-                  ? "border-emerald-600/30 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
-                  : "border-border bg-muted text-muted-foreground tnum"
-              )}
-            >
-              {s.done ? <Check className="h-3 w-3" aria-hidden /> : localDigits(lang, i + 1)}
-            </span>
-            <span className={cn("text-[12px] leading-snug", s.done ? "text-muted-foreground" : "font-medium")}>{s.label}</span>
-          </li>
-        ))}
-      </ol>
+    <section aria-label={t("setupCardTitle")} className="flex items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5">
+      <Zap className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      <p className="min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground">{t("setupCardSub")}</p>
+      <Button variant="outline" size="sm" className="press h-8 shrink-0 gap-1.5 text-[12.5px] max-sm:h-11" onClick={() => setView("channels")}>
+        <MessagesSquare className="h-3.5 w-3.5" aria-hidden />
+        {/* #56: never invite "Connect" while the connector is offline. */}
+        <span className="max-sm:sr-only">{serviceOnline ? t("setupCta") : t("manageInChannels")}</span>
+      </Button>
+      <Button variant="ghost" size="icon" className="press size-8 shrink-0 max-sm:size-11" onClick={dismiss} aria-label={t("setupDismiss")}>
+        <X className="h-3.5 w-3.5" aria-hidden />
+      </Button>
     </section>
   );
 }
@@ -256,16 +221,8 @@ export function CommandCenterView() {
     { label: t("activeDeals"), value: data?.counts.activeDeals ?? 0, onClick: () => setView("deals") },
   ];
 
-  // Follow-ups flattened: overdue first, then due soon, then upcoming. Max 6.
-  const followUps = data
-    ? [...data.tasks.overdue, ...data.tasks.dueSoon, ...data.tasks.upcoming].slice(0, 3)
-    : [];
-
   // "More matches" never repeats the match already shown as a "Do next" row.
-  const briefMatchIds = new Set(
-    (data?.brief ?? []).slice(0, BRIEF_CAP).filter((b) => b.kind === "match").map((b) => b.id),
-  );
-  const queue = data ? data.suggestedMatches.filter((m) => !briefMatchIds.has(m.a.id) && !briefMatchIds.has(m.b.id)) : [];
+  const queue = data ? excludeBriefPairs(data.suggestedMatches, (data.brief ?? []).slice(0, BRIEF_CAP)) : [];
   const hasAnyMatch = (data?.suggestedMatches.length ?? 0) > 0;
   const matchCount = queue.length;
   const briefCount = Math.min(data?.brief?.length ?? 0, BRIEF_CAP);
@@ -309,10 +266,8 @@ export function CommandCenterView() {
 
         {/* Today's focus — the match queue. The core intelligent action. */}
         {(loading || !hasAnyMatch || matchCount > 0) && (
-        <section aria-label={t("suggestedMatches")} className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4">
-          <SectionTitle
-            title={t("ccMoreMatches")}
-          />
+        <section aria-label={t("suggestedMatches")} className="min-w-0">
+          <SectionTitle title={t("ccMatchesTitle")} />
           <div className="mt-3">
             {loading && <LoadingRows rows={2} />}
             {!loading && !hasAnyMatch && (
@@ -322,9 +277,13 @@ export function CommandCenterView() {
                 primary={{ label: t("newOpportunity"), icon: Plus, onClick: () => startOpportunityDraft({}) }}
               />
             )}
-            {!loading && focusMatches.map((m) => (
-              <MatchCard key={`${m.a.id}-${m.b.id}`} match={m} onDecided={() => load(true)} />
-            ))}
+            {!loading && focusMatches.length > 0 && (
+              <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+                {focusMatches.map((m) => (
+                  <MatchCard key={`${m.a.id}-${m.b.id}`} match={m} onDecided={() => load(true)} />
+                ))}
+              </ul>
+            )}
             {!loading && matchCount > FOCUS_CAP && (
               <Button
                 variant="ghost"
@@ -392,46 +351,15 @@ export function CommandCenterView() {
                 </div>
               )}
             </div>
-            {data && data.commissionSummary.items.length > 0 && (
-              <div className="mt-3 divide-y divide-border border-t border-border">
-                {data.commissionSummary.items.map((c) => (
-                  <button
-                    key={c.dealId}
-                    onClick={() => openRecord("deal", c.dealId)}
-                    className="flex min-h-9 w-full items-center gap-2 py-1.5 text-[13px] transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                  >
-                    <StatusBadge status={c.status} />
-                    <span dir="auto" className="min-w-0 flex-1 truncate text-start">{biText(lang, c.title, c.titleAr) ?? ""}</span>
-                    <span className="tnum ms-2 shrink-0 font-medium"><Money cents={c.myEarnedCents} currency={c.currency} /></span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Follow-ups — completable in place */}
-          <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4" aria-label={t("followUps")}>
-            <SectionTitle
-              title={t("followUps")}
-              action={
-                <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[13px] sm:h-7 sm:text-[12px]" onClick={() => setView("actions")}>
-                  {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
-                </Button>
-              }
-            />
-            <div className="mt-3 space-y-1.5">
-              {loading && <LoadingRows rows={3} />}
-              {data && followUps.length === 0 && <EmptyState title={t("noPendingFollowUps")} icon={CalendarClock} />}
-              {data && followUps.length > 0 && (
-                <FollowUpList tasks={followUps} lang={lang} t={t} onChanged={() => load(true)} />
-              )}
-            </div>
+            <Button variant="ghost" size="sm" className="press -ms-2 mt-2 h-9 gap-1 text-[13px] text-muted-foreground sm:h-8" onClick={() => setView("deals")}>
+              {t("ccViewDeals")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
+            </Button>
           </section>
         </aside>
       </div>
 
       {/* One-time automation onboarding — only while no channel is linked */}
-      <SetupCard hasCaptures={(data?.recentCaptures?.length ?? 0) > 0} serviceOnline={data?.channels?.serviceOnline ?? false} />
+      <SetupCard serviceOnline={data?.channels?.serviceOnline ?? false} />
 
       {/* Channel health strip — answers "is my listening working?" at a
           glance: service dot + per-channel live/reconnect state + watched
@@ -485,7 +413,6 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
   const [busy, setBusy] = React.useState(false);
   const [removed, setRemoved] = React.useState(false);
   const [open, setOpen] = React.useState(false);
-  const key = `${match.a.id}|${match.b.id}`;
 
   if (removed) return null;
 
@@ -528,56 +455,56 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
   };
 
   const matchedReasons = match.reasons.filter((r) => r.matched);
+  const titleA = biText(lang, match.a.title, match.a.titleAr) ?? match.a.title;
+  const titleB = biText(lang, match.b.title, match.b.titleAr) ?? match.b.title;
+  const roleA = t(CATEGORY_I18N[match.a.category] ?? "other");
+  const roleB = t(CATEGORY_I18N[match.b.category] ?? "other");
+  const fit = t("ccReasonsFit")
+    .replace("{matched}", localDigits(lang, matchedReasons.length))
+    .replace("{total}", localDigits(lang, match.reasons.length));
+  const linkCls =
+    "block max-w-full min-w-0 truncate text-start underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-[4px]";
 
   return (
-    <article className="animate-fade-in border-t border-border py-4 first:border-t-0 first:pt-0 last:pb-0">
-      <div className="flex items-center gap-3.5">
+    <li className="animate-fade-in bg-card">
+      <div className="flex items-center gap-3 px-3.5 py-3">
         {/* ScoreRing's ProgressRing carries role="img" with a localized label. */}
-        <ScoreRing score={match.score} size={46} />
-        <div className="grid min-w-0 flex-1 gap-0.5">
-          <MatchSide opp={match.a} />
-          <MatchSide opp={match.b} />
-        </div>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-2.5 sm:ps-[60px]">
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-          className="press inline-flex min-h-8 items-center gap-1.5 rounded-md text-[12.5px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 max-sm:min-h-11"
-        >
-          <span className="tnum">
-            {t("ccReasonsFit")
-              .replace("{matched}", localDigits(lang, matchedReasons.length))
-              .replace("{total}", localDigits(lang, match.reasons.length))}
+        <ScoreRing score={match.score} size={36} />
+        <div className="min-w-0 flex-1">
+          <span className="flex min-w-0 flex-col items-start text-[13.5px] font-medium leading-snug text-foreground md:flex-row md:items-baseline md:gap-1.5">
+            <button type="button" dir="auto" onClick={() => openRecord("opportunity", match.a.id)} className={linkCls}>{titleA}</button>
+            <span aria-hidden className="hidden md:inline md:shrink-0">↔</span>
+            <button type="button" dir="auto" onClick={() => openRecord("opportunity", match.b.id)} className={linkCls}>{titleB}</button>
           </span>
-          <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} aria-hidden />
-        </button>
-        <div className="flex w-full shrink-0 items-center gap-2 sm:ms-auto sm:w-auto">
-          <Button
-            size="sm"
-            variant="ghost"
-            className="press h-8 max-sm:h-11 flex-1 text-[12.5px] text-muted-foreground sm:flex-none"
-            disabled={busy}
-            onClick={() => decide("DISMISSED")}
-          >
-            {t("ccNotNow")}
-          </Button>
-          <Button
-            size="sm"
-            className="press h-8 max-sm:h-11 flex-1 gap-1.5 text-[12.5px] sm:flex-none"
-            disabled={busy}
-            aria-label={t("acceptMatch")}
-            onClick={() => decide("ACCEPTED")}
-          >
-            <Check className="h-3.5 w-3.5" aria-hidden />
-            {t("ccAccept")}
-          </Button>
+          <span className="mt-0.5 block truncate text-[12px] leading-snug text-muted-foreground">
+            <span className="tnum">{fit}</span> · {roleA} ↔ {roleB}
+          </span>
         </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="press h-8 shrink-0 text-[12.5px] max-sm:h-11"
+          disabled={busy}
+          aria-label={t("acceptMatch")}
+          onClick={() => decide("ACCEPTED")}
+        >
+          {t("ccAccept")}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="press size-8 shrink-0 text-muted-foreground max-sm:size-11"
+          aria-expanded={open}
+          aria-label={t("ccDetails")}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} aria-hidden />
+        </Button>
       </div>
       {open && (
-        <div className="mt-2 space-y-1.5 rounded-lg bg-muted/50 p-3 sm:ms-[60px]">
+        <div className="space-y-1.5 border-t border-border bg-muted/40 px-3.5 py-3">
           {match.reasons.map((r) => (
             <p key={r.key ?? r.name} className={cn("flex items-start gap-2 text-[12px] leading-relaxed", r.matched ? "text-foreground" : "text-muted-foreground")}>
               <span
@@ -599,92 +526,14 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
           <p className="text-[12px] font-medium leading-relaxed text-foreground">
             {t("nextAction")}: <span className="font-normal">{typeof match.action === "string" ? match.action : matchActionText(match.action, lang)}</span>
           </p>
+          <div className="flex justify-end pt-1">
+            <Button type="button" variant="ghost" size="sm" className="press h-8 text-[12.5px] text-muted-foreground max-sm:h-11" disabled={busy} onClick={() => decide("DISMISSED")}>
+              {t("ccNotNow")}
+            </Button>
+          </div>
         </div>
       )}
-    </article>
-  );
-}
-
-function MatchSide({ opp }: { opp: Opportunity }) {
-  const { lang, openRecord } = useNexora();
-  const t = makeT(lang);
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      {/* Title opens the record — users inspect both sides before deciding.
-          Only the title is the button; avatar and category chip stay plain
-          siblings (the card is an <article>, so no nested-button issue). */}
-      <button
-        onClick={() => openRecord("opportunity", opp.id)}
-        dir="auto"
-        className="inline-flex min-w-0 text-start text-[13px] font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-[4px]"
-      >
-        <span dir="auto" className="min-w-0 truncate">{biText(lang, opp.title, opp.titleAr) ?? ""}</span>
-      </button>
-      <span className="shrink-0 text-[12px] text-muted-foreground">{t(CATEGORY_I18N[opp.category] ?? "other")}</span>
-    </div>
-  );
-}
-
-/* ================= Follow-ups — inline completion ================= */
-
-function FollowUpList({
-  tasks,
-  lang,
-  t,
-  onChanged,
-}: {
-  tasks: TaskRow[];
-  lang: Lang;
-  t: ReturnType<typeof makeT>;
-  onChanged: () => void;
-}) {
-  const { toast } = useToast();
-  const [busyId, setBusyId] = React.useState<string | null>(null);
-  const [doneIds, setDoneIds] = React.useState<Set<string>>(new Set());
-
-  const complete = async (task: TaskRow) => {
-    if (busyId) return;
-    setBusyId(task.id);
-    setDoneIds((prev) => new Set(prev).add(task.id)); // optimistic
-    try {
-      await api(`/api/tasks/${task.id}`, { method: "PATCH", json: { status: "DONE" } });
-      toast({ title: t("ccTaskDone"), description: biText(lang, task.title, task.titleAr) ?? task.title });
-      onChanged();
-    } catch (e) {
-      setDoneIds((prev) => {
-        const next = new Set(prev);
-        next.delete(task.id);
-        return next;
-      });
-      toast({ title: t("ccTaskFailed"), description: e instanceof Error ? e.message : String(e), variant: "destructive" });
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const visible = tasks.filter((tk) => !doneIds.has(tk.id));
-
-  return (
-    <Stagger as="ul" step={0.05} className="space-y-1.5">
-      {visible.map((tk) => (
-        <StaggerItem key={tk.id} as="li">
-          <div className="group flex items-center gap-2.5 rounded-lg border border-transparent px-2 py-2 transition-colors hover:border-border hover:bg-muted/40">
-            <button
-              onClick={() => complete(tk)}
-              disabled={busyId === tk.id}
-              aria-label={`${t("ccTaskMarkDone")} — ${biText(lang, tk.title, tk.titleAr) ?? tk.title}`}
-              className="relative grid size-4.5 shrink-0 place-items-center rounded-[5px] border border-muted-foreground/40 transition-all after:absolute after:-inset-2.5 after:content-[''] hover:border-emerald-600 hover:bg-emerald-600/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
-            >
-              {busyId === tk.id && <InlineSpinner className="h-3 w-3" />}
-            </button>
-            <span dir="auto" className={cn("min-w-0 flex-1 truncate text-[13px]", tk.dueAt && new Date(tk.dueAt).getTime() < Date.now() && "font-medium")}>
-              {biText(lang, tk.title, tk.titleAr) ?? ""}
-            </span>
-            <DueChip iso={tk.dueAt} lang={lang} fallback={t("noDueDate")} />
-          </div>
-        </StaggerItem>
-      ))}
-    </Stagger>
+    </li>
   );
 }
 
