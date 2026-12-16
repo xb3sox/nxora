@@ -98,6 +98,8 @@ const dict = {
   ccNotNow: { en: "Not now", ar: "ليس الآن" },
   ccAccept: { en: "Accept", ar: "اقبل" },
   ccMoreReasons: { en: "+{n} more", ar: "+{n} أخرى" },
+  ccReasonsFit: { en: "{matched} of {total} reasons fit", ar: "تحققت {matched} من {total} أسباب" },
+  ccShowAll: { en: "Show all ({n})", ar: "عرض الكل ({n})" },
   ccDoNext: { en: "Do next", ar: "التالي" },
   ccMoreMatches: { en: "More matches", ar: "تطابقات أخرى" },
   ccAtGlance: { en: "At a glance", ar: "نظرة سريعة" },

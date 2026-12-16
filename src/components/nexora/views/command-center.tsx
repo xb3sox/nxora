@@ -11,14 +11,14 @@ import { harajReason, type HarajFit } from "@/lib/listings/rank";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import {
-  StatusBadge, PriorityBadge, LoadingRows, ErrorState, SectionTitle, ScoreRing, Money, EmptyState, UserAvatar,
+  StatusBadge, LoadingRows, ErrorState, SectionTitle, ScoreRing, Money, EmptyState,
   InlineSpinner, Eyebrow, PageContainer, Chip, relativeTime, StatTile, DueChip,
 } from "../shared";
 import { NewRequestSheet } from "../new-request-sheet";
 import { Stagger, StaggerItem, CountUp, Shimmer } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import {
-  ArrowRight, ArrowLeftRight, CalendarClock, Check, Handshake, Inbox, MessagesSquare, Plus, Sparkles, Tag, Target, X, Zap,
+  ArrowRight, ArrowLeftRight, ChevronDown, CalendarClock, Check, Handshake, Inbox, MessagesSquare, Plus, Sparkles, Tag, Target, X, Zap,
 } from "lucide-react";
 
 /* =====================================================================
@@ -55,7 +55,6 @@ interface Dash {
   /** D54 daily brief — a few rule-based items, server-filtered by visibility. */
   brief?: BriefItem[];
   counts: { openOpportunities: number; pendingFollowUps: number; newInbox: number; activeDeals: number; suggestedMatches: number };
-  priorityOpportunities: Opportunity[];
   tasks: { overdue: TaskRow[]; dueSoon: TaskRow[]; upcoming: TaskRow[] };
   recentCaptures: InboxRow[];
   activeDeals: DealRow[];
@@ -259,7 +258,7 @@ export function CommandCenterView() {
 
   // Follow-ups flattened: overdue first, then due soon, then upcoming. Max 6.
   const followUps = data
-    ? [...data.tasks.overdue, ...data.tasks.dueSoon, ...data.tasks.upcoming].slice(0, 6)
+    ? [...data.tasks.overdue, ...data.tasks.dueSoon, ...data.tasks.upcoming].slice(0, 3)
     : [];
 
   // "More matches" never repeats the match already shown as a "Do next" row.
@@ -273,7 +272,7 @@ export function CommandCenterView() {
 
   // Today's focus shows the top 3 matches — the day's decisions, not the whole
   // queue. The rest stay one "View all" tap away (expand-in-place).
-  const FOCUS_CAP = 3;
+  const FOCUS_CAP = 2;
   const focusMatches = showAllMatches ? queue : queue.slice(0, FOCUS_CAP);
 
   return (
@@ -304,7 +303,7 @@ export function CommandCenterView() {
       />
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-8">
-        <div className="min-w-0 space-y-5">
+        <div className="min-w-0 space-y-8">
         {/* Daily brief (D54) — what to do next, before anything else. */}
         <DailyBrief items={data?.brief ?? []} loading={loading} />
 
@@ -313,13 +312,6 @@ export function CommandCenterView() {
         <section aria-label={t("suggestedMatches")} className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4">
           <SectionTitle
             title={t("ccMoreMatches")}
-            action={
-              matchCount > 0 ? (
-                <Chip className="tnum border-primary/20 bg-primary/10 font-semibold text-primary">
-                  {localDigits(lang, matchCount)}
-                </Chip>
-              ) : undefined
-            }
           />
           <div className="mt-3">
             {loading && <LoadingRows rows={2} />}
@@ -342,42 +334,14 @@ export function CommandCenterView() {
               >
                 {showAllMatches
                   ? t("showLess")
-                  : `${t("viewAll")} ${localDigits(lang, matchCount)}`}
+                  : t("ccShowAll").replace("{n}", localDigits(lang, matchCount))}
               </Button>
             )}
           </div>
         </section>
         )}
-
-          {/* Priority pipeline */}
-          <section className="min-w-0 rounded-xl border border-border bg-card elev-1 p-4" aria-label={t("priorityOpportunities")}>
-            <SectionTitle
-              title={t("priorityOpportunities")}
-              action={
-                <Button variant="ghost" size="sm" className="press h-9 gap-1 text-[13px] sm:h-7 sm:text-[12px]" onClick={() => setView("opportunities")}>
-                  {t("viewAll")} <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
-                </Button>
-              }
-            />
-            <div className="mt-3">
-              {loading && <LoadingRows rows={3} />}
-              {data && data.priorityOpportunities.length === 0 && (
-                <EmptyState title={t("noOpenOpportunities")} icon={Target} />
-              )}
-              {data && data.priorityOpportunities.length > 0 && (
-                <Stagger as="ul" step={0.06} className="space-y-2">
-                  {data.priorityOpportunities.map((o) => (
-                    <StaggerItem key={o.id} as="li">
-                      <PriorityRow opp={o} lang={lang} t={t} onOpen={() => openRecord("opportunity", o.id)} />
-                    </StaggerItem>
-                  ))}
-                </Stagger>
-              )}
-            </div>
-          </section>
-
         </div>
-        <aside className="min-w-0 space-y-5">
+        <aside className="min-w-0 space-y-6">
         {/* At a glance — the day's pulse, one number per business question.
             Clickable affordance is baked into StatTile's own button variant. */}
         <section aria-label={t("ccAtGlance")} className="min-w-0">
@@ -520,6 +484,7 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
   const { toast } = useToast();
   const [busy, setBusy] = React.useState(false);
   const [removed, setRemoved] = React.useState(false);
+  const [open, setOpen] = React.useState(false);
   const key = `${match.a.id}|${match.b.id}`;
 
   if (removed) return null;
@@ -563,7 +528,6 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
   };
 
   const matchedReasons = match.reasons.filter((r) => r.matched);
-  const missingReasons = match.reasons.filter((r) => !r.matched);
 
   return (
     <article className="animate-fade-in border-t border-border py-4 first:border-t-0 first:pt-0 last:pb-0">
@@ -577,23 +541,19 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-2.5 sm:ps-[60px]">
-        {/* Matched criteria — quiet dot + text, at most three + overflow count. */}
-        <ul className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-1 text-[12px] text-muted-foreground">
-          {matchedReasons.slice(0, 3).map((r) => (
-            <li key={r.key ?? r.name} className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="size-1.5 rounded-full bg-emerald-600 dark:bg-emerald-500" />
-              {matchCriterionLabel(r.key, lang, r.name)}
-            </li>
-          ))}
-          {matchedReasons.length > 3 && (
-            <li className="tnum">{t("ccMoreReasons").replace("{n}", localDigits(lang, matchedReasons.length - 3))}</li>
-          )}
-          {missingReasons.length > 0 && (
-            <li className="tnum">
-              {localDigits(lang, missingReasons.length)} {lang === "ar" ? "غير متطابقة" : "not matched"}
-            </li>
-          )}
-        </ul>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className="press inline-flex min-h-8 items-center gap-1.5 rounded-md text-[12.5px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 max-sm:min-h-11"
+        >
+          <span className="tnum">
+            {t("ccReasonsFit")
+              .replace("{matched}", localDigits(lang, matchedReasons.length))
+              .replace("{total}", localDigits(lang, match.reasons.length))}
+          </span>
+          <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} aria-hidden />
+        </button>
         <div className="flex w-full shrink-0 items-center gap-2 sm:ms-auto sm:w-auto">
           <Button
             size="sm"
@@ -616,12 +576,8 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
           </Button>
         </div>
       </div>
-      <details className="group mt-2 sm:ps-[60px]">
-        <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[11.5px] font-medium text-muted-foreground transition-colors hover:text-foreground">
-          <ArrowRight className="h-3 w-3 transition-transform group-open:rotate-90 rtl:rotate-180 rtl:group-open:-rotate-90" aria-hidden />
-          {t("whyMatch")}
-        </summary>
-        <div className="mt-2 space-y-1.5 rounded-lg bg-muted/50 p-3">
+      {open && (
+        <div className="mt-2 space-y-1.5 rounded-lg bg-muted/50 p-3 sm:ms-[60px]">
           {match.reasons.map((r) => (
             <p key={r.key ?? r.name} className={cn("flex items-start gap-2 text-[12px] leading-relaxed", r.matched ? "text-foreground" : "text-muted-foreground")}>
               <span
@@ -644,7 +600,7 @@ function MatchCard({ match, onDecided }: { match: MatchRow; onDecided: () => voi
             {t("nextAction")}: <span className="font-normal">{typeof match.action === "string" ? match.action : matchActionText(match.action, lang)}</span>
           </p>
         </div>
-      </details>
+      )}
     </article>
   );
 }
@@ -654,7 +610,6 @@ function MatchSide({ opp }: { opp: Opportunity }) {
   const t = makeT(lang);
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <UserAvatar name={biText(lang, opp.owner?.name, opp.owner?.nameAr) ?? opp.owner?.name ?? "?"} hue={opp.owner?.hue ?? 220} size={20} />
       {/* Title opens the record — users inspect both sides before deciding.
           Only the title is the button; avatar and category chip stay plain
           siblings (the card is an <article>, so no nested-button issue). */}
@@ -733,48 +688,6 @@ function FollowUpList({
   );
 }
 
-/* ================= Priority pipeline row — one urgency signal, opens the record ================= */
-
-function PriorityRow({
-  opp,
-  lang,
-  t,
-  onOpen,
-}: {
-  opp: Opportunity;
-  lang: Lang;
-  t: ReturnType<typeof makeT>;
-  onOpen: () => void;
-}) {
-  return (
-    <button
-      onClick={onOpen}
-      className="press group flex w-full items-center gap-3 rounded-xl border border-border bg-card elev-1 p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-    >
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span dir="auto" className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-foreground">{biText(lang, opp.title, opp.titleAr) ?? ""}</span>
-          <PriorityBadge priority={opp.priority} />
-        </div>
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
-          <Chip>{t(CATEGORY_I18N[opp.category] ?? "other")}</Chip>
-          {opp.location && <span dir="auto" className="truncate">{placeListLabel(opp.location, lang)}</span>}
-          {opp.contact && <span dir="auto" className="truncate">· {biText(lang, opp.contact.name, opp.contact.nameAr) ?? ""}</span>}
-          <span className="ms-auto shrink-0 tnum">{relativeTime(opp.updatedAt, lang)}</span>
-        </div>
-      </div>
-      <div className="flex shrink-0 items-center gap-3">
-        {opp.budgetCents != null && (
-          <span className="hidden text-[14px] sm:block">
-            <Money cents={opp.budgetCents} currency={opp.currency} />
-          </span>
-        )}
-        <StatusBadge status={opp.status} />
-      </div>
-    </button>
-  );
-}
-
 /* ================= Daily brief (D54, D69) — a few explainable items ================= */
 
 /** Fill `{name}` placeholders of a dictionary string. */
@@ -813,7 +726,7 @@ function DailyBrief({ items, loading }: { items: BriefItem[]; loading: boolean }
 
   return (
     <section aria-label={t("briefTitle")} className="min-w-0">
-      <SectionTitle title={t("ccDoNext")} action={<Chip className="tnum">{localDigits(lang, shown.length)}</Chip>} />
+      <SectionTitle title={t("ccDoNext")} />
       <ul className="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border">
         {shown.map((item, i) => {
           const Icon = BRIEF_ICON[item.kind];
@@ -863,7 +776,7 @@ function DailyBrief({ items, loading }: { items: BriefItem[]; loading: boolean }
                   <Icon className="h-4 w-4" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span dir="auto" className="line-clamp-2 text-[13.5px] font-medium leading-snug text-foreground">{title}</span>
+                  <span dir="auto" className="line-clamp-2 md:line-clamp-1 text-[13.5px] font-medium leading-snug text-foreground">{title}</span>
                   <span className="mt-0.5 block truncate text-[12px] leading-snug text-muted-foreground">
                     <span className="font-medium">{label}</span> · <span className="tnum">{why}</span>
                   </span>
