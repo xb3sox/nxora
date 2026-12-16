@@ -168,15 +168,18 @@ describe("#38 commission splits", () => {
 });
 
 describe("#39 deal deletion", () => {
-  it("a value-0 deal with one PAYOUT cannot be deleted and the entry survives", async () => {
+  it("a value-0 deal with one money entry cannot be deleted and the entry survives", async () => {
     const deal = await newDeal();
     expect((await getDeal(deal.id)).deal.ledger).toHaveLength(0);
+    // An ADJUSTMENT: since D70 a PAYOUT is refused on a deal that has earned nothing.
+    const entry = await api(`/api/deals/${deal.id}/ledger`, { method: "POST", userId: IBRAHEM, body: { type: "ADJUSTMENT", amount: "25" } });
+    expect(entry.status).toBe(201);
     const payout = await api(`/api/deals/${deal.id}/ledger`, { method: "POST", userId: IBRAHEM, body: { type: "PAYOUT", amount: "25" } });
-    expect(payout.status).toBe(201);
+    expect(payout.status).toBe(409);
     const del = await api(`/api/deals/${deal.id}`, { method: "DELETE", userId: IBRAHEM });
     expect(del.status).toBe(409);
     const { deal: d } = await getDeal(deal.id);
-    expect(d.ledger.map((e) => [e.type, e.amountCents])).toEqual([["PAYOUT", 2_500]]);
+    expect(d.ledger.map((e) => [e.type, e.amountCents])).toEqual([["ADJUSTMENT", 2_500]]);
   });
 
   it("a deal with a commission agreement cannot be deleted", async () => {
