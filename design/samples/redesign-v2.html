@@ -387,15 +387,15 @@ document.querySelectorAll('#theme button').forEach(b=>b.onclick=()=>setTheme(b.d
 // and never auto-plays when the reader asks for reduced motion.
 const steps=[...document.querySelectorAll('.steps li')],visuals=[...document.querySelectorAll('.visual')],pp=document.getElementById('pp'),box=document.querySelector('.split');
 const DUR=5500,calm=matchMedia('(prefers-reduced-motion:reduce)').matches||q.has('still');
-let cur=1,t=0,userPaused=calm,hover=false,seen=true,last=0;
+let cur=1,t=0,userPaused=calm,hover=false,focused=false,seen=true,last=0;
 function show(i){cur=i;t=0;steps.forEach((s,k)=>{s.classList.toggle('on',k===i);s.classList.toggle('done',k<i);s.style.setProperty('--t',0);s.querySelector('button').setAttribute('aria-expanded',k===i)});visuals.forEach((v,k)=>v.classList.toggle('on',k===i))}
 function label(){pp.querySelector('span').textContent=userPaused?(lang==='ar'?'تشغيل':'Play'):(lang==='ar'?'إيقاف مؤقت':'Pause');pp.querySelector('use').setAttribute('href',userPaused?'#i-play':'#i-pause')}
 steps.forEach((s,i)=>s.querySelector('button').onclick=()=>{show(i);userPaused=true;label()});
 pp.onclick=()=>{userPaused=!userPaused;label()};
 box.addEventListener('mouseenter',()=>hover=true);box.addEventListener('mouseleave',()=>hover=false);
-box.addEventListener('focusin',()=>hover=true);box.addEventListener('focusout',()=>hover=false);
+box.addEventListener('focusin',()=>focused=true);box.addEventListener('focusout',e=>focused=box.contains(e.relatedTarget));
 new IntersectionObserver(e=>seen=e[0].isIntersecting).observe(box);
-function tick(now){const d=Math.min(now-last,100);last=now;if(!userPaused&&!hover&&seen){t+=d/DUR;if(t>=1)show((cur+1)%steps.length);else steps[cur].style.setProperty('--t',t)}requestAnimationFrame(tick)}
+function tick(now){const d=Math.min(now-last,100);last=now;if(!userPaused&&!hover&&!focused&&seen){t+=d/DUR;if(t>=1)show((cur+1)%steps.length);else steps[cur].style.setProperty('--t',t)}requestAnimationFrame(tick)}
 setLang(q.get('lang')||'en');setTheme(q.get('theme')||'light');show(q.has('step')?+q.get('step'):1);
 requestAnimationFrame(n=>{last=n;requestAnimationFrame(tick)});
 </script>
