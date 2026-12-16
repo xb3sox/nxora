@@ -4,7 +4,7 @@
  * the run with nothing retried.
  */
 import { describe, expect, it } from "vitest";
-import { BLANK_DEAL_DONE, dealDoneError, planDealDone, runDealDone, type DealDoneCall } from "@/lib/deal-done";
+import { BLANK_DEAL_DONE, dealDoneError, feeAlreadyRecorded, planDealDone, runDealDone, type DealDoneCall } from "@/lib/deal-done";
 
 const form = { ...BLANK_DEAL_DONE, price: "58500", fee: "1500" };
 const draft = { opportunityId: "opp-1", title: "Camry × ad", titleAr: "كامري × إعلان", counterparty: "Fahad", counterpartyAr: "", currency: "SAR" };
@@ -111,5 +111,15 @@ describe("runDealDone", () => {
     const out = await runDealDone(existing, "D5", async (c) => { sent.push(c.path); return {}; });
     expect(out).toMatchObject({ ok: true, dealId: "D5" });
     expect(sent).toEqual(["/api/deals/D5/ledger", "/api/deals/D5"]);
+  });
+});
+
+describe("feeAlreadyRecorded", () => {
+  it("a ledger with an EARNED or PAYMENT entry already holds a fee; the sheet would record it twice", () => {
+    expect(feeAlreadyRecorded([{ type: "EXPECTED" }, { type: "AGREEMENT" }, { type: "NOTE" }])).toBe(false);
+    expect(feeAlreadyRecorded([])).toBe(false);
+    expect(feeAlreadyRecorded(undefined)).toBe(false);
+    expect(feeAlreadyRecorded([{ type: "EXPECTED" }, { type: "EARNED" }])).toBe(true);
+    expect(feeAlreadyRecorded([{ type: "PAYMENT" }])).toBe(true);
   });
 });

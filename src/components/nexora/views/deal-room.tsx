@@ -13,6 +13,7 @@ import { motion } from "framer-motion";
 import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, Eyebrow, UserAvatar, ViewHeader, StatTile, PageContainer, hueFromString, relativeTime, statusLabels, statusDots, InlineSpinner } from "../shared";
 import { Reveal, Stagger, StaggerItem } from "../motion-primitives";
 import { DealDoneSheet } from "../deal-done-sheet";
+import { feeAlreadyRecorded } from "@/lib/deal-done";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -632,9 +633,10 @@ export function DealRoomView() {
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={selected.status} />
                 {selected.owner && <span className="text-[12px] text-muted-foreground">{t("owner")}: <span dir="auto">{biText(lang, selected.owner.name, selected.owner.nameAr) ?? ""}</span></span>}
-                {/* Deal done (D72): the short sheet, for the owner of a deal still in progress.
-                    Everything below stays the detailed view. */}
-                {selected.status === "ACTIVE" && selected.ownerId === user?.id && (
+                {/* Deal done (D72): the short sheet, for the owner of a deal still in progress
+                    whose ledger holds no fee yet — it would record the whole fee a second time on
+                    top of an EARNED or PAYMENT entry. Everything below stays the detailed view. */}
+                {selected.status === "ACTIVE" && selected.ownerId === user?.id && !feeAlreadyRecorded(selected.ledger) && (
                   <Button data-testid="deal-done-open" size="sm" className="press ms-auto h-8 max-sm:h-11 gap-1.5 text-[12px]" onClick={() => setDoneOpen(true)}>
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> {t("dealDone")}
                   </Button>

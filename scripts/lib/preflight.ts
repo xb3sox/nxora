@@ -6,8 +6,8 @@ import path from 'node:path'
 
 export interface Check { name: string; ok: boolean; detail: string }
 
-/** Where a published package keeps its own copy of the database: replaced on every publish. */
-const PACKAGED_DIRS = ['/app/db', '/app/next-service-dist']
+/** The published package lives under /app: anything there is replaced on every publish. */
+const PACKAGED_DIRS = ['/app']
 
 /** The absolute file a `file:` DATABASE_URL points at, or null. */
 export function databaseFile(url: string | undefined): string | null {
@@ -19,7 +19,8 @@ export function databaseFile(url: string | undefined): string | null {
 const inside = (file: string, dir: string) => file === dir || file.startsWith(dir.endsWith('/') ? dir : `${dir}/`)
 
 /** Secrets, origins and the database location — everything known before the database is opened. */
-export function envChecks(env: Record<string, string | undefined>, cwd: string): Check[] {
+export function envChecks(env: Record<string, string | undefined>, projectDirs: string | string[]): Check[] {
+  const projects = Array.isArray(projectDirs) ? projectDirs : [projectDirs]
   const checks: Check[] = []
   const secrets = ['NEXORA_SESSION_SECRET', 'NEXORA_ACCESS_CODE', 'NEXT_INTERNAL_SERVICE_TOKEN'] as const
   for (const name of secrets) {
@@ -60,7 +61,7 @@ export function envChecks(env: Record<string, string | undefined>, cwd: string):
   })
 
   const file = databaseFile(env.DATABASE_URL)
-  const packaged = file !== null && [cwd, ...PACKAGED_DIRS].some(dir => inside(file, path.normalize(dir)))
+  const packaged = file !== null && [...projects, ...PACKAGED_DIRS].some(dir => inside(file, path.normalize(dir)))
   checks.push({
     name: 'DATABASE_URL',
     ok: file !== null && !packaged,

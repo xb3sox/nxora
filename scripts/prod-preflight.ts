@@ -9,6 +9,8 @@
  * secret, and writes nothing.
  */
 import { existsSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { databaseChecks, databaseFile, envChecks, type Check, type DatabaseFacts } from './lib/preflight'
 
 async function readDatabase(url: string | undefined): Promise<DatabaseFacts> {
@@ -51,11 +53,16 @@ async function main(): Promise<void> {
   const args = process.argv.slice(2)
   const urlAt = args.indexOf('--url')
   const checks = [
-    ...envChecks(process.env, process.cwd()),
+    // The project is where this script lives, whatever directory it is run from.
+    ...envChecks(process.env, [process.cwd(), path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')]),
     ...databaseChecks(await readDatabase(process.env.DATABASE_URL), args.includes('--first-boot')),
   ]
   if (urlAt !== -1 && args[urlAt + 1]) checks.push(await healthCheck(args[urlAt + 1]))
   for (const c of checks) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name} — ${c.detail}`)
+  if (existsSync(path.join(process.cwd(), '.env'))) {
+    console.log('NOTE  a .env file is in this directory and bun loads it: the values checked above may come from it, not from the published app\'s settings. Run this where the published app\'s own variables are set.')
+  }
+  console.log('NOTE  a PASS here does not prove the published app uses this database: only the "app is empty" and "publish once more" checks of docs/ZAI-DEPLOY.md step 5 do.')
   const failed = checks.filter(c => !c.ok).length
   console.log(failed === 0 ? '\nAll checks passed.' : `\n${failed} check(s) failed. Do not go live.`)
   process.exit(failed === 0 ? 0 : 1)

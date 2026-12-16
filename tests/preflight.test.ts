@@ -40,6 +40,10 @@ describe('production preflight (D73)', () => {
       expect(failed({ ...good, DATABASE_URL: bad })).toContain('DATABASE_URL')
     }
     expect(failed({ ...good, DATABASE_URL: 'file:/home/z/my-project-data/nexora.db' })).toEqual([])
+    // Anywhere under /app is the package, and the project counts whatever directory the check runs from.
+    expect(failed({ ...good, DATABASE_URL: 'file:/app/data/nexora.db' })).toContain('DATABASE_URL')
+    expect(failed({ ...good, DATABASE_URL: 'file:/app/db/../data/nexora.db' })).toContain('DATABASE_URL')
+    expect(envChecks({ ...good, DATABASE_URL: 'file:/home/z/my-project/db/custom.db' }, ['/somewhere/else', '/home/z/my-project']).find(c => c.name === 'DATABASE_URL')?.ok).toBe(false)
   })
 
   it('reads the file out of a file: URL', () => {

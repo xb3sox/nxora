@@ -191,11 +191,20 @@ export async function PATCH(req: NextRequest) {
     // No row and not a current suggestion: there is no match to record anything on.
     if (!stored && !scored.suggest) throw new HttpError(404, 'Match not found')
     const outreachAt = new Date()
-    const match = await db.match.upsert({
+    // SENT is recorded by a tap on a card that may be stale (a second tab): it
+    // never replaces an answer or an earlier SENT and its date. The condition
+    // is part of the write itself, so two requests cannot both pass it.
+    // INTERESTED / NOT_INTERESTED are explicit answers and may change.
+    let match = await db.match.upsert({
       where,
       create: { opportunityAId: aId, opportunityBId: bId, score: scored.score, reasons: JSON.stringify(scored.reasons), missing: JSON.stringify(scored.missing), status: 'SUGGESTED', outreach, outreachAt },
-      update: { outreach, outreachAt },
+      update: outreach === 'SENT' ? {} : { outreach, outreachAt },
     })
+    if (outreach === 'SENT' && match.outreach !== 'SENT') {
+      await db.match.updateMany({ where: { id: match.id, outreach: null }, data: { outreach, outreachAt } })
+      match = await db.match.findUniqueOrThrow({ where })
+    }
+    if (match.outreach !== outreach) return NextResponse.json({ match })
     await audit(user.id, 'match.outreach', 'Match', match.id, { a: aId, b: bId, outreach })
     publishRefresh('*', ['opportunities'])
     return NextResponse.json({ match })

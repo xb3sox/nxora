@@ -43,6 +43,15 @@ export interface DealDoneDraft {
   currency?: string
 }
 
+/**
+ * True when the ledger already holds a fee (an EARNED or PAYMENT entry). The
+ * sheet always records the whole fee, so it is offered only for a deal without
+ * one; a deal with recorded fees is closed from the detailed ledger.
+ */
+export function feeAlreadyRecorded(ledger: ReadonlyArray<{ type: string }> | null | undefined): boolean {
+  return (ledger ?? []).some(e => e.type === 'EARNED' || e.type === 'PAYMENT')
+}
+
 export type DealDoneError = 'price' | 'fee'
 
 /**

@@ -33,17 +33,18 @@ So real use needs the production database to live **outside the project and outs
 
 ## Step 1 — Find out what the platform offers, and tell the owner
 
-Answer these three questions from the platform's own settings and documentation, not from guesses:
+Answer these four questions from the platform's own settings and documentation, not from guesses:
 
 | # | Question | If the answer is no |
 |---|---|---|
 | A | Can the published app be given **environment variables** (secret ones) that survive a publish? | **Stop.** Real use is not possible here. Tell the owner. |
 | B | Is there a **folder that survives a publish** and that the published app can read and write? Call it `DATA_DIR`. | **Stop.** Real use is not possible here. Tell the owner. |
+| D | Does the platform's **build step** (publish) also receive `DATABASE_URL`? | Either answer is workable. If yes, the build runs `prisma/provision.ts` against the production path on every publish: harmless on a healthy database, but it means step 3 **must** be done before the first publish — otherwise the build creates the database there itself, **with the demo dataset**. Prefer giving `DATABASE_URL` to the running app only, if the platform lets you choose. |
 | C | Can a **command run on a schedule** (cron or similar) with the same environment and `DATA_DIR`? | Continue. The app works; backups and the Haraj collector must then be run by hand. Tell the owner. |
 
 How to test B honestly: write a small file into the candidate folder from the published app's environment, publish again, and check the file is still there with the same content. A folder that only looks permanent is not enough.
 
-Write the three answers, and the path of `DATA_DIR`, in your report. If A or B is no, the owner's other option is their own server (docs/RUNBOOK.md section 6) — say so and stop.
+Write the four answers, and the path of `DATA_DIR`, in your report. If A or B is no, the owner's other option is their own server (docs/RUNBOOK.md section 6) — say so and stop.
 
 ## Step 2 — Set the environment variables
 
@@ -64,17 +65,19 @@ openssl rand -hex 32
 
 Without the first three, the published app still starts and serves pages, but sign-in answers 500 (it fails closed on purpose). That symptom means a missing secret, not a broken build.
 
-## Step 3 — Create the production database (once)
+## Step 3 — Create the production database (once, before the first publish)
 
-Run this in the project directory, with `DATABASE_URL` set to the production path. It creates the schema, the two partner accounts and the Mission Control baseline — **no demo data**.
+This command creates the schema, the two partner accounts and the Mission Control baseline — **no demo data**. It only runs when no file exists at the production path yet:
 
 ```bash
-DATABASE_URL="file:<DATA_DIR>/nexora.db" NEXORA_SEED_PRINCIPALS_ONLY=1 bun prisma/provision.ts
+test ! -e "<DATA_DIR>/nexora.db" && DATABASE_URL="file:<DATA_DIR>/nexora.db" NEXORA_SEED_PRINCIPALS_ONLY=1 bun prisma/provision.ts
 ```
 
-Expected last line: `[provision] done — 2 users seeded at file:<DATA_DIR>/nexora.db`.
+Expected last line: `[provision] done — 2 users seeded at file:<DATA_DIR>/nexora.db`. No output at all means the file already exists and nothing was run.
 
-Run it **once**. On a database that already has users it prints `database healthy … nothing to do` and changes nothing — that is correct and safe. Do not set `NODE_ENV=production` for this command.
+**This is a creation command, not a repair command. Never run `prisma/provision.ts` by hand against a database that is in use.** When it finds no users it rebuilds the database from nothing, and that rebuild deletes every business table, ledger and audit history included — the `NEXORA_SEED_PRINCIPALS_ONLY` setting only stops demo data being added afterwards; it does not protect existing data. Two guards exist (a database with users is left untouched; a non-empty file that cannot be read is refused), but do not rely on them: once the partners have started, this step is over for good. A damaged production database is restored from a backup (step 7), never re-provisioned.
+
+Do not set `NODE_ENV=production` for this command.
 
 ## Step 4 — Preflight, then publish
 
@@ -84,7 +87,7 @@ Run the preflight with the same variables the published app has. It is read-only
 bun scripts/prod-preflight.ts --first-boot
 ```
 
-Every line must say `PASS` and the last line `All checks passed.` (exit code 0). `--first-boot` also requires the database to hold no business data yet; use it only before the partners start.
+Every check line must say `PASS` and it must end with `All checks passed.` (exit code 0). It checks the variables of the shell it runs in: run it where the published app's own variables are set, not in a shell that only has the workspace `.env` (it prints a `NOTE` when a `.env` file is present). A pass does **not** prove the published app is using this database — step 5 does. `--first-boot` also requires the database to hold no business data yet; use it only before the partners start.
 
 Then publish with the platform's own publish action.
 
@@ -96,7 +99,7 @@ Replace the address with the real one.
 bun scripts/prod-preflight.ts --url https://name.example
 ```
 
-The extra line `live /api/health` must pass (HTTP 200, status ok, database connected).
+The extra line `live /api/health` must pass (HTTP 200, status ok, database connected). It only shows that the app is up with *a* database — it passes on the packaged demo database too. The checks below are the real proof; none of them may be skipped.
 
 Then check by hand, in a browser, on the published address:
 
@@ -182,7 +185,7 @@ AI features use `z-ai-web-dev-sdk`, which reads its credentials from a `.z-ai-co
 
 Keep it short and plain:
 
-1. Answers to questions A, B and C, and the path of `DATA_DIR`.
+1. Answers to questions A, B, C and D, and the path of `DATA_DIR`.
 2. The published address.
 3. The output of both preflight runs (it contains no secrets).
 4. The result of the "publish once more" test in step 5.

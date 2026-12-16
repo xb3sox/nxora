@@ -147,6 +147,16 @@ describe("PATCH /api/matches — outreach status (D72)", () => {
     expect(await stored(want.id, related.id)).toMatchObject({ status: "SUGGESTED", outreach: "INTERESTED" });
   });
 
+  it("a late SENT (a stale card in another tab) never replaces an answer or its date", async () => {
+    const answered = await stored(want.id, related.id);
+    const res = await mark(A, want.id, related.id, "SENT");
+    expect(res.status).toBe(200);
+    expect((await body<{ match: { outreach: string } }>(res)).match.outreach).toBe("INTERESTED");
+    const after = await stored(want.id, related.id);
+    expect(after).toMatchObject({ outreach: "INTERESTED" });
+    expect(after!.outreachAt).toEqual(answered!.outreachAt);
+  });
+
   it("the status survives a recompute that re-inserts the suggestion with a new score", async () => {
     const scoreBefore = (await stored(want.id, related.id))!.score;
     for (const id of [want.id, related.id]) {
