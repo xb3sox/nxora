@@ -304,6 +304,9 @@ model Match {
   missing        String   @default("[]") // JSON: missing information
   status         String   @default("SUGGESTED") // SUGGESTED | ACCEPTED | DISMISSED
   computedAt     DateTime @default(now())
+  // Outreach to the linked contact (D72) — set by a partner, never by the engine.
+  outreach       String? // SENT | INTERESTED | NOT_INTERESTED
+  outreachAt     DateTime? // when `outreach` was last set
 
   @@unique([opportunityAId, opportunityBId])
 }

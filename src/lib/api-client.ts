@@ -332,6 +332,9 @@ export interface ScopedMatchRow {
   missing: MatchText[]
   /** Set when one side is a Haraj ad (D69): what the best-first order and the reason line are made of. */
   haraj?: HarajFit | null
+  /** What a partner recorded about the outreach (D72): SENT | INTERESTED | NOT_INTERESTED, null when nothing. */
+  outreach?: string | null
+  outreachAt?: string | null
 }
 
 export interface LedgerRow {

@@ -116,6 +116,7 @@ bun run test:e2e       # API suite against a running server (E2E_BASE=http://loc
 bun run test:e2e:clean # remove records the E2E suites created
 bun run test:browser   # Playwright journeys (tests/browser/)
 bun run audit:deps     # bun audit --prod
+bun scripts/prod-preflight.ts  # read-only production preflight (D73, docs/ZAI-DEPLOY.md); exits 1 when a check fails
 ```
 
 **NEVER run `bun run build` in this environment.** The sandbox serves the dev server behind a gateway (`Caddyfile`: port 81 → localhost:3000, with `XTransformPort` query routing to other local services). Production build/deploy is a pending Phase 6 item (docs/ROADMAP.md).
@@ -130,7 +131,7 @@ Rule: do not grow this matrix into a bureaucratic framework. Consolidate overlap
 
 ## 9. Documentation Map
 
-One authority per topic — no append-only session logs (history lives in git). `docs/` holds 13 files; the table lists each:
+One authority per topic — no append-only session logs (history lives in git). `docs/` holds 14 files; the table lists each:
 
 | File | Responsibility |
 |---|---|
@@ -142,12 +143,13 @@ One authority per topic — no append-only session logs (history lives in git). 
 | [docs/SECURITY.md](docs/SECURITY.md) | Controls, threats, limitations, PDPL notes |
 | [docs/DESIGN.md](docs/DESIGN.md) | Brand + identity + design system (single design source of truth) |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phases, current verified state, QA verdict, prioritized next-steps register |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (ADR-style, decisions numbered D1–D71; D30–D32, D36–D38 and D40–D44 have no entry) |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (ADR-style, decisions numbered D1–D73; D30–D32, D36–D38 and D40–D44 have no entry) |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | Operational runbook: deploy path, backup/restore |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Performance baseline and scale ceilings |
 | [docs/PRODUCT-PLAN.md](docs/PRODUCT-PLAN.md) | v1.0 launch plan |
 | [docs/BUILD-QUEUE.md](docs/BUILD-QUEUE.md) | Build-loop queue of pending/done items |
 | [docs/DESIGN-PROPOSAL.md](docs/DESIGN-PROPOSAL.md) | Design-system proposal (D47 sprint; its own header says not implemented, pending owner approval) |
+| [docs/ZAI-DEPLOY.md](docs/ZAI-DEPLOY.md) | Step-by-step for publishing on Z.ai for real use (D73): database outside the package, secrets, preflight, checks after a publish |
 | [docs/UPGRADE-D43.md](docs/UPGRADE-D43.md) | Historical runbook for the D43 `next`/`sharp` upgrade (package.json now pins `next` 16.4.6) |
 | [mini-services/connector-service/README.md](mini-services/connector-service/README.md) | Connector service: topology, internal API, env, honest limitations |
 

@@ -7,7 +7,9 @@
  *
  * Idempotent and safe to run on any machine:
  * - Healthy existing DB (users table populated) → left untouched, exit 0.
- * - Missing, unreadable or empty DB → `prisma db push` + the deterministic
+ * - Existing non-empty DB file whose users cannot be read → refused, exit 1
+ *   (it may be a live database; provisioning would wipe it — D73).
+ * - Missing or empty DB → `prisma db push` + the deterministic
  *   seeds (prisma/seed.ts, prisma/seed-mission-control.ts) against the
  *   resolved database URL.
  *
@@ -17,7 +19,7 @@
  * schema directory, which differs between local dev and the build step.
  */
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 const cwd = process.cwd();
@@ -47,6 +49,19 @@ async function main(): Promise<void> {
   if (count !== null && count > 0) {
     console.log(`[provision] database healthy (${count} users) — nothing to do`);
     return;
+  }
+
+  // Provisioning pushes the schema with --accept-data-loss and runs the seed,
+  // which wipes every product table, ledger and audit rows included. A database
+  // file that exists with content but could not be read (Prisma client not
+  // generated, file locked, wrong permissions) may be a live one: refuse (D73).
+  const target = url.startsWith("file:") ? url.slice("file:".length).split("?")[0] : null;
+  if (count === null && target && path.isAbsolute(target) && existsSync(target) && statSync(target).size > 0) {
+    console.error(
+      `[provision] REFUSED — ${target} exists and holds data, but its users could not be read. ` +
+        "Provisioning would wipe it. Run `bun run db:generate` and try again; if the file is damaged, restore a backup.",
+    );
+    process.exit(1);
   }
 
   console.log(

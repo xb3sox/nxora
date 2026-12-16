@@ -1,6 +1,6 @@
 import { db } from '@/lib/db'
 import { canSee, orgPartnerIds } from '@/lib/session'
-import { scorePair } from '@/lib/listings/fit'
+import { suggestPair } from '@/lib/match-rule'
 import { publishRefresh } from '@/lib/events-bus'
 
 /**
@@ -27,11 +27,12 @@ export async function recomputeMatches(userId: string, newPairs?: Set<string>): 
     where: { OR: [{ ownerId: userId }, { visibility: 'SHARED' }] },
   })).filter(o => canSee(o, userId, partners))
 
-  const results = new Map<string, { opportunityAId: string; opportunityBId: string; score: number; reasons: string; missing: string }>()
+  const results = new Map<string, { opportunityAId: string; opportunityBId: string; score: number; reasons: string; missing: string; outreach?: string | null; outreachAt?: Date | null }>()
   for (let i = 0; i < opps.length; i++) {
     for (let j = i + 1; j < opps.length; j++) {
-      // scorePair is the engine's score; a Haraj-sourced side also needs a content fit (D68).
-      const { score, reasons, missing, suggest } = scorePair(opps[i], opps[j])
+      // The engine's score; a suggestion also needs the request↔offer criterion
+      // (D72), and a Haraj-sourced side the content fit (D68).
+      const { score, reasons, missing, suggest } = suggestPair(opps[i], opps[j])
       if (suggest) {
         const [opportunityAId, opportunityBId] = [opps[i].id, opps[j].id].sort()
         results.set(pairKey(opportunityAId, opportunityBId), {
@@ -67,6 +68,12 @@ export async function recomputeMatches(userId: string, newPairs?: Set<string>): 
     } else if (fresh && fresh.score === m.score && fresh.reasons === m.reasons && fresh.missing === m.missing) {
       keep.push(m.id) // already current
       results.delete(key)
+    } else if (fresh) {
+      // Changed score or explanation: the row is re-inserted below. What a
+      // partner recorded about the outreach (D72) goes with it — the engine
+      // never sets or clears it.
+      fresh.outreach = m.outreach
+      fresh.outreachAt = m.outreachAt
     }
     // Anything else is stale (the pair no longer qualifies) or changed
     // (re-inserted below) and goes with the delete.

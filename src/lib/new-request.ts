@@ -6,6 +6,10 @@
  * Money is not converted here: the budget goes out as the typed text and the
  * opportunities route turns it into integer minor units (R2), exactly as the
  * full opportunity form does.
+ *
+ * Visibility (D72): the request is SHARED — both partners see it and the Haraj
+ * collector looks for it. A new person is still created PRIVATE, as before;
+ * the contact rules are not touched here.
  */
 
 export interface NewRequestForm {
@@ -34,7 +38,8 @@ export interface NewRequestPlan {
     budget: string | null
     currency: 'SAR'
     location: string | null
-    visibility: 'PRIVATE'
+    /** SHARED (D72): both partners see the request and the Haraj collector looks for it. */
+    visibility: 'SHARED'
   }
 }
 
@@ -62,7 +67,7 @@ export function planNewRequest(form: NewRequestForm): NewRequestPlan {
       budget: form.budget.trim() || null,
       currency: 'SAR',
       location: city,
-      visibility: 'PRIVATE',
+      visibility: 'SHARED',
     },
   }
 }

@@ -159,6 +159,30 @@ describe("recomputeMatches", () => {
   });
 });
 
+describe("outreach recorded on a suggestion (D72)", () => {
+  it("a re-inserted suggestion keeps what a partner recorded; the engine sets it on no other row", async () => {
+    const at = new Date("2026-12-16T10:00:00Z");
+    state.matches = [
+      { id: "outdated", opportunityAId: "buyer-00", opportunityBId: "seller-01", status: "SUGGESTED", score: 1, reasons: "[]", missing: "[]", outreach: "INTERESTED", outreachAt: at },
+    ];
+    await recomputeMatches("u1");
+    const row = state.created.find((r) => r.opportunityAId === "buyer-00" && r.opportunityBId === "seller-01");
+    expect(row).toMatchObject({ outreach: "INTERESTED", outreachAt: at });
+    expect(state.created.filter((r) => r.outreach != null)).toHaveLength(1);
+  });
+
+  it("the per-opportunity view returns the stored outreach, null when nothing is recorded", async () => {
+    const at = new Date("2026-12-16T10:00:00Z");
+    state.matches = [
+      { id: "m1", opportunityAId: "buyer-00", opportunityBId: "seller-01", status: "SUGGESTED", score: 1, reasons: "[]", missing: "[]", outreach: "SENT", outreachAt: at },
+    ];
+    const { matches } = await (await GET(new NextRequest("http://localhost/api/matches?opportunityId=buyer-00"))).json();
+    const by = (id: string) => matches.find((m: { b: { id: string } }) => m.b.id === id);
+    expect(by("seller-01")).toMatchObject({ outreach: "SENT", outreachAt: at.toISOString(), status: "SUGGESTED" });
+    expect(by("seller-00")).toMatchObject({ outreach: null, outreachAt: null });
+  });
+});
+
 describe("Haraj-sourced opportunities match on content only (D68)", () => {
   const sar = { ownerId: "u1", visibility: "SHARED", status: "OPEN", currency: "SAR" };
   const ad = { ...sar, id: "haraj-ad", category: "SELLER", title: "تويوتا كامري 2021", offer: "تويوتا كامري 2021", budgetCents: 5_850_000, source: "https://haraj.com.sa/11100000001/x/" };
@@ -195,10 +219,13 @@ describe("Haraj-sourced opportunities match on content only (D68)", () => {
     expect((await (await GET(new NextRequest("http://localhost/api/matches?opportunityId=want-flat"))).json()).matches).toEqual([]);
   });
 
-  it("the same opportunity without a Haraj source is scored exactly as before", async () => {
+  it("the same opportunity without a Haraj source needs the request↔offer criterion, nothing more (D72)", async () => {
     state.opps = [{ ...ad, source: "referral" }, ...wants];
     await recomputeMatches("u1");
-    expect(pairs()).toHaveLength(5);
+    // Not the flat, the trucks or the blank want. The Haraj budget rule does not apply: the cheap want stays.
+    expect(pairs().sort()).toEqual(["haraj-ad|want-camry", "haraj-ad|want-cheap"]);
+    const queue = await (await GET(new NextRequest("http://localhost/api/matches"))).json();
+    expect(queue.matches.map((m: { a: { id: string }; b: { id: string } }) => `${m.a.id}|${m.b.id}`).sort()).toEqual(["haraj-ad|want-camry", "haraj-ad|want-cheap"]);
   });
 });
 
