@@ -1270,14 +1270,13 @@ export function OpportunitiesView() {
                                 </Badge>
                                 {ownsSide && (
                                   <div role="group" aria-label={t("outreachAnswer")} className="flex flex-wrap gap-2">
-                                    {(["INTERESTED", "NOT_INTERESTED"] as const).map((answer) => (
+                                    {/* The chip says the current answer; the buttons offer the other(s). */}
+                                    {(["INTERESTED", "NOT_INTERESTED"] as const).filter((answer) => answer !== outreachState).map((answer) => (
                                       <Button
                                         key={answer}
                                         data-testid={answer === "INTERESTED" ? "outreach-interested" : "outreach-not-interested"}
                                         size="sm"
-                                        variant={outreachState === answer ? "secondary" : "outline"}
-                                        aria-pressed={outreachState === answer}
-                                        disabled={outreachState === answer}
+                                        variant="outline"
                                         className="press h-8 max-sm:h-11 text-[12px]"
                                         onClick={() => void markOutreach(m, answer)}
                                       >
