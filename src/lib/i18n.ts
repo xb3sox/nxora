@@ -177,6 +177,7 @@ const dict = {
   requestBudgetInvalid: { en: "The budget must be a number.", ar: "الميزانية يجب أن تكون رقمًا." },
   requestBudget: { en: "Budget in SAR (optional)", ar: "الميزانية بالريال (اختياري)" },
   requestCity: { en: "City (optional)", ar: "المدينة (اختياري)" },
+  requestSharedNote: { en: "Both partners can see this request.", ar: "هذا الطلب يراه الشريكان." },
   requestSave: { en: "Save request", ar: "حفظ الطلب" },
   requestSaved: { en: "Request saved", ar: "تم حفظ الطلب" },
   requestSavedSub: { en: "Ads that fit are listed under Matches.", ar: "الإعلانات المناسبة تظهر في قسم المطابقات." },

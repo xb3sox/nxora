@@ -24,13 +24,19 @@ describe("newRequestError", () => {
 });
 
 describe("planNewRequest", () => {
-  it("new person: a private contact, then a private BUYER opportunity whose keywords are the want", () => {
+  it("new person: a private contact, then a SHARED BUYER opportunity whose keywords are the want (D72)", () => {
     const plan = planNewRequest({ contactId: "", name: "  Fahad   Al-Otaibi ", phone: " 0501234567 ", want: " تويوتا   كامري ", budget: "90000", city: " الرياض " });
     expect(plan.contact).toEqual({ name: "Fahad Al-Otaibi", phone: "0501234567", city: "الرياض", visibility: "PRIVATE" });
     expect(plan.opportunity).toEqual({
       title: "تويوتا كامري", category: "BUYER", requirements: "تويوتا كامري",
-      budget: "90000", currency: "SAR", location: "الرياض", visibility: "PRIVATE",
+      budget: "90000", currency: "SAR", location: "الرياض", visibility: "SHARED",
     });
+  });
+
+  it("the request is shared whoever asks; a picked contact is not touched", () => {
+    const plan = planNewRequest({ ...BLANK_REQUEST, contactId: "c1", want: "Camry" });
+    expect(plan.contact).toBeNull();
+    expect(plan.opportunity.visibility).toBe("SHARED");
   });
 
   it("existing contact: no contact is created, even with a name typed", () => {

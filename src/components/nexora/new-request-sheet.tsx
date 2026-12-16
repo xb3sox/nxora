@@ -11,15 +11,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { useToast } from "@/hooks/use-toast";
-import { Check, User, UserPlus } from "lucide-react";
+import { Check, User, UserPlus, Users } from "lucide-react";
 
 /**
  * "New request" (D71) — one form that records what a contact wants: who asks
  * (an existing person, or a new name + phone), the few words an ad must
  * contain, and optionally a budget and a city. One save calls the existing
  * routes: POST /api/contacts for a new person, then POST /api/opportunities
- * for a BUYER opportunity linked to them. The full opportunity form stays
- * where it was for everything else.
+ * for a SHARED BUYER opportunity linked to them (D72: both partners see it).
+ * The full opportunity form stays where it was for everything else.
  */
 export function NewRequestSheet({
   open,
@@ -224,7 +224,13 @@ export function NewRequestSheet({
             {error === "budget" && <p role="alert" className="col-span-2 text-[11.5px] text-destructive">{t("requestBudgetInvalid")}</p>}
           </div>
 
-          <div className="mt-auto flex gap-2 pt-2">
+          {/* D72: a request is SHARED — said plainly before the save. */}
+          <p data-testid="request-shared-note" className="mt-auto flex items-center gap-1.5 text-[12px] text-muted-foreground">
+            <Users className="size-3.5 shrink-0" aria-hidden />
+            {t("requestSharedNote")}
+          </p>
+
+          <div className="flex gap-2 pt-1">
             <Button type="button" variant="ghost" className="press h-11 flex-1 text-[13px] sm:h-9" disabled={saving} onClick={() => onOpenChange(false)}>
               {t("cancel")}
             </Button>
