@@ -29,6 +29,8 @@ services:
       NEXT_INTERNAL_SERVICE_TOKEN: ${NEXT_INTERNAL_SERVICE_TOKEN:?set NEXT_INTERNAL_SERVICE_TOKEN in .env}
       # Browser mutations must come from exactly this origin (src/lib/session.ts).
       NEXORA_ALLOWED_ORIGINS: https://${NEXORA_DOMAIN}
+      # Read only to show "On / Off" on the Settings Haraj card (D71); the app never collects.
+      HARAJ_COLLECT_TAGS: ${HARAJ_COLLECT_TAGS:-}
     volumes:
       - nexora-data:/data
       # Optional AI credentials for z-ai-web-dev-sdk (docs/RUNBOOK.md 6.7):
