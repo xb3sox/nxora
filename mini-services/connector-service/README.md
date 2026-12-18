@@ -75,6 +75,10 @@ path — so the gateway query param survives and the REST routes stay free.
     creates it (D50). Running the two from different checkouts requires the
     env var on both.
   - `NEXORA_BASE_URL` — default `http://localhost:3000`.
+  - `CONNECTOR_SESSIONS_DIR` — optional absolute folder for the WhatsApp session
+    files (default: `sessions/` next to `index.ts`). Set it to a folder that
+    survives a deploy; the files are login credentials for the linked phone,
+    so keep the folder private and out of git.
   - `CONNECTOR_ALLOWED_ORIGINS` — comma-separated CORS allowlist for the
     browser socket.io connection (production: set it to the deployed origin;
     unset allows the configured default only).

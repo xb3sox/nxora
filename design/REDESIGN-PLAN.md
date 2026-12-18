@@ -54,8 +54,8 @@ Until the owner decides, the existing conventions hold.
 1. Decision entry in `docs/DECISIONS.md` **and** the approved rows above written into `docs/DESIGN.md` (the acceptance standard for every later PR), plus tokens. No visual library yet.
 2. **Done (D74)** — App frame: shadcn `sidebar-07` block (ui `sidebar` only; sample team switcher, projects group and breadcrumb dropped) replaces the hand-made shell in `src/components/nexora/app-shell.tsx`. All 9 views stay reachable on desktop and phone.
 3. **Done** — Home (`views/command-center.tsx`) to the v2 sample layout.
-4. Requests → match card → Deals → People → Inbox → Settings.
-5. Landing page (`src/components/marketing/`): Tailark sections + our feature visuals.
+4. **Done** — Requests, Deals, Follow-ups, People, Inbox, Channels, Nexora AI, Settings simplified (D74 amendments).
+5. **Done** — Landing page (`src/components/marketing/`): 11 sections to 7, own feature flow; no third-party blocks were used.
 
 ## Risks
 

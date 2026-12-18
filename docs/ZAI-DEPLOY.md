@@ -167,6 +167,41 @@ Do not raise its speed, do not add logins or proxies, and do not change what it 
 
 AI features use `z-ai-web-dev-sdk`, which reads its credentials from a `.z-ai-config` file (working directory, home directory or `/etc`). Whether the published app on Z.ai has that file is **UNKNOWN**. Check by signing in and asking the assistant one question about a record. If it fails, the rest of the app still works; report it and do not put credentials in the repository.
 
+## Step 10 — WhatsApp and Telegram (the connector service)
+
+WhatsApp is linked for free through the built-in connector (`mini-services/connector-service`, details in its README): the partner scans a QR code with their phone, like WhatsApp Web. No Meta account or paid API is needed. It is the unofficial WhatsApp Web protocol: WhatsApp can break it or restrict a number that behaves unusually. Tell the owner this once.
+
+The connector is a **second long-running process** next to the app. Whether the published app on Z.ai can run one is **UNKNOWN** — find out first:
+
+| # | Question | If the answer is no |
+|---|---|---|
+| E | Can a second process (`bun index.ts` in `mini-services/connector-service`, port 3031) keep running beside the published app, with outbound access to WhatsApp and Telegram? | **Stop this step.** The rest of the app works; Channels shows the connector as offline. Tell the owner: the connector then needs their own server (docs/RUNBOOK.md section 6.7). |
+| F | Does the browser reach port 3031 through the same address (the gateway's `/?XTransformPort=3031`)? | Linking cannot show its QR code live. Report it; do not open the port to the internet without the gateway. |
+
+If E and F are yes, set for the connector process:
+
+| Variable | Value |
+|---|---|
+| `NODE_ENV` | `production` |
+| `NEXT_INTERNAL_SERVICE_TOKEN` | the **same** value as the app's (step 2) |
+| `NEXORA_BASE_URL` | the app's address as the connector reaches it, e.g. `http://localhost:3000` |
+| `CONNECTOR_ALLOWED_ORIGINS` | the public address, same value as `NEXORA_ALLOWED_ORIGINS` |
+| `CONNECTOR_SESSIONS_DIR` | `<DATA_DIR>/connector-sessions` — so a publish does not force a new QR scan |
+
+Start it and check:
+
+```bash
+cd mini-services/connector-service && bun install --frozen-lockfile && bun index.ts
+```
+
+```bash
+curl -s localhost:3031/health
+```
+
+Then the owner (not you) links the phone: Channels → WhatsApp → Connect → scan the QR code with the phone (WhatsApp → Linked devices). After it shows Connected, they choose which chats to watch; nothing is read until they do. Publish once more and confirm it is still Connected — that proves `CONNECTOR_SESSIONS_DIR` survives.
+
+The session files in `CONNECTOR_SESSIONS_DIR` are login credentials for that phone: never copy them into the repository, a log or a chat. Do not include them in a backup that leaves the server unencrypted.
+
 ---
 
 ## Troubleshooting
@@ -179,6 +214,8 @@ AI features use `z-ai-web-dev-sdk`, which reads its credentials from a `.z-ai-co
 | Demo data shows in the published app | the app is using the packaged database | `DATABASE_URL` is not set for the published app (step 2) |
 | Data gone after a publish | the database is inside the package, or `DATA_DIR` does not survive a publish | step 1 question B; restore the newest backup (docs/RUNBOOK.md section 3) |
 | An error about a missing column or table after a publish | the database has the old shape | step 6 |
+| Channels says the connector is offline | the connector process is not running, or its `NEXT_INTERNAL_SERVICE_TOKEN` differs from the app's | step 10 |
+| WhatsApp asks for a new QR scan after every publish | session files are inside the project folder | set `CONNECTOR_SESSIONS_DIR` (step 10) |
 | Settings shows the Haraj collector as Off while it runs | `HARAJ_COLLECT_TAGS` is set for the schedule but not for the published app | set it for both |
 
 ## What to report to the owner when done
@@ -191,4 +228,5 @@ Keep it short and plain:
 4. The result of the "publish once more" test in step 5.
 5. Whether a daily backup is scheduled, and where snapshots are kept.
 6. Whether the Haraj collector is on, and whether AI features work.
-7. Anything you could not do or could not verify, said plainly. Do not report a step as done unless you saw it work.
+7. Answers to questions E and F, and whether the connector is running (step 10).
+8. Anything you could not do or could not verify, said plainly. Do not report a step as done unless you saw it work.
