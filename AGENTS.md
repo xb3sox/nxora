@@ -150,7 +150,7 @@ One authority per topic — no append-only session logs (history lives in git). 
 | [docs/BUILD-QUEUE.md](docs/BUILD-QUEUE.md) | Build-loop queue of pending/done items |
 | [docs/DESIGN-PROPOSAL.md](docs/DESIGN-PROPOSAL.md) | Design-system proposal (D47 sprint; its own header says not implemented, pending owner approval) |
 | [docs/ZAI-DEPLOY.md](docs/ZAI-DEPLOY.md) | Step-by-step for publishing on Z.ai for real use (D73): database outside the package, secrets, preflight, checks after a publish |
-| [docs/UPGRADE-D43.md](docs/UPGRADE-D43.md) | Historical runbook for the D43 `next`/`sharp` upgrade (package.json now pins `next` 16.4.6) |
+| [docs/UPGRADE-D43.md](docs/UPGRADE-D43.md) | Historical runbook for the D43 `next`/`sharp` upgrade (package.json now pins `next` 16.5.1) |
 | [mini-services/connector-service/README.md](mini-services/connector-service/README.md) | Connector service: topology, internal API, env, honest limitations |
 
 Classify important information as VERIFIED, DOCUMENTED, ASSUMED, CONFLICTING, or UNKNOWN. Never invent missing requirements, metrics, capabilities, approvals, or test results.
