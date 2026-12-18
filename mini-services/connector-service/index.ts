@@ -80,7 +80,10 @@ function internalServiceToken(): string {
 }
 const INTERNAL_TOKEN = internalServiceToken()
 const NEXORA_URL = process.env.NEXORA_BASE_URL ?? 'http://localhost:3000'
-const SESSIONS_DIR = join(import.meta.dir, 'sessions')
+// WhatsApp session files. Default: next to this file. Where a deploy replaces
+// the project folder (a hosted publish), point CONNECTOR_SESSIONS_DIR at a
+// folder that survives it, or every publish forces a new QR scan.
+const SESSIONS_DIR = process.env.CONNECTOR_SESSIONS_DIR?.trim() || join(import.meta.dir, 'sessions')
 const WATCHED_REFRESH_MS = 60_000
 const SUMMARY_FLUSH_MS = 5 * 60_000
 const SUMMARY_FLUSH_COUNT = 20
