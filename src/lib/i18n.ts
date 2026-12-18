@@ -1137,6 +1137,10 @@ const SERVER_ERRORS: Record<string, { en: string; ar: string }> = {
     ar: "كاتب الملاحظة فقط يمكنه إزالتها",
   },
   // Request bodies are bounded (D75) — the generic 413 of the shared body parser.
+  "Message too long": {
+    en: "Message too long",
+    ar: "الرسالة طويلة جدًا",
+  },
   "Request body too large": {
     en: "Request body too large",
     ar: "حجم الطلب كبير جدًا",

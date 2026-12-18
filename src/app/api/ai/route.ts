@@ -29,15 +29,19 @@ const MAX_HISTORY_TURNS = 12
 const MAX_TURN_CHARS = 16_000
 
 const AiChat = z.object({
-  message: requiredText('Message required'),
+  // Bounded like a history turn, so an accepted message can never make the
+  // follow-up request invalid when the client sends it back as history.
+  message: requiredText('Message required').max(MAX_TURN_CHARS, { error: 'Message too long' }),
   // Conversation turns are user/assistant only and bounded: the history is
   // forwarded to the model verbatim, so a client must not be able to add a
   // system message (it would compete with the permission-aware prompt below)
-  // or an unbounded amount of text.
+  // or an unbounded amount of text (the 64 KB body ceiling bounds the whole).
   history: z.array(
     z.object({
       role: z.enum(['user', 'assistant'], { error: INVALID_BODY }),
-      content: z.string({ error: INVALID_BODY }).max(MAX_TURN_CHARS, { error: INVALID_BODY }),
+      // A long turn (an assistant answer can exceed the limit) is shortened,
+      // not refused: refusing it would break every later turn of the chat.
+      content: z.string({ error: INVALID_BODY }).transform((c) => c.slice(0, MAX_TURN_CHARS)),
     }, { error: INVALID_BODY }),
     { error: INVALID_BODY },
   ).max(MAX_HISTORY_TURNS, { error: INVALID_BODY }).optional(),

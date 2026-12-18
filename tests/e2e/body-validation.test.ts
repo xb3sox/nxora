@@ -323,6 +323,8 @@ describe("the six routes that read the body themselves (D75)", () => {
     }
     await refused(await ask({ message: "hello", history: [{ role: "user", content: 5 }] }), INVALID, "content type");
     await refused(await ask({ message: "hello", history: Array.from({ length: 13 }, () => ({ role: "user", content: "x" })) }), INVALID, "history bound");
+    // A message is bounded like a history turn, so an accepted message never breaks the next turn.
+    await refused(await ask({ message: "x".repeat(16_001) }), "Message too long", "message bound");
     await refused(await ask({ message: "hello", stream: "yes" }), INVALID, "stream type");
     await refused(await ask({ message: "hello", lang: "fr" }), INVALID, "lang");
     for (const text of ["null", "[]", '"hello"', "{not json"]) await refused(await raw("/api/ai", text), text === "{not json" ? "Invalid JSON body" : INVALID, text);
