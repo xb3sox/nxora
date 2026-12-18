@@ -16,7 +16,7 @@ Phased delivery with honest statuses, the current verified state, and ONE priori
 | AI | Streaming (TTFB ~0.9s) + inline markdown; error turns styled destructive and excluded from context; AR answers use Arabic-Indic numerals (live-verified) |
 | Responsive / RTL / dark | 390→1920 × EN/AR × light/dark sweeps — zero horizontal overflow |
 | Security hardening | Production fails closed without required env secrets ([SECURITY.md](SECURITY.md)) |
-| Dependencies | next 16.4.6 (D43 upgrade; prod criticals 4→0), zod 4.6.7; next-auth removed (2 critical advisories); D35 sweep: 51 orphan packages + 27 unused ui components dropped (import-graph-verified) |
+| Dependencies | next 16.5.1 (D43 upgrade to 16.4.6, prod criticals 4→0; minor bump 2026-12-18), zod 4.6.7; next-auth removed (2 critical advisories); D35 sweep: 51 orphan packages + 27 unused ui components dropped (import-graph-verified) |
 | Backup / restore | Online `VACUUM INTO` snapshot + integrity drill; scheduled daily 03:00 Asia/Riyadh ([SECURITY.md](SECURITY.md) §10) |
 | Deletion cascades | Contact delete clears introductions; opportunity delete cascades evidence, clears task relations, reverts counterpart MATCHED→OPEN ([API.md](API.md)) |
 | Channel automation (D19) | Prefs lazy-provisioned + auto-saved (server-persisted, verified); auto source-sync on CONNECTED + stale (>10 min) lists with `syncTriggered` re-read; webhook `senderRef` → contact create/dedupe/phone-adoption verified live; setup card + honest tiles + Bearer panel browser-verified EN/AR × light/dark × 390px |
