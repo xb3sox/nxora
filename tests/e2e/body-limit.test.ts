@@ -1,5 +1,5 @@
 /**
- * E2E — request bodies are bounded (D68, security audit P1-1).
+ * E2E — request bodies are bounded (D75, security audit P1-1).
  *
  * Nothing used to limit how much of a request body the server buffered: an
  * unauthenticated POST /api/session with a multi-megabyte body was read and
@@ -99,7 +99,7 @@ afterAll(async () => {
   for (const id of taskIds) await api(`/api/tasks/${id}`, { method: "DELETE", userId: V });
 });
 
-describe("request bodies are bounded (D68)", () => {
+describe("request bodies are bounded (D75)", () => {
   it("sign-in: an oversized body is refused with 413 before it is parsed (it used to be read in full, then answered 401)", async () => {
     const post = (init: RequestInit) => fetch(`${BASE}/api/session`, init);
     const declared = await post({

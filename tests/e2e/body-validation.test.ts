@@ -5,7 +5,7 @@
  * answers 400 (it used to be a 500 or a silent coercion), nothing is stored,
  * and the payloads the app itself sends keep working.
  *
- * Part three (D68, security audit P2-4) — the six routes that still read the
+ * Part three (D75, security audit P2-4) — the six routes that still read the
  * body themselves: the AI assistant, opportunity sharing, the inbox status
  * change, WhatsApp pairing, the watched-source toggle and the ingestion
  * webhook.
@@ -312,7 +312,7 @@ describe("the upload routes", () => {
   });
 });
 
-describe("the six routes that read the body themselves (D68)", () => {
+describe("the six routes that read the body themselves (D75)", () => {
   it("ai: a message that is not text, and a history that is not a list of user/assistant turns, are refused", async () => {
     const ask = (b: unknown) => send("/api/ai", "POST", b);
     for (const message of [5, { a: 1 }, ["x"], null, undefined, "", "   "]) {

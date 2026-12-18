@@ -1,6 +1,6 @@
 /**
  * Unit tests — request bodies are bounded (src/lib/body-limit.ts and the
- * reading half of src/lib/body.ts; D68, security audit P1-1).
+ * reading half of src/lib/body.ts; D75, security audit P1-1).
  *
  * Pure logic: requests are built in memory with streaming bodies, nothing
  * listens on a port and no query runs. The database client is constructed at

@@ -40,7 +40,7 @@ const VoiceCapture = z.object({
 })
 
 const MAX_AUDIO_BYTES = 20 * 1024 * 1024 // 20 MB audio
-/** The same audio as base64 JSON — the body is refused (413) beyond this, before it is buffered (D68). */
+/** The same audio as base64 JSON — the body is refused (413) beyond this, before it is buffered (D75). */
 const MAX_BODY_BYTES = base64BodyLimit(MAX_AUDIO_BYTES)
 
 /** The inbox UI references its voice uploads as `voicefile:<name>:<size>` —

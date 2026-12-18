@@ -13,7 +13,7 @@
 	}
 
 	handle {
-		# Request bodies are bounded at the gateway (D68): no legitimate body is
+		# Request bodies are bounded at the gateway (D75): no legitimate body is
 		# larger than a 20 MB voice note sent as base64 JSON (~28 MB). The app
 		# refuses the same size itself (src/lib/body-limit.ts); this is the
 		# outer layer, and it covers the unauthenticated sign-in too. Scoped to

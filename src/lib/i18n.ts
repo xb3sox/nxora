@@ -1136,7 +1136,7 @@ const SERVER_ERRORS: Record<string, { en: string; ar: string }> = {
     en: "Only the author can remove an evidence note",
     ar: "كاتب الملاحظة فقط يمكنه إزالتها",
   },
-  // Request bodies are bounded (D68) — the generic 413 of the shared body parser.
+  // Request bodies are bounded (D75) — the generic 413 of the shared body parser.
   "Request body too large": {
     en: "Request body too large",
     ar: "حجم الطلب كبير جدًا",

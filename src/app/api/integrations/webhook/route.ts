@@ -43,7 +43,7 @@ const CHANNELS = ['MANUAL', 'WHATSAPP', 'TELEGRAM', 'VOICE', 'EMAIL', 'DOCUMENT'
 const MAX_CONTENT_CHARS = 40_000
 /** Label fields (sender, subject, idempotency key): far above any real value. */
 const MAX_LABEL_CHARS = 500
-/** Room for a 40,000-character content in any script plus the label fields (D68). */
+/** Room for a 40,000-character content in any script plus the label fields (D75). */
 const MAX_WEBHOOK_BYTES = 256 * 1024
 
 const label = () => z.string({ error: INVALID_BODY }).max(MAX_LABEL_CHARS, { error: INVALID_BODY }).nullish()
@@ -54,7 +54,7 @@ const label = () => z.string({ error: INVALID_BODY }).max(MAX_LABEL_CHARS, { err
  * still stores as MANUAL (the documented default), while a field of the wrong
  * type is the caller's mistake and answers 400 — it used to answer 500.
  *
- * D68: `content` is capped — it used to be unbounded and was stored whole,
+ * D75: `content` is capped — it used to be unbounded and was stored whole,
  * then sent to the model by the extraction pipeline.
  */
 const WebhookCapture = z.object({

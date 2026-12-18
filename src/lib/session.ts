@@ -239,7 +239,7 @@ export function assertSameCsrfToken(req: NextRequest): void {
 }
 
 export async function requireUser(req: NextRequest) {
-  // D68 — no route accepts a body above the largest legitimate upload. It is
+  // D75 — no route accepts a body above the largest legitimate upload. It is
   // refused on the declared length, before a single byte is read, whatever
   // the route does with its body (routes that parse JSON apply their own,
   // much lower ceiling through parseBody).
@@ -382,6 +382,10 @@ export function maskForViewer<T extends { notes?: string | null; notesAr?: strin
 export function jsonError(status: number, message: string, retryAfterSec?: number) {
   const headers = new Headers()
   if (status === 429 && retryAfterSec) headers.set('Retry-After', String(retryAfterSec))
+  // D75: a 413 may be sent while the client is still sending its body. The
+  // connection is then closed rather than reused — a client that kept it
+  // would have its next request reset.
+  if (status === 413) headers.set('Connection', 'close')
   return Response.json({ error: message }, { status, headers })
 }
 

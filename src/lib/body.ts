@@ -13,13 +13,13 @@ import { MAX_MAJOR_LABEL, fitsMinorUnits, toMinorUnits } from '@/lib/money'
  * SERVER_ERRORS in src/lib/i18n.ts) and never reach the Mission Control error
  * buffer, which only records 500s.
  *
- * Every body read here is bounded (D68): a declared Content-Length above the
+ * Every body read here is bounded (D75): a declared Content-Length above the
  * route's ceiling is refused with 413 before the body is read, and a body
  * without one is cut off at the same ceiling while it is read. The default is
  * MAX_JSON_BYTES; a route with a larger legitimate payload passes `maxBytes`.
  */
 
-const INVALID_JSON = 'Invalid JSON body'
+export const INVALID_JSON = 'Invalid JSON body'
 export const INVALID_BODY = 'Invalid request body'
 const AMOUNT_TOO_LARGE = `Amount exceeds the maximum of ${MAX_MAJOR_LABEL}`
 

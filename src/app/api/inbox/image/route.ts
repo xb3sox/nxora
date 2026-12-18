@@ -40,7 +40,7 @@ const ImageCapture = z.object({
 })
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024 // 10 MB
-/** The same image as base64 JSON — the body is refused (413) beyond this, before it is buffered (D68). */
+/** The same image as base64 JSON — the body is refused (413) beyond this, before it is buffered (D75). */
 const MAX_BODY_BYTES = base64BodyLimit(MAX_IMAGE_BYTES)
 const MIME_ALLOW = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const
 

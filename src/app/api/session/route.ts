@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
     if (!rl.ok) return jsonError(429, 'Too many attempts. Try again in a few minutes.', rl.retryAfterSec)
   }
 
-  // D68: the body is read through the shared 64 KB ceiling. An oversized
+  // D75: the body is read through the shared 64 KB ceiling. An oversized
   // sign-in body is refused (413) before it is buffered — this route is
   // unauthenticated, and it used to read and parse whatever was sent before
   // the access code was even looked at.

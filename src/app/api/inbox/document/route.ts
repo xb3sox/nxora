@@ -24,7 +24,7 @@ import { MULTIPART_ENVELOPE_BYTES, declaredTooLarge } from '@/lib/body-limit'
  * (chosen over failing before row creation — text extraction + the pipeline
  * are the product; original-bytes retrieval is a convenience layered on top).
  *
- * D68: the upload is bounded BEFORE any of it is buffered — on the declared
+ * D75: the upload is bounded BEFORE any of it is buffered — on the declared
  * Content-Length first, then while the body is read (a chunked body declares
  * nothing). The ceiling leaves room for the multipart envelope, so the exact
  * per-file cap below stays the one that answers for a file that is too big.
