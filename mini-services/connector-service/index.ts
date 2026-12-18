@@ -21,7 +21,7 @@
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { chmodSync, linkSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, linkSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { Server as SocketIOServer } from 'socket.io'
@@ -1335,6 +1335,8 @@ httpServer.listen(PORT, () => {
  */
 function rehydrateSessions(): void {
   try {
+    // A fresh clone has no sessions yet (the dir is created on first link).
+    if (!existsSync(SESSIONS_DIR)) return
     const ids = readdirSync(SESSIONS_DIR, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => safeConnectionId(entry.name))

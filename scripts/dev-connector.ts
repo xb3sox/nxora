@@ -14,13 +14,15 @@
  * Never throws: a connector that cannot start must not block the web app
  * from booting (the app degrades honestly to "service offline").
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
 const PORT = 3031;
 const DIR = path.join(process.cwd(), "mini-services", "connector-service");
 const LOG = path.join(DIR, "connector.log");
+// The connector is its own Bun project, so a cold clone has no node_modules there.
+const hasDeps = (): boolean => existsSync(path.join(DIR, "node_modules", "socket.io"));
 
 async function healthy(): Promise<boolean> {
   try {
@@ -41,6 +43,10 @@ async function main(): Promise<void> {
   if (!existsSync(path.join(DIR, "package.json"))) {
     console.log("[connector] service directory not found — skipping");
     return;
+  }
+  if (!hasDeps()) {
+    console.log("[connector] dependencies missing — installing…");
+    spawnSync("bun", ["install", "--frozen-lockfile"], { cwd: DIR, stdio: "inherit" });
   }
 
   console.log("[connector] offline — starting mini-service…");
