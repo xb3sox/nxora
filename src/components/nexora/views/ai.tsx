@@ -7,10 +7,10 @@ import { makeT, serverMessage, biText } from "@/lib/i18n";
 import { fetchWithSession, api, type Opportunity } from "@/lib/api-client";
 import { useMotionSafe } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { PageContainer, UserAvatar, ViewHeader, EmptyState } from "../shared";
+import { PageContainer, ViewHeader } from "../shared";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ShieldCheck, Sparkles, ArrowUp, AlertTriangle, Check, Copy, RotateCcw } from "lucide-react";
+import { ShieldCheck, ArrowUp, AlertTriangle, Check, Copy, RotateCcw } from "lucide-react";
 
 interface Turn {
   role: "user" | "assistant";
@@ -31,8 +31,6 @@ const L = {
   chipClose: { en: "What's missing to close {title}?", ar: "ما المطلوب لإغلاق {title}؟" },
   copyAnswer: { en: "Copy answer", ar: "نسخ الإجابة" },
   copied: { en: "Copied", ar: "تم النسخ" },
-  enterToSend: { en: "to send", ar: "للإرسال" },
-  newLine: { en: "for a new line", ar: "لسطر جديد" },
 } as const;
 
 /** Evergreen prompts (shared dictionary): 1–2 ride along when contextual
@@ -188,22 +186,6 @@ function ContentBlocks({ content, caret }: { content: string; caret?: boolean })
   );
 }
 
-/* ---------------- assistant avatar tile — quiet, token-based ---------------- */
-
-function AiTile({ pulsing }: { pulsing?: boolean }) {
-  return (
-    <span
-      className={cn(
-        "relative grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground",
-        pulsing && "motion-safe:animate-pulse"
-      )}
-      aria-hidden
-    >
-      <Sparkles className="h-3.5 w-3.5" />
-    </span>
-  );
-}
-
 /* ---------------- streaming caret (tokens are landing) ---------------- */
 
 /** Inline caret at the tail of the live answer — a quiet emerald tick pulsing
@@ -284,7 +266,7 @@ function CopyTurnButton({ value, lang }: { value: string; lang: "en" | "ar" }) {
 }
 
 export function AiView() {
-  const { lang, user } = useNexora();
+  const { lang } = useNexora();
   const t = makeT(lang);
   const [history, setHistory] = React.useState<Turn[]>([]);
   const [input, setInput] = React.useState("");
@@ -435,7 +417,6 @@ export function AiView() {
     <PageContainer className="flex h-full min-h-0 flex-col">
       <ViewHeader
         title={t("nexoraAI")}
-        sub={t("aiDisclaimer")}
         status={
           /* Live session chip — only when there is something to show it over:
              a streaming response or a non-empty transcript. Never paint a
@@ -444,7 +425,7 @@ export function AiView() {
             <span
               role="status"
               aria-live="polite"
-              className="hidden shrink-0 items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground sm:inline-flex"
+              className="hidden shrink-0 items-center gap-1.5 text-[12px] text-muted-foreground sm:inline-flex"
             >
               <span aria-hidden className={cn("size-1.5 rounded-full", busy ? "bg-amber-500 motion-safe:animate-pulse" : "bg-emerald-600")} />
               {busy ? lt(L.thinking, lang) : lt(L.standingBy, lang)}
@@ -464,7 +445,7 @@ export function AiView() {
         ref={scrollRef}
         style={{ scrollbarColor: "var(--nx-tsb, transparent) transparent" }}
         className={cn(
-          "nexora-scroll mt-3 min-h-0 flex-1 overflow-y-auto rounded-xl border border-border bg-card elev-1 p-4 md:p-5",
+          "nexora-scroll mt-6 min-h-0 flex-1 overflow-y-auto py-2",
           "flex flex-col [--nx-tsb:transparent] hover:[--nx-tsb:var(--border)] focus-within:[--nx-tsb:var(--border)]",
           "[&::-webkit-scrollbar-thumb]:bg-transparent! hover:[&::-webkit-scrollbar-thumb]:bg-border! focus-within:[&::-webkit-scrollbar-thumb]:bg-border!",
         )}
@@ -472,37 +453,29 @@ export function AiView() {
         {history.length === 0 && (
           /* The wrapper fills the panel and centers; when the panel is
              shorter than the content it grows and scrolls instead. */
-          <div className="flex flex-1 flex-col justify-center motion-safe:animate-fade-in-up">
-            {/* #25: the shared empty state — one line, one primary action
-                (seeds the composer). Suggestion chips — contextual (recent
-                opportunities) + evergreen — stay below as optional starts,
-                wrapping so every chip is fully visible (#58). */}
-            <EmptyState
-              icon={Sparkles}
-              title={t("emptyAi")}
-              primary={{
-                label: t("emptyAiCta"),
-                onClick: () => {
-                  setInput(t("suggestPriority"));
-                  composerRef.current?.focus();
-                },
-              }}
-              action={
-                <div className="flex max-w-xl flex-wrap justify-center gap-2">
-                  {chips.map((chip) => (
-                    <button
-                      key={chip.prompt}
-                      type="button"
-                      onClick={() => setInput(chip.prompt)}
-                      dir="auto"
-                      className="press max-w-full rounded-full border border-border bg-card px-3 py-1.5 text-start text-[12.5px] text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                    >
-                      {chip.label}
-                    </button>
-                  ))}
-                </div>
-              }
-            />
+          <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center motion-safe:animate-fade-in-up">
+            {/* One calm sentence + a few suggestion buttons (the first seeds the
+                composer with the priorities prompt). Nothing else. */}
+            <p className="max-w-md text-[15px] font-medium leading-snug text-foreground">{t("emptyAi")}</p>
+            <div className="flex max-w-xl flex-wrap justify-center gap-2">
+              {[
+                { label: t("emptyAiCta"), prompt: t("suggestPriority") },
+                ...chips.slice(0, 3),
+              ].map((chip) => (
+                <button
+                  key={chip.prompt}
+                  type="button"
+                  onClick={() => {
+                    setInput(chip.prompt);
+                    composerRef.current?.focus();
+                  }}
+                  dir="auto"
+                  className="press min-h-11 max-w-full rounded-full border border-border bg-card px-4 py-2 text-start text-[13px] text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:min-h-9"
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -554,7 +527,6 @@ export function AiView() {
                     >
                       {turn.content}
                     </div>
-                    {user && <UserAvatar name={biText(lang, user.name, user.nameAr) ?? user.name} hue={user.hue} size={28} />}
                   </div>
                 );
               }
@@ -564,7 +536,6 @@ export function AiView() {
               const isLiveStream = streaming && i === history.length - 1;
               return (
                 <div key={i} className="motion-safe:animate-fade-in-up flex items-start gap-2.5">
-                  <AiTile />
                   <div className="min-w-0 flex-1 text-[13.5px] leading-relaxed text-foreground" dir="auto">
                     <ContentBlocks content={turn.content} caret={isLiveStream} />
                   </div>
@@ -580,7 +551,6 @@ export function AiView() {
         {awaitingFirstToken && (
           <div className="mx-auto mt-5 w-full max-w-3xl" role="status" aria-live="polite">
             <div className="motion-safe:animate-fade-in-up flex items-center gap-2.5">
-              <AiTile pulsing />
               <TypingDots />
             </div>
           </div>
@@ -624,15 +594,6 @@ export function AiView() {
         <p className="flex items-center gap-1.5 px-2 pb-1 text-[11px] text-muted-foreground">
           <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden />
           {t("aiFootnote")}
-          {/* Keyboard hints — every Latin token lives inside its own dir="ltr"
-              kbd so it never interleaves with the Arabic phrases under bidi. */}
-          <span className="ms-auto hidden shrink-0 items-center gap-1.5 sm:flex">
-            <kbd dir="ltr" className="rounded border border-border bg-muted px-1 py-px text-[10px] font-medium">Enter ↵</kbd>
-            <span>{lt(L.enterToSend, lang)}</span>
-            <span aria-hidden>·</span>
-            <kbd dir="ltr" className="rounded border border-border bg-muted px-1 py-px text-[10px] font-medium">Shift + Enter ↵</kbd>
-            <span>{lt(L.newLine, lang)}</span>
-          </span>
         </p>
       </div>
     </PageContainer>

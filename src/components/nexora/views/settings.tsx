@@ -7,15 +7,14 @@ import { makeT, biText, localDigits, type Lang } from "@/lib/i18n";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { SPRINGS, springTransition, useMotionSafe } from "@/lib/motion";
-import { UserAvatar, StatusBadge, LoadingRows, InlineSpinner, Segmented, ViewHeader, SectionTitle, EmptyState, ErrorState, PageContainer, actionTone, relativeTime, LoadMore } from "../shared";
+import { UserAvatar, statusLabels, LoadingRows, InlineSpinner, Segmented, ViewHeader, SectionTitle, EmptyState, ErrorState, PageContainer, relativeTime, LoadMore } from "../shared";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useTheme } from "next-themes";
 import { useToast } from "@/hooks/use-toast";
-import { Moon, Sun, Monitor, Languages, ScrollText, ChevronDown, PenLine, Webhook, Mic, FileText, MessageCircle, Send, Copy, RefreshCcw, Eye, EyeOff, CheckCircle2, CircleAlert, Check, ShieldCheck, Lock, Bot, Users, UserCircle, Bell, LogOut } from "lucide-react";
+import { ScrollText, ChevronDown, PenLine, Webhook, Mic, FileText, MessageCircle, Send, Copy, RefreshCcw, Eye, EyeOff, CircleAlert, Check, LogOut } from "lucide-react";
 
 interface AuditEntry {
   id: string;
@@ -201,26 +200,19 @@ function SaveIndicator({ status, t }: { status: PrefStatus; t: ReturnType<typeof
 }
 
 function PrefRow({
-  icon: Icon,
   title,
   desc,
   control,
 }: {
-  icon?: React.ComponentType<{ className?: string }>;
   title: string;
   desc: string;
   control: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      {Icon && (
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted" aria-hidden>
-          <Icon className="h-4 w-4 text-muted-foreground" />
-        </span>
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-medium">{title}</p>
-        <p className="text-[11.5px] leading-relaxed text-muted-foreground">{desc}</p>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+      <div className="min-w-0 flex-1 basis-56">
+        <p className="text-[14px] font-medium leading-snug">{title}</p>
+        <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">{desc}</p>
       </div>
       {/* Below sm the control wraps under its label — never squeezed beside it */}
       <div className="flex w-full shrink-0 items-center sm:w-auto">{control}</div>
@@ -264,16 +256,15 @@ function PreferencesSection({ className }: { className?: string }) {
   };
 
   return (
-    <section aria-label={t("prefsSection")} className={className ?? "rounded-xl border border-border bg-card elev-1 p-4"}>
+    <section aria-label={t("prefsSection")} className={className ?? "rounded-xl border border-border bg-card p-4 sm:p-5"}>
       <SectionTitle title={t("prefsSection")} sub={t("prefsSub")} action={<SaveIndicator status={status} t={t} />} />
       {prefs === null ? (
         <div className="mt-4">
           <LoadingRows rows={3} />
         </div>
       ) : (
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <div className="mt-2 divide-y divide-border">
             <PrefRow
-              icon={RefreshCcw}
               title={t("prefAutoSync")}
               desc={t("prefAutoSyncDesc")}
               control={
@@ -285,7 +276,6 @@ function PreferencesSection({ className }: { className?: string }) {
               }
             />
             <PrefRow
-              icon={MessageCircle}
               title={t("prefWatchMode")}
               desc={t("prefWatchModeDesc")}
               control={
@@ -305,7 +295,6 @@ function PreferencesSection({ className }: { className?: string }) {
               }
             />
             <PrefRow
-              icon={Users}
               title={t("prefAutoContacts")}
               desc={t("prefAutoContactsDesc")}
               control={
@@ -317,7 +306,6 @@ function PreferencesSection({ className }: { className?: string }) {
               }
             />
             <PrefRow
-              icon={PenLine}
               title={t("prefDefaultChannel")}
               desc={t("prefDefaultChannelDesc")}
               control={
@@ -340,11 +328,8 @@ function PreferencesSection({ className }: { className?: string }) {
               }
             />
             {/* Notifications — one quiet sub-group, same auto-save contract */}
-            <div className="grid gap-4 rounded-lg border border-border bg-muted/40 p-3.5 lg:col-span-2 lg:grid-cols-2">
-              <p className="flex items-center gap-1.5 text-[12px] font-semibold text-muted-foreground lg:col-span-2">
-                <Bell className="h-3.5 w-3.5" aria-hidden />
-                {t("prefsNotifications")}
-              </p>
+            <div className="divide-y divide-border pt-6">
+              <h3 className="pb-1 text-[13px] font-semibold tracking-tight">{t("prefsNotifications")}</h3>
               <PrefRow
                 title={t("prefNotifyCaptures")}
                 desc={t("prefNotifyCapturesDesc")}
@@ -464,7 +449,7 @@ function SecuritySection({ className }: { className?: string }) {
   const ipLabel = (ip: string | null) => (!ip || ip === "local" ? lt(L.localIp, lang) : ip);
 
   return (
-    <section aria-label={t("security")} className={className ?? "rounded-xl border border-border bg-card elev-1 p-4"}>
+    <section aria-label={t("security")} className={className ?? "rounded-xl border border-border bg-card p-4 sm:p-5"}>
       <SectionTitle
         title={t("security")}
         sub={lt(L.securitySub, lang)}
@@ -472,7 +457,7 @@ function SecuritySection({ className }: { className?: string }) {
           others > 0 ? (
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="outline" size="sm" className="press h-8 shrink-0 gap-1.5 text-[12px]" disabled={revokingAll}>
+                <Button variant="outline" size="sm" className="press h-11 shrink-0 gap-1.5 text-[12px] sm:h-8" disabled={revokingAll}>
                   {revokingAll ? <InlineSpinner className="h-3.5 w-3.5" /> : <LogOut className="h-3.5 w-3.5" aria-hidden />}
                   {lt(L.revokeAll, lang)}
                 </Button>
@@ -491,7 +476,7 @@ function SecuritySection({ className }: { className?: string }) {
           ) : undefined
         }
       />
-      <div className="nexora-scroll mt-4 max-h-64 overflow-y-auto rounded-xl border border-border bg-muted/40">
+      <div className="nexora-scroll mt-2 max-h-64 overflow-y-auto">
         {sessions === null && (
           <div className="p-3"><LoadingRows rows={2} /></div>
         )}
@@ -503,10 +488,7 @@ function SecuritySection({ className }: { className?: string }) {
         {!error && sessions !== null && (
           <ul className="divide-y divide-border">
             {sessions.map((s) => (
-              <li key={s.id} className="flex items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-accent/50">
-                <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted" aria-hidden>
-                  <Monitor className="h-3.5 w-3.5 text-muted-foreground" />
-                </span>
+              <li key={s.id} className="flex min-h-[56px] items-center gap-3 py-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="flex min-w-0 items-center gap-2">
                     {s.current && <Check className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />}
@@ -514,7 +496,7 @@ function SecuritySection({ className }: { className?: string }) {
                       {s.current ? lt(L.thisDevice, lang) : ipLabel(s.ip)}
                     </span>
                   </p>
-                  <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                  <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">
                     {lt(L.signedInAt, lang)} {relativeTime(s.createdAt, lang)}
                     <span className="mx-1.5" aria-hidden>·</span>
                     {lt(L.lastActive, lang)}{" "}
@@ -525,7 +507,7 @@ function SecuritySection({ className }: { className?: string }) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="press h-9 shrink-0 px-3 text-[12px] text-destructive hover:bg-destructive/10 hover:text-destructive sm:h-7 sm:px-2.5 sm:text-[11.5px]"
+                    className="press h-11 shrink-0 px-3 text-[12px] text-destructive hover:bg-destructive/10 hover:text-destructive sm:h-8"
                     disabled={busyId === s.id}
                     onClick={() => void revoke(s.id)}
                   >
@@ -622,76 +604,48 @@ function IntegrationsSection({ className }: { className?: string }) {
   ];
 
   return (
-    <section aria-label={t("integrations")} className={className ?? "rounded-xl border border-border bg-card elev-1 p-4"}>
+    <section aria-label={t("integrations")} className={className ?? "rounded-xl border border-border bg-card p-4 sm:p-5"}>
       <SectionTitle title={t("integrations")} sub={t("integrationsSub")} />
 
-      {/* Honest channel status grid — every badge reflects real state */}
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {/* Honest channel list — every status reflects real state */}
+      <ul className="mt-2 divide-y divide-border">
         {tiles.map((ch) => {
-          const Icon = ch.icon;
+          const word = ch.status
+            ? statusLabels[ch.status]?.[lang] ?? ch.status
+            : ch.state === "active" ? t("channelActive") : ch.state === "linking" ? t("statusLinking") : t("channelSetupRequired");
+          const dot = ch.state === "active" ? "bg-emerald-600" : ch.state === "linking" ? "bg-amber-500" : "bg-muted-foreground/60";
           return (
-            <div key={ch.name} className="min-w-0 flex items-start gap-2.5 rounded-xl border border-border bg-card elev-1 p-4">
-              <div className="rounded-md bg-muted p-1.5 shrink-0">
-                <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
+            <li key={ch.name} className="flex min-h-[56px] flex-wrap items-center gap-x-3 gap-y-1 py-3">
+              <div className="min-w-0 flex-1 basis-56">
+                <p className="truncate text-[14px] font-medium leading-snug">{ch.name}</p>
+                <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-muted-foreground sm:line-clamp-1">
+                  {ch.desc}
+                  {ch.channelsCta && connectorOnline === false && ` · ${t("serviceOfflineChip")}`}
+                </p>
               </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <p className="truncate text-[13px] font-medium">{ch.name}</p>
-                  {ch.status ? (
-                    <StatusBadge status={ch.status} className="ms-auto shrink-0" />
-                  ) : (
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "ms-auto shrink-0 gap-1 text-[11px]",
-                        ch.state === "active"
-                          ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
-                          : ch.state === "linking"
-                            ? "border-amber-600/25 bg-amber-600/10 text-amber-700 dark:text-amber-400"
-                            : "border-border bg-muted text-muted-foreground"
-                      )}
-                    >
-                      {ch.state === "active" ? (
-                        <CheckCircle2 className="h-3 w-3" aria-hidden />
-                      ) : ch.state === "linking" ? (
-                        <InlineSpinner className="h-3 w-3" />
-                      ) : (
-                        <CircleAlert className="h-3 w-3" aria-hidden />
-                      )}
-                      {ch.state === "active" ? t("channelActive") : ch.state === "linking" ? t("statusLinking") : t("channelSetupRequired")}
-                    </Badge>
-                  )}
-                </div>
-                <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{ch.desc}</p>
-                {ch.channelsCta && (
-                  <>
-                    {connectorOnline === false && (
-                      <p className="mt-1 text-[11.5px] leading-relaxed text-amber-700 dark:text-amber-400">{t("serviceOfflineChip")}</p>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="press -ms-2 mt-1 h-9 gap-1 px-2.5 text-[12px] text-muted-foreground hover:text-foreground sm:h-7 sm:px-2 sm:text-[11px]"
-                      onClick={() => setView("channels")}
-                    >
-                      {t("manageInChannels")}
-                    </Button>
-                  </>
-                )}
-              </div>
-            </div>
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                <span aria-hidden className={cn("size-2 rounded-full", dot)} />
+                {word}
+              </span>
+              {ch.channelsCta && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="press h-11 shrink-0 px-3 text-[12px] text-muted-foreground hover:text-foreground sm:h-8"
+                  onClick={() => setView("channels")}
+                >
+                  {t("manageInChannels")}
+                </Button>
+              )}
+            </li>
           );
         })}
-      </div>
+      </ul>
 
       {/* Webhook endpoint + Bearer auth — the one technical anchor panel.
           Muted inset (same recipe as the Command Center commission box). */}
-      <div className="mt-4 rounded-xl border border-border bg-muted/40 p-4">
-        <div className="flex items-center gap-2">
-          <Webhook className="h-4 w-4 text-primary" aria-hidden />
-          <p className="text-[13px] font-medium">{t("webhookUrl")}</p>
-          <Badge variant="outline" className="font-mono text-[11px]">POST</Badge>
-        </div>
+      <div className="mt-6 border-t border-border pt-6">
+        <p className="text-[14px] font-medium">{t("webhookUrl")}</p>
         {loading ? (
           <div className="mt-3"><LoadingRows rows={1} /></div>
         ) : token ? (
@@ -788,21 +742,18 @@ function HarajStatusSection() {
   );
 
   return (
-    <section data-testid="haraj-status" aria-label={t("harajStatusTitle")} className="rounded-xl border border-border bg-card elev-1 p-4">
+    <section data-testid="haraj-status" aria-label={t("harajStatusTitle")} className="rounded-xl border border-border bg-card p-4 sm:p-5">
       <SectionTitle
         title={t("harajStatusTitle")}
         sub={t("harajStatusSub")}
         action={status ? (
-          <Badge
+          <span
             data-testid="haraj-status-state"
-            variant="outline"
-            className={cn("gap-1.5 text-[11.5px]", status.enabled
-              ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
-              : "text-muted-foreground")}
+            className="inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground"
           >
-            <span aria-hidden className={cn("size-1.5 rounded-full", status.enabled ? "bg-emerald-600" : "bg-muted-foreground/60")} />
+            <span aria-hidden className={cn("size-2 rounded-full", status.enabled ? "bg-emerald-600" : "bg-muted-foreground/60")} />
             {status.enabled ? t("harajStatusOn") : t("harajStatusOff")}
-          </Badge>
+          </span>
         ) : undefined}
       />
       {!status && !failed && <div className="mt-4"><LoadingRows rows={2} /></div>}
@@ -830,7 +781,7 @@ function HarajStatusSection() {
             )}
           </dl>
           {(!status.enabled || !status.lastRunAt) && (
-            <p data-testid="haraj-status-hint" className="mt-3 rounded-lg border border-dashed border-border bg-muted/40 px-3 py-2 text-[12px] leading-relaxed text-muted-foreground">
+            <p data-testid="haraj-status-hint" className="mt-3 text-[12.5px] leading-relaxed text-muted-foreground">
               {t("harajStatusServerHint")}
             </p>
           )}
@@ -906,16 +857,16 @@ export function SettingsView() {
           bar is chrome for nothing. The tabs wrap onto a second row on narrow
           screens so all five stay visible (#58) — no hidden horizontal scroll. */}
       <Segmented
-        className="mt-4 flex-wrap overflow-visible"
+        className="mt-6 flex-wrap overflow-visible"
         value={tab}
         onChange={setTab}
         ariaLabel={t("settingsTabsAria")}
         options={[
-          { value: "account", label: t("tabAccount"), icon: UserCircle },
-          { value: "appearance", label: t("appearance"), icon: Sun },
-          { value: "automation", label: t("tabAutomation"), icon: Bot },
-          { value: "integrations", label: t("integrations"), icon: Webhook },
-          { value: "data", label: t("tabData"), icon: ScrollText },
+          { value: "account", label: t("tabAccount") },
+          { value: "appearance", label: t("appearance") },
+          { value: "automation", label: t("tabAutomation") },
+          { value: "integrations", label: t("integrations") },
+          { value: "data", label: t("tabData") },
         ]}
       />
 
@@ -923,14 +874,14 @@ export function SettingsView() {
           render in the standard view card so Settings shares the exact frame,
           gutters and rhythm of every other page. */}
       {tab === "account" && (
-      <div key={tab} className="mt-5 animate-fade-in space-y-4">
+      <div key={tab} className="mt-6 animate-fade-in space-y-8">
 
       {/* Profile — the identity row */}
-      <section aria-label={t("profile")} className="rounded-xl border border-border bg-card elev-1 p-4">
+      <section aria-label={t("profile")} className="rounded-xl border border-border bg-card p-4 sm:p-5">
         <SectionTitle title={t("profile")} />
         <div className="mt-4 flex items-center gap-3">
           {user && (
-            <span className="rounded-full ring-2 ring-card">
+            <span className="rounded-full">
               <UserAvatar name={biText(lang, user.name, user.nameAr) ?? user.name} hue={user.hue} size={44} />
             </span>
           )}
@@ -956,52 +907,50 @@ export function SettingsView() {
       )}
 
       {tab === "appearance" && (
-      <div key={tab} className="mt-5 animate-fade-in grid gap-4 lg:grid-cols-2">
+      <div key={tab} className="mt-6 animate-fade-in">
 
-      {/* Theme & language — one control card each, the shared PrefRow recipe */}
-      <section aria-label={t("theme")} className="rounded-xl border border-border bg-card elev-1 p-4">
-        <PrefRow
-          icon={Moon}
-          title={t("theme")}
-          desc={t("themeDarkHint")}
-          control={
-            <Segmented
-              value={(theme ?? "system") as "light" | "dark" | "system"}
-              onChange={(v) => setTheme(v)}
-              ariaLabel={t("theme")}
-              options={[
-                { value: "light", label: t("themeLight"), icon: Sun },
-                { value: "dark", label: t("themeDark"), icon: Moon },
-                { value: "system", label: lt(L.themeSystem, lang), icon: Monitor },
-              ]}
-            />
-          }
-        />
-      </section>
-      <section aria-label={t("language")} className="rounded-xl border border-border bg-card elev-1 p-4">
-        <PrefRow
-          icon={Languages}
-          title={t("language")}
-          desc={t("languageDirectionNote")}
-          control={
-            <Segmented
-              value={lang}
-              onChange={(v) => setLang(v as Lang)}
-              ariaLabel={t("language")}
-              options={[
-                { value: "en", label: lang === "en" ? "English" : "الإنجليزية" },
-                { value: "ar", label: lang === "en" ? "Arabic" : "العربية" },
-              ]}
-            />
-          }
-        />
+      {/* Theme & language — one section, one row each (label + control) */}
+      <section aria-label={t("appearance")} className="rounded-xl border border-border bg-card p-4 sm:p-5">
+        <div className="divide-y divide-border">
+          <PrefRow
+            title={t("theme")}
+            desc={t("themeDarkHint")}
+            control={
+              <Segmented
+                value={(theme ?? "system") as "light" | "dark" | "system"}
+                onChange={(v) => setTheme(v)}
+                ariaLabel={t("theme")}
+                options={[
+                  { value: "light", label: t("themeLight") },
+                  { value: "dark", label: t("themeDark") },
+                  { value: "system", label: lt(L.themeSystem, lang) },
+                ]}
+              />
+            }
+          />
+          <PrefRow
+            title={t("language")}
+            desc={t("languageDirectionNote")}
+            control={
+              <Segmented
+                value={lang}
+                onChange={(v) => setLang(v as Lang)}
+                ariaLabel={t("language")}
+                options={[
+                  { value: "en", label: lang === "en" ? "English" : "الإنجليزية" },
+                  { value: "ar", label: lang === "en" ? "Arabic" : "العربية" },
+                ]}
+              />
+            }
+          />
+        </div>
       </section>
 
       </div>
       )}
 
       {tab === "automation" && (
-      <div key={tab} className="mt-5 animate-fade-in">
+      <div key={tab} className="mt-6 animate-fade-in">
 
       {/* Preferences — automation defaults, auto-saved on every change (D19) */}
       <PreferencesSection />
@@ -1010,7 +959,7 @@ export function SettingsView() {
       )}
 
       {tab === "integrations" && (
-      <div key={tab} className="mt-5 animate-fade-in space-y-4">
+      <div key={tab} className="mt-6 animate-fade-in space-y-8">
 
       {/* Haraj collector status (D71) — read-only */}
       <HarajStatusSection />
@@ -1022,20 +971,18 @@ export function SettingsView() {
       )}
 
       {tab === "data" && (
-      <div key={tab} className="mt-5 animate-fade-in space-y-4">
+      <div key={tab} className="mt-6 animate-fade-in space-y-8">
 
       {/* Data policies — the four policy rows carry everything; the old
           retention banner restated them and is retired (say it once). */}
-      <section aria-label={t("dataPolicies")} className="rounded-xl border border-border bg-card elev-1 p-4">
+      <section aria-label={t("dataPolicies")} className="rounded-xl border border-border bg-card p-4 sm:p-5">
         <SectionTitle title={t("dataPolicies")} />
         {/* Policy ledger — icon rows on hairlines instead of a disc list */}
-        <ul className="mt-4 divide-y divide-border">
+        <ul className="mt-3 divide-y divide-border">
           {[t("policyPrivateRecords"), t("policyLedgerAppendOnly"), t("policyAiUnverified"), t("policyAuditTrail")].map((policy, i) => {
-            const Icon = [ShieldCheck, Lock, Bot, ScrollText][i];
             return (
-              <li key={i} className="flex items-start gap-2.5 py-2.5 first:pt-1 last:pb-0">
-                <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                <span className="text-[13px] leading-relaxed text-muted-foreground">{policy}</span>
+              <li key={i} className="py-3 text-[13.5px] leading-snug text-foreground/90 first:pt-1 last:pb-0">
+                {policy}
               </li>
             );
           })}
@@ -1043,9 +990,9 @@ export function SettingsView() {
       </section>
 
       {/* Audit trail */}
-      <section aria-label={t("auditTrail")} className="rounded-xl border border-border bg-card elev-1 p-4">
+      <section aria-label={t("auditTrail")} className="rounded-xl border border-border bg-card p-4 sm:p-5">
         <SectionTitle title={t("auditTrail")} sub={t("auditSub")} />
-        <div className="nexora-scroll mt-4 max-h-72 overflow-y-auto rounded-xl border border-border bg-muted/40">
+        <div className="nexora-scroll mt-2 max-h-72 overflow-y-auto">
           {loading && <div className="p-3"><LoadingRows rows={4} /></div>}
           {entries?.length === 0 && !loading && !auditError && (
             <EmptyState
@@ -1060,21 +1007,19 @@ export function SettingsView() {
           )}
           <ul className="divide-y divide-border">
             {entries?.map((e) => (
-              <li key={e.id} className="flex items-center gap-2.5 px-3 py-2.5 transition-colors hover:bg-accent/50">
-                <ScrollText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                <UserAvatar name={biText(lang, e.user.name, e.user.nameAr) ?? e.user.name} hue={e.user.hue} size={18} />
-                <span dir="auto" className="text-[13px] font-medium">{(biText(lang, e.user.name, e.user.nameAr) ?? e.user.name).split(" ")[0]}</span>
-                <Badge variant="outline" className={cn("shrink-0 text-[11px] font-medium", actionTone(e.action))}>
-                  {AUDIT_ACTION_LABELS[e.action]?.[lang] ?? e.action}
-                </Badge>
-                {/* governance log voice — entities read as machine refs, never prose */}
-                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground" dir="ltr">
-                  {e.entity}
-                </span>
+              <li key={e.id} className="flex min-h-[56px] items-center gap-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p dir="auto" className="truncate text-[13.5px] font-medium">
+                    {(biText(lang, e.user.name, e.user.nameAr) ?? e.user.name).split(" ")[0]}
+                    <span className="font-normal text-muted-foreground"> · {AUDIT_ACTION_LABELS[e.action]?.[lang] ?? e.action}</span>
+                  </p>
+                  {/* governance log voice — entities read as machine refs, never prose */}
+                  <p className="mt-0.5 truncate font-mono text-[12px] text-muted-foreground" dir="ltr">{e.entity}</p>
+                </div>
                 <time
                   dateTime={e.createdAt}
                   title={new Date(e.createdAt).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "medium", timeStyle: "short" })}
-                  className="tnum shrink-0 text-[11px] text-muted-foreground"
+                  className="tnum shrink-0 text-[12px] text-muted-foreground"
                 >
                   {relativeTime(e.createdAt, lang)}
                 </time>
