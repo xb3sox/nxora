@@ -179,6 +179,7 @@ const dict = {
   outreachAnswer: { en: "The contact's answer", ar: "ردّ العميل" },
   // New request sheet (D71) — one form: who asks, what they want, budget, city.
   newRequest: { en: "New request", ar: "طلب جديد" },
+  newOffer: { en: "New offer", ar: "عرض جديد" },
   newRequestSub: {
     en: "Write what someone is looking for. Ads that fit show up on their own.",
     ar: "اكتب ما يبحث عنه شخص، وتظهر الإعلانات المناسبة تلقائيًا.",

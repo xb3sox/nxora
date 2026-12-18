@@ -539,9 +539,9 @@ export function OpportunitiesView() {
     });
   }, [opps]);
 
-  const openCreate = () => {
+  const openOffer = () => {
     setEditing(null);
-    setPrefill(null);
+    setPrefill({ category: "SELLER" });
     setDialogOpen(true);
   };
 
@@ -583,8 +583,11 @@ export function OpportunitiesView() {
         title={t("opportunities")}
         action={
           <>
-            <Button size="sm" variant="outline" className="press h-8 max-sm:h-11 gap-1.5 text-[13px]" onClick={openCreate}>
-              <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOpportunity")}
+            {/* A request is what someone needs, an offer is what someone sells —
+                the two sides the matcher pairs. The offer opens the full form
+                with the Seller role already chosen. */}
+            <Button size="sm" variant="outline" data-testid="new-offer" className="press h-8 max-sm:h-11 gap-1.5 text-[13px]" onClick={openOffer}>
+              <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOffer")}
             </Button>
             <Button size="sm" data-testid="new-request" className="press h-8 max-sm:h-11 gap-1.5 text-[13px]" onClick={() => setRequestOpen(true)}>
               <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newRequest")}
@@ -707,7 +710,7 @@ export function OpportunitiesView() {
             <EmptyState
               icon={Target}
               title={t("emptyOpps")}
-              primary={{ label: t("newOpportunity"), icon: Plus, onClick: openCreate }}
+              primary={{ label: t("newRequest"), icon: Plus, onClick: () => setRequestOpen(true) }}
             />
           )
         )}
@@ -717,6 +720,8 @@ export function OpportunitiesView() {
               const titleText = biText(lang, o.title, o.titleAr) ?? o.title;
               const meta = [
                 statusLabels[o.status]?.[lang] ?? o.status,
+                // Only what needs attention: Medium and Low stay out of the row.
+                o.priority === "URGENT" || o.priority === "HIGH" ? (priorityLabels[o.priority]?.[lang] ?? o.priority) : null,
                 t(o.category.toLowerCase() as never),
                 o.location ? placeListLabel(o.location, lang) : null,
                 o.contact ? biText(lang, o.contact.name, o.contact.nameAr) : null,
