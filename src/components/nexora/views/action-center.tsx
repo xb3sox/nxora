@@ -3,13 +3,13 @@
 import * as React from "react";
 import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { useNexora } from "@/lib/store";
-import { makeT, localDigits, localPercent, biText } from "@/lib/i18n";
+import { makeT, localDigits, biText } from "@/lib/i18n";
 import { api, type TaskRow, type Opportunity } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { DURATIONS_S, EASINGS, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
-import { PriorityBadge, LoadingRows, ErrorState, EmptyState, Segmented, ViewHeader, PageContainer, priorityLabels, relativeTime, InlineSpinner, Eyebrow, eyebrowClass, DueChip } from "../shared";
-import { ProgressRing, CountUp, Stagger, StaggerItem } from "../motion-primitives";
+import { LoadingRows, ErrorState, EmptyState, Segmented, ViewHeader, PageContainer, priorityLabels, relativeTime, InlineSpinner, eyebrowClass } from "../shared";
+import { Stagger, StaggerItem } from "../motion-primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -70,7 +70,7 @@ function TaskCheckbox({ checked, onToggle, label }: { checked: boolean; onToggle
       aria-label={label}
       onClick={onToggle}
       className={cn(
-        "press relative grid size-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors duration-200 after:absolute after:-inset-2.5 after:content-[\"\"] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        "press relative grid size-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors duration-200 after:absolute after:-inset-3.5 after:content-[\"\"] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
         checked
           ? "border-emerald-600 bg-emerald-600 text-white"
           : "border-border bg-background hover:border-muted-foreground/60"
@@ -257,7 +257,6 @@ export function ActionCenterView() {
   const now = Date.now();
   const all = tasks ?? [];
   const doneAll = all.filter((tk) => tk.status === "DONE").length;
-  const ratio = all.length > 0 ? Math.round((doneAll / all.length) * 100) : 0;
 
   const visible = all.filter((tk) => filter === "ALL" || tk.status === filter);
   const open = visible.filter((tk) => tk.status === "OPEN");
@@ -275,25 +274,7 @@ export function ActionCenterView() {
   const later = open.filter((tk) => !tk.dueAt);
   const done = visible.filter((tk) => tk.status === "DONE");
 
-  // Due-time rhythm across ALL open tasks (independent of the filter).
   const openAll = all.filter((tk) => tk.status === "OPEN");
-  const overdueAll = openAll.filter((tk) => tk.dueAt && new Date(tk.dueAt).getTime() < now);
-  const dueSoonAll = openAll.filter((tk) => {
-    if (!tk.dueAt) return false;
-    const due = new Date(tk.dueAt).getTime();
-    return due >= now && due - now <= SOON_MS;
-  });
-  const scheduledAll = openAll.filter((tk) => {
-    if (!tk.dueAt) return false;
-    return new Date(tk.dueAt).getTime() - now > SOON_MS;
-  });
-  const laterAll = openAll.filter((tk) => !tk.dueAt);
-  const rhythmSegments = [
-    { label: t("overdue"), count: overdueAll.length, className: "bg-destructive/70" },
-    { label: t("dueSoon"), count: dueSoonAll.length, className: "bg-amber-500/70" },
-    { label: t("scheduled"), count: scheduledAll.length, className: "bg-primary/45" },
-    { label: t("noDueDate"), count: laterAll.length, className: "bg-muted-foreground/40" },
-  ].filter((s) => s.count > 0);
 
   return (
     <PageContainer>
@@ -305,87 +286,6 @@ export function ActionCenterView() {
           </Button>
         }
       />
-
-      {/* Completion ratio + due-time rhythm — computed from the loaded task list only */}
-      {!loading && !error && all.length > 0 && (
-        <div className="mt-6 rounded-xl border border-border bg-card elev-1 p-4">
-          <div className="flex items-center gap-4">
-            <ProgressRing
-              value={ratio}
-              size={42}
-              strokeWidth={4}
-              color={overdueAll.length > 0 ? "var(--match-medium)" : "var(--match-strong)"}
-              label={`${localDigits(lang, doneAll)} ${lang === "ar" ? "من" : "of"} ${localDigits(lang, all.length)} — ${localPercent(lang, ratio)}`}
-            >
-              <CountUp value={ratio} format={(n) => localPercent(lang, Math.round(n))} className="text-[11px] font-semibold" />
-            </ProgressRing>
-            <div className="min-w-0">
-              <Eyebrow>{lt(L.completedRatio, lang)}</Eyebrow>
-              <p className="tnum mt-0.5 text-[14.5px] font-semibold">
-                {localDigits(lang, doneAll)} {lang === "ar" ? "من" : "of"} {localDigits(lang, all.length)} {lt(L.tasksWord, lang)} {lt(L.doneWord, lang)}
-              </p>
-              {openAll.length === 0 && <p className="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-400">{lt(L.allCaughtUp, lang)}</p>}
-            </div>
-          </div>
-
-          {openAll.length > 0 && (
-            <div className="mt-3.5 border-t border-border pt-3">
-              <Eyebrow className="mb-1.5">{lt(L.rhythmLabel, lang)}</Eyebrow>
-              <div
-                className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
-                role="img"
-                aria-label={`${lt(L.rhythmAria, lang)} — ${rhythmSegments.map((s) => `${s.label}: ${localDigits(lang, s.count)}`).join(" · ")}`}
-              >
-                <div className="flex h-full">
-                  {rhythmSegments.map((s, i) => {
-                    const width = `${(s.count / openAll.length) * 100}%`;
-                    const segTitle = `${s.label}: ${localDigits(lang, s.count)}`;
-                    if (!safe) {
-                      return <span key={i} aria-hidden title={segTitle} className={cn("h-full", s.className)} style={{ width }} />;
-                    }
-                    return (
-                      <span key={i} aria-hidden title={segTitle} className="h-full overflow-hidden" style={{ width }}>
-                        {/* draw-in via scaleX only — origin follows the reading direction */}
-                        <motion.span
-                          className={cn("block h-full", s.className)}
-                          style={{ transformOrigin: lang === "ar" ? "right" : "left" }}
-                          initial={{ scaleX: 0 }}
-                          whileInView={{ scaleX: 1 }}
-                          viewport={{ once: true }}
-                          transition={{ duration: DURATIONS_S.slow, delay: i * 0.09, ease: EASINGS.entrance }}
-                        />
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-                {[
-                  { dot: "bg-destructive/70", label: t("overdue"), count: overdueAll.length },
-                  { dot: "bg-amber-500/70", label: t("dueSoon"), count: dueSoonAll.length },
-                  { dot: "bg-primary/45", label: t("scheduled"), count: scheduledAll.length },
-                  { dot: "bg-muted-foreground/40", label: t("noDueDate"), count: laterAll.length },
-                ].filter((s) => s.count > 0).map((s) => (
-                  <span key={s.label} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span aria-hidden className={cn("size-1.5 rounded-full", s.dot)} />
-                    {s.label}
-                    {/* Zero counts stay visible for legend stability, but step
-                        down in weight — they are absence, not information. */}
-                    <span
-                      className={cn(
-                        "tnum",
-                        s.count === 0 ? "font-normal text-muted-foreground" : "font-semibold text-foreground/70"
-                      )}
-                    >
-                      {localDigits(lang, s.count)}
-                    </span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <Segmented
@@ -400,7 +300,7 @@ export function ActionCenterView() {
         />
       </div>
 
-      <div className="mt-6 space-y-6">
+      <div className="mt-8 space-y-8">
         {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} title={t("errorTitle")} />}
         {loading && <LoadingRows rows={5} />}
 
@@ -510,7 +410,7 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
           className={cn(
             "size-1.5 shrink-0 rounded-full",
             tone === "destructive"
-              ? "bg-destructive motion-safe:animate-pulse"
+              ? "bg-destructive"
               : tone === "warn"
                 ? "bg-amber-500"
                 : muted
@@ -521,28 +421,41 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
         <h3 className={eyebrowClass(lang)}>
           {title} {!hideCount && <span className="tnum">({localDigits(lang, tasks.length)})</span>}
         </h3>
-        <div className="hairline flex-1" aria-hidden />
       </div>
       {/* Rows hang off the list container (divide-y) so separators do not depend on item-level classes */}
-      <Stagger as="ul" className="overflow-hidden rounded-xl border border-border bg-card elev-1 divide-y divide-border">
+      <Stagger as="ul" className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border">
         {tasks.map((tk) => {
           const isDone = tk.status === "DONE";
           const related = tk.relatedType ? RELATED_LABELS[tk.relatedType]?.[lang] ?? tk.relatedType : null;
+          const dueMs = tk.dueAt ? new Date(tk.dueAt).getTime() : null;
+          const isOverdue = !isDone && dueMs !== null && dueMs < Date.now();
+          const metaParts: React.ReactNode[] = [];
+          if (isDone) {
+            metaParts.push(<time key="t" dateTime={tk.completedAt ?? tk.createdAt} className="tnum">{relativeTime(tk.completedAt ?? tk.createdAt, lang)}</time>);
+          } else if (tk.dueAt) {
+            metaParts.push(<span key="d" className={cn("tnum", isOverdue && "font-medium text-destructive-solid dark:text-destructive")}>{relativeTime(tk.dueAt, lang)}</span>);
+          }
+          if (!isDone && (tk.priority === "HIGH" || tk.priority === "URGENT")) {
+            metaParts.push(<span key="p" className={tk.priority === "URGENT" ? "font-medium text-destructive-solid dark:text-destructive" : undefined}>{priorityLabels[tk.priority]?.[lang] ?? tk.priority}</span>);
+          }
+          if (related) {
+            metaParts.push(<span key="r" dir="auto" className="max-w-[220px] truncate">{biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? related}</span>);
+          }
           return (
             <StaggerItem key={tk.id} as="li">
-              <div className="group/row flex items-start gap-3 px-3 py-2.5 transition-colors duration-200 hover:bg-accent/50 sm:items-center">
-                <span className="mt-0.5 sm:mt-0"><TaskCheckbox checked={isDone} onToggle={() => onToggle(tk)} label={biText(lang, tk.title, tk.titleAr) ?? tk.title} /></span>
-                {/* Phone: title (two lines) over the meta chips; desktop: one row. */}
-                <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+              <div className="group/row flex min-h-[56px] items-center gap-3 px-4 py-3 transition-colors duration-200 hover:bg-muted/40">
+                <span><TaskCheckbox checked={isDone} onToggle={() => onToggle(tk)} label={biText(lang, tk.title, tk.titleAr) ?? tk.title} /></span>
+                {/* Title over ONE meta line; edit / delete / open-linked live in the row menu. */}
+                <div className="min-w-0 flex-1">
                 <p
                   dir="auto"
                   className={cn(
-                    "relative line-clamp-2 min-w-0 max-w-2xl flex-1 break-words text-[13.5px] transition-colors duration-200 sm:block sm:truncate sm:line-clamp-none",
+                    "relative line-clamp-2 w-fit max-w-full break-words text-[14px] leading-snug transition-colors duration-200 sm:line-clamp-1",
                     isDone
                       ? safe
                         ? "text-muted-foreground"
                         : "text-muted-foreground line-through decoration-muted-foreground/40"
-                      : "group-hover/row:text-foreground"
+                      : "text-foreground"
                   )}
                 >
                   {biText(lang, tk.title, tk.titleAr) ?? ""}
@@ -557,75 +470,18 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
                     />
                   )}
                 </p>
-                {/* Row actions — edit + delete, revealed on hover/focus, keyboard operable.
-                    ms-auto pins the row-end cluster (actions + pills) to the inline
-                    end so badges align across rows at any frame width. */}
-                <span className="ms-auto hidden shrink-0 items-center gap-0.5 transition-opacity sm:flex sm:opacity-0 sm:group-hover/row:opacity-100 sm:group-focus-within/row:opacity-100">
-                  <button
-                    type="button"
-                    onClick={() => onEdit(tk)}
-                    aria-label={`${lt(L.editTask, lang)} — ${biText(lang, tk.title, tk.titleAr) ?? tk.title}`}
-                    className="press relative grid size-7 place-items-center rounded-md text-muted-foreground transition-colors after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-                  >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden />
-                  </button>
-                  <DeleteButton onDelete={() => onDelete(tk)} taskTitle={biText(lang, tk.title, tk.titleAr) ?? tk.title} lang={lang} />
-                </span>
-                {/* Row-end pill cluster — one consistent gap and reading
-                    order (type → priority → due) instead of row-level gaps. */}
-                <span className="flex min-w-0 flex-wrap items-center gap-1.5 sm:shrink-0 sm:flex-nowrap">
-                  {related && (
-                    /* Linked-opportunity chips are click-through: they open the
-                       record (same openRecord recipe as Command Center rows).
-                       Other/missing links stay a plain chip. */
-                    tk.relatedType === "OPPORTUNITY" && tk.relatedId ? (
-                      <>
-                        {/* Phone: a plain chip (the row keeps <=2 controls); the
-                            click-through lives in the row menu instead. */}
-                        <span
-                          className="inline-flex max-w-[180px] shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground sm:hidden"
-                          title={biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? tk.relatedTitle ?? undefined}
-                        >
-                          <Link2 className="h-3 w-3 shrink-0" aria-hidden />
-                          <span dir="auto" className="truncate">{biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? related}</span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => openRecord("opportunity", tk.relatedId as string)}
-                          className="hidden max-w-[180px] shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:inline-flex"
-                          title={biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? tk.relatedTitle ?? undefined}
-                        >
-                          <Link2 className="h-3 w-3 shrink-0" aria-hidden />
-                          <span dir="auto" className="truncate">{biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? related}</span>
-                        </button>
-                      </>
-                    ) : (
-                      <span
-                        className="inline-flex max-w-[180px] shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
-                        title={biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? tk.relatedTitle ?? undefined}
-                      >
-                        <Link2 className="h-3 w-3 shrink-0" aria-hidden />
-                        <span dir="auto" className="truncate">{biText(lang, tk.relatedTitle, tk.relatedTitleAr) ?? related}</span>
-                      </span>
-                    )
-                  )}
-                  {/* Completed rows drop priority/due metadata — history stays quiet. */}
-                  {!isDone && <PriorityBadge priority={tk.priority} />}
-                  {!isDone && <DueChip iso={tk.dueAt} lang={lang} />}
-                </span>
-                </div>
-                {/* Phone: one always-visible "more" menu holds edit + delete. */}
-                <TaskRowMenu task={tk} lang={lang} onEdit={onEdit} onDelete={onDelete} onOpenRelated={tk.relatedType === "OPPORTUNITY" && tk.relatedId ? () => openRecord("opportunity", tk.relatedId as string) : undefined} />
-                {/* Completion stamp on done rows only — open rows surface the
-                    DUE date (chip above), not the creation time. */}
-                {isDone && (
-                  <time
-                    dateTime={tk.completedAt ?? tk.createdAt}
-                    className="tnum hidden shrink-0 text-[11px] text-muted-foreground sm:block"
-                  >
-                    {relativeTime(tk.completedAt ?? tk.createdAt, lang)}
-                  </time>
+                {metaParts.length > 0 && (
+                  <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[12.5px] leading-snug text-muted-foreground">
+                    {metaParts.map((m, k) => (
+                      <React.Fragment key={k}>
+                        {k > 0 && <span aria-hidden>·</span>}
+                        {m}
+                      </React.Fragment>
+                    ))}
+                  </p>
                 )}
+                </div>
+                <TaskRowMenu task={tk} lang={lang} onEdit={onEdit} onDelete={onDelete} onOpenRelated={tk.relatedType === "OPPORTUNITY" && tk.relatedId ? () => openRecord("opportunity", tk.relatedId as string) : undefined} />
               </div>
             </StaggerItem>
           );
@@ -635,38 +491,19 @@ function TaskGroup({ title, tasks, onToggle, onEdit, onDelete, tone, muted, hide
   );
 }
 
-/** Visible destructive delete: a trash button opens an explicit confirm
- *  (AlertDialog) — destructive intent is never a hidden double-click. */
-function DeleteButton({ onDelete, taskTitle, lang }: { onDelete: () => void; taskTitle: string; lang: "en" | "ar" }) {
-  const [open, setOpen] = React.useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={`${lt(L.deleteTask, lang)} — ${taskTitle}`}
-        className="press relative grid size-7 place-items-center rounded-md text-muted-foreground transition-colors after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-      >
-        <Trash2 className="h-3.5 w-3.5" aria-hidden />
-      </button>
-      <DeleteConfirm open={open} onOpenChange={setOpen} onDelete={onDelete} taskTitle={taskTitle} lang={lang} />
-    </>
-  );
-}
-
-/** Phone row menu (#51): edit + delete behind one tap target. */
+/** Row menu: open-linked + edit + delete behind one tap target (all widths). */
 function TaskRowMenu({ task, lang, onEdit, onDelete, onOpenRelated }: { task: TaskRow; lang: "en" | "ar"; onEdit: (t: TaskRow) => void; onDelete: (t: TaskRow) => void; onOpenRelated?: () => void }) {
   const t = makeT(lang);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const title = biText(lang, task.title, task.titleAr) ?? task.title;
   return (
-    <div className="sm:hidden">
+    <div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
             aria-label={`${t("rowActions")} — ${title}`}
-            className="press -my-1 grid size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="press grid size-11 place-items-center rounded-md text-muted-foreground sm:size-8 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             <MoreHorizontal className="h-4 w-4" aria-hidden />
           </button>

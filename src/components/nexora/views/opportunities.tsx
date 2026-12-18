@@ -12,7 +12,6 @@ import { harajReason } from "@/lib/listings/rank";
 import { isOutreachState, notInterestedLast, outreachAfterSend, type OutreachState } from "@/lib/match-outreach";
 import { currencyLabel } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { Reveal, Stagger, StaggerItem } from "../motion-primitives";
 import {
   StatusBadge,
   PriorityBadge,
@@ -31,7 +30,6 @@ import {
   Money,
   Eyebrow,
   Chip,
-  hueFromString,
   relativeTime,
   statusLabels,
   statusDots,
@@ -54,12 +52,11 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   AlertTriangle,
   Archive,
-  ArrowUpRight,
   Banknote,
-  CalendarClock,
   Check,
   Copy,
   Download,
@@ -68,9 +65,9 @@ import {
   Handshake,
   History,
   ListChecks,
-  MapPin,
   MessageCircle,
   ChevronDown,
+  ChevronRight,
   Pencil,
   Plus,
   SlidersHorizontal,
@@ -203,6 +200,7 @@ export function OpportunitiesView() {
   const [selectMode, setSelectMode] = React.useState(false);
   /** Phone-only: status/category/sort/export/select live in one sheet (#57). */
   const [filtersOpen, setFiltersOpen] = React.useState(false);
+  const isMobile = useIsMobile();
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
   const [bulkBusy, setBulkBusy] = React.useState<"archive" | "delete" | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = React.useState(false);
@@ -585,17 +583,6 @@ export function OpportunitiesView() {
         title={t("opportunities")}
         action={
           <>
-            <Button
-              size="sm"
-              variant="outline"
-              aria-label={EXPORT_CSV[lang]}
-              disabled={exporting || visible.length === 0}
-              className="press h-8 gap-1.5 text-[13px] max-sm:hidden"
-              onClick={() => void exportCsv()}
-            >
-              {exporting ? <InlineSpinner className="h-4 w-4" /> : <Download className="size-4" aria-hidden />}{" "}
-              {EXPORT_CSV[lang]}
-            </Button>
             <Button size="sm" variant="outline" className="press h-8 max-sm:h-11 gap-1.5 text-[13px]" onClick={openCreate}>
               <Plus className="h-3.5 w-3.5" aria-hidden /> {t("newOpportunity")}
             </Button>
@@ -609,7 +596,7 @@ export function OpportunitiesView() {
       {/* Toolbar — the standard row: filters at the inline start, sort control
           at the inline end. Everything wraps on narrow screens; nothing forces
           the page wide. */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <div className="relative min-w-0 flex-1 sm:min-w-[200px]">
             <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -618,7 +605,7 @@ export function OpportunitiesView() {
               onChange={(e) => setQ(e.target.value)}
               placeholder={t("search")}
               aria-label={t("search")}
-              className="h-9 pe-8 ps-9 text-[13px] focus-visible:border-primary/45 focus-visible:ring-primary/20"
+              className="h-11 pe-8 ps-9 text-[13px] sm:h-9 focus-visible:border-primary/45 focus-visible:ring-primary/20"
             />
             {q && (
               <button
@@ -633,34 +620,26 @@ export function OpportunitiesView() {
           <Button
             type="button"
             variant="outline"
-            size="icon"
-            className="press relative size-9 shrink-0 sm:hidden"
+            className="press relative h-11 shrink-0 gap-1.5 px-3 text-[13px] max-sm:w-11 max-sm:px-0 sm:h-9"
             aria-label={t("filtersLabel")}
             onClick={() => setFiltersOpen(true)}
           >
             <SlidersHorizontal className="size-4" aria-hidden />
-            {(statusF !== "ALL" || catF !== "ALL") && (
+            <span className="max-sm:hidden">{t("filtersLabel")}</span>
+            {(statusF !== "ALL" || catF !== "ALL" || sort !== "RECENT") && (
               <span aria-hidden className="absolute end-1 top-1 size-2 rounded-full bg-primary" />
             )}
           </Button>
           <Select value={statusF} onValueChange={setStatusF}>
-            <SelectTrigger className="hidden h-9 w-[130px] shrink-0 text-[13px] sm:flex" aria-label={t("status")}><SelectValue /></SelectTrigger>
+            <SelectTrigger className="hidden h-9 w-[150px] shrink-0 text-[13px] sm:flex" aria-label={t("status")}><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">{t("allStatuses")}</SelectItem>
               {STATUSES.map((s) => <SelectItem key={s} value={s}>{statusLabels[s]?.[lang] ?? s}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Select value={catF} onValueChange={setCatF}>
-            <SelectTrigger className="hidden h-9 w-[140px] shrink-0 text-[13px] sm:flex" aria-label={t("category")}><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">{t("allCategories")}</SelectItem>
-              {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{t(c.toLowerCase() as never)}</SelectItem>)}
-            </SelectContent>
-          </Select>
         </div>
-        {selectMode ? (
-          /* Selection replaces the sort control (Origin-UI pattern): the mode
-             owns the toolbar's inline end while it is active. */
+        {selectMode && (
+          /* Selection mode owns the toolbar's inline end while it is active. */
           <div className="ms-auto flex shrink-0 items-center gap-2">
             <Button
               size="sm"
@@ -682,92 +661,31 @@ export function OpportunitiesView() {
               {t("selectDone")}
             </Button>
           </div>
-        ) : (
-          <div className="ms-auto hidden shrink-0 items-center gap-2 sm:flex">
-            <Segmented
-              value={sort}
-              onChange={setSort}
-              ariaLabel={SORT_ARIA[lang]}
-              options={[
-                { value: "RECENT", label: SORT_RECENT[lang], icon: History },
-                { value: "BUDGET", label: SORT_BUDGET[lang], icon: Banknote },
-                { value: "PRIORITY", label: SORT_PRIORITY[lang], icon: Flag },
-              ]}
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              className="press h-9 gap-1.5 text-[13px] sm:h-8 sm:text-[12px]"
-              disabled={visible.length === 0}
-              onClick={() => {
-                setSelectedIds(new Set());
-                setSelectMode(true);
-              }}
-            >
-              <ListChecks className="h-3.5 w-3.5" aria-hidden /> {t("selectMode")}
-            </Button>
-          </div>
         )}
       </div>
 
       {/* Results section — pulse line + grid, one rhythm (mt-5 after the
           toolbar, space-y-3 inside). Bottom breathing room comes from the
           app shell's pb — nothing here may negate it. */}
-      <div className="mt-3 space-y-3 sm:mt-5">
+      <div className="mt-6 space-y-3">
       {/* Pipeline pulse — count, single-currency total and a status legend, all from visible data */}
       {!loading && !error && visible.length > 0 && (
-        <Reveal y={8} className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <p className="flex items-baseline gap-1.5">
-            <span className="tnum text-[22px] font-semibold leading-none tracking-tight">{localDigits(lang, visible.length)}</span>
-            <span className="text-[12px] text-muted-foreground">
-              {visible.length === 1 ? RESULT_UNIT_ONE[lang] : RESULT_UNIT_MANY[lang]}
-            </span>
-          </p>
+        <p className="flex flex-wrap items-baseline gap-x-2 text-[13px] text-muted-foreground">
+          <span className="tnum font-medium text-foreground">{localDigits(lang, visible.length)}</span>
+          <span>{visible.length === 1 ? RESULT_UNIT_ONE[lang] : RESULT_UNIT_MANY[lang]}</span>
           {singleCurrency && totalCents != null && (
-            <p className="flex items-baseline gap-1.5">
-              <Eyebrow as="span">{TOTAL_VALUE_LABEL[lang]}</Eyebrow>
-              <Money hero cents={totalCents} currency={singleCurrency} className="text-[11px] text-foreground" />
-            </p>
+            <>
+              <span aria-hidden>·</span>
+              <span>{TOTAL_VALUE_LABEL[lang]}</span>
+              <Money cents={totalCents} currency={singleCurrency} className="text-[13px] text-muted-foreground" />
+            </>
           )}
-          <span className="ms-auto flex flex-wrap items-center gap-x-2 gap-y-1 max-sm:hidden">
-            {["OPEN", "MATCHED", "NEGOTIATION", "WON", "LOST"].map((s) => {
-              const n = visible.filter((o) => o.status === s).length;
-              if (n === 0) return null;
-              const active = statusF === s;
-              return (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setStatusF(active ? "ALL" : s)}
-                  aria-pressed={active}
-                  aria-label={`${FILTER_STATUS_ARIA[lang]}: ${statusLabels[s]?.[lang] ?? s}`}
-                  className={cn(
-                    "press inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:px-2 sm:py-0.5 sm:text-[11px]",
-                    active
-                      ? "bg-primary/10 text-primary ring-1 ring-inset ring-primary/25"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )}
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "size-1.5 rounded-full ring-2",
-                      statusDots[s]?.dot ?? "bg-muted-foreground/60",
-                      statusDots[s]?.halo ?? "ring-muted-foreground/15"
-                    )}
-                  />
-                  <span className={cn("tnum font-medium", active ? "text-primary" : "text-foreground/80")}>{localDigits(lang, n)}</span>
-                  {statusLabels[s]?.[lang] ?? s}
-                </button>
-              );
-            })}
-          </span>
-        </Reveal>
+        </p>
       )}
 
       <div>
         {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} />}
-        {loading && <LoadingCards className="grid grid-cols-1 gap-3 sm:grid-cols-2" />}
+        {loading && <LoadingCards className="grid grid-cols-1 gap-3" />}
         {!loading && !error && visible.length === 0 && (
           (opps?.length ?? 0) > 0 ? (
             <EmptyState
@@ -794,24 +712,31 @@ export function OpportunitiesView() {
           )
         )}
         {!loading && !error && visible.length > 0 && (
-          <Stagger as="div" step={0.06} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {sorted.map((o) => (
-              <StaggerItem key={o.id}>
-                <button
-                  onClick={() => (selectMode ? toggleSelect(o.id) : openDetail(o))}
-                  aria-label={biText(lang, o.title, o.titleAr) ?? o.title}
-                  aria-pressed={selectMode ? selectedIds.has(o.id) : undefined}
-                  className={cn(
-                    "group relative flex h-full w-full min-w-0 flex-col rounded-xl border bg-card elev-1 p-3.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-                    selectMode && selectedIds.has(o.id)
-                      ? "border-primary/55 bg-primary/[0.05]"
-                      : "border-border hover:bg-accent/50",
-                  )}
-                >
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    {selectMode && (
-                      /* Checkbox rail — presentational; the state lives on the
-                         card button itself (aria-pressed above). */
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+            {sorted.map((o) => {
+              const titleText = biText(lang, o.title, o.titleAr) ?? o.title;
+              const meta = [
+                statusLabels[o.status]?.[lang] ?? o.status,
+                t(o.category.toLowerCase() as never),
+                o.location ? placeListLabel(o.location, lang) : null,
+                o.contact ? biText(lang, o.contact.name, o.contact.nameAr) : null,
+                relativeTime(o.updatedAt, lang),
+                o.visibility === "PRIVATE" ? t("private") : null,
+              ].filter(Boolean).join(" · ");
+              return (
+                <li key={o.id}>
+                  <button
+                    onClick={() => (selectMode ? toggleSelect(o.id) : openDetail(o))}
+                    aria-label={titleText}
+                    aria-pressed={selectMode ? selectedIds.has(o.id) : undefined}
+                    className={cn(
+                      "group flex min-h-[64px] w-full min-w-0 items-center gap-3 px-4 py-3.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
+                      selectMode && selectedIds.has(o.id) ? "bg-primary/[0.05]" : "hover:bg-muted/40",
+                    )}
+                  >
+                    {selectMode ? (
+                      /* Checkbox mark — presentational; the state lives on the
+                         row button itself (aria-pressed above). */
                       <span
                         aria-hidden
                         className={cn(
@@ -823,88 +748,22 @@ export function OpportunitiesView() {
                       >
                         <Check className="size-3" />
                       </span>
+                    ) : (
+                      <span aria-hidden className={cn("size-2 shrink-0 rounded-full", statusDots[o.status]?.dot ?? "bg-muted-foreground/60")} />
                     )}
-                    <CategoryChip label={t(o.category.toLowerCase() as never)} />
-                    {/* ONE status indicator per card — StatusBadge at the
-                        top-end. Priority is a separate dimension; visibility
-                        moved to the footer so the top row stays stable. */}
-                    <span className="ms-auto flex shrink-0 items-center gap-1.5">
-                      <span role="img" aria-label={`${t("priorityLabelAria")}: ${priorityLabels[o.priority]?.[lang] ?? o.priority}`} title={`${t("priorityLabelAria")}: ${priorityLabels[o.priority]?.[lang] ?? o.priority}`}>
-                        <PriorityBadge priority={o.priority} />
-                      </span>
-                      <StatusBadge status={o.status} />
+                    <span className="min-w-0 flex-1">
+                      <span dir="auto" className="line-clamp-2 block text-[14px] font-medium leading-snug text-foreground sm:line-clamp-1">{titleText}</span>
+                      <span dir="auto" className="mt-0.5 block truncate text-[12.5px] leading-snug text-muted-foreground">{meta}</span>
                     </span>
-                  </div>
-                  <h3 dir="auto" className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug tracking-tight">{biText(lang, o.title, o.titleAr) ?? ""}</h3>
-                  {o.description && (
-                    <p dir="auto" className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-muted-foreground">{biText(lang, o.description, o.descriptionAr) ?? ""}</p>
-                  )}
-                  {/* Money-forward anchor — the budget is the card's hero.
-                      Baseline-aligned with the timeline label; both sides can
-                      shrink safely (min-w-0) so no value can push the grid wide. */}
-                  {o.budgetCents != null && o.budgetCents > 0 && (
-                    <div className="mt-2.5 flex min-w-0 items-baseline justify-between gap-3">
-                      <Money hero cents={o.budgetCents} currency={o.currency} className="shrink-0 text-[13px] text-foreground" />
-                      {o.timeline && (
-                        <span className="inline-flex min-w-0 items-baseline gap-1 text-[11px] text-muted-foreground">
-                          <CalendarClock className="size-3 shrink-0 self-center" aria-hidden />
-                          <span dir="auto" className="tnum truncate">{timelineLabel(o.timeline, lang)}</span>
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
-                    {o.location && (
-                      <span dir="auto" className="inline-flex items-center gap-1">
-                        <MapPin className="size-3 shrink-0" aria-hidden /> {placeListLabel(o.location, lang)}
-                      </span>
+                    {o.budgetCents != null && o.budgetCents > 0 && (
+                      <Money cents={o.budgetCents} currency={o.currency} className="shrink-0 text-[13px] font-medium text-foreground" />
                     )}
-                    {o.budgetCents == null && o.timeline && (
-                      <span dir="auto" className="inline-flex items-center gap-1">
-                        <CalendarClock className="size-3 shrink-0" aria-hidden /> {timelineLabel(o.timeline, lang)}
-                      </span>
-                    )}
-                    {o.contact && (
-                      <span dir="auto" className="inline-flex items-center gap-1">
-                        <User className="size-3 shrink-0" aria-hidden /> {biText(lang, o.contact.name, o.contact.nameAr) ?? ""}
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-auto pt-2.5">
-                    <div className="hairline" />
-                    <div className="mt-2 flex min-w-0 items-center gap-2">
-                      {o.owner && (
-                        <>
-                          {/* Owner + linked contact as an overlapping avatar cluster */}
-                          <span className="flex shrink-0 -space-x-1.5 rtl:space-x-reverse">
-                            <UserAvatar name={biText(lang, o.owner.name, o.owner.nameAr) ?? o.owner.name} hue={o.owner.hue} size={22} />
-                            {o.contact && <UserAvatar name={biText(lang, o.contact.name, o.contact.nameAr) ?? o.contact.name} hue={hueFromString(o.contact.name)} size={22} />}
-                          </span>
-                          <span dir="auto" className="min-w-0 truncate text-[11.5px] text-muted-foreground">{biText(lang, o.owner.name, o.owner.nameAr) ?? ""}</span>
-                          <span aria-hidden className="shrink-0 text-[11.5px] text-muted-foreground">·</span>
-                        </>
-                      )}
-                      {/* Record age — same relative-time treatment as the app's
-                          other meta rows (muted, tnum, 11px). */}
-                      <time
-                        dateTime={o.updatedAt}
-                        className="tnum shrink-0 text-[11px] text-muted-foreground"
-                      >
-                        {relativeTime(o.updatedAt, lang)}
-                      </time>
-                      <span className="ms-auto flex shrink-0 items-center gap-1.5">
-                        <span className="text-[11px] text-muted-foreground">{t(o.visibility === "PRIVATE" ? "private" : "shared")}</span>
-                        <ArrowUpRight
-                          className="size-4 shrink-0 -translate-x-0.5 translate-y-0.5 text-muted-foreground opacity-0 transition-all rtl:-scale-x-100 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-100"
-                          aria-hidden
-                        />
-                      </span>
-                    </div>
-                  </div>
-                </button>
-              </StaggerItem>
-            ))}
-          </Stagger>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </div>
       </div>
@@ -912,13 +771,13 @@ export function OpportunitiesView() {
       {/* Phone filter sheet (#57) — status, category, sort, Export and Select
           sit here so the first card is visible without scrolling. */}
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
-        <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto sm:hidden">
+        <SheetContent side={isMobile ? "bottom" : lang === "ar" ? "left" : "right"} className="max-h-[85vh] overflow-y-auto sm:max-h-none sm:max-w-sm">
           <SheetHeader>
             <SheetTitle>{t("filtersLabel")}</SheetTitle>
             <SheetDescription className="sr-only">{t("opportunities")}</SheetDescription>
           </SheetHeader>
           <div className="space-y-4 px-4 pb-5">
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 sm:hidden">
               <Label className="text-[13px]">{t("status")}</Label>
               <Select value={statusF} onValueChange={setStatusF}>
                 <SelectTrigger className="h-10 w-full text-[13px]" aria-label={t("status")}><SelectValue /></SelectTrigger>

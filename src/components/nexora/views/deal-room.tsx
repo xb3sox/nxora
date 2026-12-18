@@ -10,7 +10,7 @@ import { currencyLabel, percentOf } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { SPRINGS, staggerItems, useMotionSafe } from "@/lib/motion";
 import { motion } from "framer-motion";
-import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, Eyebrow, UserAvatar, ViewHeader, StatTile, PageContainer, hueFromString, relativeTime, statusLabels, statusDots, InlineSpinner } from "../shared";
+import { StatusBadge, LoadingRows, ErrorState, EmptyState, SectionTitle, Money, Eyebrow, UserAvatar, ViewHeader, PageContainer, hueFromString, relativeTime, statusLabels, statusDots, InlineSpinner } from "../shared";
 import { Reveal, Stagger, StaggerItem } from "../motion-primitives";
 import { DealDoneSheet } from "../deal-done-sheet";
 import { feeAlreadyRecorded } from "@/lib/deal-done";
@@ -331,10 +331,6 @@ export function DealRoomView() {
      hide the business. Currency-grouped sums of stored values only (no
      agreement-entitlement math here — that lives in the settlement statement
      where each deal's basis is verified). Never sums mixed currencies. */
-  const activeCount = dealList.filter((d) => d.status === "ACTIVE").length;
-  const wonCount = dealList.filter((d) => d.status === "WON").length;
-  const settledCount = dealList.filter((d) => d.status === "SETTLED").length;
-  const splitsCount = dealList.reduce((sum, d) => sum + d.agreements.length, 0);
   const portfolioByCurrency = dealList
     .filter((d) => d.status === "ACTIVE" || d.status === "WON")
     .reduce<Record<string, number>>((acc, d) => {
@@ -380,12 +376,11 @@ export function DealRoomView() {
       {/* Settlement band — the Deal Room header with flat KPI tiles */}
       <ViewHeader
         title={t("dealRoom")}
-        sub={lt(L.bandHint, lang)}
         action={
           <>
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost"
               aria-label={lt(L.exportCsv, lang)}
               disabled={exporting || dealList.length === 0}
               className="press h-8 max-sm:h-11 shrink-0 gap-1.5 text-[13px]"
@@ -405,13 +400,37 @@ export function DealRoomView() {
         }
       />
 
+      {/* One quiet summary line — the money at stake and what has come in
+          (currency-grouped, never mixed). Counts live on the board lanes. */}
+      {!loading && !error && dealList.length > 0 && (portfolioEntries.length > 0 || collectedEntries.length > 0) && (
+        <p className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
+          {portfolioEntries.length > 0 && (
+            <>
+              <span>{lt(L.portfolioValue, lang)}</span>
+              {portfolioEntries.map(([currency, cents]) => (
+                <Money key={currency} cents={cents} currency={currency} className="text-[13px] font-medium text-foreground" />
+              ))}
+            </>
+          )}
+          {collectedEntries.length > 0 && (
+            <>
+              <span aria-hidden>·</span>
+              <span>{lt(L.collectedTile, lang)}</span>
+              {collectedEntries.map(([currency, cents]) => (
+                <Money key={currency} cents={cents} currency={currency} className="text-[13px] font-medium text-foreground" />
+              ))}
+            </>
+          )}
+        </p>
+      )}
+
       {/* Pipeline board (P1-b) — the Deal Room's primary surface. One column
           per lifecycle stage in workflow order (ACTIVE → WON → SETTLED, LOST
           as the terminal lane) with Attio-style per-column value totals
           (currency-grouped, never mixed) and compact deal rows. Lanes double
           as native HTML5 drop targets (B1) — every path (drag, advance arrow,
           stage menu) routes through the same owner-only deal PATCH. */}
-      <div className="mt-6">
+      <div className="mt-8">
         {error && <ErrorState message={error} onRetry={load} retryLabel={t("retry")} title={t("errorTitle")} />}
         {loading && <LoadingRows rows={3} />}
         {!loading && !error && dealList.length === 0 && (
@@ -487,9 +506,9 @@ export function DealRoomView() {
                       {/* column header — localized stage, deal count, currency-grouped value total */}
                       <header className="mb-3 flex flex-col gap-1 px-0.5">
                         <div className="flex items-center gap-2">
-                          {dot && <span aria-hidden className={cn("size-2 shrink-0 rounded-full ring-2", dot.dot, dot.halo)} />}
+                          {dot && <span aria-hidden className={cn("size-2 shrink-0 rounded-full", dot.dot)} />}
                           <h3 className="text-[13px] font-semibold tracking-tight">{statusLabels[stage]?.[lang] ?? stage}</h3>
-                          <span className="tnum ms-auto rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{localDigits(lang, stageDeals.length)}</span>
+                          <span className="tnum ms-auto text-[12px] text-muted-foreground">{localDigits(lang, stageDeals.length)}</span>
                         </div>
                         <div title={lt(L.totalValue, lang)} className="flex min-h-[16px] flex-wrap items-baseline gap-x-2 text-[12px] text-muted-foreground">
                           {sumEntries.length > 0 ? (
@@ -526,7 +545,7 @@ export function DealRoomView() {
                           <li
                             aria-hidden
                             className={cn(
-                              "min-h-[132px] rounded-lg border border-dashed border-border/70",
+                              "min-h-[72px] rounded-lg border border-dashed border-border/70",
                               isDropTarget && "border-emerald-600/40 bg-emerald-600/[0.04] dark:border-emerald-400/35 dark:bg-emerald-400/[0.06]",
                             )}
                           />
@@ -539,83 +558,6 @@ export function DealRoomView() {
             </div>
           </div>
         )}
-      </div>
-
-      <div className="hairline mt-6" />
-
-      {/* settlement tiles — money first, counts second (currency-grouped, never mixed) */}
-      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {/* Portfolio value — the money at stake */}
-        <Reveal delay={staggerItems(0, 0.05, 0.3)} y={10}>
-          <StatTile
-            label={lt(L.portfolioValue, lang)}
-            icon={TrendingUp}
-            tone="neutral"
-            loading={loading}
-            hint={portfolioEntries.length > 0 ? `${localDigits(lang, activeCount + wonCount)} ${lt(L.portfolioHint, lang)}` : undefined}
-            value={
-              portfolioEntries.length > 0 ? (
-                <>
-                  {portfolioEntries.map(([currency, cents]) => (
-                    <span key={currency} className="block">
-                      <Money cents={cents} currency={currency} />
-                    </span>
-                  ))}
-                </>
-              ) : (
-                <span className="text-muted-foreground">—</span>
-              )
-            }
-          />
-        </Reveal>
-
-        {/* Collected — payments actually recorded */}
-        <Reveal delay={staggerItems(1, 0.05, 0.3)} y={10}>
-          <StatTile
-            label={lt(L.collectedTile, lang)}
-            icon={CheckCircle2}
-            tone="positive"
-            loading={loading}
-            hint={collectedEntries.length > 0 ? lt(L.collectedHint, lang) : undefined}
-            value={
-              collectedEntries.length > 0 ? (
-                <>
-                  {collectedEntries.map(([currency, cents]) => (
-                    <span key={currency} className="block text-emerald-700 dark:text-emerald-400">
-                      <Money cents={cents} currency={currency} />
-                    </span>
-                  ))}
-                </>
-              ) : (
-                <span className="text-muted-foreground">—</span>
-              )
-            }
-          />
-        </Reveal>
-
-        {/* Active deals — the working set */}
-        <Reveal delay={staggerItems(2, 0.05, 0.3)} y={10}>
-          <StatTile
-            label={lt(L.activeDeals, lang)}
-            icon={Handshake}
-            tone="neutral"
-            loading={loading}
-            hint={`${lt(L.wonTile, lang)} ${localDigits(lang, wonCount)} · ${lt(L.settledTile, lang)} ${localDigits(lang, settledCount)}`}
-            value={activeCount}
-          />
-        </Reveal>
-
-        {/* Commission splits */}
-        <Reveal delay={staggerItems(3, 0.05, 0.3)} y={10}>
-          <StatTile
-            label={lt(L.splitsTile, lang)}
-            icon={Users}
-            tone="contrast"
-            loading={loading}
-            hint={lt(L.splitsHint, lang)}
-            value={splitsCount}
-          />
-        </Reveal>
       </div>
 
       {/* Deal detail */}
@@ -934,7 +876,6 @@ function DealBoardCard({ deal, lang, isOwner, onOpen, onMove, dragging, onDealDr
   // Counterpart leads; deals without one fall back to the owner so every card
   // carries a face. Plain-string names get a deterministic hue.
   const faceName = biText(lang, deal.counterparty, deal.counterpartyAr) ?? biText(lang, deal.owner?.name, deal.owner?.nameAr) ?? "";
-  const faceHue = deal.counterparty ? hueFromString(deal.counterparty) : (deal.owner?.hue ?? 220);
   // Terminal cards age from closedAt; active ones from creation. (No DueChip:
   // deals carry no due date — createdAt/closedAt would read as false alarms.)
   const dateIso = deal.status !== "ACTIVE" && deal.closedAt ? deal.closedAt : deal.createdAt;
@@ -952,7 +893,7 @@ function DealBoardCard({ deal, lang, isOwner, onOpen, onMove, dragging, onDealDr
       onDragEnd={draggable ? onDealDragEnd : undefined}
       onClick={onOpen}
       className={cn(
-        "group flex w-full cursor-pointer flex-col gap-2.5 rounded-lg border border-border bg-card p-3 text-start transition hover:bg-accent/50 has-[[data-deal-open]:focus-visible]:ring-2 has-[[data-deal-open]:focus-visible]:ring-ring/50",
+        "group flex w-full cursor-pointer flex-col gap-2 rounded-lg border border-border bg-card p-3.5 text-start transition hover:bg-accent/50 has-[[data-deal-open]:focus-visible]:ring-2 has-[[data-deal-open]:focus-visible]:ring-ring/50",
         dragging
           ? // In-flight source: the browser carries the snapshot; the seat the
             // card leaves reads as a dashed, gently lifted ghost. No transform
@@ -1025,15 +966,10 @@ function DealBoardCard({ deal, lang, isOwner, onOpen, onMove, dragging, onDealDr
         <time
           dateTime={dateIso}
           title={new Date(dateIso).toLocaleString(lang === "ar" ? "ar-SA" : "en-US", { calendar: "gregory", dateStyle: "medium" })}
-          className="tnum ms-auto shrink-0 text-[11px] text-muted-foreground"
+          className="tnum ms-auto min-w-0 truncate text-[11.5px] text-muted-foreground"
         >
-          {relativeTime(dateIso, lang)}
+          {faceName ? <span dir="auto">{faceName}</span> : relativeTime(dateIso, lang)}
         </time>
-        {faceName && (
-          <span className="shrink-0" title={faceName}>
-            <UserAvatar name={faceName} hue={faceHue} size={22} />
-          </span>
-        )}
       </div>
     </div>
   );
