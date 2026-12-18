@@ -198,7 +198,7 @@ cd mini-services/connector-service && bun install --frozen-lockfile && bun index
 curl -s localhost:3031/health
 ```
 
-Then the owner (not you) links the phone: Channels → WhatsApp → Connect → scan the QR code with the phone (WhatsApp → Linked devices). After it shows Connected, they choose which chats to watch; nothing is read until they do. Publish once more and confirm it is still Connected — that proves `CONNECTOR_SESSIONS_DIR` survives.
+The owner chose to link a **spare number**, not their main one (2026-12-18), so a restriction by WhatsApp cannot touch the main number. Then the owner (not you) links that phone: Channels → WhatsApp → Connect → scan the QR code with the phone (WhatsApp → Linked devices). After it shows Connected, they choose which chats to watch; nothing is read until they do. Publish once more and confirm it is still Connected — that proves `CONNECTOR_SESSIONS_DIR` survives.
 
 The session files in `CONNECTOR_SESSIONS_DIR` are login credentials for that phone: never copy them into the repository, a log or a chat. Do not include them in a backup that leaves the server unencrypted.
 
