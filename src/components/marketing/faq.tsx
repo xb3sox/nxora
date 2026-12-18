@@ -28,7 +28,7 @@ export function Faq() {
     <section
       id="faq"
       aria-labelledby="faq-title"
-      className="relative scroll-mt-24"
+      className="relative scroll-mt-24 border-t border-border"
     >
       {/* D33 width rhythm — the section frame matches every other section
           (1280px container); the accordion keeps a readable measure inside
@@ -36,10 +36,8 @@ export function Faq() {
       <div className="mx-auto w-full max-w-[1280px] px-4 py-16 sm:px-6 md:px-8 md:py-24">
         <SectionHeading
           id="faq-title"
-          eyebrow={FAQ_HEADING.eyebrow[lang]}
           title={FAQ_HEADING.title[lang]}
           description={FAQ_HEADING.description[lang]}
-          align="start"
           className="pb-12"
         />
 
@@ -47,7 +45,7 @@ export function Faq() {
           <Accordion
             type="single"
             collapsible
-            className="w-full max-w-3xl rounded-2xl bg-card px-5 sm:px-6"
+            className="w-full max-w-3xl"
           >
             {FAQ_ITEMS.map((item, index) => (
               <AccordionItem key={item.question.en} value={`faq-${index}`}>

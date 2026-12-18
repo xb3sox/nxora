@@ -34,7 +34,6 @@ import { Logo, LogoMark } from "./logo";
 const NAV_LINKS = [
   { key: "navProduct", href: "#product" },
   { key: "navHow", href: "#how-it-works" },
-  { key: "navChannels", href: "#channels" },
   { key: "navPricing", href: "#pricing" },
   { key: "navFaq", href: "#faq" },
 ] as const;
@@ -126,7 +125,8 @@ export function Nav() {
 
           <Button
             asChild
-            className="press hidden h-11 rounded-lg px-5 text-sm font-medium md:inline-flex"
+            variant="outline"
+            className="hidden h-11 rounded-lg px-5 text-sm font-medium md:inline-flex"
           >
             <Link href="/app" className="group/cta">
               {copy.navCta[lang]}

@@ -9,7 +9,6 @@ export interface FaqItem {
 export const FAQ_ITEMS: readonly FaqItem[] = FAQ;
 
 export const FAQ_HEADING = {
-  eyebrow: copy.faqEyebrow,
   title: copy.faqTitle,
   description: copy.faqDesc,
 } as const;
