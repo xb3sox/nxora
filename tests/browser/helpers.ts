@@ -319,7 +319,7 @@ export function collectConsoleErrors(page: Page): ConsoleCapture {
 
 /** The 9 sidebar views: key → accessible label (en/ar). Mirrors NAV_GROUPS. */
 export const VIEWS: Array<{ key: string; en: string; ar: string }> = [
-  { key: "command", en: "Command Center", ar: "مركز القيادة" },
+  { key: "command", en: "Home", ar: "الرئيسية" },
   { key: "inbox", en: "Inbox", ar: "صندوق الوارد" },
   { key: "opportunities", en: "Opportunities", ar: "الفرص" },
   { key: "deals", en: "Deals", ar: "الصفقات" },

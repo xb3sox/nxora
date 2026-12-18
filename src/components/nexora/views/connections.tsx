@@ -21,7 +21,6 @@ import { cn } from "@/lib/utils";
 import { ZOMBIE_RELINK_ERROR } from "@/lib/connector-strings";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -40,7 +39,10 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ChannelTile, EmptyState, ErrorState, InlineSpinner, LoadingCards, LoadingRows, PageContainer, Segmented, StatTile, StatusBadge, ViewHeader, eyebrowClass } from "../shared";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ChannelTile, EmptyState, ErrorState, InlineSpinner, LoadingCards, LoadingRows, PageContainer, Segmented, ViewHeader, eyebrowClass, statusLabels } from "../shared";
 import {
   Activity,
   ArrowRight,
@@ -52,6 +54,7 @@ import {
   EyeOff,
   Link2,
   MessageCircle,
+  MoreHorizontal,
   RefreshCcw,
   Search,
   Send,
@@ -1115,12 +1118,6 @@ function SourcesCard({
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 text-[14px] font-semibold">
-            {/* Channel identity is icon-only — color is reserved for status (ChannelTile grammar). */}
-            {connection.provider === "WHATSAPP" ? (
-              <MessageCircle className="h-4 w-4 text-muted-foreground" aria-hidden />
-            ) : (
-              <Send className="h-4 w-4 text-muted-foreground" aria-hidden />
-            )}
             {t("watchedTitle")}
             <span className="text-[12px] font-normal text-muted-foreground">
               {connection.provider === "WHATSAPP" ? t("whatsapp") : t("telegram")}
@@ -1194,25 +1191,17 @@ function SourcesCard({
                       {/* basis keeps desktop one-line; below ~430px the mode select +
                           switch wrap under the chat instead of crushing its name. */}
                       <div className={`min-w-0 flex-1 basis-52 ${s.enabled ? "" : "opacity-50"}`}>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <p dir="auto" className="min-w-[120px] flex-1 truncate text-[13px] font-medium">{s.name}</p>
-                          <Badge variant="outline" className="shrink-0 border-border bg-muted text-[11px] font-medium text-muted-foreground">
-                            {s.type === "GROUP" ? t("typeGroup") : t("typeDm")}
-                          </Badge>
-                          {/* Live captures attributed to this chat — seed rows
-                              never count, so a non-zero chip means the pipe
-                              actually delivered. */}
-                          {(s.capturedCount ?? 0) > 0 && (
-                            <Badge variant="outline" className="shrink-0 border-border bg-muted/60 text-[11px] font-medium text-muted-foreground">
-                              {capturedLabel(s.capturedCount ?? 0, lang)}
-                            </Badge>
-                          )}
-                        </div>
-                        {/* Last message: honest time when the pipe saw activity,
-                            a muted listening note when it has not — never "—". */}
-                        <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
-                          {t("lastMessage")}:{" "}
-                          {s.lastMessageAt ? fmtWhen(s.lastMessageAt, lang) : t("listeningNoMessages")}
+                        <p dir="auto" className="truncate text-[13px] font-medium">{s.name}</p>
+                        {/* ONE meta line: type · live captures (seed rows never
+                            count, so a non-zero count means the pipe delivered)
+                            · last message — honest time, or a muted listening
+                            note, never "—". */}
+                        <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
+                          {[
+                            s.type === "GROUP" ? t("typeGroup") : t("typeDm"),
+                            (s.capturedCount ?? 0) > 0 ? capturedLabel(s.capturedCount ?? 0, lang) : null,
+                            `${t("lastMessage")}: ${s.lastMessageAt ? fmtWhen(s.lastMessageAt, lang) : t("listeningNoMessages")}`,
+                          ].filter(Boolean).join(" · ")}
                         </p>
                       </div>
                       <Select
@@ -1250,6 +1239,82 @@ function SourcesCard({
         )}
       </div>
     </section>
+  );
+}
+
+/* ---------- One channel = one row: mark · name · ONE meta line · ONE action
+   (the rest sits behind the row's "More actions" menu). ---------- */
+interface RowAction {
+  key: string;
+  label: string;
+  icon: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  destructive?: boolean;
+}
+
+const ROW_DOT: Record<LinkStatus, string> = {
+  CONNECTED: "bg-emerald-600",
+  LINKING: "bg-amber-500",
+  ERROR: "bg-destructive",
+  DISCONNECTED: "bg-muted-foreground/60",
+};
+
+function ChannelRow({
+  channel, name, status, meta, error, primary, menu, menuLabel, hintId, hint,
+}: {
+  channel: "WHATSAPP" | "TELEGRAM";
+  name: string;
+  status: LinkStatus;
+  meta: string;
+  error?: string | null;
+  primary: React.ReactNode;
+  menu: RowAction[];
+  menuLabel: string;
+  hintId?: string;
+  hint?: string;
+}) {
+  return (
+    <li>
+      <section aria-label={name} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5">
+        <ChannelTile channel={channel} size={36} />
+        <div className="min-w-0 flex-1 basis-48">
+          <h4 id={channel === "WHATSAPP" ? "wa-channel-heading" : "tg-channel-heading"} tabIndex={-1} className="rounded-sm text-[14px] font-medium leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{name}</h4>
+          <p dir="auto" className="mt-0.5 line-clamp-2 flex items-start gap-1.5 text-[12.5px] leading-snug text-muted-foreground sm:line-clamp-1">
+            <span aria-hidden className={cn("mt-[5px] size-2 shrink-0 rounded-full", ROW_DOT[status])} />
+            <span className="min-w-0">{meta}</span>
+          </p>
+          {error && (
+            <p role="alert" className="mt-1 break-words text-[12px] leading-relaxed text-destructive">{error}</p>
+          )}
+          {hint && <p id={hintId} className="sr-only">{hint}</p>}
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {primary}
+          {menu.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="press size-11 sm:size-9" aria-label={`${menuLabel} — ${name}`}>
+                  <MoreHorizontal className="size-4" aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-44">
+                {menu.map((a) => (
+                  <DropdownMenuItem
+                    key={a.key}
+                    disabled={a.disabled}
+                    variant={a.destructive ? "destructive" : undefined}
+                    onSelect={a.onClick}
+                  >
+                    {a.icon} {a.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+      </section>
+    </li>
   );
 }
 
@@ -1397,72 +1462,56 @@ export function ConnectionsView() {
 
   const offlineBanner = !online && !loading;
 
+  const ROW_BTN = "press h-11 gap-1.5 text-[13px] sm:h-8 sm:text-[12px]";
+
+  /** ONE meta line per channel: state word · linked account · last activity/sync. */
+  const connMeta = (c: ConnRow | null, linked: string | null, desc: string): string => {
+    const st = (c?.status ?? "DISCONNECTED") as LinkStatus;
+    if (st === "DISCONNECTED") {
+      return linked ? `${statusLabels.DISCONNECTED[lang]} · ${PREVIOUSLY_LINKED[lang]} ${linked}` : desc;
+    }
+    if (st === "LINKING" || !c) return statusLabels.LINKING[lang];
+    const live = st === "CONNECTED" && c.runtimePresent;
+    const ago = fmtAgo(c.lastEventAt, lang);
+    const parts: Array<string | null> = [];
+    if (online && live) {
+      parts.push(ago ? t("liveChip") : t("liveNoActivity"));
+      if (ago) parts.push(`${t("lastActivity")} ${ago}`);
+    } else {
+      parts.push(online ? t("reconnectNeeded") : statusLabels[st][lang]);
+      parts.push(`${t("lastSync")} ${c.lastSyncAt ? fmtTime(c.lastSyncAt, lang) : t("never")}`);
+    }
+    if (linked) parts.push(`${t("linkedAs")} ${linked}`);
+    return parts.filter(Boolean).join(" · ");
+  };
+
+  /** Secondary actions — Disconnect while live/linking, Remove for dead rows. */
+  const connMenu = (c: ConnRow | null): RowAction[] => {
+    if (!c) return [];
+    const out: RowAction[] = [];
+    if (c.status === "CONNECTED" || c.status === "LINKING") {
+      out.push({ key: "disconnect", label: t("disconnect"), icon: <Unlink aria-hidden />, disabled: busy, destructive: true, onClick: () => setConfirmFor(c) });
+    }
+    if (c.status === "DISCONNECTED" || c.status === "ERROR") {
+      out.push({ key: "remove", label: REMOVE_CHANNEL[lang], icon: <Trash2 aria-hidden />, disabled: busy, destructive: true, onClick: () => setRemoveFor(c) });
+    }
+    return out;
+  };
+
   return (
     <PageContainer>
-      <ViewHeader
-        title={t("channelsSection")}
-        sub={t("channelsSub")}
-      />
-
-      {/* Live-status chips — service liveness + per-channel runtime state from
-          the API payload (runtimePresent + lastEventAt), never faked. While the
-          service is offline the per-channel chips are omitted: the DB status on
-          the cards below still tells the truth. */}
-      {!loading && (
-        <div className="mt-4 flex flex-wrap items-center gap-2" aria-live="off">
-          <span
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium",
-              online
-                ? "border-emerald-600/30 bg-emerald-600/[0.06] text-emerald-700 dark:text-emerald-400"
-                : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-            )}
-          >
-            <span
-              aria-hidden
-              className={cn("size-1.5 shrink-0 rounded-full", online ? "bg-emerald-600 motion-safe:animate-pulse" : "bg-amber-500")}
-            />
-            {online ? t("serviceOnlineChip") : t("serviceOfflineChip")}
-          </span>
-          {online &&
-            connections
-              .filter((c) => c.status !== "DISCONNECTED")
-              .map((c) => {
-                const label = c.provider === "WHATSAPP" ? t("whatsapp") : t("telegram");
-                const live = c.status === "CONNECTED" && c.runtimePresent;
-                const ago = fmtAgo(c.lastEventAt, lang);
-                const text =
-                  c.status === "LINKING"
-                    ? `${label} · ${t("statusLinking")}`
-                    : live && ago
-                      ? `${label} · ${t("liveChip")} · ${t("lastActivity")} ${ago}`
-                      : live
-                        ? `${label} · ${t("liveNoActivity")}`
-                        : `${label} · ${t("reconnectNeeded")}`; // ERROR or zombie
-                return (
-                  <span
-                    key={c.id}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium",
-                      live
-                        ? "border-emerald-600/30 bg-emerald-600/[0.06] text-emerald-700 dark:text-emerald-400"
-                        : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                    )}
-                  >
-                    <span
-                      aria-hidden
-                      className={cn("size-1.5 shrink-0 rounded-full", live ? "bg-emerald-600" : "bg-amber-500", live && "motion-safe:animate-pulse")}
-                    />
-                    {text}
-                  </span>
-                );
-              })}
-        </div>
-      )}
+      <ViewHeader title={t("channelsSection")} />
 
       {(serviceOffline || (offlineBanner && !error)) && (
-        <div className="mt-6">
-          <ErrorState title={t("serviceOfflineTitle")} message={t("serviceOfflineMsg")} onRetry={() => void load()} retryLabel={t("retry")} />
+        <div role="alert" className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-4 py-3">
+          <span aria-hidden className="size-2 shrink-0 rounded-full bg-amber-500" />
+          <div className="min-w-0 flex-1 basis-56">
+            <p className="text-[14px] font-medium leading-snug">{t("serviceOfflineTitle")}</p>
+            <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">{t("serviceOfflineMsg")}</p>
+          </div>
+          <Button variant="outline" size="sm" className="press h-11 gap-1.5 text-[13px] sm:h-8 sm:text-[12px]" onClick={() => void load()}>
+            <RefreshCcw className="size-3.5" aria-hidden /> {t("retry")}
+          </Button>
         </div>
       )}
       {!serviceOffline && error && (
@@ -1471,269 +1520,93 @@ export function ConnectionsView() {
         </div>
       )}
 
-      {/* Health tiles — every tile earns its place: connection state lives on
-          the channel cards below (max 2), and the pipeline tile appears only
-          while there is work in flight (no steady-state "0 · up to date").
-          With NO channel linked and nothing captured lately, the whole band
-          hides — "0 watched · 0 captured" under unconnected cards is
-          zero-state noise; the Connect CTAs own that moment instead. */}
-      {(data?.connections?.length ?? 0) > 0 || (stats?.ingested24h ?? 0) > 0 ? (
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <StatTile
-          label={t("statWatched")}
-          value={stats ? stats.watchedSources : "—"}
-          hint={STAT_WATCHED_HINT[lang]}
-          icon={Search}
-          tone="neutral"
-          loading={loading || (!data && !error)}
+      {/* Channels — one list, one row each. Live state (runtimePresent +
+          lastEventAt from the API payload, never faked) rides the meta line;
+          while the service is offline the stored DB status tells the truth. */}
+      <ul className="mt-6 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+        <ChannelRow
+          channel="WHATSAPP"
+          name={t("whatsapp")}
+          status={(wa?.status ?? "DISCONNECTED") as LinkStatus}
+          meta={connMeta(wa, wa ? (wa.phone ?? wa.accountName) : null, t("chWhatsappDesc"))}
+          error={wa?.status === "ERROR" && wa.lastError ? friendlyConnError(wa.lastError, t) : null}
+          hintId="connect-offline-hint-wa"
+          hint={offlineBanner ? t("connectOfflineHint") : undefined}
+          menuLabel={t("inboxMoreActions")}
+          primary={
+            offlineBanner ? (
+              <Button size="sm" variant="outline" className={ROW_BTN} disabled aria-describedby="connect-offline-hint-wa">
+                <Link2 className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
+              </Button>
+            ) : !wa || wa.status === "DISCONNECTED" || wa.status === "ERROR" ? (
+              <Button size="sm" variant="outline" className={ROW_BTN} disabled={busy} onClick={() => void connectWhatsApp()}>
+                {busy ? <InlineSpinner className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" aria-hidden />}
+                {wa?.status === "ERROR" ? t("reconnect") : t("connect")}
+              </Button>
+            ) : wa.status === "LINKING" ? (
+              <Button size="sm" variant="outline" className={ROW_BTN} onClick={() => setWaDialogFor(wa.id)}>
+                <QrCode className="h-3.5 w-3.5" aria-hidden /> {t("continueLabel")}
+              </Button>
+            ) : (
+              <Button size="sm" variant="outline" className={ROW_BTN} disabled={checkingId === wa.id} onClick={() => void checkConnection(wa)}>
+                {checkingId === wa.id ? <InlineSpinner className="h-3.5 w-3.5" /> : <Activity className="h-3.5 w-3.5" aria-hidden />}
+                {t("checkConnection")}
+              </Button>
+            )
+          }
+          menu={connMenu(wa)}
         />
-        <StatTile
-          label={STAT_CAPTURED_24H[lang]}
-          value={stats ? stats.ingested24h : "—"}
-          hint={STAT_CAPTURED_HINT[lang]}
-          icon={MessageCircle}
-          tone="attention"
-          loading={loading || (!data && !error)}
+        <ChannelRow
+          channel="TELEGRAM"
+          name={t("telegram")}
+          status={(tg?.status ?? "DISCONNECTED") as LinkStatus}
+          meta={connMeta(tg, tg?.accountName ?? null, t("chTelegramDesc"))}
+          error={tg?.status === "ERROR" && tg.lastError ? friendlyTgError(friendlyConnError(tg.lastError, t) ?? "", lang) : null}
+          hintId="connect-offline-hint-tg"
+          hint={offlineBanner ? t("connectOfflineHint") : undefined}
+          menuLabel={t("inboxMoreActions")}
+          primary={
+            offlineBanner ? (
+              <Button size="sm" variant="outline" className={ROW_BTN} disabled aria-describedby="connect-offline-hint-tg">
+                <Link2 className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
+              </Button>
+            ) : !tg || tg.status !== "CONNECTED" ? (
+              <Button size="sm" variant="outline" className={ROW_BTN} disabled={busy} onClick={() => setTgDialogOpen(true)}>
+                <Link2 className="h-3.5 w-3.5" aria-hidden /> {tg?.status === "ERROR" ? t("reconnect") : t("connect")}
+              </Button>
+            ) : (
+              <Button size="sm" variant="outline" className={ROW_BTN} disabled={checkingId === tg.id} onClick={() => void checkConnection(tg)}>
+                {checkingId === tg.id ? <InlineSpinner className="h-3.5 w-3.5" /> : <Activity className="h-3.5 w-3.5" aria-hidden />}
+                {t("checkConnection")}
+              </Button>
+            )
+          }
+          menu={connMenu(tg)}
         />
-        {stats && stats.pipeline.pending > 0 && (
-          <StatTile
-            label={STAT_AUTO_PROCESSING[lang]}
-            value={stats.pipeline.pending}
-            hint={stats.pipeline.working ? STAT_AUTO_WORKING[lang] : STAT_AUTO_IDLE[lang]}
-            icon={RefreshCcw}
-            tone="positive"
-            onClick={() => setView("inbox")}
-          />
-        )}
-      </div>
-      ) : null}
+      </ul>
 
-      {/* Channels */}
-      <div className="mt-6 mb-3 flex items-center gap-2.5">
-        <h3 className={eyebrowClass(lang)}>{t("channelsSection")}</h3>
-        <div className="hairline flex-1" aria-hidden />
-      </div>
-      <div className="grid gap-3 lg:grid-cols-2">
-        {/* WhatsApp — one channel identity system (ChannelTile); status lives in the StatusBadge */}
-        <section className="rounded-xl border border-border bg-card elev-1" aria-label={t("whatsapp")}>
-          <div className="p-4">
-            <div className="flex items-start gap-3">
-              <ChannelTile channel="WHATSAPP" size={40} />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h4 id="wa-channel-heading" tabIndex={-1} className="rounded-sm text-[14px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t("whatsapp")}</h4>
-                  <StatusBadge status={wa?.status ?? "DISCONNECTED"} />
-                </div>
-                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{t("chWhatsappDesc")}</p>
-              </div>
-            </div>
-
-            {wa && wa.status === "DISCONNECTED" ? (
-              /* Dead record — muted context only: no live "Linked as", no "Last sync — Never". */
-              (wa.phone || wa.accountName) && (
-                <div className="mt-3 overflow-hidden rounded-lg border border-border divide-y divide-border">
-                  <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
-                    <span className="shrink-0 text-muted-foreground">{PREVIOUSLY_LINKED[lang]}</span>
-                    <span dir="ltr" className="tnum min-w-0 truncate text-muted-foreground">
-                      {wa.phone ?? wa.accountName}
-                    </span>
-                  </div>
-                </div>
-              )
-            ) : wa && (
-              <div className="mt-3 overflow-hidden rounded-lg border border-border divide-y divide-border">
-                {(wa.phone || wa.accountName) && (
-                  <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
-                    <span className="shrink-0 text-muted-foreground">{t("linkedAs")}</span>
-                    <span dir="ltr" className="tnum min-w-0 truncate font-medium text-foreground/85">
-                      {wa.phone ?? wa.accountName}
-                    </span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
-                  <span className="shrink-0 text-muted-foreground">{t("lastSync")}</span>
-                  <span className="tnum min-w-0 truncate text-foreground/85">{wa.lastSyncAt ? fmtTime(wa.lastSyncAt, lang) : t("never")}</span>
-                </div>
-                {wa.status === "ERROR" && wa.lastError && (
-                  <div className="px-3 py-2">
-                    <p role="alert" className="text-[11.5px] leading-relaxed text-destructive break-words">
-                      {friendlyConnError(wa.lastError, t)}
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              {offlineBanner && (
-                <Button size="sm" className="press h-8 gap-1.5 text-[12px] max-sm:h-11" disabled aria-describedby="connect-offline-hint-wa">
-                  <Link2 className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
-                </Button>
-              )}
-              {!offlineBanner && (!wa || wa.status === "DISCONNECTED" || wa.status === "ERROR") && (
-                <Button size="sm" className="press h-8 gap-1.5 text-[12px] max-sm:h-11" disabled={busy} onClick={() => void connectWhatsApp()}>
-                  {busy ? <InlineSpinner className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" aria-hidden />}
-                  {wa?.status === "ERROR" ? t("reconnect") : t("connect")}
-                </Button>
-              )}
-              {!offlineBanner && wa?.status === "LINKING" && (
-                <Button size="sm" variant="outline" className="press h-8 gap-1.5 text-[12px] max-sm:h-11" onClick={() => setWaDialogFor(wa.id)}>
-                  <QrCode className="h-3.5 w-3.5" aria-hidden /> {t("continueLabel")}
-                </Button>
-              )}
-              {/* Verify the pipe at click time — live runtime state, watched count, last activity. */}
-              {wa?.status === "CONNECTED" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="press h-8 gap-1.5 text-[12px] max-sm:h-11"
-                  disabled={checkingId === wa.id}
-                  onClick={() => void checkConnection(wa)}
-                >
-                  {checkingId === wa.id ? <InlineSpinner className="h-3.5 w-3.5" /> : <Activity className="h-3.5 w-3.5" aria-hidden />}
-                  {t("checkConnection")}
-                </Button>
-              )}
-              {/* Live/broken states: Disconnect stops the link but keeps the record for relink. */}
-              {(wa?.status === "CONNECTED" || wa?.status === "LINKING") && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="press h-8 gap-1.5 text-[12px] max-sm:h-11 text-destructive hover:text-destructive"
-                  disabled={busy}
-                  onClick={() => setConfirmFor(wa)}
-                >
-                  <Unlink className="h-3.5 w-3.5" aria-hidden /> {t("disconnect")}
-                </Button>
-              )}
-              {/* Dead rows get a quiet destructive out — removes the record for good. */}
-              {(wa?.status === "DISCONNECTED" || wa?.status === "ERROR") && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="press h-8 gap-1.5 text-[12px] max-sm:h-11 text-muted-foreground hover:text-destructive"
-                  disabled={busy}
-                  onClick={() => setRemoveFor(wa)}
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden /> {REMOVE_CHANNEL[lang]}
-                </Button>
-              )}
-            </div>
-            {offlineBanner && (
-              <p id="connect-offline-hint-wa" className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
-                {t("connectOfflineHint")}
-              </p>
-            )}
-          </div>
-        </section>
-
-        {/* Telegram — one channel identity system (ChannelTile); status lives in the StatusBadge */}
-        <section className="rounded-xl border border-border bg-card elev-1" aria-label={t("telegram")}>
-          <div className="p-4">
-            <div className="flex items-start gap-3">
-              <ChannelTile channel="TELEGRAM" size={40} />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h4 id="tg-channel-heading" tabIndex={-1} className="rounded-sm text-[14px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t("telegram")}</h4>
-                  <StatusBadge status={tg?.status ?? "DISCONNECTED"} />
-                </div>
-                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{t("chTelegramDesc")}</p>
-              </div>
-            </div>
-
-            {tg && tg.status === "DISCONNECTED" ? (
-              /* Dead record — muted context only: no live "Linked as", no "Last sync — Never". */
-              tg.accountName && (
-                <div className="mt-3 overflow-hidden rounded-lg border border-border divide-y divide-border">
-                  <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
-                    <span className="shrink-0 text-muted-foreground">{PREVIOUSLY_LINKED[lang]}</span>
-                    <span dir="ltr" className="min-w-0 truncate text-muted-foreground">
-                      {tg.accountName}
-                    </span>
-                  </div>
-                </div>
-              )
-            ) : tg && (
-              <div className="mt-3 overflow-hidden rounded-lg border border-border divide-y divide-border">
-                {tg.accountName && (
-                  <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
-                    <span className="shrink-0 text-muted-foreground">{t("linkedAs")}</span>
-                    <span dir="ltr" className="min-w-0 truncate font-medium text-foreground/85">
-                      {tg.accountName}
-                    </span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
-                  <span className="shrink-0 text-muted-foreground">{t("lastSync")}</span>
-                  <span className="tnum min-w-0 truncate text-foreground/85">{tg.lastSyncAt ? fmtTime(tg.lastSyncAt, lang) : t("never")}</span>
-                </div>
-                {tg.status === "ERROR" && tg.lastError && (
-                  <div className="px-3 py-2">
-                    <p role="alert" className="text-[11.5px] leading-relaxed text-destructive break-words">
-                      {friendlyTgError(friendlyConnError(tg.lastError, t) ?? "", lang)}
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              {offlineBanner && (
-                <Button size="sm" className="press h-8 gap-1.5 text-[12px] max-sm:h-11" disabled aria-describedby="connect-offline-hint-tg">
-                  <Link2 className="h-3.5 w-3.5" aria-hidden /> {t("connect")}
-                </Button>
-              )}
-              {!offlineBanner && (!tg || tg.status !== "CONNECTED") && (
-                <Button size="sm" className="press h-8 gap-1.5 text-[12px] max-sm:h-11" disabled={busy} onClick={() => setTgDialogOpen(true)}>
-                  <Link2 className="h-3.5 w-3.5" aria-hidden /> {tg?.status === "ERROR" ? t("reconnect") : t("connect")}
-                </Button>
-              )}
-              {/* Verify the pipe at click time — live runtime state, watched count, last activity. */}
-              {tg?.status === "CONNECTED" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="press h-8 gap-1.5 text-[12px] max-sm:h-11"
-                  disabled={checkingId === tg.id}
-                  onClick={() => void checkConnection(tg)}
-                >
-                  {checkingId === tg.id ? <InlineSpinner className="h-3.5 w-3.5" /> : <Activity className="h-3.5 w-3.5" aria-hidden />}
-                  {t("checkConnection")}
-                </Button>
-              )}
-              {/* Live/broken states: Disconnect stops the link but keeps the record for relink. */}
-              {(tg?.status === "CONNECTED" || tg?.status === "LINKING") && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="press h-8 gap-1.5 text-[12px] max-sm:h-11 text-destructive hover:text-destructive"
-                  disabled={busy}
-                  onClick={() => setConfirmFor(tg)}
-                >
-                  <Unlink className="h-3.5 w-3.5" aria-hidden /> {t("disconnect")}
-                </Button>
-              )}
-              {/* Dead rows get a quiet destructive out — removes the record for good. */}
-              {(tg?.status === "DISCONNECTED" || tg?.status === "ERROR") && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="press h-8 gap-1.5 text-[12px] max-sm:h-11 text-muted-foreground hover:text-destructive"
-                  disabled={busy}
-                  onClick={() => setRemoveFor(tg)}
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden /> {REMOVE_CHANNEL[lang]}
-                </Button>
-              )}
-            </div>
-            {offlineBanner && (
-              <p id="connect-offline-hint-tg" className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
-                {t("connectOfflineHint")}
-              </p>
-            )}
-          </div>
-        </section>
-      </div>
+      {/* Quiet totals — only once there is something to count; the pipeline
+          link appears only while work is in flight. */}
+      {((data?.connections?.length ?? 0) > 0 || (stats?.ingested24h ?? 0) > 0) && stats && (
+        <p className="tnum mt-3 flex flex-wrap items-center gap-x-2 text-[12.5px] text-muted-foreground">
+          <span>{localDigits(lang, stats.watchedSources)} {t("statWatched")}</span>
+          <span aria-hidden>·</span>
+          <span>{localDigits(lang, stats.ingested24h)} {STAT_CAPTURED_24H[lang]}</span>
+          {stats.pipeline.pending > 0 && (
+            <>
+              <span aria-hidden>·</span>
+              <button
+                type="button"
+                onClick={() => setView("inbox")}
+                className="inline-flex min-h-11 items-center rounded-md underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:min-h-0"
+              >
+                {localDigits(lang, stats.pipeline.pending)} {STAT_AUTO_PROCESSING[lang]}
+                {" — "}{stats.pipeline.working ? STAT_AUTO_WORKING[lang] : STAT_AUTO_IDLE[lang]}
+              </button>
+            </>
+          )}
+        </p>
+      )}
 
       {/* How ingestion works — reference material, collapsed by default.
           Native <details> keeps it keyboard-operable and out of the way. */}

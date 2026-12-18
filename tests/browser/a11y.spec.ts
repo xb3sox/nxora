@@ -89,7 +89,8 @@ for (const lang of ["en", "ar"] as const) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await bootAuthed(page);
     if (lang === "ar") {
-      await page.locator("header").getByRole("button", { name: "Language" }).click();
+      await page.locator("header").getByRole("button", { name: "Profile" }).click();
+      await page.getByRole("menuitem", { name: "العربية" }).click();
       await expect(page.locator("html")).toHaveAttribute("lang", "ar");
     }
     const blocking: string[] = [];

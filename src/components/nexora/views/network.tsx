@@ -3,12 +3,11 @@
 import * as React from "react";
 import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { useNexora } from "@/lib/store";
-import { makeT, localDigits, biText, placeLabel, placeListLabel, tagLabel, industryLabel, type Lang } from "@/lib/i18n";
+import { makeT, localDigits, biText, placeLabel, placeListLabel, tagLabel, industryLabel } from "@/lib/i18n";
 import { api, type Person, type CompanyRow, type IntroRow } from "@/lib/api-client";
-import { Stagger, StaggerItem } from "../motion-primitives";
 import { DupesCard } from "./dupes-card";
 import {
-  VisibilityBadge, ErrorState, EmptyState, UserAvatar, KV, InlineSpinner, LoadingRows, LoadingCards,
+  ErrorState, EmptyState, UserAvatar, KV, InlineSpinner, LoadingRows, LoadingCards,
   ViewHeader, Segmented, FormSection, PageContainer, StatusBadge, Eyebrow, hueFromString, relativeTime,
 } from "../shared";
 import { Badge } from "@/components/ui/badge";
@@ -31,7 +30,6 @@ import {
   Building2,
   ChevronRight,
   ListPlus,
-  MapPin,
   Network as NetworkIcon,
   Pencil,
   Plus,
@@ -63,14 +61,6 @@ const RELATIONSHIP_KINDS: Record<string, { en: string; ar: string }> = {
 
 /** Introduction status (REQUESTED | MADE | ACCEPTED | DECLINED) renders through the
  *  shared StatusBadge — labels and tones live in the shared status dictionaries. */
-
-/** Company monogram tone — deterministic brand hue from the name. */
-const MONOGRAM_TONES = [
-  "bg-primary/10 text-primary",
-  "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
-  "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  "bg-muted text-muted-foreground ring-1 ring-inset ring-border",
-];
 
 /* ---------- View-local bilingual strings ---------- */
 const CONTACTS_COUNT: { en: string; ar: string } = { en: "contacts", ar: "جهة اتصال" };
@@ -129,37 +119,6 @@ function parseTags(raw: string | null | undefined): string[] {
   } catch {
     return [];
   }
-}
-
-/** People-card last-activity label — the semantic KIND matters as much as the
- *  age (register #12): "Captured 2d ago" says the person fed the pipeline,
- *  "Opportunity 5d ago" says a deal is moving, "Edited 3w ago" is honest
- *  fallback for a quiet record. AR mirrors the capturedLabel verb form. */
-function lastActivityLabel(kind: string | null | undefined, at: string, lang: Lang): string {
-  const r = relativeTime(at, lang);
-  if (kind === "capture") return lang === "ar" ? `التُقطت ${r}` : `Captured ${r}`;
-  if (kind === "opportunity") return lang === "ar" ? `فرصة ${r}` : `Opportunity ${r}`;
-  return lang === "ar" ? `عُدّل ${r}` : `Edited ${r}`;
-}
-
-/** Logo-less company monogram tile — deterministic brand tone from the name. */
-function CompanyMonogram({ name }: { name: string }) {
-  const initials = name
-    .split(" ")
-    .map((p) => p[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-  const tone = MONOGRAM_TONES[hueFromString(name) % MONOGRAM_TONES.length];
-  return (
-    <span
-      aria-hidden
-      className={`grid size-10 shrink-0 place-items-center rounded-xl text-[13px] font-semibold ring-1 ring-inset ${tone}`}
-    >
-      {initials}
-    </span>
-  );
 }
 
 export function NetworkView() {
@@ -355,16 +314,15 @@ export function NetworkView() {
     <PageContainer>
       <ViewHeader
         title={t("network")}
-        sub={t("networkSub")}
         action={
-          <Button size="sm" className="press h-8 gap-1.5 text-[13px]" onClick={() => setDialogOpen(true)}>
+          <Button size="sm" className="press h-8 max-sm:h-11 gap-1.5 text-[13px]" onClick={() => setDialogOpen(true)}>
             <Plus className="h-3.5 w-3.5" aria-hidden /> {t("addContact")}
           </Button>
         }
       />
 
       {/* Toolbar: tabs start, search fills the rest */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <Segmented
           value={tab}
           onChange={setTab}
@@ -382,7 +340,7 @@ export function NetworkView() {
               onChange={(e) => setQ(e.target.value)}
               placeholder={t("search")}
               aria-label={t("search")}
-              className="h-9 pe-8 ps-9 text-[13px] focus-visible:border-primary/45 focus-visible:ring-primary/20"
+              className="h-11 pe-8 ps-9 text-[13px] sm:h-9 focus-visible:border-primary/45 focus-visible:ring-primary/20"
             />
             {q && (
               <button
@@ -430,153 +388,94 @@ export function NetworkView() {
               )}
             </div>
           ) : (
-            <Stagger as="ul" className="mt-6 grid grid-cols-1 gap-3 xl:grid-cols-2">
+            <ul className="mt-6 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
               {visibleContacts.map((c) => {
                 const mine = c.ownerId === user?.id;
-                const tags = parseTags(c.tags);
+                const nameText = biText(lang, c.name, c.nameAr) ?? c.name;
+                const meta = [
+                  biText(lang, c.title, c.titleAr),
+                  c.company ? biText(lang, c.company.name, c.company.nameAr) : null,
+                  c.city ? placeLabel(c.city, lang) : null,
+                  !mine && c.owner ? biText(lang, c.owner.name, c.owner.nameAr) : null,
+                  c.visibility === "PRIVATE" ? t("private") : null,
+                ].filter(Boolean).join(" · ");
                 return (
-                  <StaggerItem as="li" key={c.id} className="min-w-0">
+                  <li key={c.id}>
                     <button
                       onClick={() => openDetail(c)}
-                      aria-label={`${biText(lang, c.name, c.nameAr) ?? c.name}${c.title ? ` — ${biText(lang, c.title, c.titleAr) ?? c.title}` : ""}`}
-                      className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card elev-1 p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                      aria-label={`${nameText}${c.title ? ` — ${biText(lang, c.title, c.titleAr) ?? c.title}` : ""}`}
+                      className="group flex min-h-[64px] w-full min-w-0 items-center gap-3 px-4 py-3.5 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
                     >
-                      <UserAvatar name={biText(lang, c.name, c.nameAr) ?? c.name} hue={c.owner?.hue ?? hueFromString(c.name)} size={40} />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline gap-2">
-                          <p dir="auto" className="truncate text-sm font-medium tracking-tight">{biText(lang, c.name, c.nameAr) ?? ""}</p>
-                          {!mine && c.owner && (
-                            <span dir="auto" className="truncate text-[11px] text-muted-foreground">{" · "}{biText(lang, c.owner.name, c.owner.nameAr) ?? ""}</span>
-                          )}
-                        </div>
-                        <p dir="auto" className="mt-0.5 truncate text-[12px] text-muted-foreground">{biText(lang, c.title, c.titleAr) ?? "—"}</p>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                          {c.company && (
-                            <span dir="auto" className="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                              <Building2 className="me-1 size-2.5" aria-hidden />
-                              {biText(lang, c.company.name, c.company.nameAr) ?? ""}
-                            </span>
-                          )}
-                          {c.city && (
-                            <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                              <MapPin className="size-2.5" aria-hidden /> {placeLabel(c.city, lang)}
-                            </span>
-                          )}
-                          {tags.slice(0, 2).map((tg) => (
-                            <span key={tg} className="rounded-full border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                              {tagLabel(tg, lang)}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                      <span className="flex shrink-0 items-center gap-1.5">
-                        {/* Semantic last activity (register #12) — same recipe as
-                            intro rows: muted, tnum, desktop-up (mobile keeps the
-                            card a single compact touch row). */}
-                        {c.lastActivityAt && (
-                          <span className="tnum hidden shrink-0 text-[11px] text-muted-foreground sm:block">
-                            {lastActivityLabel(c.lastActivityKind, c.lastActivityAt, lang)}
-                          </span>
-                        )}
-                        <VisibilityBadge visibility={c.visibility} label={t(c.visibility === "PRIVATE" ? "private" : "shared")} />
-                        <ChevronRight
-                          className="size-3.5 shrink-0 text-muted-foreground/50 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 rtl:-scale-x-100"
-                          aria-hidden
-                        />
+                      <UserAvatar name={nameText} hue={c.owner?.hue ?? hueFromString(c.name)} size={36} />
+                      <span className="min-w-0 flex-1">
+                        <span dir="auto" className="line-clamp-2 block text-[14px] font-medium leading-snug text-foreground sm:line-clamp-1">{nameText}</span>
+                        <span dir="auto" className="mt-0.5 block truncate text-[12.5px] leading-snug text-muted-foreground">{meta || "—"}</span>
                       </span>
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
                     </button>
-                  </StaggerItem>
+                  </li>
                 );
               })}
-            </Stagger>
+            </ul>
           )}
 
           {intros.length > 0 && (
-            <div className="mt-6">
+            <div className="mt-8">
               <Eyebrow className="mb-2">{t("introRequests")}</Eyebrow>
-              <Stagger as="ul" className="space-y-2">
+              <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
                 {intros.map((it) => (
-                  <StaggerItem as="li" key={it.id}>
-                    <div className="flex items-center gap-3 rounded-xl border border-border bg-card elev-1 p-3 transition-colors hover:bg-accent/50">
-                      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/10 text-primary" aria-hidden>
-                        <ArrowRight className="size-3 rtl:-scale-x-100" />
-                      </span>
-                      <p className="min-w-0 flex-1 truncate text-[13px]">
-                        <span dir="auto" className="font-medium">{biText(lang, it.target?.name, it.target?.nameAr) ?? ""}</span> <span className="text-muted-foreground">{t("viaLabel")}</span>{" "}
-                        <span dir="auto" className="font-medium">{biText(lang, it.via?.name, it.via?.nameAr) ?? ""}</span>
-                      </p>
-                      <span className="tnum hidden shrink-0 text-[11px] text-muted-foreground sm:block">
-                        {relativeTime(it.createdAt, lang)}
-                      </span>
-                      <StatusBadge status={it.status} className="shrink-0" />
-                    </div>
-                  </StaggerItem>
+                  <li key={it.id} className="flex min-h-[56px] items-center gap-3 px-4 py-3">
+                    <p className="min-w-0 flex-1 truncate text-[13px]">
+                      <span dir="auto" className="font-medium">{biText(lang, it.target?.name, it.target?.nameAr) ?? ""}</span> <span className="text-muted-foreground">{t("viaLabel")}</span>{" "}
+                      <span dir="auto" className="font-medium">{biText(lang, it.via?.name, it.via?.nameAr) ?? ""}</span>
+                    </p>
+                    <span className="tnum hidden shrink-0 text-[12px] text-muted-foreground sm:block">
+                      {relativeTime(it.createdAt, lang)}
+                    </span>
+                    <StatusBadge status={it.status} className="shrink-0" />
+                  </li>
                 ))}
-              </Stagger>
+              </ul>
             </div>
           )}
         </>
       )}
 
       {tab === "companies" && !loading && !error && (
-        <Stagger as="div" className="mt-6 grid gap-3 sm:grid-cols-2">
-          {(companies ?? []).map((co) => (
-            <StaggerItem key={co.id} className="h-full">
-              <div
-                id={`company-${co.id}`}
-                tabIndex={-1}
-                data-focused={focusedCompany === co.id ? "true" : undefined}
-                className={cn(
-                  "relative flex h-full flex-col rounded-xl border border-border bg-card elev-1 p-4",
-                  // Outline, not ring: elev-1 owns box-shadow and would hide a ring.
-                  focusedCompany === co.id ? "outline-2 outline-offset-2 outline-primary outline-solid" : "outline-none",
-                )}
-              >
-                <div className="flex items-center gap-3">
-                  <CompanyMonogram name={biText(lang, co.name, co.nameAr) ?? co.name} />
-                  <div className="min-w-0">
-                    <p dir="auto" className="truncate text-sm font-semibold tracking-tight">{biText(lang, co.name, co.nameAr) ?? ""}</p>
-                    <p dir="auto" className="truncate text-[12px] text-muted-foreground">{co.industry ? industryLabel(co.industry, lang) : "—"}{co.location ? ` · ${placeListLabel(co.location, lang)}` : ""}</p>
-                  </div>
-                </div>
-                {co.contacts.length > 0 && (
-                  <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                    {/* Overlapping avatar cluster — breadth at a glance */}
-                    <span className="flex shrink-0 items-center -space-x-1.5 rtl:space-x-reverse">
-                      {co.contacts.slice(0, 4).map((c) => (
-                        <UserAvatar key={c.id} name={biText(lang, c.name, c.nameAr) ?? c.name} hue={hueFromString(c.name)} size={22} />
-                      ))}
-                    </span>
-                    <p dir="auto" className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
-                      {co.contacts.slice(0, 2).map((c) => biText(lang, c.name, c.nameAr) ?? c.name).join(" · ")}
-                      {co.contacts.length > 2 && (
-                        <span className="tnum">{" · "}+{localDigits(lang, co.contacts.length - 2)} {t("moreContacts")}</span>
-                      )}
-                    </p>
-                  </div>
-                )}
-                <div className="mt-auto pt-3">
-                  <div className="hairline" />
-                  <div className="mt-2.5 flex items-center gap-1.5">
-                    <span className="tnum text-[11.5px] font-medium text-foreground/80">
-                      {localDigits(lang, co.contacts.length)} {CONTACTS_COUNT[lang]}
-                    </span>
-                    <span className="ms-auto flex items-center gap-1.5">
-                      <VisibilityBadge visibility={co.visibility} label={t(co.visibility === "PRIVATE" ? "private" : "shared")} />
-                      {co.owner && <span dir="auto" className="text-[11px] text-muted-foreground">{" · "}{biText(lang, co.owner.name, co.owner.nameAr) ?? ""}</span>}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </StaggerItem>
-          ))}
-          {(companies ?? []).length === 0 && (
-            <div className="sm:col-span-2">
-              <EmptyState icon={Building2} title={t("emptyCompanies")}
-                primary={{ label: t("addContact"), icon: Plus, onClick: () => setDialogOpen(true) }} />
-            </div>
-          )}
-        </Stagger>
+        (companies ?? []).length === 0 ? (
+          <div className="mt-6">
+            <EmptyState icon={Building2} title={t("emptyCompanies")}
+              primary={{ label: t("addContact"), icon: Plus, onClick: () => setDialogOpen(true) }} />
+          </div>
+        ) : (
+          <ul className="mt-6 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+            {(companies ?? []).map((co) => {
+              const nameText = biText(lang, co.name, co.nameAr) ?? co.name;
+              const meta = [
+                co.industry ? industryLabel(co.industry, lang) : null,
+                co.location ? placeListLabel(co.location, lang) : null,
+                `${localDigits(lang, co.contacts.length)} ${CONTACTS_COUNT[lang]}`,
+                co.owner ? biText(lang, co.owner.name, co.owner.nameAr) : null,
+                co.visibility === "PRIVATE" ? t("private") : null,
+              ].filter(Boolean).join(" · ");
+              return (
+                <li
+                  key={co.id}
+                  id={`company-${co.id}`}
+                  tabIndex={-1}
+                  data-focused={focusedCompany === co.id ? "true" : undefined}
+                  className={cn(
+                    "min-h-[64px] px-4 py-3.5",
+                    focusedCompany === co.id ? "bg-primary/[0.05] outline-2 -outline-offset-2 outline-primary outline-solid" : "outline-none",
+                  )}
+                >
+                  <span dir="auto" className="line-clamp-2 block text-[14px] font-medium leading-snug text-foreground sm:line-clamp-1">{nameText}</span>
+                  <span dir="auto" className="mt-0.5 block truncate text-[12.5px] leading-snug text-muted-foreground">{meta}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )
       )}
 
       {/* Contact detail */}

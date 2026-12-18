@@ -8,7 +8,7 @@ import { api, fetchWithSession, getSessionToken, type InboxRow, type EvidenceRow
 import { parseDraftJson, type NormalizedDraft } from "@/lib/inbox-draft";
 import { useResourceRefresh } from "@/lib/use-refresh-stream";
 import { cn } from "@/lib/utils";
-import { Stagger, StaggerItem, Shimmer } from "../motion-primitives";
+import { Shimmer } from "../motion-primitives";
 import {
   PageContainer, StatusBadge, ErrorState, EmptyState, InlineSpinner, UserAvatar,
   ViewHeader, Segmented, LoadingRows, Eyebrow, channelSpec, ChannelTile, relativeTime, hueFromString, statusLabels,
@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Archive, AudioLines, Bot, CheckCheck, Download, FileText, Inbox as InboxIcon, MoreHorizontal, Plus, RotateCcw, Search,
+  Archive, AudioLines, Bot, CheckCheck, ChevronRight, Download, FileText, Inbox as InboxIcon, MoreHorizontal, Plus, RotateCcw, Search,
   ShieldCheck, ShieldX, Sparkles, Upload,
 } from "lucide-react";
 
@@ -387,7 +387,7 @@ export function InboxView() {
       {/* Toolbar — the standard row: status tabs at the inline start (the one
           counting layer, counts match the list exactly), capture uploads at the
           inline end. */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <Segmented
           value={filter}
           onChange={setFilter}
@@ -413,7 +413,7 @@ export function InboxView() {
           <Button
             variant="outline"
             size="sm"
-            className="press h-9 gap-1.5 text-[13px] sm:h-8 sm:text-[12px]"
+            className="press h-11 gap-1.5 text-[13px] sm:h-8 sm:text-[12px]"
             disabled={!!uploading}
             onClick={() => docInputRef.current?.click()}
           >
@@ -423,7 +423,7 @@ export function InboxView() {
           <Button
             variant="outline"
             size="sm"
-            className="press h-9 gap-1.5 text-[13px] sm:h-8 sm:text-[12px]"
+            className="press h-11 gap-1.5 text-[13px] sm:h-8 sm:text-[12px]"
             disabled={!!uploading}
             onClick={() => voiceInputRef.current?.click()}
           >
@@ -456,35 +456,37 @@ export function InboxView() {
           />
         )}
         {!loading && !error && visible.length > 0 && (
-          <Stagger as="ul" className="space-y-2">
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
             {visible.map((item) => {
               const open = selected?.id === item.id;
               const spec = channelSpec(item.channel);
+              const isNew = item.status === "NEW";
               // Optional person mention folds into the preview line — never a
               // standalone chip, so the row anatomy never shifts.
               const mention = item.contact && (biText(lang, item.contact.name, item.contact.nameAr) ?? item.contact.name) !== (biText(lang, item.senderName, item.senderNameAr) ?? item.senderName)
                 ? biText(lang, item.contact.name, item.contact.nameAr) ?? item.contact.name
                 : null;
               return (
-                <StaggerItem as="li" key={item.id}>
-                  {/* UNIFORM row anatomy — ChannelTile | two text lines |
-                      StatusBadge at the inline end. Subject and linked-contact
-                      mentions fold into the preview, status is always the one
-                      badge, timestamps always relative. */}
+                <li key={item.id}>
+                  {/* ONE row pattern — status dot | sender + one preview line |
+                      time + chevron. NEW is the bold name + primary dot; any
+                      other status is named in words at the end. */}
                   <button
                     onClick={() => void openItem(item)}
                     aria-label={`${lang === "ar" ? "فتح الالتقاط من" : "Open capture from"} ${biText(lang, item.senderName, item.senderNameAr) ?? item.senderName} ${lang === "ar" ? "عبر" : "via"} ${spec.label[lang]}`}
                     className={cn(
-                      "press group flex w-full items-center gap-3 rounded-xl border border-border bg-card elev-1 p-3.5 text-start transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-                      open && "bg-accent/50 ring-1 ring-inset ring-border"
+                      "group flex min-h-[64px] w-full min-w-0 items-center gap-3 px-4 py-3.5 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
+                      open && "bg-muted/40"
                     )}
                   >
-                    <ChannelTile channel={item.channel} size={34} className="shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline gap-2">
-                        <p dir="auto" className="min-w-0 truncate text-[13.5px] font-medium tracking-tight">{biText(lang, item.senderName, item.senderNameAr) ?? ""}</p>
-                        {/* Verified-draft tick rides the name line — the right
-                            rail is ALWAYS exactly one badge, so rows align. */}
+                    <span
+                      aria-hidden
+                      className={cn("size-2 shrink-0 rounded-full", isNew ? "bg-primary" : item.status === "PROCESSED" ? "bg-emerald-600" : "bg-muted-foreground/60")}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline gap-2">
+                        <span dir="auto" className={cn("block min-w-0 truncate text-[14px] leading-snug text-foreground", isNew ? "font-semibold" : "font-medium")}>{biText(lang, item.senderName, item.senderNameAr) ?? ""}</span>
+                        {/* Verified-draft tick rides the name line. */}
                         {item.verified && (
                           <span
                             className="inline-flex shrink-0 translate-y-px items-center text-emerald-600 dark:text-emerald-400"
@@ -494,29 +496,26 @@ export function InboxView() {
                             <span className="sr-only">{t("draftVerified")}</span>
                           </span>
                         )}
-                        <span className={cn("hidden shrink-0 text-[11px] font-medium sm:inline", spec.text)}>{spec.label[lang]}</span>
-                        <span className="tnum ms-auto shrink-0 text-[11px] text-muted-foreground">
-                          {relativeTime(item.receivedAt, lang)}
-                        </span>
-                      </div>
-                      <p dir="auto" className={cn(
-                        "mt-1 line-clamp-2 text-start text-[13px] leading-relaxed",
-                        item.status === "NEW" ? "text-foreground/80" : "text-muted-foreground"
-                      )}>
+                        <span className="hidden shrink-0 text-[12px] text-muted-foreground sm:inline">{spec.label[lang]}</span>
+                      </span>
+                      <span dir="auto" className="mt-0.5 line-clamp-2 block text-[12.5px] leading-snug text-muted-foreground sm:line-clamp-1">
                         {item.subject && <span dir="auto" className="font-medium">{biText(lang, item.subject, item.subjectAr) ?? ""}</span>}
-                        {item.subject && item.content && <span className="text-muted-foreground">{" —\u00A0"}</span>}
+                        {item.subject && item.content && <span>{" —\u00A0"}</span>}
                         {biText(lang, item.content, item.contentAr) ?? ""}
-                        {mention && <span dir="auto" className="text-muted-foreground">{" ·\u00A0"}{mention}</span>}
-                      </p>
-                    </div>
-                    <span className="flex shrink-0 items-center">
-                      <StatusBadge status={item.status} />
+                        {mention && <span dir="auto">{" ·\u00A0"}{mention}</span>}
+                      </span>
                     </span>
+                    <span className="tnum shrink-0 text-end text-[12px] text-muted-foreground">
+                      {relativeTime(item.receivedAt, lang)}
+                      {!isNew && <span className="block">{statusLabels[item.status]?.[lang] ?? item.status}</span>}
+                      {isNew && <span className="sr-only">{statusLabels.NEW[lang]}</span>}
+                    </span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
                   </button>
-                </StaggerItem>
+                </li>
               );
             })}
-          </Stagger>
+          </ul>
         )}
         {/* Cursor pagination (register #9) — only while a next window exists.
             Per-filter total comes from the server counts, so the caption stays

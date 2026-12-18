@@ -35,26 +35,26 @@ export const NAV_GROUPS: Array<{ id: string; label: { en: string; ar: string }; 
     id: "workspace",
     label: { en: "Workspace", ar: "مساحة العمل" },
     items: [
-      { key: "command", icon: LayoutDashboard, label: { en: "Command Center", ar: "مركز القيادة" } },
+      { key: "command", icon: LayoutDashboard, label: { en: "Home", ar: "الرئيسية" } },
       { key: "inbox", icon: Inbox, label: { en: "Inbox", ar: "صندوق الوارد" }, selfTitled: true },
-      { key: "opportunities", icon: Target, label: { en: "Opportunities", ar: "الفرص" } },
-      { key: "deals", icon: Handshake, label: { en: "Deals", ar: "الصفقات" } },
-      { key: "actions", icon: CheckSquare, label: { en: "Follow-ups", ar: "المتابعات" } },
+      { key: "opportunities", icon: Target, label: { en: "Opportunities", ar: "الفرص" }, selfTitled: true },
+      { key: "deals", icon: Handshake, label: { en: "Deals", ar: "الصفقات" }, selfTitled: true },
+      { key: "actions", icon: CheckSquare, label: { en: "Follow-ups", ar: "المتابعات" }, selfTitled: true },
     ],
   },
   {
     id: "network",
     label: { en: "Network", ar: "الشبكة" },
     items: [
-      { key: "network", icon: Users, label: { en: "People", ar: "الأشخاص" } },
-      { key: "channels", icon: MessagesSquare, label: { en: "Channels", ar: "القنوات" } },
+      { key: "network", icon: Users, label: { en: "People", ar: "الأشخاص" }, selfTitled: true },
+      { key: "channels", icon: MessagesSquare, label: { en: "Channels", ar: "القنوات" }, selfTitled: true },
     ],
   },
   {
     id: "assist",
     label: { en: "Assistant", ar: "المساعد" },
     items: [
-      { key: "ai", icon: Sparkles, label: { en: "Nexora AI", ar: "نيكسورا الذكي" } },
+      { key: "ai", icon: Sparkles, label: { en: "Nexora AI", ar: "نيكسورا الذكي" }, selfTitled: true },
     ],
   },
   {

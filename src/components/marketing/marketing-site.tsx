@@ -2,17 +2,14 @@
 
 import { MotionConfig } from "framer-motion";
 
-import { ChannelsMarquee } from "./channels-marquee";
 import { Faq } from "./faq";
-import { FeaturesBento } from "./features-bento";
+import { FeatureFlow } from "./feature-flow";
 import { FinalCta } from "./final-cta";
 import { Footer } from "./footer";
 import { Hero } from "./hero";
 import { HowItWorks } from "./how-it-works";
 import { Nav } from "./nav";
 import { Pricing } from "./pricing";
-import { Showcase } from "./showcase";
-import { DayFlow } from "./day-flow";
 import { LangSync } from "./lang";
 
 /**
@@ -51,17 +48,10 @@ export function MarketingSite() {
       <div className="relative flex min-h-screen flex-col overflow-x-clip bg-background text-foreground">
         <Nav />
         <main id="main" className="flex-1">
-          {/* Tight premium narrative: proof → how → product (channels folded
-              into the Showcase strip) → price → FAQ.
-              Cut for focus (kept in repo): PrinciplesStrip, Operators, CapabilityStats. */}
+          {/* Short story: hero → what it does → how to start → price → FAQ → CTA. */}
           <Hero />
-          {/* Slim channels marquee — the inputs NEXORA listens on, drifting
-              between the hero and the features bento. */}
-          <ChannelsMarquee />
-          <FeaturesBento />
+          <FeatureFlow />
           <HowItWorks />
-          <Showcase />
-          <DayFlow />
           <Pricing />
           <Faq />
           <FinalCta />

@@ -12,8 +12,8 @@ import { siteUrl } from "@/lib/site-url";
  *             (route metadata) and disallowed in robots.ts — excluded here.
  * - "/api"  — data routes, not pages — excluded here.
  *
- * The marketing page's sections (#product, #features, #how-it-works,
- * #day-flow, #showcase, #channels, #pricing, #faq, #get-started) are
+ * The marketing page's sections (#product, #how-it-works,
+ * #pricing, #faq, #get-started) are
  * in-page anchors on this single URL, not separate routes, so they are
  * not listed individually — one URL, all sections.
  *

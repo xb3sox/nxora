@@ -32,7 +32,7 @@ describe("buildDailyBrief", () => {
       ],
     });
     expect(items.map((i) => `${i.kind}:${i.id}`)).toEqual(["match:a1", "deal:d2", "task:t2"]);
-    expect(items[0]).toMatchObject({ otherTitle: "B1", score: 90, matched: 2, total: 3 });
+    expect(items[0]).toMatchObject({ otherId: "b1", otherTitle: "B1", score: 90, matched: 2, total: 3 });
     expect(items[1]).toMatchObject({ lastActivityAt: daysAgo(20).toISOString() });
     expect(items[2]).toMatchObject({ dueAt: daysAgo(5).toISOString() });
   });

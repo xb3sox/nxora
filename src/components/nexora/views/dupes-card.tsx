@@ -15,7 +15,6 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Copy } from "lucide-react";
 
 interface DupePair { key: string; aId: string; bId: string; reasons: string[] }
 
@@ -95,30 +94,27 @@ export function DupesCard({ lang, contacts, onChanged }: { lang: Lang; contacts:
   const dropName = confirm ? name(confirm.keepId === confirm.pair.aId ? confirm.pair.bId : confirm.pair.aId) : "";
 
   return (
-    <section aria-labelledby="dupes-title" className="mt-6 rounded-xl border border-border bg-card elev-1 p-4">
-      <div className="flex items-center gap-2">
-        <Copy className="size-4 text-muted-foreground" aria-hidden />
-        <h2 id="dupes-title" className="text-sm font-medium tracking-tight">{L.title[lang]}</h2>
-        <span className="text-[12px] text-muted-foreground">({shown.length})</span>
-      </div>
-      <p className="mt-1 text-[12px] text-muted-foreground">{L.sub[lang]}</p>
-      <ul className="mt-3 divide-y divide-border">
+    <section aria-labelledby="dupes-title" className="mt-6 rounded-xl border border-border bg-card p-4">
+      <h2 id="dupes-title" className="text-[13px] font-medium tracking-tight">
+        {L.title[lang]} <span className="tnum text-muted-foreground">({shown.length})</span>
+      </h2>
+      <ul className="mt-2 divide-y divide-border">
         {shown.map((p) => (
           <li key={p.key} className="flex flex-wrap items-center gap-2 py-2.5">
             <div className="min-w-0 flex-1">
               <p dir="auto" className="truncate text-[13px] font-medium">{name(p.aId)} · {name(p.bId)}</p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[12px] text-muted-foreground">
                 {p.reasons.map((r) => DUPE_REASONS[r]?.[lang] ?? r).join(" · ")}
               </p>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {[p.aId, p.bId].map((id) => (
-                <Button key={id} size="sm" variant="outline" className="press h-7 text-[12px]" disabled={busy === p.key}
+                <Button key={id} size="sm" variant="outline" className="press h-8 text-[12px] max-sm:h-11" disabled={busy === p.key}
                   onClick={() => setConfirm({ pair: p, keepId: id })}>
                   <span dir="auto">{L.keep[lang]} {name(id)}</span>
                 </Button>
               ))}
-              <Button size="sm" variant="ghost" className="press h-7 text-[12px]" disabled={busy === p.key} onClick={() => void dismiss(p)}>
+              <Button size="sm" variant="ghost" className="press h-8 text-[12px] max-sm:h-11" disabled={busy === p.key} onClick={() => void dismiss(p)}>
                 {L.dismiss[lang]}
               </Button>
             </div>

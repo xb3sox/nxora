@@ -29,9 +29,9 @@ const DAY_MS = 24 * 3600 * 1000
 interface Titled { id: string; title: string; titleAr?: string | null }
 
 export type BriefItem =
-  | { kind: 'match'; id: string; title: string; titleAr: string | null; otherTitle: string; otherTitleAr: string | null; score: number; matched: number; total: number }
+  | { kind: 'match'; id: string; /** The other side of the pair (`id` is the first side). */ otherId: string; title: string; titleAr: string | null; otherTitle: string; otherTitleAr: string | null; score: number; matched: number; total: number }
   /** `id` is the record to open: the partner's side of the pair (the want), or the buyer's when both are ads. */
-  | { kind: 'haraj'; id: string; title: string; titleAr: string | null; otherTitle: string; otherTitleAr: string | null; fit: HarajFit }
+  | { kind: 'haraj'; id: string; /** The ad side of the pair (`id` is the record to open). */ otherId: string; title: string; titleAr: string | null; otherTitle: string; otherTitleAr: string | null; fit: HarajFit }
   | { kind: 'deal'; id: string; title: string; titleAr: string | null; lastActivityAt: string }
   | { kind: 'task'; id: string; title: string; titleAr: string | null; dueAt: string }
 
@@ -61,6 +61,7 @@ export function buildDailyBrief({ now, matches, harajMatches = [], deals, ledger
     items.push({
       kind: 'match',
       id: top.a.id,
+      otherId: top.b.id,
       title: top.a.title,
       titleAr: top.a.titleAr ?? null,
       otherTitle: top.b.title,
@@ -84,7 +85,7 @@ export function buildDailyBrief({ now, matches, harajMatches = [], deals, ledger
       // The ad is the headline; the record to open is the other side.
       const adIsA = isHarajSourced(m.a) && (!isHarajSourced(m.b) || m.a.category === 'SELLER')
       const [ad, other] = adIsA ? [m.a, m.b] : [m.b, m.a]
-      items.push({ kind: 'haraj', id: other.id, title: ad.title, titleAr: ad.titleAr ?? null, otherTitle: other.title, otherTitleAr: other.titleAr ?? null, fit })
+      items.push({ kind: 'haraj', id: other.id, otherId: ad.id, title: ad.title, titleAr: ad.titleAr ?? null, otherTitle: other.title, otherTitleAr: other.titleAr ?? null, fit })
     })
 
   const lastActivity = new Map<string, number>()

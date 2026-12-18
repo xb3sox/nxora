@@ -18,19 +18,18 @@ test("toggling to Arabic flips the shell to RTL with Arabic labels; back to EN r
   // Baseline: the EN shell is LTR with EN labels.
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.locator("main")).toHaveAttribute("aria-label", "Command Center");
+  await expect(page.locator("main")).toHaveAttribute("aria-label", "Home");
 
-  // The top-bar language toggle (the gate has one too; here we are signed in).
-  const toggle = page.locator("header").getByRole("button", { name: "Language" });
-  await expect(toggle).toBeVisible();
-  await toggle.click();
+  // The language toggle lives in the profile menu (the gate has its own).
+  await page.locator("header").getByRole("button", { name: "Profile" }).click();
+  await page.getByRole("menuitem", { name: "العربية" }).click();
 
   // Native RTL: <html dir> and <html lang> both flip.
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.locator("html")).toHaveAttribute("lang", "ar");
 
   // The main region's accessible label follows the active language.
-  await expect(page.locator("main")).toHaveAttribute("aria-label", "مركز القيادة");
+  await expect(page.locator("main")).toHaveAttribute("aria-label", "الرئيسية");
 
   // Sidebar labels are ALL Arabic — key UI strings localized, no EN leftovers.
   for (const view of VIEWS) {
@@ -46,14 +45,13 @@ test("toggling to Arabic flips the shell to RTL with Arabic labels; back to EN r
   // Top-bar actions localize too (Quick Capture).
   await expect(page.locator("header").getByRole("button", { name: "التقاط سريع" })).toBeVisible();
 
-  // Toggle back: the control's accessible name is now Arabic.
-  const toggleAr = page.locator("header").getByRole("button", { name: "اللغة" });
-  await expect(toggleAr).toBeVisible();
-  await toggleAr.click();
+  // Toggle back via the profile menu (its item now names the target: English).
+  await page.locator("header").getByRole("button", { name: "الملف الشخصي" }).click();
+  await page.getByRole("menuitem", { name: "English" }).click();
 
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.locator("main")).toHaveAttribute("aria-label", "Command Center");
+  await expect(page.locator("main")).toHaveAttribute("aria-label", "Home");
   await expect(
     page.locator(SIDEBAR).getByRole("button", { name: "Inbox", exact: true })
   ).toBeVisible();
