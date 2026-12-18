@@ -6,7 +6,8 @@ import { processInBackground } from '@/lib/extract'
 import { publishRefresh } from '@/lib/events-bus'
 import { deleteCaptureFile, displayFileName, saveCaptureFile, stripStoragePath } from '@/lib/capture-files'
 import { assertLinkable } from '@/lib/related'
-import { INVALID_BODY } from '@/lib/body'
+import { INVALID_BODY, readBodyBytes } from '@/lib/body'
+import { MULTIPART_ENVELOPE_BYTES, declaredTooLarge } from '@/lib/body-limit'
 
 /**
  * POST /api/inbox/document — document ingestion (multipart form-data, field "file").
@@ -22,8 +23,15 @@ import { INVALID_BODY } from '@/lib/body'
  * metadata update fails, the capture still succeeds with the extracted text
  * (chosen over failing before row creation — text extraction + the pipeline
  * are the product; original-bytes retrieval is a convenience layered on top).
+ *
+ * D75: the upload is bounded BEFORE any of it is buffered — on the declared
+ * Content-Length first, then while the body is read (a chunked body declares
+ * nothing). The ceiling leaves room for the multipart envelope, so the exact
+ * per-file cap below stays the one that answers for a file that is too big.
  */
 const MAX_FILE_BYTES = 15 * 1024 * 1024 // 15 MB
+const MAX_BODY_BYTES = MAX_FILE_BYTES + MULTIPART_ENVELOPE_BYTES
+const TOO_LARGE = 'File too large (max 15 MB)'
 const MAX_CONTENT_CHARS = 40_000
 
 const TEXT_EXT = new Set(['txt', 'md', 'csv', 'json', 'rtf', 'log', 'vcf', 'yml', 'yaml', 'xml', 'html'])
@@ -82,12 +90,20 @@ async function extractText(name: string, buf: Buffer): Promise<string> {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    // A JSON (or otherwise non-multipart) body makes formData() throw: that is
-    // the caller's mistake, not a server failure.
-    const form = await req.formData().catch(() => { throw new HttpError(400, INVALID_BODY) })
+    if (declaredTooLarge(req.headers.get('content-length'), MAX_BODY_BYTES)) throw new HttpError(413, TOO_LARGE)
+    let form: FormData
+    try {
+      const bytes = await readBodyBytes(req, MAX_BODY_BYTES)
+      form = await new Response(bytes, { headers: { 'content-type': req.headers.get('content-type') ?? '' } }).formData()
+    } catch (err) {
+      if (err instanceof HttpError && err.status === 413) throw new HttpError(413, TOO_LARGE)
+      // A JSON (or otherwise non-multipart) body cannot be parsed: that is
+      // the caller's mistake, not a server failure.
+      throw new HttpError(400, INVALID_BODY)
+    }
     const file = form.get('file')
     if (!(file instanceof File)) throw new HttpError(400, 'file field is required')
-    if (file.size > MAX_FILE_BYTES) throw new HttpError(413, 'File too large (max 15 MB)')
+    if (file.size > MAX_FILE_BYTES) throw new HttpError(413, TOO_LARGE)
     if (file.size === 0) throw new HttpError(400, 'File is empty')
 
     const name = file.name || 'document'

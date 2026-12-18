@@ -4,6 +4,15 @@ import { requireUser, canSee, orgPartnerIds, handleError, HttpError } from '@/li
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
 import { refreshMatchesAfterWrite } from '@/lib/match-refresh'
+import { z } from 'zod'
+import { parseBody, optionalEnum } from '@/lib/body'
+
+/** Absent fields keep their defaults (SHARED / COLLABORATOR); a body that is
+ *  not an object, or an unknown value, is refused — it must never share. */
+const ShareOpportunity = z.object({
+  visibility: optionalEnum(['SHARED', 'PRIVATE'], 'Invalid visibility'),
+  role: optionalEnum(['COLLABORATOR', 'OBSERVER'], 'Invalid role'),
+})
 
 /**
  * POST /api/opportunities/[id]/share — share with the partner (keeps owner attribution).
@@ -18,7 +27,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     if (!opp || !canSee(opp, user.id, partners)) throw new HttpError(404, 'Not found')
     if (opp.ownerId !== user.id) throw new HttpError(403, 'Only the owner can change sharing')
 
-    const body = await req.json().catch(() => ({}))
+    const body = await parseBody(req, ShareOpportunity)
     const visibility = body.visibility === 'PRIVATE' ? 'PRIVATE' : 'SHARED'
     const role = body.role === 'OBSERVER' ? 'OBSERVER' : 'COLLABORATOR'
 

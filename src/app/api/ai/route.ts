@@ -4,6 +4,8 @@ import { requireUser, canSee, orgPartnerIds, handleError, maskForViewer } from '
 import { audit } from '@/lib/audit'
 import ZAI from 'z-ai-web-dev-sdk'
 import { scrubLinked, visibleRefs } from '@/lib/related'
+import { z } from 'zod'
+import { parseBody, requiredText, INVALID_BODY } from '@/lib/body'
 
 /**
  * POST /api/ai — Nexora AI assistant.
@@ -22,19 +24,43 @@ import { scrubLinked, visibleRefs } from '@/lib/related'
 
 interface ChatTurn { role: 'user' | 'assistant'; content: string }
 
+/** The client sends its last 4 turns; the server keeps the last 6. */
+const MAX_HISTORY_TURNS = 12
+const MAX_TURN_CHARS = 16_000
+
+const AiChat = z.object({
+  // Bounded like a history turn, so an accepted message can never make the
+  // follow-up request invalid when the client sends it back as history.
+  message: requiredText('Message required').max(MAX_TURN_CHARS, { error: 'Message too long' }),
+  // Conversation turns are user/assistant only and bounded: the history is
+  // forwarded to the model verbatim, so a client must not be able to add a
+  // system message (it would compete with the permission-aware prompt below)
+  // or an unbounded amount of text (the 64 KB body ceiling bounds the whole).
+  history: z.array(
+    z.object({
+      role: z.enum(['user', 'assistant'], { error: INVALID_BODY }),
+      // A long turn (an assistant answer can exceed the limit) is shortened,
+      // not refused: refusing it would break every later turn of the chat.
+      content: z.string({ error: INVALID_BODY }).transform((c) => c.slice(0, MAX_TURN_CHARS)),
+    }, { error: INVALID_BODY }),
+    { error: INVALID_BODY },
+  ).max(MAX_HISTORY_TURNS, { error: INVALID_BODY }).optional(),
+  stream: z.boolean({ error: INVALID_BODY }).optional(),
+  lang: z.enum(['ar', 'en'], { error: INVALID_BODY }).optional(),
+})
+
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
     const partners = await orgPartnerIds()
-    const body = await req.json()
-    const message: string = body?.message?.trim()
-    const history: ChatTurn[] = Array.isArray(body?.history) ? body.history.slice(-6) : []
+    const body = await parseBody(req, AiChat)
+    const message: string = body.message
+    const history: ChatTurn[] = body.history?.slice(-6) ?? []
     // The client sends the UI language; the answer follows the UI, not the
     // message's language (an AR interface asked in English answers in AR).
     // Absent lang (older clients / curl) falls back to message-language —
     // backwards compatible.
-    const uiLang: 'ar' | 'en' | null = body?.lang === 'ar' || body?.lang === 'en' ? body.lang : null
-    if (!message) return NextResponse.json({ error: 'Message required' }, { status: 400 })
+    const uiLang: 'ar' | 'en' | null = body.lang ?? null
 
     // ---- Permission-aware context assembly ----
     const [contacts, opportunities, deals, tasks] = await Promise.all([
@@ -97,11 +123,11 @@ export async function POST(req: NextRequest) {
         ...history,
         { role: 'user', content: message },
       ],
-      ...(body?.stream === true ? { stream: true } : {}),
+      ...(body.stream ? { stream: true } : {}),
     })
 
     // ---- Non-streaming (legacy) mode ----
-    if (body?.stream !== true) {
+    if (!body.stream) {
       const answer =
         completion && 'choices' in completion
           ? (completion.choices?.[0]?.message?.content ?? 'I could not process that. Please try again.')

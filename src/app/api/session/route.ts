@@ -9,6 +9,7 @@ import {
 } from '@/lib/session'
 import { consumeRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { audit } from '@/lib/audit'
+import { readJsonBody } from '@/lib/body'
 
 /**
  * The only User fields that ever leave this route. An allowlist, so a new
@@ -75,7 +76,19 @@ export async function POST(req: NextRequest) {
     if (!rl.ok) return jsonError(429, 'Too many attempts. Try again in a few minutes.', rl.retryAfterSec)
   }
 
-  const { userId, code } = await req.json().catch(() => ({ userId: undefined, code: undefined }))
+  // D75: the body is read through the shared 64 KB ceiling. An oversized
+  // sign-in body is refused (413) before it is buffered — this route is
+  // unauthenticated, and it used to read and parse whatever was sent before
+  // the access code was even looked at.
+  let raw: unknown
+  try {
+    raw = await readJsonBody(req)
+  } catch (e) {
+    if (e instanceof HttpError) return jsonError(e.status, e.message, e.retryAfterSec)
+    throw e
+  }
+  // A body that is missing or not a JSON object simply carries no credentials.
+  const { userId, code } = (raw && typeof raw === 'object' ? raw : {}) as { userId?: unknown; code?: unknown }
   const current = await getSessionUser(req)
   if (!serviceAuth && !current && !verifyAccessCode(code)) {
     return NextResponse.json({ error: 'Incorrect access code' }, { status: 401 })

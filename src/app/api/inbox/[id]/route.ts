@@ -4,6 +4,10 @@ import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
 import { deleteCaptureFile, stripStoragePath } from '@/lib/capture-files'
+import { z } from 'zod'
+import { parseBody } from '@/lib/body'
+
+const SetStatus = z.object({ status: z.enum(['NEW', 'PROCESSED', 'ARCHIVED'], { error: 'Invalid status' }) })
 
 async function ownedItem(id: string, userId: string) {
   const item = await db.inboxItem.findUnique({ where: { id } })
@@ -17,10 +21,9 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     const user = await requireUser(req)
     const { id } = await ctx.params
     await ownedItem(id, user.id)
-    const body = await req.json()
-    if (!['NEW', 'PROCESSED', 'ARCHIVED'].includes(body.status)) throw new HttpError(400, 'Invalid status')
-    const item = await db.inboxItem.update({ where: { id }, data: { status: body.status } })
-    await audit(user.id, 'inbox.status', 'InboxItem', id, { status: body.status })
+    const { status } = await parseBody(req, SetStatus)
+    const item = await db.inboxItem.update({ where: { id }, data: { status } })
+    await audit(user.id, 'inbox.status', 'InboxItem', id, { status })
     publishRefresh(user.id, ['inbox', 'notifications'])
     return NextResponse.json({ item: stripStoragePath(item) })
   } catch (e) { return handleError(e, req) }
