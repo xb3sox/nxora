@@ -4,6 +4,11 @@ import { requireUser, handleError, HttpError } from '@/lib/session'
 import { audit } from '@/lib/audit'
 import { publishRefresh } from '@/lib/events-bus'
 import { connectorJson, connectorNotify } from '@/lib/connector-client'
+import { z } from 'zod'
+import { parseBody, requiredText } from '@/lib/body'
+
+const PHONE_REQUIRED = 'A valid phone number is required'
+const PairPhone = z.object({ phone: requiredText(PHONE_REQUIRED) })
 
 /**
  * PATCH  /api/connections/[id] — trigger WhatsApp phone-number pairing.
@@ -34,9 +39,9 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       throw new HttpError(400, 'Pairing codes apply to WhatsApp only')
     }
 
-    const body = await req.json().catch(() => null)
-    const phone = body?.phone?.replace(/[^\d]/g, '')
-    if (!phone || phone.length < 8) throw new HttpError(400, 'A valid phone number is required')
+    const { phone: given } = await parseBody(req, PairPhone)
+    const phone = given.replace(/[^\d]/g, '')
+    if (phone.length < 8) throw new HttpError(400, PHONE_REQUIRED)
 
     const res = await connectorJson<{ pairingCode: string }>(`/connect/whatsapp/pair`, {
       method: 'POST',

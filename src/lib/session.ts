@@ -4,6 +4,7 @@ import { db } from '@/lib/db'
 import { consumeRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import { recordMcError } from '@/lib/error-track'
 import { devServiceToken } from '@/lib/dev-token'
+import { MAX_REQUEST_BYTES, PAYLOAD_TOO_LARGE, declaredTooLarge } from '@/lib/body-limit'
 
 /**
  * NEXORA session model.
@@ -238,6 +239,13 @@ export function assertSameCsrfToken(req: NextRequest): void {
 }
 
 export async function requireUser(req: NextRequest) {
+  // D68 — no route accepts a body above the largest legitimate upload. It is
+  // refused on the declared length, before a single byte is read, whatever
+  // the route does with its body (routes that parse JSON apply their own,
+  // much lower ceiling through parseBody).
+  if (declaredTooLarge(req.headers.get('content-length'), MAX_REQUEST_BYTES)) {
+    throw new HttpError(413, PAYLOAD_TOO_LARGE)
+  }
   // D39 CSRF guard first — a no-op for GET/HEAD/OPTIONS and for non-browser
   // callers that send no Origin/Referer (header-token same-origin calls pass).
   assertSameOrigin(req)

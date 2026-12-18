@@ -9,6 +9,7 @@ import ZAI from 'z-ai-web-dev-sdk'
 import { assertLinkable } from '@/lib/related'
 import { z } from 'zod'
 import { parseBody, optionalText } from '@/lib/body'
+import { base64BodyLimit } from '@/lib/body-limit'
 
 /**
  * POST /api/inbox/voice — voice-note ingestion.
@@ -39,6 +40,8 @@ const VoiceCapture = z.object({
 })
 
 const MAX_AUDIO_BYTES = 20 * 1024 * 1024 // 20 MB audio
+/** The same audio as base64 JSON — the body is refused (413) beyond this, before it is buffered (D68). */
+const MAX_BODY_BYTES = base64BodyLimit(MAX_AUDIO_BYTES)
 
 /** The inbox UI references its voice uploads as `voicefile:<name>:<size>` —
  * when the caller sends no explicit fileName, recover the original name. */
@@ -51,7 +54,7 @@ function nameFromRef(originalRef: string | null | undefined): string | null {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
-    const body = await parseBody(req, VoiceCapture)
+    const body = await parseBody(req, VoiceCapture, { maxBytes: MAX_BODY_BYTES })
     const audioBase64 = body.audioBase64
 
     const approxBytes = Math.floor(audioBase64.length * 0.75)
